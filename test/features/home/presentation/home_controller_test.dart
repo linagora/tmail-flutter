@@ -17,6 +17,7 @@ import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/state/success.dart';
 import 'package:core/presentation/utils/app_toast.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
+import 'package:core/utils/platform_info.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -295,6 +296,74 @@ void main() {
         expect(store.read(alice), DelegationFixtures.bobAccountId);
       });
     });
+  });
+
+  group('HomeController::onReady startup timing', () {
+    late HomeController startupController;
+    late MockCachingManager startupCachingManager;
+
+    setUp(() {
+      // Controllers of earlier tests run onReady on the first pump, so they must not share this mock.
+      startupCachingManager = MockCachingManager();
+      Get.replace<CachingManager>(startupCachingManager);
+      // Stop before migrations so these tests only observe startup timing.
+      when(
+        startupCachingManager.getLatestVersion(),
+      ).thenAnswer((_) => Completer<int?>().future);
+      startupController = HomeController(
+        cleanupEmailCacheInteractor,
+        emailReceiveManager,
+        cleanupRecentLoginUrlCacheInteractor,
+        cleanupRecentLoginUsernameCacheInteractor,
+        checkOIDCIsAvailableInteractor,
+        getOIDCConfigurationInteractor,
+        authenticateOidcOnBrowserInteractor,
+        removeAuthDestinationUrlInteractor,
+      );
+    });
+
+    tearDown(() {
+      startupController.onClose();
+      Get.replace<CachingManager>(mockCachingManager);
+      PlatformInfo.isTestingForWeb = false;
+    });
+
+    testWidgets(
+      'starts immediately on Android',
+      (tester) async {
+        startupController.onReady();
+        await tester.pump();
+
+        verify(startupCachingManager.getLatestVersion()).called(1);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'starts immediately on the web, including iOS browsers',
+      (tester) async {
+        PlatformInfo.isTestingForWeb = true;
+
+        startupController.onReady();
+        await tester.pump();
+
+        verify(startupCachingManager.getLatestVersion()).called(1);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+
+    testWidgets(
+      'preserves the two-second iOS welcome animation',
+      (tester) async {
+        startupController.onReady();
+        await tester.pump(const Duration(milliseconds: 1999));
+        verifyNever(startupCachingManager.getLatestVersion());
+
+        await tester.pump(const Duration(milliseconds: 1));
+        verify(startupCachingManager.getLatestVersion()).called(1);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
   });
 }
 
