@@ -1,0 +1,1 @@
+typedef CurrentTime = DateTime Function();
