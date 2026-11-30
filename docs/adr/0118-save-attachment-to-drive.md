@@ -39,6 +39,8 @@ Proposed
 
 - Files save one at a time.
   A token is requested just before each file, because a new token ends the previous one for the same blob.
+- Save all skips files already saved and goes on after a failed file.
+  It stops on "Your Drive is full" and "Drive access denied".
 - The actions show when the shown account supports the capability and the Workplace is known.
   There is no feature flag.
 - The shown account owns the blob.
@@ -74,7 +76,9 @@ Proposed
 
 - A compact chip per attachment with three states: save, saving, saved.
 - "Save all to Drive" in the attachments header.
-- One success toast with "Organize" and a close button, in the success green of the design.
+- One toast per save, in the success green of the design, with "Organize" and a close button:
+  "Saved to Twake Drive" when every file is saved, "N saved, M not saved" with the first failure's cause when some fail.
+  When nothing is saved, the error toast of that cause, without "Organize".
 - Design: Figma Teammail 1.1, node `11884:12035`, first three frames.
 
 ## Consequences
