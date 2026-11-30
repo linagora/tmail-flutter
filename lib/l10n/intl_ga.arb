@@ -173,7 +173,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_unstar_multiple_item": "Marcáilte unstar {count} item",
+  "marked_unstar_multiple_item": "{count,plural, =1{Réalta bainte de 1 teachtaireacht}other{Réalta bainte de {count} teachtaireacht}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -2761,7 +2761,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "Réalta mharcáilte {count} mír",
+  "marked_star_multiple_item": "{count,plural, =1{Réalta curtha ar 1 teachtaireacht}other{Réalta curtha ar {count} teachtaireacht}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [

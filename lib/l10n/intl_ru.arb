@@ -394,7 +394,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "{count} элементов перемещено в избранное",
+  "marked_star_multiple_item": "{count,plural, =1{{count} сообщение добавлено в избранное}other{Добавлено в избранное сообщений: {count}}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -404,7 +404,7 @@
       "count": {}
     }
   },
-  "marked_unstar_multiple_item": "{count} элементов удалено из избранного",
+  "marked_unstar_multiple_item": "{count,plural, =1{{count} сообщение удалено из избранного}other{Удалено из избранного сообщений: {count}}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [

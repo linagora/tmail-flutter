@@ -394,7 +394,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "{count} éléments marqués comme important",
+  "marked_star_multiple_item": "{count,plural, =1{1 message marqué comme favori}other{{count} messages marqués comme favoris}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -404,7 +404,7 @@
       "count": {}
     }
   },
-  "marked_unstar_multiple_item": "{count} éléments marqués comme non important",
+  "marked_unstar_multiple_item": "{count,plural, =1{1 message retiré des favoris}other{{count} messages retirés des favoris}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [

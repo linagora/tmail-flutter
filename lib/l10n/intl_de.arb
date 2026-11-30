@@ -373,7 +373,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "{count} Elemente mit einem Stern markiert",
+  "marked_star_multiple_item": "{count,plural, =1{1 Nachricht mit einem Stern markiert}other{{count} Nachrichten mit einem Stern markiert}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -407,7 +407,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_unstar_multiple_item": "{count} Elemente als nicht wichtig markiert",
+  "marked_unstar_multiple_item": "{count,plural, =1{Stern von 1 Nachricht entfernt}other{Stern von {count} Nachrichten entfernt}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [

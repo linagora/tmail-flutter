@@ -1375,7 +1375,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "تم وضع علامة مفضلة على {count} عنصر",
+  "marked_star_multiple_item": "{count,plural, =1{تم وضع علامة مفضلة على رسالة واحدة}other{تم وضع علامة مفضلة على الرسائل: {count}}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -1385,7 +1385,7 @@
       "count": {}
     }
   },
-  "marked_unstar_multiple_item": "تم إزالة علامة المفضلة عن {count} عنصر",
+  "marked_unstar_multiple_item": "{count,plural, =1{تمت إزالة علامة المفضلة عن رسالة واحدة}other{تمت إزالة علامة المفضلة عن الرسائل: {count}}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [

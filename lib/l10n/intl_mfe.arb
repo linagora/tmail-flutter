@@ -243,7 +243,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_unstar_multiple_item": "Item ki finn marke san zetwal {count}",
+  "marked_unstar_multiple_item": "{count,plural, =1{1 mesaz finn marke san zetwal}other{{count} mesaz finn marke san zetwal}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -2603,7 +2603,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "Item ki finn marke avek zetwal {count}",
+  "marked_star_multiple_item": "{count,plural, =1{1 mesaz finn marke avek zetwal}other{{count} mesaz finn marke avek zetwal}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [

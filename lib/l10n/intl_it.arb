@@ -381,7 +381,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_unstar_multiple_item": "{count} elemento rimosso dal preferito",
+  "marked_unstar_multiple_item": "{count,plural, =1{1 messaggio rimosso dai preferiti}other{{count} messaggi rimossi dai preferiti}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -413,7 +413,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "{count} elemento contrassegnato preferito",
+  "marked_star_multiple_item": "{count,plural, =1{1 messaggio contrassegnato come preferito}other{{count} messaggi contrassegnati come preferiti}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [

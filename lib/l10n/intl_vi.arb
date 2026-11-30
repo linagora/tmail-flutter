@@ -394,7 +394,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "Đã gắn sao {count} mục",
+  "marked_star_multiple_item": "{count,plural, =1{Đã gắn sao 1 email}other{Đã gắn sao {count} email}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -404,7 +404,7 @@
       "count": {}
     }
   },
-  "marked_unstar_multiple_item": "Đã gỡ sao {count} mục",
+  "marked_unstar_multiple_item": "{count,plural, =1{Đã gỡ sao 1 email}other{Đã gỡ sao {count} email}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [
