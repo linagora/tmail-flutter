@@ -332,7 +332,7 @@ void main() {
 
     test(
       'should call saveIdentityCacheOnWebInteractor.execute() '
-      'when screen is reloaded',
+      'when the page is hidden on reload',
     () async {
       // arrange
       PlatformInfo.isTestingForWeb = true;
@@ -353,7 +353,7 @@ void main() {
       identityCreatorController.updateNameIdentity(context, identityName);
       identityCreatorController.updateContentHtmlEditor(htmlContent);
 
-      identityCreatorController.onUnloadBrowserListener(Event(''));
+      identityCreatorController.onPageHideBrowserListener(Event('pagehide'));
       await untilCalled(mockSaveIdentityCacheOnWebInteractor.execute(
         any,
         any,
@@ -438,6 +438,70 @@ void main() {
       PlatformInfo.isTestingForWeb = false;
     });
 
+    group('when the browser reloads the page', () {
+      const pickedEmail = 'bob-guests@example.com';
+
+      IdentityCreatorController readyControllerWithPickedEmail() {
+        PlatformInfo.isTestingForWeb = true;
+        addTearDown(() => PlatformInfo.isTestingForWeb = false);
+        final controller = IdentityCreatorController(
+          mockVerifyNameInteractor,
+          mockGetAllIdentitiesInteractor,
+          mockSaveIdentityCacheOnWebInteractor,
+          mockIdentityUtils);
+        addTearDown(controller.onClose);
+        controller.arguments = IdentityCreatorArguments(
+          accountId,
+          session,
+          ownEmailAddress,
+        );
+        when(mockGetAllIdentitiesInteractor.execute(
+          any,
+          any,
+          properties: anyNamed('properties'),
+        )).thenAnswer((_) => const Stream.empty());
+        controller.onReady();
+        controller.emailOfIdentity.value = EmailAddress(null, pickedEmail);
+        clearInteractions(mockSaveIdentityCacheOnWebInteractor);
+        return controller;
+      }
+
+      List<IdentityCache> capturedCaches() => verify(
+        mockSaveIdentityCacheOnWebInteractor.execute(
+          any,
+          any,
+          identityCache: captureAnyNamed('identityCache'),
+        ),
+      ).captured.cast<IdentityCache>();
+
+      test(
+        'should save the picked email '
+        'when the page is hidden',
+      () async {
+        final controller = readyControllerWithPickedEmail();
+
+        await controller.onPageHideBrowserListener(Event('pagehide'));
+
+        expect(capturedCaches().single.identity?.email, pickedEmail);
+      });
+
+      test(
+        'should not save the draft '
+        'when only beforeunload fires, so a cancelled "Leave site?" keeps no stale draft',
+      () async {
+        final controller = readyControllerWithPickedEmail();
+
+        await controller.onBeforeUnloadBrowserListener(Event('beforeunload'));
+        await pumpEventQueue();
+
+        verifyNever(mockSaveIdentityCacheOnWebInteractor.execute(
+          any,
+          any,
+          identityCache: anyNamed('identityCache'),
+        ));
+      });
+    });
+
     test(
       'should save replyTo with identity display name '
       'when screen is reloaded and replyTo is selected',
@@ -461,7 +525,7 @@ void main() {
       identityCreatorController.updateContentHtmlEditor(htmlContent);
       identityCreatorController.replyToOfIdentity.value = EmailAddress(null, replyToEmail);
 
-      identityCreatorController.onUnloadBrowserListener(Event(''));
+      identityCreatorController.onPageHideBrowserListener(Event('pagehide'));
       await untilCalled(mockSaveIdentityCacheOnWebInteractor.execute(
         any,
         any,
@@ -900,7 +964,7 @@ void main() {
       controller.updateContentHtmlEditor(
         '<p>Sig</p><img src="https://x/a.png" onerror="alert(1)">',
       );
-      controller.onUnloadBrowserListener(Event(''));
+      controller.onPageHideBrowserListener(Event('pagehide'));
       await untilCalled(mockSaveIdentityCacheOnWebInteractor.execute(
         any,
         any,
@@ -948,7 +1012,7 @@ void main() {
         identityCreatorController.onReady();
         await pumpEventQueue();
         edit();
-        identityCreatorController.onUnloadBrowserListener(Event(''));
+        identityCreatorController.onPageHideBrowserListener(Event('pagehide'));
         await untilCalled(mockSaveIdentityCacheOnWebInteractor.execute(
           any,
           any,

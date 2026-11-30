@@ -108,6 +108,7 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
   StreamSubscription<html.Event>? _subscriptionOnDragOver;
   StreamSubscription<html.Event>? _subscriptionOnDragLeave;
   StreamSubscription<html.Event>? _subscriptionOnDrop;
+  StreamSubscription<html.Event>? _subscriptionOnPageHide;
   final _beforeReconnectManager = Get.find<BeforeReconnectManager>();
 
   String? _nameIdentity;
@@ -235,6 +236,11 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
   }
 
   void _triggerBrowserEventListener() {
+    // Chrome no longer fires `unload` on reload; `pagehide` still fires, and
+    // only once the page really goes (not when "Leave site?" is cancelled).
+    _subscriptionOnPageHide =
+        html.window.onPageHide.listen(onPageHideBrowserListener);
+
     _subscriptionOnDragEnter = html.window.onDragEnter.listen((event) {
       event.preventDefault();
 
@@ -298,6 +304,7 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
     _subscriptionOnDragOver?.cancel();
     _subscriptionOnDragLeave?.cancel();
     _subscriptionOnDrop?.cancel();
+    _subscriptionOnPageHide?.cancel();
     _beforeReconnectManager.removeListener(onBeforeReconnect);
     super.onClose();
   }
@@ -990,8 +997,9 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
     }
   }
 
-  @override
-  Future<void> onUnloadBrowserListener(html.Event event) => _saveIdentityCacheOnWebAction();
+  @visibleForTesting
+  Future<void> onPageHideBrowserListener(html.Event event) =>
+      _saveIdentityCacheOnWebAction();
 
   @override
   Future<void> onBeforeReconnect() => _saveIdentityCacheOnWebAction();
