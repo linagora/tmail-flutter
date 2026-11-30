@@ -29,6 +29,7 @@ Proposed
   The capability `endpoint` template turns it into the download URL.
 - Save: `POST /files/io.cozy.apps%2Fmail?Type=file&Name=<name>&SourceURL=<url>` on the user's stack.
   The stack downloads the file from tmail-backend, server to server.
+  A name already in the folder gets the next free number, for example `report (1).pdf`.
 - Reference: the stored file gets `io.cozy.mails.attachments` `<accountId>:<emailId>:<blobId>`.
 - Organize: the Drive MOVE intent, opened on the folder of the saved file, with the button label "Save to".
 - Saved state: when an email opens, the app reads the references of each attachment.
@@ -47,6 +48,8 @@ Proposed
 - The save is confirmed only when the stored size equals the attachment size.
   Any other result is "unconfirmed".
 - An unconfirmed save is never retried by the app: the file may still land.
+- After an unconfirmed save the chip shows "Save to my Drive" again.
+  A new save then stores a numbered copy, never a name conflict error.
 - Web inside the Cozy Mail app uses the bridge without replaying on the bearer token.
   Standalone web and mobile use the bearer token, one exchange per batch.
 - A failed reference write does not fail the save.
