@@ -1,3 +1,31 @@
+## [0.43.0] - 2026-11-30
+### Added
+- #5023 Delegation: By me tab to list, add and remove my delegates in Settings
+- #5022 Delegation: notify delegated mailboxes, open a tap in its account
+- #5022 Delegation: start the mobile app on the last shown account
+- #5053 Open the folder menu on long press in mobile browsers
+
+### Fixed
+- #5190 Open my Inbox when the account in the URL is malformed
+- #5188 Refresh the account switcher when a delegation changes while the app runs
+- #5192 Show recover deleted messages in Trash only when the server supports it
+- #5193 Show the compact account switcher on the mobile app bar in Cozy Workplace
+- #5187 Reset a search left open when a forced sign-out disposes the dashboard
+- #5189 Let the delegation dialog title wrap instead of cutting it off
+- #5023 Fix the delegation tabs focus ring, switch flash and loading color
+- #5096 Drop relative email links loaded into the composer by Edit as new
+- #5097 Autolink large plain-text bodies in linear time
+- #5095 Limit attachment file names to 255 UTF-8 bytes
+- #5156 Expose the account switch card as a named dialog to screen readers
+- #5038 Sign out Twake Workplace account in the sign-in browser on Android
+- #5129 Fix Empty mailbox on Stalwart 1.0 (List-Unsubscribe header request)
+- #4924 Fix "within the last 15 days days" in the recover deleted messages dialog
+- #3011 Cap maxChanges by maxObjectsInGet
+
+### Changed
+- Keep the basic-auth login out of the Hive box (secure storage on mobile)
+- Translate vi, ru, fr, mn
+
 ## [0.42.1] - 2026-11-17
 ### Added
 - #5022 Delegation: account switcher on web and mobile to view and act on delegated mailboxes
