@@ -40,8 +40,11 @@ Proposed
 
 - Files save one at a time.
   A token is requested just before each file, because a new token ends the previous one for the same blob.
-- Save all skips files already saved and goes on after a failed file.
+- Save all skips files already saved or saving and goes on after a failed file.
   It stops on "Your Drive is full" and "Drive access denied".
+  When no file is left to save, the button is hidden and a press does nothing, with no toast.
+- Organize moves the files that press saved and confirmed.
+  A failed or unconfirmed file is never moved.
 - The actions show when the shown account supports the capability and the Workplace is known.
   There is no feature flag.
 - The shown account owns the blob.
