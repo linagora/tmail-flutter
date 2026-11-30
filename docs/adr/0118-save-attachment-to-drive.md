@@ -33,14 +33,16 @@ Proposed
   The app then retries with the next free number, for example `report (1).pdf`; a conflict met again on a retry is retried the same way.
 - Reference: a second call after the save, `POST /files/:id/relationships/referenced_by`, adds `io.cozy.mails.attachments` `<accountId>:<emailId>:<blobId>` to the stored file.
 - Organize: the Drive MOVE intent, opened on the folder of the saved file, with the button label "Save to".
-- Saved state: when an email opens, the app lists the references of each attachment, then reads each listed file in order.
-  The first file out of the Drive trash shows "See in Drive", otherwise "Save to my Drive".
-  A file the app cannot read counts as gone.
+- Saved state: when an email opens, the app lists the references of each attachment, newest first (`sort=-datetime`).
+  An attachment with at least one reference shows "See in Drive", otherwise "Save to my Drive".
+  The app does not read the files.
+  A file moved by Organize, or put in the Drive trash, still counts as saved; a file deleted for good has no reference left.
 - The read costs one Drive token exchange for all the attachments of the email.
-  Then it costs one reference list per attachment and one file read per listed file, at most four attachments at a time.
+  Then it costs one reference list per attachment, at most four attachments at a time.
   The result is kept for 60 s per email.
   A save press makes its own exchange and never uses the one of the read.
-- "See in Drive" opens the file in Drive, at `<Drive root>/#/file/<fileId>`, not its folder.
+- "See in Drive" opens the file of the first reference in Drive, at `<Drive root>/#/file/<fileId>`, not its folder.
+  Drive opens it wherever it is, including the trash (checked on the local stack).
 
 ### Rules
 
@@ -117,10 +119,8 @@ Proposed
 ## Consequences
 
 - Saving needs no intent frame; only Organize uses one.
-- The `mail` token reads a file only while it sits in the Mail folder.
-  A file moved out by Organize, or trashed, answers 403 (checked on the local stack).
-  The chip stays saved in the session; after a reload it shows "Save to my Drive" and a new save stores a numbered copy.
-  The LOOKUP intent does not have this limit, because Drive holds the rights.
+- The reference list answers for a file wherever it is (Mail, another folder, trash).
+  Only reading the file needs the file to sit in the Mail folder, and the app never reads it (checked on the local stack).
 - Deployment needs the blob access extension with Redis, a route for `/unauthenticatedDownload`,
   and a stack that can reach that URL and supports `SourceURL`.
 - The stack limits a download to 10 s, which bounds the size of a saved file; a slower download fails and nothing is saved.
@@ -131,8 +131,7 @@ Proposed
 
 - #4791 asks to keep saving into a renamed or moved `Mail` folder.
   The stack drops the folder reference on rename or move, so this needs a stack change or a product decision.
-- Whether the app can keep reading a file Organize moved out of Mail, or the read moves to Drive's LOOKUP intent.
-  A move to a Shared Drive may also change the file id; this is checked with the same run.
+- A move to a Shared Drive may change the file id, which would leave the reference on a file that no longer exists; this is checked on the real stack.
 - Whether the Mail owners accept the direct call over the intents of Mail React (see "Why a direct stack call").
 - The token the app gets from `/auth/token_exchange` is a linked-app token for `mail` (registry 1.11.0).
   It has files `GET`,`POST` on `referenced_by io.cozy.apps/mail` and no `PATCH` or `io.cozy.mails.attachments` grant, so the reference write and read answer 403 until the manifest grants them (checked on the local stack).
