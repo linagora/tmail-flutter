@@ -15,6 +15,8 @@ class ActiveAccountNotifier extends _$ActiveAccountNotifier {
   @override
   ActiveAccount? build() => null;
 
+  Session? get currentSession => state?.session;
+
   void applySession(Session session) {
     final shownAccount = state;
     final keepsShownDelegatedAccount = shownAccount != null &&

@@ -24,6 +24,20 @@ void main() {
     expect(stateOf(), isNull);
   });
 
+  group('currentSession', () {
+    test('is null before a session is applied', () {
+      expect(notifierOf().currentSession, isNull);
+    });
+
+    test('is the signed-in session while a delegated account is shown', () {
+      final session = DelegationFixtures.session();
+      notifierOf().applySession(session);
+      notifierOf().select(DelegationFixtures.bobAccountId);
+
+      expect(notifierOf().currentSession, session);
+    });
+  });
+
   group('applySession', () {
     test('starts on my own account', () {
       final session = DelegationFixtures.session();

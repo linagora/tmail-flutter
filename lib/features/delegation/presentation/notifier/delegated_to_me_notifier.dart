@@ -56,7 +56,7 @@ class DelegatedToMeNotifier extends _$DelegatedToMeNotifier with InteractorConsu
   bool _isLoadReplaced(int loadId) => loadId != _latestLoadId;
 
   bool _sessionMissesChange(ActiveAccountNotifier activeAccount, List<DelegatedAccount>? accounts) {
-    final session = activeAccount.state?.session;
+    final session = activeAccount.currentSession;
     if (session == null || accounts == null) return false;
     final sessionOwners = session.delegatedAccounts.map((entry) => entry.value.name.value).toSet();
     return sessionOwners.length != accounts.length ||
