@@ -1,8 +1,8 @@
+import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+
 import '../../base/base_test_scenario.dart';
 import '../../models/provisioning_email.dart';
 import '../../robots/abstract/abstract_thread_robot.dart';
-
-typedef StarToastTexts = ({String starred, String unstarred});
 
 class StarSelectedEmailsToastScenario extends BaseTestScenario {
   const StarSelectedEmailsToastScenario(super.$, super.robots);
@@ -21,30 +21,27 @@ class StarSelectedEmailsToastScenario extends BaseTestScenario {
     ]);
     await $.pumpAndSettle(duration: const Duration(seconds: 2));
 
-    await _starThenUnstar(
-      threadRobot,
-      [_firstSubject, _secondSubject],
-      (starred: 'Starred 2 messages', unstarred: 'Unstarred 2 messages'),
-    );
-    await _starThenUnstar(
-      threadRobot,
-      [_firstSubject],
-      (starred: 'Starred 1 message', unstarred: 'Unstarred 1 message'),
-    );
+    await _starThenUnstar(threadRobot, [_firstSubject, _secondSubject]);
+    await _starThenUnstar(threadRobot, [_firstSubject]);
   }
 
   Future<void> _starThenUnstar(
     AbstractThreadRobot threadRobot,
     List<String> subjects,
-    StarToastTexts expectedToasts,
   ) async {
+    final appLocalizations = AppLocalizations();
+
     await _selectEmails(threadRobot, subjects);
     await threadRobot.selection.tapStarSelectedEmails();
-    await threadRobot.assertion.expectToastMessageVisible(expectedToasts.starred);
+    await threadRobot.assertion.expectToastMessageVisible(
+      appLocalizations.marked_star_multiple_item(subjects.length),
+    );
 
     await _selectEmails(threadRobot, subjects);
     await threadRobot.selection.tapUnstarSelectedEmails();
-    await threadRobot.assertion.expectToastMessageVisible(expectedToasts.unstarred);
+    await threadRobot.assertion.expectToastMessageVisible(
+      appLocalizations.marked_unstar_multiple_item(subjects.length),
+    );
   }
 
   Future<void> _selectEmails(AbstractThreadRobot threadRobot, List<String> subjects) async {

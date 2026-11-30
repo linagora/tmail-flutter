@@ -16,6 +16,8 @@ void main() {
     (locale: 'ru', count: 5, starred: 'Добавлено в избранное сообщений: 5', unstarred: 'Удалено из избранного сообщений: 5'),
     (locale: 'uk', count: 21, starred: '21 повідомлення позначено зірочкою', unstarred: 'Зірочку знято з 21 повідомлення'),
     (locale: 'uk', count: 5, starred: 'Позначено зірочкою повідомлень: 5', unstarred: 'Зірочку знято з повідомлень: 5'),
+    (locale: 'mn', count: 1, starred: '1 мессежийг одтой гэж тэмдэглэв', unstarred: '1 мессежийн одыг арилгав'),
+    (locale: 'mn', count: 2, starred: '2 мессежийг одтой гэж тэмдэглэв', unstarred: '2 мессежийн одыг арилгав'),
     (locale: 'vi', count: 1, starred: 'Đã gắn sao 1 email', unstarred: 'Đã gỡ sao 1 email'),
     (locale: 'vi', count: 4, starred: 'Đã gắn sao 4 email', unstarred: 'Đã gỡ sao 4 email'),
   ];
