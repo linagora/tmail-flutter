@@ -45,7 +45,12 @@ Proposed
 ### Rules
 
 - Files save one at a time.
-  A token is requested just before each file, because a new token ends the previous one for the same blob.
+- One press asks the tokens of all its files together, in a list of blob ids, and gets a map of blob id to a download URL or to the reason it was refused.
+  The list is split at the server's `maxObjectsInSet`, and at most `maxCallsInRequest` parts go in one request.
+  A blob the server refuses fails that file only.
+- A new token for a blob ends the previous one for that blob, and a press asks each blob once.
+  A token with less than 30 s left is renewed just before its file is saved, because a long batch outlasts the 300 s of a token.
+- Each press runs the whole chain, whatever the time between presses: Drive token exchange, blob tokens, then the saves.
 - Save all skips files already saved or saving and goes on after a failed file.
   It stops on "Your Drive is full" and "Drive access denied".
   When no file is left to save, the button is hidden and a press does nothing, with no toast.
