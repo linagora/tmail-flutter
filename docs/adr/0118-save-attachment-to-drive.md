@@ -30,10 +30,10 @@ Proposed
 - Save: `POST /files/io.cozy.apps%2Fmail?Type=file&Name=<name>&SourceURL=<url>` on the user's stack.
   The stack downloads the file from tmail-backend, server to server.
   A name already in the folder gets the next free number, for example `report (1).pdf`.
-- Reference: the stored file gets `io.cozy.mails.attachments` `<accountId>:<emailId>:<blobId>`.
+- Reference: a second call after the save, `POST /files/:id/relationships/referenced_by`, adds `io.cozy.mails.attachments` `<accountId>:<emailId>:<blobId>` to the stored file.
 - Organize: the Drive MOVE intent, opened on the folder of the saved file, with the button label "Save to".
-- Saved state: when an email opens, the app reads the references of each attachment.
-  A file found shows "See in Drive", otherwise "Save to my Drive".
+- Saved state: when an email opens, the app reads the files that reference each attachment.
+  A file found outside the Drive trash shows "See in Drive", otherwise "Save to my Drive".
 
 ### Rules
 
@@ -57,7 +57,8 @@ Proposed
 - Web inside the Cozy Mail app uses the bridge without replaying on the bearer token.
   Standalone web and mobile use the bearer token, one exchange per batch.
 - A failed reference write does not fail the save.
-  A failed reference read shows "Save to my Drive".
+  The chip shows saved in this session; after a reload the attachment shows "Save to my Drive".
+- A failed reference read shows "Save to my Drive".
 
 ### Errors
 
@@ -94,6 +95,8 @@ Proposed
 - #4791 asks to keep saving into a renamed or moved `Mail` folder.
   The stack drops the folder reference on rename or move, so this needs a stack change or a product decision.
 - Which manifest grant lets the app add the reference.
+- Whether a move to a Shared Drive keeps the file id and its reference.
+  If not, the attachment shows "Save to my Drive" after a reload.
 - Whether the server issues a token for a delegated `accountId`, and whether it lists the capability per account.
   Both are checked on the real backend; the app handles every outcome.
 
