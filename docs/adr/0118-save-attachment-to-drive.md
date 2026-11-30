@@ -14,7 +14,8 @@ Proposed
 ## Context
 
 - A user saves an email attachment to their own Twake Drive.
-- The file lands in the `Mail` folder, and the user can move it afterwards.
+- The file lands in `/Downloads/Mail`, which the stack finds through `io.cozy.apps/mail`, and the user can move it afterwards.
+  If the user renames or moves that folder, the stack creates a new `Mail` folder on the next save.
 - The bytes never pass through the device.
 - tmail-backend gives a short-lived download URL for a blob.
 - cozy-stack can fetch a file from a URL into a folder.
@@ -79,6 +80,8 @@ Proposed
 
 ## Open questions
 
+- #4791 asks to keep saving into a renamed or moved `Mail` folder.
+  The stack drops the folder reference on rename or move, so this needs a stack change or a product decision.
 - Which manifest grant lets the app add the reference.
 - Whether the server issues a token for a delegated `accountId`, and whether it lists the capability per account.
   Both are checked on the real backend; the app handles every outcome.
