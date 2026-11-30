@@ -103,9 +103,9 @@ Proposed
 
 - Drive's own intents (UPLOAD to save, LOOKUP to read the saved state) run in a Drive web page.
   On mobile that page loads in a WebView.
-  A request to the Drive intent URL without a Drive session answers `302` to `/auth/login` (checked on the local stack).
-  A hidden WebView cannot run an intent before the user has logged in to Drive in it.
-- Saving is one HTTP call from the app, so the same code runs on web and mobile with no WebView.
+  The workplace calls send `force_session_id=true`, so `POST /intents` returns a Drive link with a `session_code` and the WebView opens it with no Drive login.
+  Measured on the iOS Simulator against the local stack: about 1.3 s from the `session_code` to the first Drive calls, about 0.3 s on a reopen in the same run, about 0.35 s after an app relaunch, which also mints a new Drive session.
+- Saving is one HTTP call from the app, with no WebView and no Drive page load, so the same code runs on web and mobile.
 - One press on "Save all" for n files costs one token exchange, one token request, then n saves and n reference writes.
   The UPLOAD intent takes one file per intent and loads the Drive page each time ([upload intent](https://github.com/linagora/twake-drive/blob/main/docs/upload-intent.md)).
 - Name conflicts, quota and size are plain HTTP answers (409, 413, 422, 502, a `size` the app compares), checked on the local stack.
@@ -134,7 +134,8 @@ Proposed
 - Whether the app can keep reading a file Organize moved out of Mail, or the read moves to Drive's LOOKUP intent.
   A move to a Shared Drive may also change the file id; this is checked with the same run.
 - Whether the Mail owners accept the direct call over the intents of Mail React (see "Why a direct stack call").
-- Whether the token the app gets from `/auth/token_exchange` carries the same grants as the `mail` app token used in the checks.
+- The token the app gets from `/auth/token_exchange` is a linked-app token for `mail` (registry 1.11.0).
+  It has files `GET`,`POST` on `referenced_by io.cozy.apps/mail` and no `PATCH` or `io.cozy.mails.attachments` grant, so the reference write and read answer 403 until the manifest grants them (checked on the local stack).
 - Whether the server issues a token for a delegated `accountId`, and whether it lists the capability per account.
   Both are checked on the real backend; the app handles every outcome.
 
