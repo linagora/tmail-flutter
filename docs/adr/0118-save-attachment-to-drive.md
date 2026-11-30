@@ -82,9 +82,28 @@ Proposed
   When nothing is saved, the error toast of that cause, without "Organize".
 - Design: Figma Teammail 1.1, node `11884:12035`, first three frames.
 
+### Why a direct stack call
+
+- Drive's own intents (UPLOAD to save, LOOKUP to read the saved state) run in a Drive web page.
+  On mobile that page loads in a WebView.
+  A request to the Drive intent URL without a Drive session answers `302` to `/auth/login` (checked on the local stack).
+  A hidden WebView cannot run an intent before the user has logged in to Drive in it.
+- Saving is one HTTP call from the app, so the same code runs on web and mobile with no WebView.
+- One press on "Save all" for n files costs one token exchange, one token request, then n saves and n reference writes.
+  The UPLOAD intent takes one file per intent and loads the Drive page each time ([upload intent](https://github.com/linagora/twake-drive/blob/main/docs/upload-intent.md)).
+- Name conflicts, quota and size are plain HTTP answers (409, 413, 422, 502, a `size` the app compares), checked on the local stack.
+- The calls are request descriptions of the Workplace transport (ADR-0108), tested with a fake executor, with no `postMessage` shim.
+- Mail React saves through the UPLOAD intent and reads through the LOOKUP intent ([twake-mail-frontend#1203](https://github.com/Crash--/twake-mail-frontend/pull/1203), [#1205](https://github.com/Crash--/twake-mail-frontend/pull/1205)).
+  Its decision of 2026-11-27 expects Flutter to follow the intents later.
+  This ADR needs the confirmation of the Mail owners to take the direct call.
+
 ## Consequences
 
 - Saving needs no intent frame; only Organize uses one.
+- The `mail` token reads a file only while it sits in the Mail folder.
+  A file moved out by Organize, or trashed, answers 403 (checked on the local stack).
+  The chip stays saved in the session; after a reload it shows "Save to my Drive" and a new save stores a numbered copy.
+  The LOOKUP intent does not have this limit, because Drive holds the rights.
 - Deployment needs the blob access extension with Redis, a route for `/unauthenticatedDownload`,
   and a stack that can reach that URL and supports `SourceURL`.
 - The stack limits a download to 10 s, which bounds the size of a saved file; a slower download fails and nothing is saved.
@@ -106,4 +125,6 @@ Proposed
 - [ADR-0114: Delegated mailbox access](0114-delegated-mailbox-access.md)
 - [tmail-backend: Unauthenticated Blob Access](https://github.com/linagora/tmail-backend/blob/master/docs/modules/ROOT/pages/tmail-backend/jmap-extensions/unauthenticatedBlobAccess.adoc)
 - [cozy-stack: upload from a source URL](https://github.com/linagora/cozy-stack/pull/4968)
-- [Twake Drive: reference and label on intents](https://github.com/linagora/twake-drive/pull/4662)
+- [Twake Drive: reference and label on intents](https://github.com/linagora/twake-drive/pull/4662) (merged)
+- [Twake Drive: LOOKUP intent](https://github.com/linagora/twake-drive/pull/4664) (open)
+- [Twake Mail React: save to Drive](https://github.com/Crash--/twake-mail-frontend/pull/1203) and [saved state](https://github.com/Crash--/twake-mail-frontend/pull/1205)
