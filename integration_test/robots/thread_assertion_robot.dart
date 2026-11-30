@@ -132,10 +132,5 @@ class ThreadAssertionRobot extends CoreRobot implements AbstractThreadAssertionR
     await waitForCondition(() => _dashboardRoute == DashboardRoutes.thread);
   }
 
-  @override
-  Future<void> expectToastMessageVisible(String message) async {
-    await waitForCondition(() async => $(find.text(message)).exists);
-  }
-
   DashboardRoutes get _dashboardRoute => _dashboard.dashboardRoute.value;
 }
