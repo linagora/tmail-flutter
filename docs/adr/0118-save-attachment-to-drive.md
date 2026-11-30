@@ -40,6 +40,7 @@ Proposed
   Then it costs one reference list per attachment and one file read per listed file, at most four attachments at a time.
   The result is kept for 60 s per email.
   A save press makes its own exchange and never uses the one of the read.
+- "See in Drive" opens the file in Drive, at `<Drive root>/#/file/<fileId>`, not its folder.
 
 ### Rules
 
