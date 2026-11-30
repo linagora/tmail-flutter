@@ -51,8 +51,10 @@ Proposed
   When no file is left to save, the button is hidden and a press does nothing, with no toast.
 - Organize moves the files that press saved and confirmed.
   A failed or unconfirmed file is never moved.
-- The actions show when the shown account supports the capability and the Workplace is known.
-  There is no feature flag.
+- The actions show when three gates hold:
+  the shown account supports the capability, the Workplace is known,
+  and the user turned on the experimental "Save to Drive" preference (off by default).
+  The preference itself shows in Settings > Preferences only where the first two hold.
 - The shown account owns the blob.
   The token request and the reference use its `accountId`.
   The destination is always the user's own Drive.
