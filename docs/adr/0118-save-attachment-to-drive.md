@@ -33,8 +33,13 @@ Proposed
   The app then retries with the next free number, for example `report (1).pdf`; a conflict met again on a retry is retried the same way.
 - Reference: a second call after the save, `POST /files/:id/relationships/referenced_by`, adds `io.cozy.mails.attachments` `<accountId>:<emailId>:<blobId>` to the stored file.
 - Organize: the Drive MOVE intent, opened on the folder of the saved file, with the button label "Save to".
-- Saved state: when an email opens, the app reads the files that reference each attachment.
-  A file found outside the Drive trash shows "See in Drive", otherwise "Save to my Drive".
+- Saved state: when an email opens, the app lists the references of each attachment, then reads each listed file in order.
+  The first file out of the Drive trash shows "See in Drive", otherwise "Save to my Drive".
+  A file the app cannot read counts as gone.
+- The read costs one Drive token exchange for all the attachments of the email.
+  Then it costs one reference list per attachment and one file read per listed file, at most four attachments at a time.
+  The result is kept for 60 s per email.
+  A save press makes its own exchange and never uses the one of the read.
 
 ### Rules
 
