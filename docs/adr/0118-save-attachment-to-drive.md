@@ -45,9 +45,11 @@ Proposed
   The token request and the reference use its `accountId`.
   The destination is always the user's own Drive.
   A team mailbox follows the account that holds it.
-- The save is confirmed only when the stored size equals the attachment size.
-  Any other result is "unconfirmed".
-- An unconfirmed save is never retried by the app: the file may still land.
+- The save is confirmed when the stack answers 201 and the stored size equals the attachment size.
+  An attachment without a size is confirmed by the 201 alone.
+- An error answer from the stack means nothing was saved.
+- A 201 with another size, or no answer from the stack (connection lost, app left mid-save), is "unconfirmed": the file may be in Drive.
+- An unconfirmed save is never retried by the app.
 - After an unconfirmed save the chip shows "Save to my Drive" again.
   A new save then stores a numbered copy, never a name conflict error.
 - Web inside the Cozy Mail app uses the bridge without replaying on the bearer token.
@@ -60,8 +62,10 @@ Proposed
 | Cause | The user sees |
 |---|---|
 | Capability missing | no action shown |
-| Token refused for the blob | Drive access denied |
-| Stack could not fetch the URL, timeout, size mismatch | Could not confirm the save, check Drive |
+| Token refused for the blob | Could not get the attachment, try again |
+| Drive token exchange failed, no network before the stack call | Could not reach Drive, try again |
+| Stack could not fetch the URL, including the 10 s limit | Could not save the attachment to Drive |
+| No answer from the stack, size mismatch | Could not confirm the save, check Drive before trying again |
 | Drive full | Your Drive is full |
 | Drive refused the write | Drive access denied |
 | Organize could not open | error with Retry |
@@ -78,7 +82,7 @@ Proposed
 - Saving needs no intent frame; only Organize uses one.
 - Deployment needs the blob access extension with Redis, a route for `/unauthenticatedDownload`,
   and a stack that can reach that URL and supports `SourceURL`.
-- The stack limits a download to 10 s, which bounds the size of a saved file.
+- The stack limits a download to 10 s, which bounds the size of a saved file; a slower download fails and nothing is saved.
 - The `mail` app manifest needs the grants for the reference write and read.
 
 ## Open questions
