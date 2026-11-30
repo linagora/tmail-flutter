@@ -124,15 +124,17 @@ Proposed
 - Deployment needs the blob access extension with Redis, a route for `/unauthenticatedDownload`,
   and a stack that can reach that URL and supports `SourceURL`.
 - The stack limits a download to 10 s, which bounds the size of a saved file; a slower download fails and nothing is saved.
-- The `mail` app manifest needs the grants for the reference write and read.
+- The `mail` app manifest needs files `PATCH` on its `referenced_by io.cozy.apps/mail` rule to write the reference, and `GET` on `io.cozy.mails.attachments` to read it (checked on the local stack).
+- The token request returns no `validUntil` on tmail-backend 1.0.20; the app counts the `tokenTtlInSeconds` of the capability from the request.
 
 ## Open questions
 
 - #4791 asks to keep saving into a renamed or moved `Mail` folder.
   The stack drops the folder reference on rename or move, so this needs a stack change or a product decision.
-- Which manifest grant lets the app add the reference.
-- Whether a move to a Shared Drive keeps the file id and its reference.
-  If not, the attachment shows "Save to my Drive" after a reload.
+- Whether the app can keep reading a file Organize moved out of Mail, or the read moves to Drive's LOOKUP intent.
+  A move to a Shared Drive may also change the file id; this is checked with the same run.
+- Whether the Mail owners accept the direct call over the intents of Mail React (see "Why a direct stack call").
+- Whether the token the app gets from `/auth/token_exchange` carries the same grants as the `mail` app token used in the checks.
 - Whether the server issues a token for a delegated `accountId`, and whether it lists the capability per account.
   Both are checked on the real backend; the app handles every outcome.
 
