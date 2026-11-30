@@ -6337,5 +6337,237 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "delegatedToMeExplanation": "Les comptes auxquels d'autres personnes vous ont donné accès. Vous pouvez y basculer depuis le menu du compte et supprimer votre propre accès à tout moment.",
+  "@delegatedToMeExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegationMenuExplanation": "Autorisez quelqu'un à gérer votre boîte mail en votre nom.",
+  "@delegationMenuExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "mailboxesDelegatedToMe": "Boîtes mail déléguées à moi",
+  "@mailboxesDelegatedToMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "mailboxesSharedWithMe": "Boîtes mail partagées avec moi",
+  "@mailboxesSharedWithMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noMailboxesSharedWithYou": "Aucune boîte mail partagée avec vous",
+  "@noMailboxesSharedWithYou": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noMailboxesSharedWithYouMessage": "Lorsque quelqu'un vous donne accès à sa boîte de réception, elle apparaîtra ici.",
+  "@noMailboxesSharedWithYouMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotLoadDelegatedMailboxes": "Impossible de charger les boîtes mail qui vous sont déléguées",
+  "@couldNotLoadDelegatedMailboxes": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "removeYourAccessTitle": "Supprimer votre accès ?",
+  "@removeYourAccessTitle": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "removeYourAccessMessage": "Vous ne pourrez plus consulter ni gérer {emailAddress}. Cette personne devra de nouveau partager l'accès avec vous si vous en avez besoin.",
+  "@removeYourAccessMessage": {
+    "type": "text",
+    "placeholders_order": [
+      "emailAddress"
+    ],
+    "placeholders": {
+      "emailAddress": {}
+    }
+  },
+  "removeAccess": "Supprimer l'accès",
+  "@removeAccess": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotRemoveYourAccess": "Impossible de supprimer votre accès",
+  "@couldNotRemoveYourAccess": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegationByMe": "Par moi",
+  "@delegationByMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegationWithMe": "Avec moi",
+  "@delegationWithMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "myDelegatesExplanation": "Accordez à d'autres personnes l'accès à votre compte de messagerie. Elles recevront une notification par e-mail dès que l'accès aura été accordé.",
+  "@myDelegatesExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "whoHasAccessToYourMailbox": "Qui a accès à votre boîte mail",
+  "@whoHasAccessToYourMailbox": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noOneHasAccessYet": "Personne n'a encore accès",
+  "@noOneHasAccessYet": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noOneHasAccessYetMessage": "Ajoutez quelqu'un ci-dessous pour partager l'accès à votre boîte mail.",
+  "@noOneHasAccessYetMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotLoadDelegates": "Impossible de charger la liste des personnes ayant accès à votre boîte mail",
+  "@couldNotLoadDelegates": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "addDelegate": "Ajouter",
+  "@addDelegate": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateMailboxAccount": "Déléguer le compte de boîte mail",
+  "@delegateMailboxAccount": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "addDelegatesExplanation": "Donnez à d'autres personnes un accès complet à votre boîte mail. Elles recevront une notification par e-mail.",
+  "@addDelegatesExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateEmailAddressLabel": "Adresse e-mail",
+  "@delegateEmailAddressLabel": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateEmailAddressHint": "name@company.com",
+  "@delegateEmailAddressHint": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotAddDelegates": "Impossible d'ajouter les délégués",
+  "@couldNotAddDelegates": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "someDelegatesCouldNotBeAdded": "Certaines personnes n'ont pas pu être ajoutées. Supprimez-les pour continuer.",
+  "@someDelegatesCouldNotBeAdded": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "cannotDelegateToYourself": "Vous ne pouvez pas vous donner accès à vous-même",
+  "@cannotDelegateToYourself": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "invalidDelegateEmailAddress": "Saisissez une adresse e-mail valide",
+  "@invalidDelegateEmailAddress": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateHasBeenAdded": "{delegate} a été ajouté(e)",
+  "@delegateHasBeenAdded": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
+  },
+  "delegatesHaveBeenAdded": "{count} délégués ont été ajoutés",
+  "@delegatesHaveBeenAdded": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "alreadyHasDelegateAccess": "{emailAddress} a déjà accès",
+  "@alreadyHasDelegateAccess": {
+    "type": "text",
+    "placeholders_order": [
+      "emailAddress"
+    ],
+    "placeholders": {
+      "emailAddress": {}
+    }
+  },
+  "removeDelegateAccessTitle": "Supprimer l'accès du délégué ?",
+  "@removeDelegateAccessTitle": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "removeDelegateAccessMessage": "{delegate} ne pourra plus lire ni envoyer d'e-mails depuis votre boîte mail.",
+  "@removeDelegateAccessMessage": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
+  },
+  "delegateHasBeenRemoved": "{delegate} a été supprimé(e)",
+  "@delegateHasBeenRemoved": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
+  },
+  "couldNotRemoveDelegate": "Impossible de supprimer {delegate}",
+  "@couldNotRemoveDelegate": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
   }
 }

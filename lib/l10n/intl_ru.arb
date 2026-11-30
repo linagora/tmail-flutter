@@ -6355,5 +6355,237 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "delegatedToMeExplanation": "Аккаунты, к которым другие люди предоставили вам доступ. Вы можете переключиться на них из меню аккаунта и в любой момент отозвать свой доступ.",
+  "@delegatedToMeExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegationMenuExplanation": "Предоставьте кому-либо разрешение управлять вашим почтовым ящиком от вашего имени.",
+  "@delegationMenuExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "mailboxesDelegatedToMe": "Почтовые ящики, делегированные мне",
+  "@mailboxesDelegatedToMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "mailboxesSharedWithMe": "Почтовые ящики, к которым мне предоставлен доступ",
+  "@mailboxesSharedWithMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noMailboxesSharedWithYou": "Нет почтовых ящиков, к которым вам предоставлен доступ",
+  "@noMailboxesSharedWithYou": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noMailboxesSharedWithYouMessage": "Когда кто-то предоставит вам доступ к своему почтовому ящику, он появится здесь.",
+  "@noMailboxesSharedWithYouMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotLoadDelegatedMailboxes": "Не удалось загрузить почтовые ящики, делегированные вам",
+  "@couldNotLoadDelegatedMailboxes": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "removeYourAccessTitle": "Отозвать ваш доступ?",
+  "@removeYourAccessTitle": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "removeYourAccessMessage": "Вы больше не сможете просматривать или управлять {emailAddress}. Если доступ понадобится снова, им придётся предоставить его заново.",
+  "@removeYourAccessMessage": {
+    "type": "text",
+    "placeholders_order": [
+      "emailAddress"
+    ],
+    "placeholders": {
+      "emailAddress": {}
+    }
+  },
+  "removeAccess": "Отозвать доступ",
+  "@removeAccess": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotRemoveYourAccess": "Не удалось отозвать ваш доступ",
+  "@couldNotRemoveYourAccess": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegationByMe": "Мной",
+  "@delegationByMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegationWithMe": "Мне",
+  "@delegationWithMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "myDelegatesExplanation": "Предоставьте другим людям доступ к вашему почтовому аккаунту. Они получат уведомление по электронной почте сразу после предоставления доступа.",
+  "@myDelegatesExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "whoHasAccessToYourMailbox": "Кто имеет доступ к вашему почтовому ящику",
+  "@whoHasAccessToYourMailbox": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noOneHasAccessYet": "Пока ни у кого нет доступа",
+  "@noOneHasAccessYet": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noOneHasAccessYetMessage": "Добавьте кого-нибудь ниже, чтобы предоставить доступ к вашему почтовому ящику.",
+  "@noOneHasAccessYetMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotLoadDelegates": "Не удалось загрузить список людей с доступом к вашему почтовому ящику",
+  "@couldNotLoadDelegates": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "addDelegate": "Добавить",
+  "@addDelegate": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateMailboxAccount": "Делегировать почтовый аккаунт",
+  "@delegateMailboxAccount": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "addDelegatesExplanation": "Предоставьте другим полный доступ к вашему почтовому ящику. Они получат уведомление по электронной почте.",
+  "@addDelegatesExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateEmailAddressLabel": "Адрес электронной почты",
+  "@delegateEmailAddressLabel": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateEmailAddressHint": "name@company.com",
+  "@delegateEmailAddressHint": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotAddDelegates": "Не удалось добавить делегатов",
+  "@couldNotAddDelegates": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "someDelegatesCouldNotBeAdded": "Некоторых людей не удалось добавить. Удалите их, чтобы продолжить.",
+  "@someDelegatesCouldNotBeAdded": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "cannotDelegateToYourself": "Вы не можете предоставить доступ самому себе",
+  "@cannotDelegateToYourself": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "invalidDelegateEmailAddress": "Введите действительный адрес электронной почты",
+  "@invalidDelegateEmailAddress": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateHasBeenAdded": "{delegate} добавлен(а)",
+  "@delegateHasBeenAdded": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
+  },
+  "delegatesHaveBeenAdded": "Добавлено делегатов: {count}",
+  "@delegatesHaveBeenAdded": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "alreadyHasDelegateAccess": "У {emailAddress} уже есть доступ",
+  "@alreadyHasDelegateAccess": {
+    "type": "text",
+    "placeholders_order": [
+      "emailAddress"
+    ],
+    "placeholders": {
+      "emailAddress": {}
+    }
+  },
+  "removeDelegateAccessTitle": "Отозвать доступ делегата?",
+  "@removeDelegateAccessTitle": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "removeDelegateAccessMessage": "{delegate} больше не сможет читать или отправлять письма из вашего почтового ящика.",
+  "@removeDelegateAccessMessage": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
+  },
+  "delegateHasBeenRemoved": "{delegate} удалён(а)",
+  "@delegateHasBeenRemoved": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
+  },
+  "couldNotRemoveDelegate": "Не удалось удалить {delegate}",
+  "@couldNotRemoveDelegate": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
   }
 }

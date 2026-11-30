@@ -5983,6 +5983,238 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "delegatedToMeExplanation": "Бусад хүмүүс танд хандах эрх олгосон бүртгэлүүд. Та бүртгэлийн цэснээс тэдгээр рүү шилжиж, өөрийн хандах эрхийг хүссэн үедээ цуцалж болно.",
+  "@delegatedToMeExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegationMenuExplanation": "Өөр хүнд таны өмнөөс шуудангийн хайрцгийг тань удирдах зөвшөөрөл олгоно.",
+  "@delegationMenuExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "mailboxesDelegatedToMe": "Надад итгэмжлэгдсэн шуудангийн хайрцгууд",
+  "@mailboxesDelegatedToMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "mailboxesSharedWithMe": "Надтай хуваалцсан шуудангийн хайрцгууд",
+  "@mailboxesSharedWithMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noMailboxesSharedWithYou": "Тантай хуваалцсан шуудангийн хайрцаг алга",
+  "@noMailboxesSharedWithYou": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noMailboxesSharedWithYouMessage": "Хэн нэгэн танд өөрийн ирсэн мэйлийн хайрцагт хандах эрх олгоход энд харагдана.",
+  "@noMailboxesSharedWithYouMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotLoadDelegatedMailboxes": "Танд итгэмжлэгдсэн шуудангийн хайрцгуудыг ачаалж чадсангүй",
+  "@couldNotLoadDelegatedMailboxes": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "removeYourAccessTitle": "Таны хандах эрхийг цуцлах уу?",
+  "@removeYourAccessTitle": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "removeYourAccessMessage": "Та {emailAddress}-г харах эсвэл удирдах боломжгүй болно. Хэрэв эргүүлж авах шаардлагатай бол тэд танд дахин эрх олгох шаардлагатай.",
+  "@removeYourAccessMessage": {
+    "type": "text",
+    "placeholders_order": [
+      "emailAddress"
+    ],
+    "placeholders": {
+      "emailAddress": {}
+    }
+  },
+  "removeAccess": "Хандах эрхийг цуцлах",
+  "@removeAccess": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotRemoveYourAccess": "Таны хандах эрхийг цуцалж чадсангүй",
+  "@couldNotRemoveYourAccess": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegationByMe": "Миний өгсөн",
+  "@delegationByMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegationWithMe": "Надад өгсөн",
+  "@delegationWithMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "myDelegatesExplanation": "Бусад хүмүүст имэйл бүртгэлдээ хандах эрх олго. Хандах эрх олгогдмогц тэд имэйлээр мэдэгдэл хүлээн авна.",
+  "@myDelegatesExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "whoHasAccessToYourMailbox": "Таны шуудангийн хайрцагт хэн хандах эрхтэй вэ",
+  "@whoHasAccessToYourMailbox": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noOneHasAccessYet": "Одоогоор хандах эрхтэй хүн алга",
+  "@noOneHasAccessYet": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "noOneHasAccessYetMessage": "Шуудангийн хайрцагтаа хандах эрх олгохын тулд доор хэн нэгнийг нэмнэ үү.",
+  "@noOneHasAccessYetMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotLoadDelegates": "Таны шуудангийн хайрцагт хандах эрхтэй хүмүүсийг ачаалж чадсангүй",
+  "@couldNotLoadDelegates": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "addDelegate": "Нэмэх",
+  "@addDelegate": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateMailboxAccount": "Шуудангийн хайрцгийн бүртгэлийг итгэмжлэх",
+  "@delegateMailboxAccount": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "addDelegatesExplanation": "Бусдад шуудангийн хайрцагтаа бүрэн хандах эрх олго. Тэд имэйлээр мэдэгдэл хүлээн авна.",
+  "@addDelegatesExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateEmailAddressLabel": "Имэйл хаяг",
+  "@delegateEmailAddressLabel": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateEmailAddressHint": "name@company.com",
+  "@delegateEmailAddressHint": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotAddDelegates": "Итгэмжлэгдэгчдийг нэмж чадсангүй",
+  "@couldNotAddDelegates": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "someDelegatesCouldNotBeAdded": "Зарим хүмүүсийг нэмж чадсангүй. Үргэлжлүүлэхийн тулд тэднийг хасна уу.",
+  "@someDelegatesCouldNotBeAdded": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "cannotDelegateToYourself": "Та өөртөө хандах эрх олгох боломжгүй",
+  "@cannotDelegateToYourself": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "invalidDelegateEmailAddress": "Зөв имэйл хаяг оруулна уу",
+  "@invalidDelegateEmailAddress": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateHasBeenAdded": "{delegate} нэмэгдлээ",
+  "@delegateHasBeenAdded": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
+  },
+  "delegatesHaveBeenAdded": "{count} итгэмжлэгдэгч нэмэгдлээ",
+  "@delegatesHaveBeenAdded": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "alreadyHasDelegateAccess": "{emailAddress} аль хэдийн хандах эрхтэй",
+  "@alreadyHasDelegateAccess": {
+    "type": "text",
+    "placeholders_order": [
+      "emailAddress"
+    ],
+    "placeholders": {
+      "emailAddress": {}
+    }
+  },
+  "removeDelegateAccessTitle": "Итгэмжлэгдэгчийн хандах эрхийг цуцлах уу?",
+  "@removeDelegateAccessTitle": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "removeDelegateAccessMessage": "{delegate} таны шуудангийн хайрцгаас имэйл унших эсвэл илгээх боломжгүй болно.",
+  "@removeDelegateAccessMessage": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
+  },
+  "delegateHasBeenRemoved": "{delegate} хасагдлаа",
+  "@delegateHasBeenRemoved": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
+  },
+  "couldNotRemoveDelegate": "{delegate}-г хасаж чадсангүй",
+  "@couldNotRemoveDelegate": {
+    "type": "text",
+    "placeholders_order": [
+      "delegate"
+    ],
+    "placeholders": {
+      "delegate": {}
+    }
+  },
   "ssoRedirectFailedMessage": "Нэг удаагийн нэвтрэлтийн (SSO) чиглүүлэлтийг гүйцээж чадсангүй. Дахин оролдоно уу.",
   "@ssoRedirectFailedMessage": {
     "type": "text",
