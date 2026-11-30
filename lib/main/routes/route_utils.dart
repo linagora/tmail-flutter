@@ -222,12 +222,12 @@ abstract class RouteUtils {
     log('RouteUtils::parsingRouteParametersToNavigationRouter:listEmailAddress = $listEmailAddress');
     final accountId = parseAccountId(parameters);
     // A malformed account names another mailbox than mine, so its targets are dropped like an unlisted account's.
-    final keepsTargets = accountId != null || !_hasAccountParameter(parameters);
+    final isMalformedAccount = _hasAccountParameter(parameters) && accountId == null;
     return NavigationRouter(
-      emailId: keepsTargets ? emailId : null,
-      mailboxId: keepsTargets ? mailboxId : null,
-      labelId: keepsTargets ? labelId : null,
-      searchQuery: keepsTargets ? searchQuery : null,
+      emailId: isMalformedAccount ? null : emailId,
+      mailboxId: isMalformedAccount ? null : mailboxId,
+      labelId: isMalformedAccount ? null : labelId,
+      searchQuery: isMalformedAccount ? null : searchQuery,
       dashboardType: dashboardType,
       routeName: routeName,
       listEmailAddress: listEmailAddress,
@@ -246,10 +246,9 @@ abstract class RouteUtils {
   }
 
   static AccountId? parseAccountId(Map<String, dynamic> parameters) {
-    final accountParam = parameters[paramAccount];
-    if (accountParam is! String || accountParam.isEmpty) return null;
+    if (!_hasAccountParameter(parameters)) return null;
     try {
-      return AccountId(Id(accountParam));
+      return AccountId(Id(parameters[paramAccount] as String));
     } on ArgumentError {
       // A malformed account in a pasted URL names no account, so it lands on mine like an unlisted one.
       return null;

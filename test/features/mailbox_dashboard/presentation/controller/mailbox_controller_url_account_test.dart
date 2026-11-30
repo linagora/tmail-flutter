@@ -311,6 +311,17 @@ void main() {
       expect(switchNotifier.switchToCalls, isEmpty);
       expect(Get.currentRoute, isNot(AppRoutes.unknownRoutePage));
       expect(selectedMailboxId(), MailboxFixtures.inboxMailbox.id!.id.value);
+      expect(
+        RouteUtils.generateNavigationRoute(
+          AppRoutes.dashboard,
+          router: RouteUtils.dashboardRouterForMailboxOrSearch(
+            isSearchRunning: false,
+            selectedMailbox: mailboxDashboardController.selectedMailbox.value,
+          ),
+        ),
+        '${AppRoutes.dashboard}?${RouteUtils.paramType}=normal'
+            '&${RouteUtils.paramContext}=${MailboxFixtures.inboxMailbox.id!.id.value}',
+      );
     });
   });
 
