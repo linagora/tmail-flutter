@@ -19,7 +19,7 @@ class MarkSingleSelectedEmailAsReadScenario extends BaseTestScenario {
     ]);
     await $.pumpAndSettle(duration: const Duration(seconds: 2));
 
-    await threadRobot.longPressEmailWithSubject(readSubject);
+    await threadRobot.selection.selectEmailWithSubject(readSubject);
     await threadRobot.tapMarkAsReadButton();
     await _expectEmailWithSubjectIsRead(readSubject);
   }

@@ -22,7 +22,7 @@ class MarkSingleSelectedEmailAsSpamScenario extends BaseTestScenario {
     ]);
     await $.pumpAndSettle(duration: const Duration(seconds: 2));
 
-    await threadRobot.longPressEmailWithSubject(spamSubject);
+    await threadRobot.selection.selectEmailWithSubject(spamSubject);
     await threadRobot.tapMarkAsSpamAction();
     await threadRobot.openMailbox();
     await mailboxMenuRobot.navigation.openFolder(

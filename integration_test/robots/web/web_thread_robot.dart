@@ -12,6 +12,7 @@ import '../abstract/abstract_thread_robot.dart';
 import '../thread_empty_trash_robot.dart';
 import '../thread_robot.dart';
 import 'web_fire_on_tap.dart';
+import 'web_thread_selection_robot.dart';
 import 'web_thread_viewport_robot.dart';
 
 /// Web-specific empty-trash robot: tapping the banner requires firing the
@@ -45,6 +46,7 @@ class WebThreadRobot extends ThreadRobot implements AbstractThreadRobot {
       : super(
           $,
           emptyTrashRobot: WebThreadEmptyTrashRobot($),
+          selectionRobot: WebThreadSelectionRobot($),
           viewport: WebThreadViewportRobot($),
         );
 

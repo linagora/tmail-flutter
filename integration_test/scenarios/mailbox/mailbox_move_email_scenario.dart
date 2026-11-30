@@ -32,7 +32,7 @@ class MailboxMoveEmailScenario extends BaseTestScenario {
     ]);
     await $.waitUntilVisible($(templatesSubject));
 
-    await threadRobot.longPressEmailWithSubject(templatesSubject);
+    await threadRobot.selection.selectEmailWithSubject(templatesSubject);
     await threadRobot.moveEmailToMailboxWithName(appLocalizations.templatesMailboxDisplayName);
     await threadRobot.openMailbox();
     await mailboxMenuRobot.navigation.openFolder(mailboxMenuRobot.mailboxItemByName(appLocalizations.templatesMailboxDisplayName));
@@ -40,7 +40,7 @@ class MailboxMoveEmailScenario extends BaseTestScenario {
     await threadRobot.openMailbox();
     await mailboxMenuRobot.navigation.openFolder(mailboxMenuRobot.mailboxItemByName(appLocalizations.inboxMailboxDisplayName));
 
-    await threadRobot.longPressEmailWithSubject(trashSubject);
+    await threadRobot.selection.selectEmailWithSubject(trashSubject);
     await threadRobot.moveEmailToTrash();
     await threadRobot.openMailbox();
     await mailboxMenuRobot.navigation.openFolder(mailboxMenuRobot.mailboxItemByName(appLocalizations.trashMailboxDisplayName));

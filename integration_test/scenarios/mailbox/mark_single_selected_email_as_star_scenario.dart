@@ -19,8 +19,8 @@ class MarkSingleSelectedEmailAsStarScenario extends BaseTestScenario {
     ]);
     await $.pumpAndSettle(duration: const Duration(seconds: 2));
 
-    await threadRobot.longPressEmailWithSubject(starSubject);
-    await threadRobot.tapMarkAsStarAction();
+    await threadRobot.selection.selectEmailWithSubject(starSubject);
+    await threadRobot.selection.tapStarSelectedEmails();
     await _expectEmailWithSubjectIsStarred(starSubject);
   }
 
