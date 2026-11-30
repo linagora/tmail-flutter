@@ -29,7 +29,8 @@ Proposed
   The capability `endpoint` template turns it into the download URL.
 - Save: `POST /files/io.cozy.apps%2Fmail?Type=file&Name=<name>&SourceURL=<url>` on the user's stack.
   The stack downloads the file from tmail-backend, server to server.
-  A name already in the folder gets the next free number, for example `report (1).pdf`.
+  The stack answers 409 when the name is taken.
+  The app then retries with the next free number, for example `report (1).pdf`; a conflict met again on a retry is retried the same way.
 - Reference: a second call after the save, `POST /files/:id/relationships/referenced_by`, adds `io.cozy.mails.attachments` `<accountId>:<emailId>:<blobId>` to the stored file.
 - Organize: the Drive MOVE intent, opened on the folder of the saved file, with the button label "Save to".
 - Saved state: when an email opens, the app reads the files that reference each attachment.
