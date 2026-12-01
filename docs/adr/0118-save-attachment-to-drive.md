@@ -44,10 +44,11 @@ Proposed
    - Saved: `relationships.referenced_by.data` holds the sent reference, and
      `attributes.size` equals `Attachment.size`. Without an attachment size,
      the reference alone decides.
-   - Saved without a reference: the sizes match but there is no reference.
+   - Saved without a reference: no reference, and the sizes match.
      It counts as saved in this session. LOOKUP cannot find it later.
      Report it and do not retry automatically.
-   - Not confirmed: a size mismatch, timeout, renderer loss, or app resume.
+   - Not confirmed: a size mismatch, no reference with no attachment size,
+     a timeout, renderer loss, or app resume.
    - Not saved: UPLOAD `error` or `cancel`.
 7. Organize sends MOVE with the IDs of the files saved in that press, with or
    without a reference, the Drive tab, the saved folder as the default,
@@ -91,7 +92,7 @@ Proposed
 | `/intents` still returns `403` after refresh | Drive access denied |
 | UPLOAD returns `services: []` | Save to Drive is not available |
 | Frame load failure, renderer loss, or timeout | Could not confirm the save, check Drive before trying again |
-| UPLOAD `done` with no matching reference | Saved, but other devices will not show it as saved |
+| UPLOAD `done` with no matching reference and a matching size | Saved, but other devices will not show it as saved |
 | Stored size differs from the attachment size | Could not confirm the save, check Drive before trying again |
 | MOVE launch failure | Could not open Organize, with Retry |
 | MOVE cancel | Close Organize |
