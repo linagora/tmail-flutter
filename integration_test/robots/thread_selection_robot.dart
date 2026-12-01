@@ -1,4 +1,5 @@
 import 'package:tmail_ui_user/features/thread/presentation/model/email_selection_action_type.dart';
+import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_builder.dart';
 
 import '../base/core_robot.dart';
 import '../utils/wait_for_condition.dart';
@@ -8,10 +9,20 @@ class ThreadSelectionRobot extends CoreRobot implements AbstractThreadSelectionR
   ThreadSelectionRobot(super.$);
 
   @override
-  Future<void> selectEmailWithSubject(String subject) => waitForCondition(() async {
-        await $(subject).longPress();
-        return $(#moreAction_selected_email_button).exists;
-      });
+  Future<void> selectEmailWithSubject(String subject) => waitForCondition(
+        () async {
+          // Checked before pressing: a second press on a selected tile unselects it.
+          if (_isEmailSelected(subject)) return true;
+          await $(subject).longPress();
+          return _isEmailSelected(subject);
+        },
+        reason: 'Email "$subject" was not selected',
+      );
+
+  bool _isEmailSelected(String subject) => $(EmailTileBuilder)
+      .which<EmailTileBuilder>((tile) =>
+          tile.presentationEmail.subject == subject && tile.presentationEmail.isSelected)
+      .exists;
 
   @override
   Future<void> tapStarSelectedEmails() =>

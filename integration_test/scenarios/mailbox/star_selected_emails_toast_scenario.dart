@@ -1,3 +1,5 @@
+import 'package:core/presentation/state/success.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:model/email/mark_star_action.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
@@ -38,28 +40,39 @@ class StarSelectedEmailsToastScenario extends BaseTestScenario {
     List<String> subjects,
   ) async {
     await _selectEmails(threadRobot, subjects);
-    final starred = _waitForStarSuccess(MarkStarAction.markStar, subjects.length);
+    final starred = _waitForStarResult(MarkStarAction.markStar);
     await threadRobot.selection.tapStarSelectedEmails();
-    await starred;
+    _expectAllSucceeded(await starred, subjects.length);
 
     await _selectEmails(threadRobot, subjects);
-    final unstarred = _waitForStarSuccess(MarkStarAction.unMarkStar, subjects.length);
+    final unstarred = _waitForStarResult(MarkStarAction.unMarkStar);
     await threadRobot.selection.tapUnstarSelectedEmails();
-    await unstarred;
+    _expectAllSucceeded(await unstarred, subjects.length);
   }
 
-  Future<void> _waitForStarSuccess(MarkStarAction action, int count) {
+  /// Completes on any result of [action], partial ones included, so a partial
+  /// result fails at the assert instead of after the whole timeout.
+  Future<Success> _waitForStarResult(MarkStarAction action) {
     return waitForViewState(
       Get.find<MailboxDashBoardController>(),
       ViewStateExpectation(
         matcher: (state) =>
-            state is MarkAsStarMultipleEmailAllSuccess &&
-            state.markStarAction == action &&
-            state.countMarkStarSuccess == count,
+            (state is MarkAsStarMultipleEmailAllSuccess && state.markStarAction == action) ||
+            (state is MarkAsStarMultipleEmailHasSomeEmailFailure &&
+                state.markStarAction == action),
         failureMatcher: (state) =>
-            state is MarkAsStarMultipleEmailAllFailure && state.markStarAction == action,
-        description: 'MarkAsStarMultipleEmailAllSuccess($action, $count)',
+            (state is MarkAsStarMultipleEmailAllFailure && state.markStarAction == action) ||
+            (state is MarkAsStarMultipleEmailFailure && state.markStarAction == action),
+        description: 'MarkAsStarMultipleEmail result for $action',
       ),
+    );
+  }
+
+  void _expectAllSucceeded(Success result, int count) {
+    expect(
+      result,
+      isA<MarkAsStarMultipleEmailAllSuccess>()
+          .having((state) => state.countMarkStarSuccess, 'countMarkStarSuccess', count),
     );
   }
 

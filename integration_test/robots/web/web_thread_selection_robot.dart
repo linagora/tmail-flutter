@@ -3,6 +3,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/widgets/to
 import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_web_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
+import '../../utils/wait_for_condition.dart';
 import '../thread_selection_robot.dart';
 
 /// Web desktop selects through the tile checkbox and acts from the top bar,
@@ -12,10 +13,13 @@ class WebThreadSelectionRobot extends ThreadSelectionRobot {
 
   @override
   Future<void> selectEmailWithSubject(String subject) async {
-    await $(EmailTileBuilder)
-        .which<EmailTileBuilder>((tile) => tile.presentationEmail.subject == subject)
-        .$(find.byTooltip(AppLocalizations().notSelected))
-        .tap();
+    final tile = $(EmailTileBuilder)
+        .which<EmailTileBuilder>((tile) => tile.presentationEmail.subject == subject);
+    await tile.$(find.byTooltip(AppLocalizations().notSelected)).tap();
+    await waitForCondition(
+      () => tile.$(find.byTooltip(AppLocalizations().selected)).exists,
+      reason: 'Email "$subject" was not selected',
+    );
   }
 
   @override
