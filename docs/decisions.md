@@ -38,3 +38,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5188.
 - Why: the session is read only at sign in, so a grant or a revoke made while the app runs reached the With me list but not the switcher, which then offered a mailbox the server refuses or hid one just granted.
 - Scope: `delegated_to_me_notifier.dart`, `delegated_to_me_section.dart`.
+
+## 2026-12-01, [Tech] On web, the identity creator saves its unsaved draft on pagehide, not unload
+
+- Decision: the identity creator saves its draft to sessionStorage when the window fires `pagehide`, and no longer listens to `unload`. `beforeunload` still only shows the browser leave prompt.
+- Decided by: Dat H. Pham, in linagora/tmail-flutter#5223.
+- Why: Chrome deprecated `unload` and Chrome 158 no longer fires it on a reload, so the draft was lost. `pagehide` fires on a reload, and only once the page really goes away, not when the user cancels the "Leave site?" prompt.
+- Scope: `identity_creator_controller.dart`. `BaseController` still subscribes to `unload` for other controllers.
