@@ -283,14 +283,26 @@ void main() {
       expect(await savedSnapshots(), isEmpty);
     });
 
-    test('SHOULD NOT drop the snapshot when the composer does not reopen', () async {
+    test('drops the snapshot when another mailbox is shown, the composer then counts as lost', () async {
       await openMobileComposer(writingComposer('Budget'));
       final afterLeave = await handler.beforeLeave(endedAccountId);
       Get.delete<ComposerController>(force: true);
 
-      await afterLeave!(() => false);
+      final handling = await afterLeave!(() => false);
 
-      expect(await savedSnapshots(), isNotEmpty);
+      expect(handling.keptComposerCount, 0);
+      expect(await savedSnapshots(), isEmpty);
+    });
+
+    test('drops the snapshot and reopens nothing when the left composer route stays open', () async {
+      await openMobileComposer(writingComposer('Budget'));
+      final afterLeave = await handler.beforeLeave(endedAccountId);
+
+      final handling = await afterLeave!(showsMine);
+
+      expect(handling.keptComposerCount, 0);
+      verifyNever(composerManager.addComposer(any));
+      expect(await savedSnapshots(), isEmpty);
     });
 
     test('drops the snapshot of a composer it could not keep, which already counts as lost', () async {
