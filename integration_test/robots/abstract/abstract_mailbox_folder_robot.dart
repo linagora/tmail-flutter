@@ -8,6 +8,7 @@ abstract class AbstractMailboxFolderRobot {
   Future<void> tapRenameMailbox();
   Future<void> enterRenameSubFolderName(String name);
   Future<void> confirmRenameSubFolder();
+  Future<void> submitRenameSubFolderWithEnter();
   Future<void> tapMoveMailbox();
   Future<void> tapDeleteMailbox();
   Future<void> confirmDeleteMailbox();

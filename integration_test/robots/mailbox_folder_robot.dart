@@ -58,6 +58,12 @@ class MailboxFolderRobot extends CoreRobot implements AbstractMailboxFolderRobot
   }
 
   @override
+  Future<void> submitRenameSubFolderWithEnter() async {
+    await pressEnterOnFocusedField();
+    await $.pumpAndTrySettle();
+  }
+
+  @override
   Future<void> tapMoveMailbox() async {
     await $(_l10n.moveFolder).tap();
   }
