@@ -110,6 +110,9 @@ Proposed
   A saved file keeps the saved state for the session.
   After a not-confirmed outcome, the chip shows checking during a fresh LOOKUP,
   then saved or idle. Without LOOKUP it returns to idle.
+- The chip and Save all button are design-system components. They take the
+  state and `onSave` and `onOpen` callbacks, with no attachment, Drive or LOOKUP
+  types. The app maps UPLOAD and LOOKUP results to the state.
 - Put "Save all to Drive" in the attachments header.
 - Show one toast per press: "Saved to Twake Drive" on full success,
   or "N saved, M not saved, K not confirmed" with the first failure on partial success.
