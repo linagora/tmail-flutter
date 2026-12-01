@@ -113,6 +113,10 @@ Proposed
 - The chip and Save all button are design-system components. They take the
   state and `onSave` and `onOpen` callbacks, with no attachment, Drive or LOOKUP
   types. The app maps UPLOAD and LOOKUP results to the state.
+- See in Drive opens `<Drive root>/#/file/<fileId>` with the stored file ID,
+  updated by MOVE results: a new tab on web, the Drive app or external browser
+  on mobile, behind Drive's own login.
+  A file deleted since the last LOOKUP opens Drive's not-found page.
 - Put "Save all to Drive" in the attachments header.
 - Show one toast per press: "Saved to Twake Drive" on full success,
   or "N saved, M not saved, K not confirmed" with the first failure on partial success.
@@ -137,6 +141,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - An unreachable stack on iOS.
 - Delegated blob access on the production backend.
 - The "See in Drive" URL `<Drive root>/#/file/<fileId>`.
+- Whether See in Drive asks for a login in the mobile browser.
 - An abort in the middle of the file body.
 - Whether production stack logging records the download URL.
 
