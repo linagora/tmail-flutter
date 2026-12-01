@@ -30,7 +30,7 @@ Proposed
 1. On email open, use one linked-token exchange for all LOOKUP chunks.
    Each reference has type `io.cozy.mails.attachments` and ID
    `<accountId>:<emailId>:<blobId>`.
-2. LOOKUP takes `references` and returns `null` or file metadata per reference.
+2. LOOKUP takes `references` and returns `null` or `{ fileId }` per reference, with no size.
    A found file enables "See in Drive" at `<Drive root>/#/file/<fileId>`.
    A `null` entry enables "Save to my Drive".
    A moved file is still found. A trashed file returns null.
@@ -108,7 +108,7 @@ Proposed
 - The attachment chip has idle, checking, saving, and saved states.
   Checking shows while LOOKUP runs for that file and blocks Save.
   A saved file keeps the saved state until a later LOOKUP returns null for it.
-  After a not-confirmed outcome, the chip shows checking during a fresh LOOKUP,
+  After an unknown outcome, the chip shows checking during a fresh LOOKUP,
   then saved or idle. Without LOOKUP it returns to idle.
 - The chip and Save all button are design-system components. They take the
   state and `onSave` and `onOpen` callbacks, with no attachment, Drive or LOOKUP
@@ -180,6 +180,9 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - An UPLOAD cut by backgrounding, a timeout or renderer loss is unknown.
   On resume, or before a retry, run a fresh LOOKUP for that file against Drive,
   skipping the stored result, and store the answer.
+- A size mismatch is a known outcome, so no fresh LOOKUP runs for it.
+  The store keeps that file ID, and a LOOKUP hit on it leaves the attachment idle.
+  LOOKUP returns no size, so after an app restart that file shows as saved.
 - The linked token is never refreshed, per ADR-0108. On `403` from `/intents`,
   run one new exchange and retry creation once. This also covers a token
   that expires during Save all. A second `403` stops the batch.
