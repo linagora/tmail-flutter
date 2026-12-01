@@ -90,7 +90,8 @@ Proposed
 - Show one toast per press: "Saved to Twake Drive" on full success,
   or "N saved, M not saved" with the first failure on partial success.
 - Offer Organize if any file was confirmed. Show the cause on total failure.
-- Design: Figma Teammail 1.1, node `11884:12035`, first three frames.
+- Design: Figma Teammail 1.1, section `11884:12035`, first three frames
+  (left to right): `14482:7806`, `14482:8273`, `14482:8809`.
 
 ## Limitations
 
