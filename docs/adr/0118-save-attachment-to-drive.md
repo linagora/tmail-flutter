@@ -105,9 +105,11 @@ Proposed
 ### UI
 
 - Reveal in order: chip save → saved state → Organize → Save all.
-- The attachment chip has save, saving, and saved states.
-  A saved file keeps the saved state for the session. See in Drive opens its returned file ID.
-  After a not-confirmed outcome, the chip returns to save.
+- The attachment chip has idle, checking, saving, and saved states.
+  Checking shows while LOOKUP runs for that file and blocks Save.
+  A saved file keeps the saved state for the session.
+  After a not-confirmed outcome, the chip shows checking during a fresh LOOKUP,
+  then saved or idle. Without LOOKUP it returns to idle.
 - Put "Save all to Drive" in the attachments header.
 - Show one toast per press: "Saved to Twake Drive" on full success,
   or "N saved, M not saved, K not confirmed" with the first failure on partial success.
@@ -162,12 +164,16 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - A save keeps running when the user leaves the email. Reopening shows its progress.
 - Keep the WebView cookie jar between intents.
   Fresh cookies add about 2.4 s and one session doc per intent.
-- Treat an UPLOAD failing at app resume as unknown. Check LOOKUP before retry.
+- On iOS, request background time for the UPLOAD in flight.
+  Android has no background work that can host a WebView.
+- An UPLOAD cut by backgrounding, a timeout or renderer loss is unknown.
+  On resume, or before a retry, run a fresh LOOKUP for that file against Drive,
+  skipping the stored result, and store the answer.
 - The linked token is never refreshed, per ADR-0108. On `403` from `/intents`,
   run one new exchange and retry creation once. This also covers a token
   that expires during Save all. A second `403` stops the batch.
 - A renamed or moved Mail folder leaves the next save to create a new `/Downloads/Mail`.
-- Saving again after a not-confirmed outcome may create a numbered copy.
+- Without LOOKUP, saving again after a not-confirmed outcome may create a numbered copy.
 - Deployment needs a stack that creates files from a source URL
   ([cozy-stack#4968](https://github.com/cozy/cozy-stack/pull/4968)),
   the blob access extension with Redis, the `/unauthenticatedDownload` route,
