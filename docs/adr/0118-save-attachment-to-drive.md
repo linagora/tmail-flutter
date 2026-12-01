@@ -36,6 +36,7 @@ Proposed
    A moved file is still found. A trashed file returns null.
 3. Each Save press starts its own Workplace session flow and checks LOOKUP
    before saving where LOOKUP is supported. Skip attachments found in Drive.
+   A LOOKUP already running for the email is reused.
 4. Mint a token with `UnauthenticatedBlobAccess/set` for the next blob.
    Build the download URL from the capability's `endpoint` template.
 5. Send one UPLOAD with `url`, `folderId: io.cozy.apps/mail`, `name`,
@@ -70,8 +71,9 @@ Proposed
   It routes by `intent-<id>` and removes the listener when none remains.
 - The account holding the attachment supplies the blob and reference accountId.
   The destination remains the user's own Drive, including for team mailboxes.
-- Gate the actions on the shown account's blob access capability, a known
-  Workplace, and the experimental "Save to Drive" preference (off by default).
+- Gate the actions, and LOOKUP on email open, on the shown account's blob access
+  capability, a known Workplace, and the experimental "Save to Drive" preference
+  (off by default).
 - Show the preference in Settings > Preferences when the first two gates hold.
 - `services: []` means the requested intent is unsupported. Hide its action once it is known.
   Mail learns that UPLOAD is unsupported on the first Save press. That press shows
@@ -151,9 +153,13 @@ an iOS Simulator and a real iPhone. Not proven yet:
   on staging. Parallel UPLOAD gave no gain.
 - LOOKUP on email open costs one headless page load and one session doc
   per opened email with attachments.
-- Keep LOOKUP results per email in memory for the app session, updated by
-  this device's saves and moves. Reopening the email does not repeat LOOKUP.
+- An app-level store keyed by `<accountId>:<emailId>` holds LOOKUP results
+  and running saves for the app session. It is cleared on account switch and logout.
+  Reopening the email reads it and does not repeat LOOKUP.
   Changes from other clients show after an app restart.
+- One LOOKUP runs per email at a time, shared by email open and Save presses.
+  It is cancelled when no caller waits for it.
+- A save keeps running when the user leaves the email. Reopening shows its progress.
 - Keep the WebView cookie jar between intents.
   Fresh cookies add about 2.4 s and one session doc per intent.
 - Treat an UPLOAD failing at app resume as unknown. Check LOOKUP before retry.
