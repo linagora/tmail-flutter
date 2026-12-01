@@ -65,6 +65,9 @@ Proposed
   Web uses the same gates and preference as mobile.
 - Follow ADR-0096: wait for `intent-<id>:ready`, then dispatch the data
   to the intent client origin. Handle `done`, `error`, and `cancel`.
+- On web, the intent client registers one `message` listener with
+  `addEventListener`, never `window.onmessage`, while any intent is pending.
+  It routes by `intent-<id>` and removes the listener when none remains.
 - The account holding the attachment supplies the blob and reference accountId.
   The destination remains the user's own Drive, including for team mailboxes.
 - Gate the actions on the shown account's blob access capability, a known
