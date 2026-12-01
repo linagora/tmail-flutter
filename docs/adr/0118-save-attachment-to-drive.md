@@ -136,6 +136,11 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - Mint each download URL just before UPLOAD. Allow one mint per blob at a time.
 - Save files sequentially, with one Drive page load per file: 5.5–14 s per file
   on staging. Parallel UPLOAD gave no gain.
+- LOOKUP on email open costs one headless page load and one session doc
+  per opened email with attachments.
+- Keep LOOKUP results per email in memory for the app session, updated by
+  this device's saves and moves. Reopening the email does not repeat LOOKUP.
+  Changes from other clients show after an app restart.
 - Keep the WebView cookie jar between intents.
   Fresh cookies add about 2.4 s and one session doc per intent.
 - Treat an UPLOAD failing at app resume as unknown. Check LOOKUP before retry.
