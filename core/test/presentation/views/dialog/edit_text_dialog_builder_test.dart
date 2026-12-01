@@ -65,6 +65,30 @@ void main() {
       expect(find.text(invalidNameError), findsNothing);
     });
 
+    testWidgets('should submit a valid value when Enter is pressed', (tester) async {
+      final submittedValues = await pumpDialog(tester);
+
+      await tester.enterText(find.byType(TextField), 'a/b');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+
+      expect(submittedValues, ['a/b']);
+      expect(find.text(invalidNameError), findsNothing);
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+
+    testWidgets('should not submit an invalid value when Enter is pressed', (tester) async {
+      final submittedValues = await pumpDialog(tester);
+
+      await tester.enterText(find.byType(TextField), 'a.b');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+
+      expect(submittedValues, isEmpty);
+      expect(find.text(invalidNameError), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
+    });
+
     testWidgets('should not obscure text by default', (tester) async {
       await pumpDialog(tester);
 
