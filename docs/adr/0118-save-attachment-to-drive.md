@@ -16,6 +16,8 @@ Proposed
 - Mail saves attachments to the user's own Twake Drive, in `/Downloads/Mail`.
 - The stack fetches attachment bytes from tmail-backend server to server.
 - Mail supplies a short-lived download URL and an attachment reference.
+- Mail asks Drive through intents because a direct stack call needs manifest grants
+  that were refused in [cozy-twakemail#58](https://github.com/linagora/cozy-twakemail/pull/58).
 - Mail discovers Drive services through the Workplace transport in ADR-0108.
 
 ## Decision
