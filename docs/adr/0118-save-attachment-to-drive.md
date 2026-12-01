@@ -157,8 +157,10 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - On `403` from `/intents`, refresh the linked token once and retry creation.
 - A renamed Mail folder leaves the next save to create a new `/Downloads/Mail`.
 - Saving again after a not-confirmed outcome may create a numbered copy.
-- Deployment needs the blob access extension with Redis,
-  the `/unauthenticatedDownload` route, and stack access to that URL.
+- Deployment needs a stack that creates files from a source URL
+  ([cozy-stack#4968](https://github.com/cozy/cozy-stack/pull/4968)),
+  the blob access extension with Redis, the `/unauthenticatedDownload` route,
+  and stack access to that URL. The size check flags an empty file from an older stack.
 - UPLOAD references and MOVE labels are provided by
   [Drive #4662](https://github.com/linagora/twake-drive/pull/4662).
 - Drive without #4662 saves the file without a reference.
