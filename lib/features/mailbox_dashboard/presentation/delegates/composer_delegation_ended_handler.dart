@@ -21,7 +21,7 @@ class ComposerDelegationEndedHandler implements DelegationEndedHandler {
 
     // Read now: once the ended account is gone, the snapshot of the mobile composer is no longer reachable.
     final clearMobileSnapshot = _mobileComposer()?.composerMobileSnapshotClearer();
-    final carried = await _carryOver(_openComposers(dashboard, endedAccountId));
+    final carried = await _carryOver(dashboard, endedAccountId);
     if (carried.isEmpty) {
       // A lost mobile composer is already counted, so its snapshot must not warn again.
       await clearMobileSnapshot?.call();
@@ -31,19 +31,30 @@ class ComposerDelegationEndedHandler implements DelegationEndedHandler {
     return (showsMine) => _reopen(dashboard, carried, showsMine, clearMobileSnapshot);
   }
 
-  Future<List<CarriedOverComposer>> _carryOver(List<ComposerController> composers) async {
+  /// Input stays enabled during the awaits, so a composer opened on the ended account meanwhile is carried over too.
+  Future<List<CarriedOverComposer>> _carryOver(MailboxDashBoardController dashboard, AccountId endedAccountId) async {
     final carried = <CarriedOverComposer>[];
-    for (final composer in composers) {
-      try {
-        carried.add(await composer.carryOverToAnotherAccount());
-      } catch (error, stackTrace) {
-        // This composer then closes like before and counts as lost.
-        logError(
-          'ComposerDelegationEndedHandler::beforeLeave: ${error.runtimeType}',
-          exception: error,
-          stackTrace: stackTrace,
-        );
+    final tried = <ComposerController>{};
+    var pending = _openComposers(dashboard, endedAccountId);
+    while (pending.isNotEmpty) {
+      for (final composer in pending) {
+        tried.add(composer);
+        try {
+          carried.add(await composer.carryOverToAnotherAccount());
+        } catch (error, stackTrace) {
+          // This composer then closes like before and counts as lost.
+          logError(
+            'ComposerDelegationEndedHandler::beforeLeave: ${error.runtimeType}',
+            exception: error,
+            stackTrace: stackTrace,
+          );
+        }
       }
+      pending = [
+        for (final composer in _openComposers(dashboard, endedAccountId))
+          // A composer opened after the user picked another mailbox stays there.
+          if (composer.composerAccountId == endedAccountId && !tried.contains(composer)) composer,
+      ];
     }
     return carried;
   }
