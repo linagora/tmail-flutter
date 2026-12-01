@@ -14,6 +14,7 @@ import 'package:jmap_dart_client/jmap/core/error/method/error_method_response.da
 import 'package:jmap_dart_client/jmap/core/error/method/exception/error_method_response_exception.dart';
 import 'package:jmap_dart_client/jmap/core/error/set_error.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:jmap_dart_client/jmap/core/method/method_response.dart';
 import 'package:jmap_dart_client/jmap/core/patch_object.dart';
 import 'package:jmap_dart_client/jmap/core/properties/properties.dart';
 import 'package:jmap_dart_client/jmap/core/request/reference_path.dart';
@@ -30,7 +31,6 @@ import 'package:jmap_dart_client/jmap/mail/mailbox/get/get_mailbox_response.dart
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox_filter_condition.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/query/query_mailbox_method.dart';
-import 'package:jmap_dart_client/jmap/mail/mailbox/query/query_mailbox_response.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/set/set_mailbox_method.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/set/set_mailbox_response.dart';
 import 'package:model/error_type_handler/set_method_error_handler_mixin.dart';
@@ -611,9 +611,9 @@ class MailboxAPI with HandleSetErrorMixin, SessionMixin, MailAPIMixin {
       .execute();
     
     // Mailbox/get fails too when Mailbox/query does, so the query error is the one to report.
-    result.parse<QueryMailboxResponse>(
+    result.parse<MethodResponse>(
       mailboxQueryMethodInvocation.methodCallId,
-      QueryMailboxResponse.deserialize,
+      (_) => _UncheckedResponse(),
     );
     final mailboxResponse = result.parse<GetMailboxResponse>(
       getMailboxInvocation.methodCallId,
@@ -673,4 +673,10 @@ class MailboxAPI with HandleSetErrorMixin, SessionMixin, MailAPIMixin {
       onProgressController: onProgressController,
     );
   }
+}
+
+/// Lets a parse throw the error of a method without deserializing its response.
+class _UncheckedResponse extends MethodResponse {
+  @override
+  List<Object?> get props => [];
 }

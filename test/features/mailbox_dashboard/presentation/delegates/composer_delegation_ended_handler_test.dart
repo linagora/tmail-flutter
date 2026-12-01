@@ -1,24 +1,35 @@
+import 'dart:io';
+
 import 'package:core/utils/platform_info.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:hive_ce/hive.dart';
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/identities/identity.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:model/model.dart';
+import 'package:tmail_ui_user/features/caching/config/hive_cache_config.dart';
+import 'package:tmail_ui_user/features/caching/utils/caching_constants.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_view_web.dart';
 import 'package:tmail_ui_user/features/composer/presentation/manager/composer_manager.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/screen_display_mode.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/delegation_ended_handler.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/composer_arguments.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/data/model/composer_cache.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/delegates/composer_delegation_ended_handler.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/providers/composer_cache_data_providers.dart';
 import 'package:tmail_ui_user/features/upload/domain/model/upload_task_id.dart';
 import 'package:tmail_ui_user/features/upload/presentation/controller/upload_controller.dart';
 import 'package:tmail_ui_user/features/upload/presentation/model/upload_file_state.dart';
+import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
 import 'package:tmail_ui_user/main/utils/twake_app_manager.dart';
+
+import '../../../../fixtures/delegation_fixtures.dart';
 
 import 'composer_delegation_ended_handler_test.mocks.dart';
 
@@ -40,6 +51,7 @@ void main() {
   late MockComposerManager composerManager;
   late RxMap<String, ComposerView> webComposers;
   const handler = ComposerDelegationEndedHandler();
+  final endedAccountId = DelegationFixtures.bobAccountId;
   bool showsMine() => true;
 
   setUp(() {
@@ -58,8 +70,14 @@ void main() {
     Get.reset();
   });
 
-  MockComposerController writingComposer(String subject, {List<String> attachmentNames = const []}) {
+  MockComposerController writingComposer(
+    String subject, {
+    List<String> attachmentNames = const [],
+    AccountId? accountId,
+  }) {
     final composer = MockComposerController();
+    when(composer.composerAccountId).thenReturn(accountId ?? endedAccountId);
+    when(composer.mailboxDashBoardController).thenReturn(dashboard);
     final upload = MockUploadController();
     when(composer.uploadController).thenReturn(upload);
     when(composer.toEmailAddressController).thenReturn(TextEditingController());
@@ -94,7 +112,7 @@ void main() {
     openWebComposer('composer-1', writingComposer('Budget', attachmentNames: ['notes.pdf']));
     openWebComposer('composer-2', writingComposer('Agenda', attachmentNames: ['slides.key']));
 
-    final afterLeave = await handler.beforeLeave();
+    final afterLeave = await handler.beforeLeave(endedAccountId);
 
     verifyNever(composerManager.addComposer(any));
 
@@ -108,7 +126,7 @@ void main() {
 
   test('reopens as a browser composer without the identity of the ended mailbox', () async {
     openWebComposer('composer-1', writingComposer('Budget'));
-    final afterLeave = await handler.beforeLeave();
+    final afterLeave = await handler.beforeLeave(endedAccountId);
     when(dashboard.listIdentities).thenReturn([]);
 
     await afterLeave!(showsMine);
@@ -120,7 +138,7 @@ void main() {
 
   test('keeps the open mobile composer route too', () async {
     Get.put<ComposerController>(writingComposer('Budget'));
-    final afterLeave = await handler.beforeLeave();
+    final afterLeave = await handler.beforeLeave(endedAccountId);
 
     expect((await afterLeave!(showsMine)).keptComposerCount, 1);
   });
@@ -132,7 +150,7 @@ void main() {
       PlatformInfo.isTestingForWeb = false;
       Get.put<ComposerController>(writingComposer('Budget'));
       late AfterDelegationLeft afterLeave;
-      handler.beforeLeave().then((value) => afterLeave = value!);
+      handler.beforeLeave(endedAccountId).then((value) => afterLeave = value!);
       async.flushMicrotasks();
       var reopened = false;
 
@@ -153,14 +171,15 @@ void main() {
       PlatformInfo.isTestingForWeb = false;
       Get.put<ComposerController>(writingComposer('Budget'));
       late AfterDelegationLeft afterLeave;
-      handler.beforeLeave().then((value) => afterLeave = value!);
+      handler.beforeLeave(endedAccountId).then((value) => afterLeave = value!);
       async.flushMicrotasks();
-      var reopened = false;
+      DelegationEndedHandling? handling;
 
-      afterLeave(showsMine).then((_) => reopened = true);
+      afterLeave(showsMine).then((value) => handling = value);
       async.elapse(const Duration(seconds: 2));
 
-      expect(reopened, isTrue);
+      // Its controller would be deleted under the reopened composer, so it counts as lost.
+      expect(handling?.keptComposerCount, 0);
     });
   });
 
@@ -170,7 +189,7 @@ void main() {
     openWebComposer('composer-1', broken);
     openWebComposer('composer-2', writingComposer('Agenda'));
 
-    final handling = await (await handler.beforeLeave())!(showsMine);
+    final handling = await (await handler.beforeLeave(endedAccountId))!(showsMine);
 
     expect(handling.keptComposerCount, 1);
     expect(reopenedSubjects(), ['Agenda']);
@@ -179,7 +198,7 @@ void main() {
   test('SHOULD NOT reopen nor count the composers left once my mailbox is no longer shown', () async {
     openWebComposer('composer-1', writingComposer('Budget', attachmentNames: ['notes.pdf']));
     openWebComposer('composer-2', writingComposer('Agenda', attachmentNames: ['slides.key']));
-    final afterLeave = await handler.beforeLeave();
+    final afterLeave = await handler.beforeLeave(endedAccountId);
     var checks = 0;
 
     final handling = await afterLeave!(() => checks++ == 0);
@@ -188,13 +207,110 @@ void main() {
     expect(handling, const DelegationEndedHandling(keptComposerCount: 1, droppedAttachmentNames: ['notes.pdf']));
   });
 
+  Future<void> expectOnlyAgendaKeptBeside(MockComposerController skipped) async {
+    openWebComposer('composer-1', skipped);
+    openWebComposer('composer-2', writingComposer('Agenda'));
+
+    final handling = await (await handler.beforeLeave(endedAccountId))!(showsMine);
+
+    expect(handling.keptComposerCount, 1);
+    expect(reopenedSubjects(), ['Agenda']);
+    verifyNever(skipped.readContentInEditor());
+  }
+
+  test('SHOULD NOT carry over a web composer of another account', () async {
+    await expectOnlyAgendaKeptBeside(writingComposer('Mine', accountId: DelegationFixtures.aliceAccountId));
+  });
+
+  for (final (state, stub) in <(String, void Function(MockComposerController))>[
+    ('still loads its body', (composer) => when(composer.isEmailBodyNotReady).thenReturn(true)),
+    ('failed to load its body', (composer) => when(composer.isEditedEmailContentLoadFailed).thenReturn(true)),
+  ]) {
+    test('SHOULD NOT keep a composer that $state, its empty editor is not the draft', () async {
+      final loading = writingComposer('Loading');
+      stub(loading);
+
+      await expectOnlyAgendaKeptBeside(loading);
+    });
+  }
+
+  group('mobile composer snapshot:', () {
+    final session = DelegationFixtures.session();
+    final composerCacheRepository = appProviderContainer.read(composerCacheRepositoryProvider);
+    late Directory hiveDirectory;
+
+    setUp(() => Get.testMode = true);
+
+    setUpAll(() async {
+      hiveDirectory = Directory.systemTemp.createTempSync('composer_delegation_ended_handler_test');
+      await HiveCacheConfig.instance.setUp(cachePath: hiveDirectory.path);
+    });
+
+    tearDownAll(() async {
+      await IsolatedHive.close();
+      hiveDirectory.deleteSync(recursive: true);
+    });
+
+    tearDown(() async {
+      Get.testMode = false;
+      await IsolatedHive.deleteBoxFromDisk(CachingConstants.composerHiveCacheBoxName);
+    });
+
+
+    Future<List<ComposerCache>> savedSnapshots() =>
+        composerCacheRepository.getComposerCache(endedAccountId, session.username);
+
+    Future<void> openMobileComposer(MockComposerController composer) async {
+      PlatformInfo.isTestingForWeb = false;
+      when(composer.autoSaveComposerId).thenReturn('composer-1');
+      when(dashboard.sessionCurrent).thenReturn(session);
+      Get.put<ComposerController>(composer);
+      await composerCacheRepository.saveComposerCache(
+        endedAccountId,
+        session.username,
+        ComposerCache(composerId: 'composer-1'),
+      );
+    }
+
+    test('drops the snapshot of the ended mailbox once the composer reopened', () async {
+      await openMobileComposer(writingComposer('Budget'));
+      final afterLeave = await handler.beforeLeave(endedAccountId);
+      expect(await savedSnapshots(), isNotEmpty);
+      Get.delete<ComposerController>(force: true);
+
+      await afterLeave!(showsMine);
+
+      expect(await savedSnapshots(), isEmpty);
+    });
+
+    test('SHOULD NOT drop the snapshot when the composer does not reopen', () async {
+      await openMobileComposer(writingComposer('Budget'));
+      final afterLeave = await handler.beforeLeave(endedAccountId);
+      Get.delete<ComposerController>(force: true);
+
+      await afterLeave!(() => false);
+
+      expect(await savedSnapshots(), isNotEmpty);
+    });
+
+    test('drops the snapshot of a composer it could not keep, which already counts as lost', () async {
+      final broken = writingComposer('Broken');
+      when(broken.readContentInEditor()).thenThrow(StateError('editor gone'));
+      await openMobileComposer(broken);
+
+      expect(await handler.beforeLeave(endedAccountId), isNull);
+
+      expect(await savedSnapshots(), isEmpty);
+    });
+  });
+
   test('SHOULD NOT keep anything when no composer is open', () async {
-    expect(await handler.beforeLeave(), isNull);
+    expect(await handler.beforeLeave(endedAccountId), isNull);
   });
 
   test('SHOULD NOT keep anything once the dashboard is gone', () async {
     Get.delete<MailboxDashBoardController>(force: true);
 
-    expect(await handler.beforeLeave(), isNull);
+    expect(await handler.beforeLeave(endedAccountId), isNull);
   });
 }

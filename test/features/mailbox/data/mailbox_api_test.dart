@@ -432,6 +432,23 @@ void main() {
         expect(result.mailbox?.id, MailboxId(Id('sent-id')));
       });
 
+      test('Should return the mailbox Mailbox/get finds '
+          'when the Mailbox/query answer misses fields the role lookup does not read', () async {
+        serverAnswers(
+          ["Mailbox/query", {"accountId": accountId.asString, "ids": ["sent-id"]}, "c0"],
+          ["Mailbox/get", {
+            "accountId": accountId.asString,
+            "state": "1",
+            "list": [{"id": "sent-id", "role": "sent"}],
+            "notFound": [],
+          }, "c1"],
+        );
+
+        final result = await mailboxAPI.getMailboxByRole(session, accountId, PresentationMailbox.roleSent);
+
+        expect(result.mailbox?.id, MailboxId(Id('sent-id')));
+      });
+
       test('Should throw the Mailbox/query error '
           'when Mailbox/get fails only because it references the failed Mailbox/query', () async {
         serverAnswers(

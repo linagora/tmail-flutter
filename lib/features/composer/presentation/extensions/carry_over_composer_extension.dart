@@ -10,14 +10,20 @@ import 'package:tmail_ui_user/features/email/presentation/model/composer_argumen
 
 typedef CarriedOverComposer = ({ComposerArguments arguments, List<String> droppedAttachmentNames});
 
+class ComposerBodyNotLoadedException implements Exception {
+  const ComposerBodyNotLoadedException();
+}
+
 extension CarryOverComposerExtension on ComposerController {
   // Longer than the autosave bound: a timeout here loses the composer for good.
   static const carryOverReadTimeout = Duration(seconds: 5);
 
   /// Keeps what the user wrote for another account. Draft, identity and files belong to this account, so they stay.
   /// Inline images held as `data:` URIs upload again when it is sent. A `cid:` one whose download failed is dropped and listed.
-  /// A failed or unanswered editor read throws, so the composer counts as lost and the leave goes on.
+  /// A body not loaded yet, or a failed or unanswered editor read, throws, so the composer counts as lost and the leave goes on.
   Future<CarriedOverComposer> carryOverToAnotherAccount() async {
+    // An editor still loading or failed to load reads as an empty body, which would count as kept.
+    if (isEmailBodyNotReady || isEditedEmailContentLoadFailed) throw const ComposerBodyNotLoadedException();
     autoCreateEmailTag();
     final content = await readContentInEditor().timeout(carryOverReadTimeout);
     final body = _carriedBody(content, uploadController.mapInlineAttachments);

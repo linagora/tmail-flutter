@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:core/presentation/state/failure.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +10,7 @@ import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:tmail_ui_user/features/base/interactor_consumer.dart';
 import 'package:tmail_ui_user/features/base/urgent_exception_handler.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/model/account_switch_result.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/account_switch_view.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/delegation_ended_handler.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/session_reload.dart';
@@ -38,7 +40,7 @@ class _RecordingSwitchView implements AccountSwitchView {
   bool hasOpenComposer = false;
 
   @override
-  Future<int> closeComposers() async {
+  Future<int> closeComposers(AccountId endedAccountId) async {
     calls.add('closeComposers');
     if (failsCloseComposers) throw StateError('composers');
     await heldClose;
@@ -81,6 +83,7 @@ void main() {
   late _RecordingSwitchView view;
   late Session session;
   late DateTime now;
+  var refusesSwitch = false;
   late bool dashboardIsOpen;
   late bool dashboardLookupFails;
   late List<DelegationEndedHandler> handlers;
@@ -108,12 +111,14 @@ void main() {
     view = _RecordingSwitchView();
     session = DelegationFixtures.session();
     now = DateTime(2026, 1, 1, 9);
+    refusesSwitch = false;
     dashboardIsOpen = true;
     dashboardLookupFails = false;
     handlers = [];
     dashboardViewOverride = null;
     container = ProviderContainer(overrides: [
       sessionReloadClockProvider.overrideWithValue(() => now),
+      accountSwitchProvider.overrideWith(() => _RefusingAccountSwitchNotifier(() => refusesSwitch)),
       delegationEndedHandlersProvider.overrideWith((ref) => handlers),
       dashboardAccountSwitchViewProvider.overrideWithValue(() {
         if (dashboardLookupFails) throw StateError('dashboard');
@@ -385,9 +390,26 @@ void main() {
 
       expect(getSessionInteractor.calls, 0);
     });
+    test('SHOULD NOT stay throttled when the clock moves back', () async {
+      notifier().reloadOnResume();
+      await pumpEventQueue();
+
+      now = now.subtract(const Duration(hours: 1));
+      notifier().reloadOnResume();
+      await pumpEventQueue();
+
+      expect(getSessionInteractor.calls, 2);
+    });
   });
 
   group('reloadOnAccountNotFound', () {
+    Future<void> failAccountNotFoundRead() async {
+      await showBobMailbox();
+      getSessionInteractor.result = Left(GetSessionFailure(const ConnectionError()));
+      notifier().reloadOnAccountNotFound();
+      await pumpEventQueue();
+    }
+
     test('reads at once while a delegated mailbox is shown', () async {
       await showBobMailbox();
 
@@ -430,6 +452,41 @@ void main() {
       expect(getSessionInteractor.calls, 3);
     });
 
+    test('waits before reading again once a re-read failed, so a down session endpoint is not hammered', () async {
+      await failAccountNotFoundRead();
+
+      now = now.add(const Duration(seconds: 29));
+      notifier().reloadOnAccountNotFound();
+      await pumpEventQueue();
+      expect(getSessionInteractor.calls, 1);
+
+      now = now.add(const Duration(seconds: 1));
+      notifier().reloadOnAccountNotFound();
+      await pumpEventQueue();
+      expect(getSessionInteractor.calls, 2);
+    });
+
+    test('SHOULD NOT wait after a failed re-read once the app resumes', () async {
+      await failAccountNotFoundRead();
+
+      notifier().reloadOnResume();
+      await pumpEventQueue();
+      notifier().reloadOnAccountNotFound();
+      await pumpEventQueue();
+
+      expect(getSessionInteractor.calls, 3);
+    });
+
+    test('SHOULD NOT stay blocked after a failed re-read when the clock moves back', () async {
+      await failAccountNotFoundRead();
+
+      now = now.subtract(const Duration(hours: 1));
+      notifier().reloadOnAccountNotFound();
+      await pumpEventQueue();
+
+      expect(getSessionInteractor.calls, 2);
+    });
+
     test('SHOULD NOT wait for the next resume when the re-read answers after a resume', () async {
       await showBobMailbox();
       notifier().reloadOnResume();
@@ -450,6 +507,23 @@ void main() {
   });
 
   group('rebuild', () {
+    test('SHOULD NOT hold back the reads of the next session when a re-read of the ended one fails', () async {
+      await showBobMailbox();
+      getSessionInteractor.holdsReads = true;
+      notifier().reloadOnAccountNotFound();
+      await pumpEventQueue();
+
+      container.invalidate(sessionReloadProvider);
+      notifier();
+      getSessionInteractor.pendingReads.single.complete(Left(GetSessionFailure(const ConnectionError())));
+      await pumpEventQueue();
+      getSessionInteractor.holdsReads = false;
+      notifier().reloadOnAccountNotFound();
+      await pumpEventQueue();
+
+      expect(getSessionInteractor.calls, 2);
+    });
+
     test('reads at once after a rebuild while a read of the ended session is held', () async {
       getSessionInteractor.holdsReads = true;
       unawaited(notifier().reload());
@@ -686,6 +760,36 @@ void main() {
       );
     });
 
+    test('SHOULD NOT close the composers of a mailbox I pick while the handlers run', () async {
+      final carol = DelegationFixtures.carolAccountId;
+      await showBobMailbox();
+      view.openComposerCount = 1;
+      handlers = [
+        _RecordingHandler('picker', view.calls, shownAccountOf, whileLeaving: () async {
+          await container.read(accountSwitchProvider.notifier).switchTo(carol, view, closesOpenComposer: true);
+        }),
+      ];
+      final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
+      serverAnswers(withoutBob);
+
+      await notifier().reload();
+
+      expect(view.calls, isNot(contains('closeComposers')));
+      expect(shownAccountOf(), ActiveAccount.delegated(withoutBob, carol));
+      expect(container.read(sessionReloadProvider)?.couldNotReturnToMine, isFalse);
+    });
+
+    test('reports that my mailbox could not be shown when the switch back is refused on the revoked one', () async {
+      await showBobMailbox();
+      refusesSwitch = true;
+      final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
+      serverAnswers(withoutBob);
+
+      await notifier().reload();
+
+      expect(container.read(sessionReloadProvider)?.couldNotReturnToMine, isTrue);
+    });
+
     group('with a handler keeping two composers', () {
       final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
       late _RecordingHandler keeper;
@@ -786,7 +890,7 @@ void main() {
         final heldView = _HeldLoadSwitchView(load.future)..openComposerCount = 2;
         dashboardViewOverride = heldView;
         final reload = notifier().reload();
-        await pumpEventQueue();
+        await heldView.loadStarted.future.timeout(const Duration(seconds: 1));
 
         container.invalidate(sessionReloadProvider);
         notifier();
@@ -922,7 +1026,7 @@ class _RecordingHandler implements DelegationEndedHandler {
   });
 
   @override
-  Future<AfterDelegationLeft?> beforeLeave() async {
+  Future<AfterDelegationLeft?> beforeLeave(AccountId endedAccountId) async {
     calls.add('beforeLeave($name)');
     if (failsBeforeLeave) throw StateError(name);
     await whileLeaving?.call();
@@ -941,8 +1045,29 @@ class _RecordingHandler implements DelegationEndedHandler {
 class _HeldLoadSwitchView extends _RecordingSwitchView {
   final Future<void> _load;
 
+  final loadStarted = Completer<void>();
+
   _HeldLoadSwitchView(this._load);
 
   @override
-  Future<void> loadAccount(ActiveAccount account, int switchAttemptId) => _load;
+  Future<void> loadAccount(ActiveAccount account, int switchAttemptId) {
+    if (!loadStarted.isCompleted) loadStarted.complete();
+    return _load;
+  }
+}
+
+class _RefusingAccountSwitchNotifier extends AccountSwitchNotifier {
+  final bool Function() _refuses;
+
+  _RefusingAccountSwitchNotifier(this._refuses);
+
+  @override
+  Future<AccountSwitchResult> switchTo(
+    AccountId targetAccountId,
+    AccountSwitchView view, {
+    bool closesOpenComposer = false,
+  }) async {
+    if (_refuses()) return const AccountSwitchRefused(AccountSwitchRefusal.switchInProgress);
+    return super.switchTo(targetAccountId, view, closesOpenComposer: closesOpenComposer);
+  }
 }

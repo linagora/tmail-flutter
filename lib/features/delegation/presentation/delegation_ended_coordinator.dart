@@ -4,6 +4,7 @@ import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:tmail_ui_user/features/base/interactor_consumer.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/account_switch_result.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/model/account_switch_view.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/delegation_ended_handler.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_switch_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
@@ -25,26 +26,36 @@ class DelegationEndedCoordinator {
 
   const DelegationEndedCoordinator(this._ref);
 
+  Future<AccountSwitchResult?> _returnToMine(ActiveAccount endedAccount, AccountSwitchView view) async {
+    if (_shownAccountId != endedAccount.accountId) return null;
+    return _ref
+        .read(accountSwitchProvider.notifier)
+        .switchTo(endedAccount.personalAccountId, view, closesOpenComposer: true);
+  }
+
+  bool _couldNotReturnToMine(AccountSwitchResult? result, AccountId endedAccountId) =>
+      result is AccountSwitchFailed ||
+      result is AccountSwitchTimedOut ||
+      // A switch started by the user meanwhile refuses this one and may never leave the ended mailbox.
+      (result is AccountSwitchRefused && _shownAccountId == endedAccountId);
+
   /// A cancelled switch is not a failure: a newer switch replaced it.
   Future<DelegationLeave?> leave(ActiveAccount endedAccount, StaleGuard isStale) async {
     final view = _ref.read(dashboardAccountSwitchViewProvider)();
     if (view == null) return null;
-    final afterLeaves = await _runHandlers();
+    final afterLeaves = await _runHandlers(endedAccount.accountId);
     // A sign-out during a handler must not close the composers of the next login.
     if (isStale()) return null;
     try {
+      // A mailbox picked by the user during a handler keeps the composers opened there.
+      final pickedDuringHandlers = _shownAccountId != endedAccount.accountId;
       // The composers kept by a handler close here too, and count as lost unless they reopen.
-      final closedComposerCount = await view.closeComposers();
+      final closedComposerCount = pickedDuringHandlers ? 0 : await view.closeComposers(endedAccount.accountId);
       // A sign-out during the close must not switch the account of the next login.
       if (isStale()) return null;
 
       // A mailbox picked by the user during the close wins over the return to their own one.
-      final pickedByUser = _shownAccountId != endedAccount.accountId;
-      final result = pickedByUser
-          ? null
-          : await _ref
-                .read(accountSwitchProvider.notifier)
-                .switchTo(endedAccount.personalAccountId, view, closesOpenComposer: true);
+      final result = pickedDuringHandlers ? null : await _returnToMine(endedAccount, view);
       // A failed or timed out switch still falls back to mine, so the kept work reopens there too.
       final kept = await _runAfterLeave(
         afterLeaves,
@@ -55,7 +66,7 @@ class DelegationEndedCoordinator {
         lostComposerCount: (closedComposerCount - keptComposerCount).clamp(0, closedComposerCount),
         keptComposerCount: keptComposerCount,
         droppedAttachmentNames: [for (final handling in kept) ...handling.droppedAttachmentNames],
-        couldNotReturnToMine: result is AccountSwitchFailed || result is AccountSwitchTimedOut,
+        couldNotReturnToMine: _couldNotReturnToMine(result, endedAccount.accountId),
       );
     } catch (error, stackTrace) {
       // The session is still applied, so the ended account is dropped and only the error toast shows.
@@ -72,11 +83,11 @@ class DelegationEndedCoordinator {
   AccountId? get _shownAccountId => _ref.read(activeAccountProvider)?.accountId;
 
   /// One failing handler must not stop the others or the switch.
-  Future<List<AfterDelegationLeft>> _runHandlers() async {
+  Future<List<AfterDelegationLeft>> _runHandlers(AccountId endedAccountId) async {
     final afterLeaves = <AfterDelegationLeft>[];
     for (final handler in _ref.read(delegationEndedHandlersProvider)) {
       try {
-        final afterLeave = await handler.beforeLeave();
+        final afterLeave = await handler.beforeLeave(endedAccountId);
         if (afterLeave != null) afterLeaves.add(afterLeave);
       } catch (error, stackTrace) {
         logError(

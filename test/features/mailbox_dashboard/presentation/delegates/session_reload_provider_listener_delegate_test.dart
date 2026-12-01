@@ -1,6 +1,7 @@
 import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/state/success.dart';
 import 'package:core/presentation/utils/app_toast.dart';
+import 'package:core/utils/platform_info.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -76,6 +77,7 @@ void main() {
   late _CleanupInteractor cleanup;
   late _RecordingToast toast;
   late int reenablePushCount;
+  late List<Session> storedSessions;
   late Session session;
 
   setUp(() {
@@ -85,6 +87,7 @@ void main() {
     cleanup = _CleanupInteractor();
     toast = _RecordingToast();
     reenablePushCount = 0;
+    storedSessions = [];
     Get.put<MailboxDashBoardController>(dashboard);
     Get.put<CleanupEndedDelegationsInteractor>(cleanup);
     Get.put<AppToast>(toast);
@@ -106,7 +109,10 @@ void main() {
           home: showsDelegate
               ? MailboxDashboardProviderListenerWidget(
                   delegateFactories: [
-                    () => SessionReloadProviderListenerDelegate(reenablePush: () => reenablePushCount++),
+                    () => SessionReloadProviderListenerDelegate(
+                      reenablePush: () => reenablePushCount++,
+                      storeSession: (session) async => storedSessions.add(session),
+                    ),
                   ],
                   child: const SizedBox(),
                 )
@@ -137,6 +143,25 @@ void main() {
     expect(cleanup.cleanedSessions, [fresh]);
     expect(toast.warnings, isEmpty);
     expect(toast.errors, isEmpty);
+  });
+
+  testWidgets('stores the re-read session on mobile, so an offline start no longer lists a revoked mailbox', (tester) async {
+    final reloads = await pumpDelegate(tester);
+    final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
+
+    await emit(tester, reloads, SessionReload(withoutBob, revokedOwnerEmailAddress: DelegationFixtures.bobAddress));
+
+    expect(storedSessions, [withoutBob]);
+  });
+
+  testWidgets('SHOULD NOT store the re-read session on web', (tester) async {
+    PlatformInfo.isTestingForWeb = true;
+    addTearDown(() => PlatformInfo.isTestingForWeb = false);
+    final reloads = await pumpDelegate(tester);
+
+    await emit(tester, reloads, SessionReload(DelegationFixtures.session(state: 'state-2')));
+
+    expect(storedSessions, isEmpty);
   });
 
   testWidgets('re-enables push once when the re-read lists other accounts', (tester) async {
