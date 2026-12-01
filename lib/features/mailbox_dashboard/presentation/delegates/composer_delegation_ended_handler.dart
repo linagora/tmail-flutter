@@ -54,19 +54,18 @@ class ComposerDelegationEndedHandler implements DelegationEndedHandler {
     ShowsMine showsMine,
     ClearComposerSnapshot? clearMobileSnapshot,
   ) async {
-    if (!PlatformInfo.isWeb && !await _untilLeftComposerRouteIsGone()) {
-      // Its controller would be deleted under the reopened composer, and the stored snapshot keeps the draft.
-      logWarning('ComposerDelegationEndedHandler::_reopen: left composer route still open');
-      return const DelegationEndedHandling();
-    }
     final reopened = <CarriedOverComposer>[];
-    for (final composer in carried) {
+    // Its controller would be deleted under the reopened composer.
+    final routeGone = PlatformInfo.isWeb || await _untilLeftComposerRouteIsGone();
+    if (!routeGone) logWarning('ComposerDelegationEndedHandler::_reopen: left composer route still open');
+    for (final composer in routeGone ? carried : const <CarriedOverComposer>[]) {
       // The user may switch mailbox or sign out while the left route closes.
       if (!showsMine()) break;
       dashboard.openComposer(composer.arguments);
       reopened.add(composer);
     }
-    if (!PlatformInfo.isWeb && reopened.isNotEmpty) await clearMobileSnapshot?.call();
+    // Reopened or counted as lost, no restore reads it, and the ended-account sweep would count it lost again.
+    await clearMobileSnapshot?.call();
     return DelegationEndedHandling(
       keptComposerCount: reopened.length,
       droppedAttachmentNames: [for (final composer in reopened) ...composer.droppedAttachmentNames],
