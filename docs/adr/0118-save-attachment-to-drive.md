@@ -107,7 +107,7 @@ Proposed
 - Reveal in order: chip save → saved state → Organize → Save all.
 - The attachment chip has idle, checking, saving, and saved states.
   Checking shows while LOOKUP runs for that file and blocks Save.
-  A saved file keeps the saved state for the session.
+  A saved file keeps the saved state until a later LOOKUP returns null for it.
   After a not-confirmed outcome, the chip shows checking during a fresh LOOKUP,
   then saved or idle. Without LOOKUP it returns to idle.
 - The chip and Save all button are design-system components. They take the
@@ -166,10 +166,12 @@ an iOS Simulator and a real iPhone. Not proven yet:
   per opened email with attachments.
 - An app-level store keyed by `<accountId>:<emailId>` holds LOOKUP results
   and running saves for the app session. It is cleared on account switch and logout.
-  Reopening the email reads it and does not repeat LOOKUP.
-  Changes from other clients show after an app restart.
+  Reopening the email within 60 s reads it and does not repeat LOOKUP, as Mail React does.
+  A later reopen runs LOOKUP again, so changes from other clients show.
 - One LOOKUP runs per email at a time, shared by email open and Save presses.
   It is cancelled when no caller waits for it.
+- A save writes its result to the store as soon as it ends. A LOOKUP answer
+  never overwrites a file that is saving, or that was saved after that LOOKUP started.
 - A save keeps running when the user leaves the email. Reopening shows its progress.
 - Keep the WebView cookie jar between intents.
   Fresh cookies add about 2.4 s and one session doc per intent.
