@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_portal/flutter_portal.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,6 +48,13 @@ Widget _app(ProviderContainer container, {required Widget child}) {
     ),
   );
 }
+
+FocusNode _avatarFocusNode(WidgetTester tester) => tester
+    .widget<FocusableActionDetector>(find.ancestor(
+      of: find.byKey(const ValueKey(UiKeys.userAvatar)),
+      matching: find.byType(FocusableActionDetector),
+    ))
+    .focusNode!;
 
 StandaloneAccountAvatarMenu _menu({
   List<ProfileSettingActionType>? settingActionTypes,
@@ -116,6 +124,153 @@ void main() {
     expect(find.text(DelegationFixtures.bobAddress), findsOneWidget);
     expect(find.byKey(LinagoraAccountMenuActions.manageKey), findsOneWidget);
     expect(find.byKey(LinagoraAccountMenuActions.signOutKey), findsOneWidget);
+  });
+
+  testWidgets('Esc closes the open account menu', (tester) async {
+    container
+        .read(activeAccountProvider.notifier)
+        .applySession(DelegationFixtures.session());
+    DelegationFixtures.turnDelegationOn(container);
+    await tester.pumpWidget(_app(container, child: _menu()));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsNothing);
+  });
+
+  testWidgets('Esc closes the open account menu and moves the focus from the search to the avatar',
+      (tester) async {
+    container
+        .read(activeAccountProvider.notifier)
+        .applySession(DelegationFixtures.session());
+    DelegationFixtures.turnDelegationOn(container);
+    final searchFocus = FocusNode();
+    addTearDown(searchFocus.dispose);
+    final searchController = TextEditingController(text: 'query');
+    addTearDown(searchController.dispose);
+    await tester.pumpWidget(_app(
+      container,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _menu(),
+        SizedBox(
+          width: 200,
+          child: TextField(focusNode: searchFocus, controller: searchController),
+        ),
+      ]),
+    ));
+    await tester.pump();
+    searchFocus.requestFocus();
+    await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
+    await tester.pumpAndSettle();
+    expect(searchFocus.hasFocus, isTrue);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsNothing);
+    expect(_avatarFocusNode(tester).hasPrimaryFocus, isTrue);
+    expect(searchFocus.hasFocus, isFalse);
+    expect(searchController.text, 'query');
+  });
+
+  for (final (name, key) in [
+    ('Enter', LogicalKeyboardKey.enter),
+    ('Space', LogicalKeyboardKey.space),
+  ]) {
+    testWidgets('$name on the focused avatar opens the account menu',
+        (tester) async {
+      container
+          .read(activeAccountProvider.notifier)
+          .applySession(DelegationFixtures.session());
+      DelegationFixtures.turnDelegationOn(container);
+      await tester.pumpWidget(_app(container, child: _menu()));
+      await tester.pump();
+      _avatarFocusNode(tester).requestFocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsOneWidget);
+    });
+  }
+
+  testWidgets('the web Enter intent on the focused avatar opens the account menu',
+      (tester) async {
+    container
+        .read(activeAccountProvider.notifier)
+        .applySession(DelegationFixtures.session());
+    DelegationFixtures.turnDelegationOn(container);
+    await tester.pumpWidget(_app(container, child: _menu()));
+    await tester.pump();
+    _avatarFocusNode(tester).requestFocus();
+    await tester.pump();
+
+    Actions.invoke(_avatarFocusNode(tester).context!, const ButtonActivateIntent());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsOneWidget);
+  });
+
+  testWidgets('the stacked avatar of a shown delegated mailbox takes the focus back on Esc',
+      (tester) async {
+    container
+        .read(activeAccountProvider.notifier)
+        .applySession(DelegationFixtures.session());
+    DelegationFixtures.turnDelegationOn(container);
+    container
+        .read(activeAccountProvider.notifier)
+        .select(DelegationFixtures.bobAccountId);
+    await tester.pumpWidget(_app(container, child: _menu()));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LinagoraStackedAvatars), findsOneWidget);
+    expect(_avatarFocusNode(tester).hasPrimaryFocus, isTrue);
+  });
+
+  testWidgets('Esc does nothing to a closed account menu', (tester) async {
+    container
+        .read(activeAccountProvider.notifier)
+        .applySession(DelegationFixtures.session());
+    DelegationFixtures.turnDelegationOn(container);
+    await tester.pumpWidget(_app(container, child: _menu()));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    final handled = await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+
+    expect(handled, isFalse);
+    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsNothing);
+  });
+
+  testWidgets('Esc is left to others once the menu is gone while open',
+      (tester) async {
+    container
+        .read(activeAccountProvider.notifier)
+        .applySession(DelegationFixtures.session());
+    DelegationFixtures.turnDelegationOn(container);
+    await tester.pumpWidget(_app(container, child: _menu()));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(_app(container, child: const SizedBox()));
+
+    final handled = await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+
+    expect(handled, isFalse);
   });
 
   for (final (actionKey, actionType) in [

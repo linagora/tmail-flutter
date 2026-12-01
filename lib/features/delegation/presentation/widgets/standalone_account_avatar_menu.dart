@@ -83,11 +83,38 @@ class _DelegationAvatarMenu extends ConsumerStatefulWidget {
 
 class _DelegationAvatarMenuState extends ConsumerState<_DelegationAvatarMenu> {
   final ValueNotifier<bool> _isExpandedNotifier = ValueNotifier(false);
+  final FocusNode _avatarFocusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _isExpandedNotifier.addListener(_syncEscapeHandler);
+  }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_closeOnEscape);
     _isExpandedNotifier.dispose();
+    _avatarFocusNode.dispose();
     super.dispose();
+  }
+
+  // Global handler: the shown mailbox may keep the focus while the menu is open.
+  void _syncEscapeHandler() {
+    if (_isExpandedNotifier.value) {
+      HardwareKeyboard.instance.addHandler(_closeOnEscape);
+    } else {
+      HardwareKeyboard.instance.removeHandler(_closeOnEscape);
+    }
+  }
+
+  bool _closeOnEscape(KeyEvent event) {
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.escape) {
+      return false;
+    }
+    _closeMenu();
+    _avatarFocusNode.requestFocus();
+    return true;
   }
 
   void _toggleMenu() {
@@ -182,12 +209,25 @@ class _DelegationAvatarMenuState extends ConsumerState<_DelegationAvatarMenu> {
                     ),
                   ),
                 ),
-                child: _avatarTrigger(shown),
+                child: _focusableTrigger(_avatarTrigger(shown)),
               ),
             ),
           ),
         );
       },
+    );
+  }
+
+  // One tab stop for both avatar layouts, so Esc can hand the focus back.
+  Widget _focusableTrigger(Widget trigger) {
+    return FocusableActionDetector(
+      focusNode: _avatarFocusNode,
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => _toggleMenu()),
+        // Web maps Enter to this intent, not to ActivateIntent.
+        ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(onInvoke: (_) => _toggleMenu()),
+      },
+      child: ExcludeFocus(child: trigger),
     );
   }
 
