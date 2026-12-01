@@ -24,24 +24,47 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
     EmailAddress emailAddress, {
     required String ownUsername,
     required Set<String> delegateUsernames,
+    required Set<String> teamMailboxEmails,
   }) {
-    // The request already holds its chips, so a chip picked now would never be sent.
-    if (state.isSubmitting) return DelegateAddressRefusal.submitting;
-    final username = emailAddress.emailAddress.trim().toLowerCase();
-    if (!GetUtils.isEmail(username) && !AppUtils.isEmailLocalhost(username)) {
-      return DelegateAddressRefusal.invalid;
+    final address = emailAddress.emailAddress.trim();
+    final refusal = _refusalOf(address.toLowerCase(), ownUsername.toLowerCase(), delegateUsernames, teamMailboxEmails);
+    if (refusal != null) {
+      state = state.copyWith(refusal: (reason: refusal, address: address));
+      return refusal;
     }
-    if (username == ownUsername.toLowerCase()) return DelegateAddressRefusal.yourself;
-    if (delegateUsernames.any((delegate) => delegate.toLowerCase() == username)) {
-      return DelegateAddressRefusal.alreadyDelegate;
-    }
-    if (state.candidates.any((candidate) => candidate.username.toLowerCase() == username)) {
-      return DelegateAddressRefusal.alreadyPicked;
-    }
-    final candidate = DelegateCandidate(EmailAddress(emailAddress.name, emailAddress.emailAddress.trim()));
+    final candidate = DelegateCandidate(EmailAddress(emailAddress.name, address));
     state = state.copyWith(candidates: [...state.candidates, candidate]);
     return null;
   }
+
+  DelegateAddressRefusal? _refusalOf(
+    String username,
+    String ownUsername,
+    Set<String> delegateUsernames,
+    Set<String> teamMailboxEmails,
+  ) {
+    // The request already holds its chips, so a chip picked now would never be sent.
+    if (state.isSubmitting) return DelegateAddressRefusal.submitting;
+    if (!GetUtils.isEmail(username) && !AppUtils.isEmailLocalhost(username)) {
+      return DelegateAddressRefusal.invalid;
+    }
+    // A username-only owner has no domain to compare, so the server decides.
+    if (ownUsername.contains('@') && _domainOf(username) != _domainOf(ownUsername)) {
+      return DelegateAddressRefusal.otherDomain;
+    }
+    if (_containsIgnoreCase(teamMailboxEmails, username)) return DelegateAddressRefusal.teamMailbox;
+    if (username == ownUsername) return DelegateAddressRefusal.yourself;
+    if (_containsIgnoreCase(delegateUsernames, username)) return DelegateAddressRefusal.alreadyDelegate;
+    if (state.candidates.any((candidate) => candidate.username.toLowerCase() == username)) {
+      return DelegateAddressRefusal.alreadyPicked;
+    }
+    return null;
+  }
+
+  String _domainOf(String address) => address.substring(address.lastIndexOf('@') + 1);
+
+  bool _containsIgnoreCase(Set<String> addresses, String username) =>
+      addresses.any((address) => address.toLowerCase() == username);
 
   void unpick(DelegateCandidate candidate) {
     if (state.isSubmitting) return;

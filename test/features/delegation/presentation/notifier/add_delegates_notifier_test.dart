@@ -27,10 +27,17 @@ void main() {
   AddDelegatesNotifier notifier() => container.read(addDelegatesProvider.notifier);
   AddDelegatesForm form() => container.read(addDelegatesProvider);
 
-  DelegateAddressRefusal? pick(String address, {Set<String> delegates = const {}}) => notifier().pick(
+  DelegateAddressRefusal? pick(
+    String address, {
+    String ownUsername = DelegationFixtures.aliceAddress,
+    Set<String> delegates = const {},
+    Set<String> teamMailboxes = const {},
+  }) =>
+      notifier().pick(
         EmailAddress(null, address),
-        ownUsername: DelegationFixtures.aliceAddress,
+        ownUsername: ownUsername,
         delegateUsernames: delegates,
+        teamMailboxEmails: teamMailboxes,
       );
 
   Future<AddDelegatesSubmission> submitWith(AddDelegatesResult Function() reply) async {
@@ -69,13 +76,14 @@ void main() {
         EmailAddress('Bob', DelegationFixtures.bobAddress),
         ownUsername: DelegationFixtures.aliceAddress,
         delegateUsernames: const {},
+        teamMailboxEmails: const {},
       );
 
       expect(form().candidates.single.emailAddress, EmailAddress('Bob', DelegationFixtures.bobAddress));
     });
 
-    test('should accept a localhost address', () {
-      expect(pick('bob@localhost'), isNull);
+    test('should accept a localhost address when I am on localhost', () {
+      expect(pick('bob@localhost', ownUsername: 'alice@localhost'), isNull);
     });
 
     test('should refuse an invalid address', () {
@@ -93,6 +101,7 @@ void main() {
         EmailAddress(null, DelegationFixtures.aliceAddress),
         ownUsername: DelegationFixtures.aliceAddress.toUpperCase(),
         delegateUsernames: const {},
+        teamMailboxEmails: const {},
       );
 
       expect(refusal, DelegateAddressRefusal.yourself);
@@ -111,6 +120,42 @@ void main() {
 
       expect(pick('BOB@domain.tld'), DelegateAddressRefusal.alreadyPicked);
       expect(form().candidates, hasLength(1));
+    });
+
+    test('should refuse an address of another domain and keep it as the shown refusal', () {
+      expect(pick(' bob@other.tld '), DelegateAddressRefusal.otherDomain);
+
+      expect(form().candidates, isEmpty);
+      expect(form().refusal, (reason: DelegateAddressRefusal.otherDomain, address: 'bob@other.tld'));
+    });
+
+    test('should refuse an address of a subdomain of mine', () {
+      expect(pick('bob@sub.domain.tld'), DelegateAddressRefusal.otherDomain);
+    });
+
+    test('should accept my domain whatever its case', () {
+      expect(pick('bob@DOMAIN.TLD'), isNull);
+      expect(pick('carol@domain.tld', ownUsername: 'ALICE@DOMAIN.TLD'), isNull);
+    });
+
+    test('should not check the domain when my username has none', () {
+      expect(pick(DelegationFixtures.bobAddress, ownUsername: 'alice'), isNull);
+    });
+
+    test('should refuse a team mailbox whatever its case', () {
+      expect(
+        pick('Team@Domain.tld', teamMailboxes: {'team@domain.tld'}),
+        DelegateAddressRefusal.teamMailbox,
+      );
+      expect(form().candidates, isEmpty);
+    });
+
+    test('should drop the shown refusal once the typed text changes', () {
+      pick('bob@other.tld');
+
+      notifier().typeAddress('bob@');
+
+      expect(form().refusal, isNull);
     });
   });
 

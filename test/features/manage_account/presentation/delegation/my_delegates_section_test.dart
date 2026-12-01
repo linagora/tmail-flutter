@@ -276,7 +276,7 @@ void main() {
 
     await typeInDialog(tester, DelegationFixtures.carolAddress);
 
-    expect(appToast.errorMessages, [l10n.alreadyHasDelegateAccess(DelegationFixtures.carolAddress)]);
+    expect(find.text(l10n.alreadyHasDelegateAccess(DelegationFixtures.carolAddress)), findsOneWidget);
   });
 
   testWidgets('should refuse in the open dialog a delegate the list re-read after a failed add', (tester) async {
@@ -289,7 +289,7 @@ void main() {
     await completeLoad(tester, [bob]);
     await typeInDialog(tester, DelegationFixtures.bobAddress);
 
-    expect(appToast.errorMessages, [l10n.alreadyHasDelegateAccess(DelegationFixtures.bobAddress)]);
+    expect(find.text(l10n.alreadyHasDelegateAccess(DelegationFixtures.bobAddress)), findsOneWidget);
   });
 
   testWidgets('should keep refusing the listed delegates in the open dialog while the list reloads', (tester) async {
@@ -302,7 +302,7 @@ void main() {
     await typeInDialog(tester, DelegationFixtures.bobAddress);
 
     expect(repository.pendingGets.last.isCompleted, isFalse);
-    expect(appToast.errorMessages, [l10n.alreadyHasDelegateAccess(DelegationFixtures.bobAddress)]);
+    expect(find.text(l10n.alreadyHasDelegateAccess(DelegationFixtures.bobAddress)), findsOneWidget);
   });
 
   testWidgets('should show the list re-read by the add request without reading it again', (tester) async {

@@ -38,3 +38,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5188.
 - Why: the session is read only at sign in, so a grant or a revoke made while the app runs reached the With me list but not the switcher, which then offered a mailbox the server refuses or hid one just granted.
 - Scope: `delegated_to_me_notifier.dart`, `delegated_to_me_section.dart`.
+
+## 2026-12-01, [UX] A delegate is in the user's domain and is never a team mailbox
+
+- Decision: the add delegates dialog suggests only contacts of the user's domain and refuses, before submit, an address of another domain (subdomains included) or of a team mailbox the user belongs to. Every refusal shows under the field instead of as a toast. A user name with no domain skips the domain check, and the server still refuses whatever the app lets through.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5227.
+- Why: James answers the same "User … does not exist" for another domain and for an unknown local address, so only a client check can give the reason, and a toast behind the dialog barrier was easy to miss.
+- Scope: `add_delegates_notifier.dart`, `add_delegates_dialog.dart`, `delegate_providers.dart`, ADR-0115.

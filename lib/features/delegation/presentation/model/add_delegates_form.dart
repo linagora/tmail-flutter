@@ -4,7 +4,10 @@ import 'package:model/extensions/email_address_extension.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/add_delegates_result.dart';
 
 /// Why a typed or picked address cannot become a delegate.
-enum DelegateAddressRefusal { invalid, yourself, alreadyDelegate, alreadyPicked, submitting }
+enum DelegateAddressRefusal { invalid, otherDomain, teamMailbox, yourself, alreadyDelegate, alreadyPicked, submitting }
+
+/// The last refused address and why, shown under the field.
+typedef RefusedDelegateAddress = ({DelegateAddressRefusal reason, String address});
 
 /// An address picked in the add dialog. [isRejected] once the server refused it.
 class DelegateCandidate with EquatableMixin {
@@ -26,10 +29,13 @@ class AddDelegatesForm with EquatableMixin {
   /// Text typed in the field but not yet a chip.
   final String pendingAddress;
 
+  final RefusedDelegateAddress? refusal;
+
   const AddDelegatesForm({
     this.candidates = const [],
     this.isSubmitting = false,
     this.pendingAddress = '',
+    this.refusal,
   });
 
   /// Add picks the typed address first, so typed text alone is enough to press it.
@@ -41,16 +47,19 @@ class AddDelegatesForm with EquatableMixin {
     List<DelegateCandidate>? candidates,
     bool? isSubmitting,
     String? pendingAddress,
+    RefusedDelegateAddress? refusal,
   }) {
+    // Any other change makes the shown refusal stale, so it is dropped unless passed again.
     return AddDelegatesForm(
       candidates: candidates ?? this.candidates,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       pendingAddress: pendingAddress ?? this.pendingAddress,
+      refusal: refusal,
     );
   }
 
   @override
-  List<Object?> get props => [candidates, isSubmitting, pendingAddress];
+  List<Object?> get props => [candidates, isSubmitting, pendingAddress, refusal];
 }
 
 /// What a tap on Add led to.
