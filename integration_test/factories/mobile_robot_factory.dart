@@ -1,6 +1,7 @@
 import 'package:patrol/patrol.dart';
 
 import '../robots/abstract/abstract_hardware_keyboard_robot.dart';
+import '../robots/abstract/abstract_identity_reload_robot.dart';
 import '../robots/abstract/abstract_common_robot.dart';
 import '../robots/abstract/abstract_account_switcher_robot.dart';
 import '../robots/abstract/abstract_settings_robot.dart';
@@ -70,4 +71,7 @@ class MobileRobotFactory implements RobotFactory {
 
   @override
   AbstractHardwareKeyboardRobot? hardwareKeyboardRobot() => null;
+
+  @override
+  AbstractIdentityReloadRobot? identityReloadRobot() => null;
 }

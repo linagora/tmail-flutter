@@ -26,6 +26,8 @@ import '../robots/web/web_search_robot.dart';
 import '../robots/web/web_settings_robot.dart';
 import '../robots/web/web_thread_robot.dart';
 import '../robots/web/web_hardware_keyboard_robot.dart';
+import '../robots/abstract/abstract_identity_reload_robot.dart';
+import '../robots/web/web_identity_reload_robot.dart';
 import 'robot_factory.dart';
 
 class WebRobotFactory implements RobotFactory {
@@ -72,4 +74,8 @@ class WebRobotFactory implements RobotFactory {
   @override
   AbstractHardwareKeyboardRobot hardwareKeyboardRobot() =>
       WebHardwareKeyboardRobot($);
+
+  @override
+  AbstractIdentityReloadRobot identityReloadRobot() =>
+      WebIdentityReloadRobot($);
 }
