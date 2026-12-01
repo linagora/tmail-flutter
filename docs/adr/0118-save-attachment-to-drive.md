@@ -89,7 +89,7 @@ Proposed
 | Token exchange or intent creation failed | Could not reach Drive, try again |
 | UPLOAD source failure or invalid reference | Could not save the attachment |
 | UPLOAD quota error (`413`) | Your Drive is full |
-| `/intents` still returns `403` after refresh | Drive access denied |
+| `/intents` still returns `403` after a new exchange | Drive access denied |
 | UPLOAD returns `services: []` | Save to Drive is not available |
 | Frame load failure, renderer loss, or timeout | Could not confirm the save, check Drive before trying again |
 | UPLOAD `done` with no matching reference and a matching size | Saved, but other devices will not show it as saved |
@@ -154,7 +154,9 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - Keep the WebView cookie jar between intents.
   Fresh cookies add about 2.4 s and one session doc per intent.
 - Treat an UPLOAD failing at app resume as unknown. Check LOOKUP before retry.
-- On `403` from `/intents`, refresh the linked token once and retry creation.
+- The linked token is never refreshed, per ADR-0108. On `403` from `/intents`,
+  run one new exchange and retry creation once. This also covers a token
+  that expires during Save all. A second `403` stops the batch.
 - A renamed or moved Mail folder leaves the next save to create a new `/Downloads/Mail`.
 - Saving again after a not-confirmed outcome may create a numbered copy.
 - Deployment needs a stack that creates files from a source URL
