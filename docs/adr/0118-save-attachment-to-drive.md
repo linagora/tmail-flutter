@@ -31,6 +31,7 @@ Proposed
 2. LOOKUP takes `references` and returns `null` or file metadata per reference.
    A found file enables "See in Drive" at `<Drive root>/#/file/<fileId>`.
    A `null` entry enables "Save to my Drive".
+   A moved file is still found. A trashed file returns null.
 3. Each Save press starts its own Workplace session flow and checks LOOKUP
    before saving where LOOKUP is supported. Skip attachments found in Drive.
 4. Mint a token with `UnauthenticatedBlobAccess/set` for the next blob.
@@ -95,73 +96,34 @@ Proposed
 
 ## Limitations
 
-- Run IDs (V1–V25) name the verification runs behind each row.
-  Run details are in the "Verification runs" section of PR #5212.
-- Local and staging runs used an Android emulator or iOS Simulator,
-  except V24 and V25: a real iPhone 11 Pro (iOS 18.7.8) on staging Wi-Fi.
-- Runs took place from 2026-11-30 to 2026-12-01. V24 and V25 ran on 2026-12-01.
-- Staging results describe that environment.
+Measured on a local stack and on staging, with an Android emulator,
+an iOS Simulator and a real iPhone. Not proven yet:
 
-| Claim | Run | Result |
-|---|---|---|
-| Headless execution | V1 local, both | Intent ran without a visible window |
-| Login-free mobile session | V2 local and staging, both | Cookie set without a login page |
-| Per-file latency | V3 local, both | 30-file runs: 2.2–4.5 s per file |
-| Per-file latency on staging Wi-Fi | V3 staging, both | 5.5–9.4 s per file |
-| Parallel UPLOAD | V3 local iOS | Three in parallel gave no gain in the run |
-| Filename collision | V4 local, both | Drive saved a numbered copy |
-| Source error | V5 local Android | Source 401 surfaced as intent status 502 |
-| Quota error | V5 local Android | Intent returned status 413 |
-| Invalid LOOKUP reference | V5 local Android | Whole call failed with `Unsupported reference` |
-| Stack stalled during page load | V5x local Android | No error event or intent result |
-| Connection refused during page load | V5x local Android | Frame error but no intent result |
-| Close before `done` | V6 local fast/stalled runs | No file or reference found |
-| Reference write denied | V7 local Android | `done`, file saved, LOOKUP null |
-| LOOKUP batch size | V8 local Android | 100 refs took 11.7 s. 101 failed |
-| LOOKUP after move | V8 local Android | File still found |
-| LOOKUP after trash | V8 local Android | Returned null |
-| LOOKUP on Drive 1.110.0 | V9 local, both | Returned `services: []` |
-| UPLOAD on Drive 1.110.0 | V9 local, both | File saved without a reference |
-| Background UPLOAD | V10 local, both | Completed. Page load took 4–8.6 s vs 1–2.6 s |
-| Renderer crash | V11 local, both | App survived. Upload failed. Next intent worked |
-| Android memory | V12 local Android, 100 files | PSS rose about 22 MB. No leak signal in the run |
-| Session cost with fresh cookies | V13 local Android | About 2.4 s and one session doc extra per intent |
-| Blob token lifetime | V14 local | Valid at 290 s, expired at 310 s |
-| Overlapping mints for one blob | V15 local | First URL returned 401 at 30 s |
-| Drive app absent | V16 local Android | UPLOAD returned `services: []` |
-| Mail folder renamed | V17 local Android | Next UPLOAD created a new `/Downloads/Mail` |
-| MOVE confirm and cancel | V18 local Android | Confirm moved the file. Cancel left it in place |
-| Linked token from the app | V19 staging, both | Login-free UPLOAD reached `done` |
-| Repeat save | V20 local | Both files carried the reference. LOOKUP found the first |
-| Invalid UPLOAD reference | V21 local Android | Intent failed without a status. No file saved |
-| Expired linked token | V22 local | `/intents` returned 403 |
-| UPLOAD reference on staging | V23 staging, both | Reference in `done.document.relationships.referenced_by.data` |
-| LOOKUP on staging | V23 staging, both | `services: []` in 1.1–2.4 s |
-| UPLOAD on a real iPhone | V24 staging iOS | Two files reached `done`, 7–14 s per file |
-| Background during UPLOAD, real iPhone | V25 staging iOS | In-flight file failed at resume. Next file reached `done` |
-| iOS memory | V12 | Unproven |
-| Airplane mode | V5x | Unproven |
-| Mobile data | V3 | Unproven |
-| Real-device background beyond 31 s, locked screen, Android | V25 | Unproven |
-| Failed in-flight file landed in Drive | V25 | Unproven |
-| Production Drive version | V9 | Unproven |
-| Web (Cozy Mail bridge, standalone web) | — | Unproven |
-| First save creates `/Downloads/Mail` with parents | V17 | Unproven |
-| Linked token lifetime against a long Save all | V22 | Unproven |
-| Session doc expiry and cleanup | V13 | Unproven |
-| Unreachable stack on iOS | V5x | Unproven |
-| "See in Drive" URL `<Drive root>/#/file/<fileId>` | — | Unproven |
-| Mid-body abort | V6 | Unproven |
+- iOS memory over a long Save all.
+- Airplane mode and mobile data.
+- Background beyond 31 s, a locked screen, and Android background.
+- Whether a file that failed at app resume landed in Drive.
+- The production Drive version.
+- Web, inside Cozy Mail and standalone.
+- The first save creating `/Downloads/Mail` with its parents.
+- Saving after the Mail folder is moved.
+- The linked token lifetime against a long Save all.
+- Session doc expiry and cleanup.
+- An unreachable stack on iOS.
+- The "See in Drive" URL `<Drive root>/#/file/<fileId>`.
+- An abort in the middle of the file body.
 
 ## Consequences
 
 - Set a caller timeout for every intent. Fail early on main-frame load errors.
 - Fail the active intent on Android `onRenderProcessGone` or iOS
   `onWebContentProcessDidTerminate`. Allow subsequent intents to run.
-- Chunk LOOKUP at 100 references. A full chunk took about 12 s in the local run.
+- Chunk LOOKUP at 100 references. 101 fails the call. A full chunk took about 12 s.
 - Mint each download URL just before UPLOAD. Allow one mint per blob at a time.
-- Save files sequentially, with one Drive page load per file.
+- Save files sequentially, with one Drive page load per file: 5.5–14 s per file
+  on staging. Parallel UPLOAD gave no gain.
 - Keep the WebView cookie jar between intents.
+  Fresh cookies add about 2.4 s and one session doc per intent.
 - Treat an UPLOAD failing at app resume as unknown. Check LOOKUP before retry.
 - On `403` from `/intents`, refresh the linked token once and retry creation.
 - A renamed Mail folder leaves the next save to create a new `/Downloads/Mail`.
@@ -169,12 +131,13 @@ Proposed
   the `/unauthenticatedDownload` route, and stack access to that URL.
 - UPLOAD references and MOVE labels are provided by
   [Drive #4662](https://github.com/linagora/twake-drive/pull/4662).
+- Drive without #4662 saves the file without a reference.
 - Saved-state rollout depends on deployment of
   [Drive #4664](https://github.com/linagora/twake-drive/pull/4664).
 
 ## Open questions
 
-- Should saves keep targeting the renamed Mail folder?
+- Should saves keep targeting the renamed or moved Mail folder?
 - Does a move to a Shared Drive preserve the file ID and attachment reference?
 - Does a delegated account advertise blob access and issue download tokens?
   Mail uses the shown account's `accountId`.
