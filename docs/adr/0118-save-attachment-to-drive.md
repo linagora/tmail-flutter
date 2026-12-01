@@ -60,9 +60,10 @@ Proposed
 - Gate the actions on the shown account's blob access capability, a known
   Workplace, and the experimental "Save to Drive" preference (off by default).
 - Show the preference in Settings > Preferences when the first two gates hold.
-- `services: []` means the requested intent is unsupported. Hide its action.
-  If LOOKUP is unavailable, hide saved-state controls. The initial Save chip
-  can use supported UPLOAD. If UPLOAD is unavailable, hide the Save chip.
+- `services: []` means the requested intent is unsupported. Hide its action once it is known.
+  Mail learns that UPLOAD is unsupported on the first Save press. That press shows
+  "Save to Drive is not available" and hides the Save chip and Save all for the app session.
+  LOOKUP runs on email open, so an unsupported LOOKUP hides saved-state controls from the start.
 - An invalid reference fails its entire LOOKUP chunk.
   A failed chunk leaves saved state unknown for its attachments.
 - Save all skips saved or in-progress files and continues after file failures.
@@ -80,6 +81,7 @@ Proposed
 | UPLOAD source failure or invalid reference | Could not save the attachment |
 | UPLOAD quota error (`413`) | Your Drive is full |
 | `/intents` still returns `403` after refresh | Drive access denied |
+| UPLOAD returns `services: []` | Save to Drive is not available |
 | Frame load failure, renderer loss, or timeout | Could not confirm the save, check Drive before trying again |
 | UPLOAD `done` with no matching reference | File saved, but saved state could not be confirmed |
 | MOVE launch failure | Could not open Organize, with Retry |
