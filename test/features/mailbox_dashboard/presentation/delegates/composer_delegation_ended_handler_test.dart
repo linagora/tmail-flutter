@@ -195,6 +195,37 @@ void main() {
     expect(reopenedSubjects(), ['Agenda']);
   });
 
+  test('keeps a composer opened on the ended mailbox while another one is carried over', () async {
+    final budget = writingComposer('Budget');
+    when(budget.readContentInEditor()).thenAnswer((_) async {
+      openWebComposer('composer-2', writingComposer('Agenda'));
+      return '<p>Budget</p>';
+    });
+    openWebComposer('composer-1', budget);
+
+    final handling = await (await handler.beforeLeave(endedAccountId))!(showsMine);
+
+    expect(handling.keptComposerCount, 2);
+    expect(reopenedSubjects(), ['Budget', 'Agenda']);
+  });
+
+  test('SHOULD NOT carry over a mobile composer opened on another mailbox while one is carried over', () async {
+    final mine = writingComposer('Mine', accountId: DelegationFixtures.aliceAccountId);
+    final budget = writingComposer('Budget');
+    when(budget.readContentInEditor()).thenAnswer((_) async {
+      Get.delete<ComposerController>(force: true);
+      Get.put<ComposerController>(mine);
+      return '<p>Budget</p>';
+    });
+    Get.put<ComposerController>(budget);
+
+    final handling = await (await handler.beforeLeave(endedAccountId))!(showsMine);
+
+    expect(handling.keptComposerCount, 1);
+    expect(reopenedSubjects(), ['Budget']);
+    verifyNever(mine.readContentInEditor());
+  });
+
   test('SHOULD NOT reopen nor count the composers left once my mailbox is no longer shown', () async {
     openWebComposer('composer-1', writingComposer('Budget', attachmentNames: ['notes.pdf']));
     openWebComposer('composer-2', writingComposer('Agenda', attachmentNames: ['slides.key']));
