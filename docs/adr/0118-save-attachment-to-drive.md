@@ -126,6 +126,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - An unreachable stack on iOS.
 - The "See in Drive" URL `<Drive root>/#/file/<fileId>`.
 - An abort in the middle of the file body.
+- Whether Drive or the stack logs or stores the download URL.
 
 ## Consequences
 
@@ -133,7 +134,12 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - Fail the active intent on Android `onRenderProcessGone` or iOS
   `onWebContentProcessDidTerminate`. Allow subsequent intents to run.
 - Chunk LOOKUP at 100 references. 101 fails the call. A full chunk took about 12 s.
-- Mint each download URL just before UPLOAD. Allow one mint per blob at a time.
+- Mint each download URL just before UPLOAD. Hold one UPLOAD per blob from
+  the mint until the UPLOAD ends, so no later mint ends a URL Drive has not fetched.
+- A mint for the same blob from another device or session ends the earlier URL.
+  That UPLOAD fails as a source error. Mail cannot coordinate across devices.
+- The download URL is not single-use. Anyone holding it can download the blob
+  without logging in until it expires after about 300 s, even after UPLOAD is `done`.
 - Save files sequentially, with one Drive page load per file: 5.5–14 s per file
   on staging. Parallel UPLOAD gave no gain.
 - LOOKUP on email open costs one headless page load and one session doc
