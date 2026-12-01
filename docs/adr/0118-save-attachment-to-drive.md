@@ -40,11 +40,18 @@ Proposed
    Build the download URL from the capability's `endpoint` template.
 5. Send one UPLOAD with `url`, `folderId: io.cozy.apps/mail`, `name`,
    and `reference`. Drive handles filename collisions with numbered copies.
-6. Read `done.document.relationships.referenced_by.data`.
-   A matching reference confirms saved state. An empty list means the file
-   was saved without a reference. Report that outcome and avoid auto-retry.
-7. Organize sends MOVE with the confirmed local file IDs, the Drive tab,
-   the saved folder as the default, and `confirmLabel: "Save to"`.
+6. Read `done.document`. Each file ends in one outcome:
+   - Saved: `relationships.referenced_by.data` holds the sent reference, and
+     `attributes.size` equals `Attachment.size`. Without an attachment size,
+     the reference alone decides.
+   - Saved without a reference: the sizes match but there is no reference.
+     It counts as saved in this session. LOOKUP cannot find it later.
+     Report it and do not retry automatically.
+   - Not confirmed: a size mismatch, timeout, renderer loss, or app resume.
+   - Not saved: UPLOAD `error` or `cancel`.
+7. Organize sends MOVE with the IDs of the files saved in that press, with or
+   without a reference, the Drive tab, the saved folder as the default,
+   and `confirmLabel: "Save to"`.
 
 ### Rules
 
@@ -69,8 +76,7 @@ Proposed
 - Save all skips saved or in-progress files and continues after file failures.
   Stop the batch on full Drive, access denied, or unsupported UPLOAD.
 - Hide Save all when no file is eligible. An empty batch does nothing.
-- Organize includes the files whose UPLOAD returned `done` in that press,
-  with or without a reference.
+- Organize includes only files saved in that press. Files that LOOKUP found are not included.
 
 ### Errors
 
@@ -83,7 +89,8 @@ Proposed
 | `/intents` still returns `403` after refresh | Drive access denied |
 | UPLOAD returns `services: []` | Save to Drive is not available |
 | Frame load failure, renderer loss, or timeout | Could not confirm the save, check Drive before trying again |
-| UPLOAD `done` with no matching reference | File saved, but saved state could not be confirmed |
+| UPLOAD `done` with no matching reference | Saved, but other devices will not show it as saved |
+| Stored size differs from the attachment size | Could not confirm the save, check Drive before trying again |
 | MOVE launch failure | Could not open Organize, with Retry |
 | MOVE cancel | Close Organize |
 
@@ -91,10 +98,13 @@ Proposed
 
 - Reveal in order: chip save → saved state → Organize → Save all.
 - The attachment chip has save, saving, and saved states.
+  A saved file keeps the saved state for the session. See in Drive opens its returned file ID.
+  After a not-confirmed outcome, the chip returns to save.
 - Put "Save all to Drive" in the attachments header.
 - Show one toast per press: "Saved to Twake Drive" on full success,
-  or "N saved, M not saved" with the first failure on partial success.
-- Offer Organize if any file was confirmed. Show the cause on total failure.
+  or "N saved, M not saved, K not confirmed" with the first failure on partial success.
+  A file with an unknown outcome counts as not confirmed, never as not saved.
+- Offer Organize if any file was saved in that press. Show the cause on total failure.
 - Design: Figma Teammail 1.1, section `11884:12035`, first three frames
   (left to right): `14482:7806`, `14482:8273`, `14482:8809`.
 
@@ -131,6 +141,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - Treat an UPLOAD failing at app resume as unknown. Check LOOKUP before retry.
 - On `403` from `/intents`, refresh the linked token once and retry creation.
 - A renamed Mail folder leaves the next save to create a new `/Downloads/Mail`.
+- Saving again after a not-confirmed outcome may create a numbered copy.
 - Deployment needs the blob access extension with Redis,
   the `/unauthenticatedDownload` route, and stack access to that URL.
 - UPLOAD references and MOVE labels are provided by
