@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,7 +37,7 @@ class _FakeDashboard implements AccountSwitchDashboard {
   int openComposerCount = 0;
 
   @override
-  Future<int> closeComposers() async {
+  Future<int> closeComposers(AccountId endedAccountId) async {
     final closedCount = openComposerCount;
     openComposerCount = 0;
     return closedCount;
@@ -86,7 +87,7 @@ void main() {
     test('closeComposers closes the composers of the dashboard and returns how many were open', () async {
       dashboard.openComposerCount = 2;
 
-      expect(await view.closeComposers(), 2);
+      expect(await view.closeComposers(DelegationFixtures.bobAccountId), 2);
       expect(dashboard.openComposerCount, 0);
     });
 

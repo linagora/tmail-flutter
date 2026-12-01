@@ -1,3 +1,4 @@
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
@@ -23,7 +24,7 @@ class DashboardAccountSwitchView implements AccountSwitchView {
   bool get hasOpenComposer => _dashboard.hasOpenComposer;
 
   @override
-  Future<int> closeComposers() => _dashboard.closeComposers();
+  Future<int> closeComposers(AccountId endedAccountId) => _dashboard.closeComposers(endedAccountId);
 
   /// A dialog, sheet, menu or page such as the destination picker sits above the blocked dashboard
   /// and still acts on the old account. A switch never starts while a composer is open.

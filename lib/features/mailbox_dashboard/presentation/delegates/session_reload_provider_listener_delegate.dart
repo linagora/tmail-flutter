@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:core/presentation/utils/app_toast.dart';
+import 'package:core/utils/platform_info.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/cleanup_ended_delegations.dart';
+import 'package:tmail_ui_user/features/home/domain/usecases/store_session_interactor.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/session_reload.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/session_reload_notifier.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
@@ -15,15 +17,21 @@ import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 
 typedef ReenablePush = void Function();
+typedef StoreSession = Future<void> Function(Session session);
 
 /// Re-reads the session on resume and hands each re-read to the dashboard and Settings. See ADR-0114 §Sync.
 class SessionReloadProviderListenerDelegate implements DashboardProviderListenerDelegate {
   final ReenablePush _reenablePush;
+  final StoreSession _storeSession;
   ProviderSubscription<SessionReload?>? _subscription;
   AppLifecycleListener? _lifecycleListener;
 
-  SessionReloadProviderListenerDelegate({ReenablePush? reenablePush})
-      : _reenablePush = reenablePush ?? (() => WebSocketController.instance.reenablePush());
+  SessionReloadProviderListenerDelegate({ReenablePush? reenablePush, StoreSession? storeSession})
+      : _reenablePush = reenablePush ?? (() => WebSocketController.instance.reenablePush()),
+        _storeSession = storeSession ?? _storeWithInteractor;
+
+  static Future<void> _storeWithInteractor(Session session) =>
+      getBinding<StoreSessionInteractor>()?.execute(session).drain<void>() ?? Future.value();
 
   @override
   void setup(WidgetRef ref, BuildContext Function() contextOf) {
@@ -48,6 +56,8 @@ class SessionReloadProviderListenerDelegate implements DashboardProviderListener
     final previousSession = dashboard.sessionCurrent;
     dashboard.sessionCurrent = reload.session;
     getBinding<ManageAccountDashBoardController>()?.applyReloadedSession(reload.session);
+    // An offline start reads the stored session, which would still list a revoked mailbox.
+    if (PlatformInfo.isMobile) unawaited(_storeSession(reload.session));
     if (!_listsSameAccounts(previousSession, reload.session)) {
       _reenablePush();
     }

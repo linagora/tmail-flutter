@@ -1,8 +1,10 @@
 import 'package:core/utils/app_logger.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:get/get.dart';
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/carry_over_composer_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_mobile_auto_save_extension.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/delegation_ended_handler.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/open_and_close_composer_extension.dart';
@@ -13,19 +15,25 @@ class ComposerDelegationEndedHandler implements DelegationEndedHandler {
   const ComposerDelegationEndedHandler();
 
   @override
-  Future<AfterDelegationLeft?> beforeLeave() async {
+  Future<AfterDelegationLeft?> beforeLeave(AccountId endedAccountId) async {
     final dashboard = getBinding<MailboxDashBoardController>();
     if (dashboard == null) return null;
 
-    final carried = await _carryOver(dashboard);
-    if (carried.isEmpty) return null;
+    // Read now: once the ended account is gone, the snapshot of the mobile composer is no longer reachable.
+    final clearMobileSnapshot = _mobileComposer()?.composerMobileSnapshotClearer();
+    final carried = await _carryOver(_openComposers(dashboard, endedAccountId));
+    if (carried.isEmpty) {
+      // A lost mobile composer is already counted, so its snapshot must not warn again.
+      await clearMobileSnapshot?.call();
+      return null;
+    }
 
-    return (showsMine) => _reopen(dashboard, carried, showsMine);
+    return (showsMine) => _reopen(dashboard, carried, showsMine, clearMobileSnapshot);
   }
 
-  Future<List<CarriedOverComposer>> _carryOver(MailboxDashBoardController dashboard) async {
+  Future<List<CarriedOverComposer>> _carryOver(List<ComposerController> composers) async {
     final carried = <CarriedOverComposer>[];
-    for (final composer in _openComposers(dashboard)) {
+    for (final composer in composers) {
       try {
         carried.add(await composer.carryOverToAnotherAccount());
       } catch (error, stackTrace) {
@@ -44,8 +52,13 @@ class ComposerDelegationEndedHandler implements DelegationEndedHandler {
     MailboxDashBoardController dashboard,
     List<CarriedOverComposer> carried,
     ShowsMine showsMine,
+    ClearComposerSnapshot? clearMobileSnapshot,
   ) async {
-    if (!PlatformInfo.isWeb) await _untilLeftComposerRouteIsGone();
+    if (!PlatformInfo.isWeb && !await _untilLeftComposerRouteIsGone()) {
+      // Its controller would be deleted under the reopened composer, and the stored snapshot keeps the draft.
+      logWarning('ComposerDelegationEndedHandler::_reopen: left composer route still open');
+      return const DelegationEndedHandling();
+    }
     final reopened = <CarriedOverComposer>[];
     for (final composer in carried) {
       // The user may switch mailbox or sign out while the left route closes.
@@ -53,6 +66,7 @@ class ComposerDelegationEndedHandler implements DelegationEndedHandler {
       dashboard.openComposer(composer.arguments);
       reopened.add(composer);
     }
+    if (!PlatformInfo.isWeb && reopened.isNotEmpty) await clearMobileSnapshot?.call();
     return DelegationEndedHandling(
       keptComposerCount: reopened.length,
       droppedAttachmentNames: [for (final composer in reopened) ...composer.droppedAttachmentNames],
@@ -63,17 +77,24 @@ class ComposerDelegationEndedHandler implements DelegationEndedHandler {
   static const _routeGoneTimeout = Duration(seconds: 2);
 
   /// The left route's controller is removed only when its pop animation ends, and a route pushed before would share it.
-  Future<void> _untilLeftComposerRouteIsGone() async {
+  Future<bool> _untilLeftComposerRouteIsGone() async {
     var waited = Duration.zero;
-    while (Get.isRegistered<ComposerController>() && waited < _routeGoneTimeout) {
+    while (Get.isRegistered<ComposerController>()) {
+      if (waited >= _routeGoneTimeout) return false;
       await Future.delayed(_routeGonePoll);
       waited += _routeGonePoll;
     }
+    return true;
   }
 
-  /// A mobile composer is its own route, whose controller is registered without a tag while it is open.
-  List<ComposerController> _openComposers(MailboxDashBoardController dashboard) => [
-        for (final view in dashboard.composerManager.composers.values) view.controller,
-        if (Get.isRegistered<ComposerController>()) Get.find<ComposerController>(),
+  /// The mobile composer route closes on any switch, so it is carried over whatever its account.
+  List<ComposerController> _openComposers(MailboxDashBoardController dashboard, AccountId endedAccountId) => [
+        for (final view in dashboard.composerManager.composers.values)
+          if (view.controller.composerAccountId == endedAccountId) view.controller,
+        ?_mobileComposer(),
       ];
+
+  /// A mobile composer is its own route, whose controller is registered without a tag while it is open.
+  ComposerController? _mobileComposer() =>
+      Get.isRegistered<ComposerController>() ? Get.find<ComposerController>() : null;
 }

@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_mobile_auto_save_extension.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/view/account_switch_dashboard.dart';
@@ -17,15 +18,19 @@ class GetXAccountSwitchDashboard implements AccountSwitchDashboard {
   bool get hasOpenComposer => _dashboard.composerManager.hasComposer || Get.isRegistered<ComposerController>();
 
   /// The mobile composer route is counted here and closed by [AccountSwitchView.blockInput].
+  /// Its snapshot stays until the composer reopens in another account.
   @override
-  Future<int> closeComposers() async {
+  Future<int> closeComposers(AccountId endedAccountId) async {
     final composerManager = _dashboard.composerManager;
+    final endedComposerIds = [
+      for (final entry in composerManager.composers.entries)
+        if (entry.value.controller.composerAccountId == endedAccountId) entry.key,
+    ];
+    endedComposerIds.forEach(composerManager.removeComposer);
+    if (!composerManager.hasComposer) _dashboard.twakeAppManager.setHasComposer(false);
     final hasMobileComposer = Get.isRegistered<ComposerController>();
-    final openCount = composerManager.composers.length + (hasMobileComposer ? 1 : 0);
-    composerManager.removeAllComposers();
-    // The snapshot saved on inactive would be counted again as a lost draft of the ended delegation.
-    if (hasMobileComposer) await Get.find<ComposerController>().discardComposerMobileSnapshot();
-    return openCount;
+    if (hasMobileComposer) Get.find<ComposerController>().stopComposerMobileAutoSave();
+    return endedComposerIds.length + (hasMobileComposer ? 1 : 0);
   }
 
   /// Like opening a folder, so no filter, search field or opened email of the old account stays.

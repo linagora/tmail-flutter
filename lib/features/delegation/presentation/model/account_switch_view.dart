@@ -1,10 +1,11 @@
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 
 abstract interface class AccountSwitchView {
   bool get hasOpenComposer;
 
-  /// Closes every composer without saving, drops its saved snapshot and returns how many were open.
-  Future<int> closeComposers();
+  /// Closes the composers of [endedAccountId] without saving and returns how many were open. A mobile composer route always closes.
+  Future<int> closeComposers(AccountId endedAccountId);
 
   /// Also closes every open dialog, sheet and menu, so an entry point never pops its own route after it.
   void blockInput();

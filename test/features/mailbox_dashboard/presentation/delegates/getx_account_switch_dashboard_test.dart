@@ -1,3 +1,5 @@
+import 'package:tmail_ui_user/main/utils/twake_app_manager.dart';
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -48,6 +50,7 @@ void main() {
     composerManager = MockComposerManager();
     when(dashboard.searchController).thenReturn(searchController);
     when(dashboard.composerManager).thenReturn(composerManager);
+    when(dashboard.twakeAppManager).thenReturn(TwakeAppManager());
     accountSwitchDashboard = GetXAccountSwitchDashboard(dashboard);
   });
 
@@ -141,14 +144,52 @@ void main() {
     Future<List<ComposerCache>> savedSnapshots() =>
         composerCacheRepository.getComposerCache(accountId, session.username);
 
-    RxMap<String, ComposerView> webComposers(List<String> ids) =>
-        {for (final id in ids) id: ComposerView(key: Key(id), composerId: id)}.obs;
+    void openWebComposers(Map<String, AccountId> accountOfComposer) {
+      for (final MapEntry(key: id, value: composerAccountId) in accountOfComposer.entries) {
+        final composerController = MockComposerController();
+        when(composerController.composerAccountId).thenReturn(composerAccountId);
+        Get.put<ComposerController>(composerController, tag: id);
+        addTearDown(() => Get.delete<ComposerController>(tag: id, force: true));
+      }
+      final composers = {for (final id in accountOfComposer.keys) id: ComposerView(key: Key(id), composerId: id)}.obs;
+      when(composerManager.composers).thenReturn(composers);
+    }
 
-    test('closes every web composer and returns how many were open', () async {
-      when(composerManager.composers).thenReturn(webComposers(['composer-1', 'composer-2']));
+    test('closes every web composer of the ended account and returns how many were open', () async {
+      openWebComposers({'composer-1': accountId, 'composer-2': accountId});
 
-      expect(await accountSwitchDashboard.closeComposers(), 2);
-      verify(composerManager.removeAllComposers()).called(1);
+      expect(await accountSwitchDashboard.closeComposers(accountId), 2);
+      verify(composerManager.removeComposer('composer-1')).called(1);
+      verify(composerManager.removeComposer('composer-2')).called(1);
+    });
+
+    test('SHOULD NOT close or count a web composer of another account', () async {
+      openWebComposers({'composer-1': accountId, 'composer-2': DelegationFixtures.bobAccountId});
+
+      expect(await accountSwitchDashboard.closeComposers(accountId), 1);
+      verifyNever(composerManager.removeComposer('composer-2'));
+    });
+
+    test('clears the open composer flag once no web composer is left', () async {
+      final appManager = TwakeAppManager()..setHasComposer(true);
+      when(dashboard.twakeAppManager).thenReturn(appManager);
+      openWebComposers({'composer-1': accountId});
+      when(composerManager.hasComposer).thenReturn(false);
+
+      await accountSwitchDashboard.closeComposers(accountId);
+
+      expect(appManager.hasComposer, isFalse);
+    });
+
+    test('SHOULD NOT clear the open composer flag while a composer of another account stays open', () async {
+      final appManager = TwakeAppManager()..setHasComposer(true);
+      when(dashboard.twakeAppManager).thenReturn(appManager);
+      openWebComposers({'composer-1': DelegationFixtures.bobAccountId});
+      when(composerManager.hasComposer).thenReturn(true);
+
+      await accountSwitchDashboard.closeComposers(accountId);
+
+      expect(appManager.hasComposer, isTrue);
     });
 
     MockComposerController openMobileComposer() {
@@ -162,45 +203,45 @@ void main() {
     }
 
     test('counts the open mobile composer route too', () async {
-      when(composerManager.composers).thenReturn(webComposers([]));
+      openWebComposers({});
       openMobileComposer();
 
-      expect(await accountSwitchDashboard.closeComposers(), 1);
+      expect(await accountSwitchDashboard.closeComposers(accountId), 1);
     });
 
-    test('drops the saved snapshot of the open mobile composer of the shown account', () async {
-      when(composerManager.composers).thenReturn(webComposers([]));
+    test('keeps the saved snapshot of the open mobile composer until it reopens elsewhere', () async {
+      openWebComposers({});
       openMobileComposer();
       await saveSnapshot();
 
-      await accountSwitchDashboard.closeComposers();
+      await accountSwitchDashboard.closeComposers(accountId);
 
-      expect(await savedSnapshots(), isEmpty);
+      expect((await savedSnapshots()).map((snapshot) => snapshot.composerId), ['composer-1']);
     });
 
     test('flags the open mobile composer as closed, so a snapshot save still running never writes it back', () async {
-      when(composerManager.composers).thenReturn(webComposers([]));
+      openWebComposers({});
       openMobileComposer();
       addTearDown(() => appProviderContainer.invalidate(composerAutoSaveProvider('composer-1')));
 
-      await accountSwitchDashboard.closeComposers();
+      await accountSwitchDashboard.closeComposers(accountId);
 
       expect(appProviderContainer.read(composerAutoSaveProvider('composer-1').notifier).isCleanClose, isTrue);
     });
 
     test('SHOULD NOT touch a snapshot when only web composers are open', () async {
-      when(composerManager.composers).thenReturn(webComposers(['composer-1']));
+      openWebComposers({'composer-1': accountId});
       await saveSnapshot();
 
-      await accountSwitchDashboard.closeComposers();
+      await accountSwitchDashboard.closeComposers(accountId);
 
       expect((await savedSnapshots()).map((snapshot) => snapshot.composerId), ['composer-1']);
     });
 
     test('returns 0 when no composer is open', () async {
-      when(composerManager.composers).thenReturn(webComposers([]));
+      openWebComposers({});
 
-      expect(await accountSwitchDashboard.closeComposers(), 0);
+      expect(await accountSwitchDashboard.closeComposers(accountId), 0);
     });
   });
 }

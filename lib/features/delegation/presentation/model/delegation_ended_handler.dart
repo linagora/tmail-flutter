@@ -1,3 +1,4 @@
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:equatable/equatable.dart';
 
 typedef ShowsMine = bool Function();
@@ -24,6 +25,6 @@ class DelegationEndedHandling with EquatableMixin {
 /// One feature's work in a delegated mailbox that the session no longer lists. See ADR-0114 §Revocation.
 abstract interface class DelegationEndedHandler {
   /// Runs while the ended mailbox is still shown, before its composers close and the switch to the user's own one.
-  /// Returns null when it keeps nothing.
-  Future<AfterDelegationLeft?> beforeLeave();
+  /// Returns null when it keeps nothing. Work of another account stays as it is.
+  Future<AfterDelegationLeft?> beforeLeave(AccountId endedAccountId);
 }

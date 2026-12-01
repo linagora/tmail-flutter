@@ -18,6 +18,8 @@ import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
 
 typedef MobileSnapshotRestore = ({HtmlEditorApi api, String html, AccountId accountId, UserName userName});
 
+typedef ClearComposerSnapshot = Future<void> Function();
+
 extension HandleMobileAutoSaveExtension on ComposerController {
   static const _periodicSnapshotInterval = Duration(seconds: 30);
   static const _getContentTimeout = Duration(seconds: 2);
@@ -271,14 +273,26 @@ extension HandleMobileAutoSaveExtension on ComposerController {
   }
 
   /// A save still uploading inline images skips its write, so only the snapshot already stored is removed.
-  Future<void> discardComposerMobileSnapshot() async {
+  Future<void> discardComposerMobileSnapshot() {
+    final clearSnapshot = composerMobileSnapshotClearer();
+    stopComposerMobileAutoSave();
+    return clearSnapshot();
+  }
+
+  /// Closing the composer then writes no new snapshot, and the one already stored stays.
+  void stopComposerMobileAutoSave() {
     inactiveGuardTimer?.cancel();
     inactiveGuardTimer = null;
     _autoSaveNotifier()?.setCleanClose();
+  }
+
+  /// Bound to the account shown now, so it still clears the right snapshot once this composer is gone.
+  ClearComposerSnapshot composerMobileSnapshotClearer() {
     final accountId = composerAccountId;
     final userName = mailboxDashBoardController.sessionCurrent?.username;
-    if (accountId == null || userName == null) return;
-    await _clearSnapshotOf(accountId, userName);
+    final notifier = _autoSaveNotifier();
+    if (accountId == null || userName == null || notifier == null) return () async {};
+    return () => notifier.clearCache(accountId, userName);
   }
 
   Future<void> _clearSnapshotOf(AccountId accountId, UserName userName) =>

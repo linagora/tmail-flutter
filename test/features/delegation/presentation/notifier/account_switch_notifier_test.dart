@@ -33,7 +33,7 @@ class FakeAccountSwitchView implements AccountSwitchView {
   ViewStepCallback? onClearSelectionAndSearch;
 
   @override
-  Future<int> closeComposers() async {
+  Future<int> closeComposers(AccountId endedAccountId) async {
     calls.add('closeComposers');
     final closedCount = openComposerCount;
     openComposerCount = 0;

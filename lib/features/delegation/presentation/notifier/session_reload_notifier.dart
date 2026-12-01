@@ -28,6 +28,7 @@ final sessionReloadClockProvider = Provider<CurrentTime>((ref) => DateTime.now);
 @Riverpod(keepAlive: true)
 class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsumer {
   static const resumeInterval = Duration(minutes: 1);
+  static const accountNotFoundRetryInterval = Duration(seconds: 30);
 
   GetSessionInteractor get _getSessionInteractor => Get.find<GetSessionInteractor>();
 
@@ -35,6 +36,7 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
   Future<SessionReload?>? _queued;
   _ReadRequesters? _queuedRequesters;
   DateTime? _lastResumeReadAt;
+  DateTime? _accountNotFoundReadFailedAt;
   final _listedAfterAccountNotFound = <AccountId>{};
   int _resumeCount = 0;
 
@@ -45,6 +47,7 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
     _queued = null;
     _queuedRequesters = null;
     _lastResumeReadAt = null;
+    _accountNotFoundReadFailedAt = null;
     _listedAfterAccountNotFound.clear();
     _resumeCount = 0;
     return null;
@@ -59,8 +62,8 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
     if (!ref.read(delegationEnabledProvider)) return;
     _resumeCount++;
     _listedAfterAccountNotFound.clear();
-    final lastReadAt = _lastResumeReadAt;
-    if (lastReadAt != null && _now().difference(lastReadAt) < resumeInterval) return;
+    _accountNotFoundReadFailedAt = null;
+    if (_isWithin(resumeInterval, since: _lastResumeReadAt)) return;
     unawaited(_readAfterCurrent(servesResume: true));
   }
 
@@ -70,19 +73,38 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
     if (shownAccount == null || !shownAccount.isDelegated) return;
     if (!ref.read(delegationEnabledProvider)) return;
     final accountId = shownAccount.accountId;
-    if (_listedAfterAccountNotFound.contains(accountId)) return;
+    if (_waitsBeforeAccountNotFoundRead(accountId)) return;
 
     // A read answered after a resume must not restore the suppression that resume cleared.
     final resumeCountAtTrigger = _resumeCount;
+    // A read of an ended session must not hold back the reads of the next one.
+    final isStale = _staleGuardOfCurrentBuild();
     unawaited(_readAfterCurrent().then((reload) {
-      if (resumeCountAtTrigger != _resumeCount) return;
-      if (reload != null && reload.session.isDelegatedAccount(accountId)) {
-        _listedAfterAccountNotFound.add(accountId);
-      }
+      if (isStale() || resumeCountAtTrigger != _resumeCount) return;
+      _recordAccountNotFoundRead(reload, accountId);
     }));
   }
 
+  void _recordAccountNotFoundRead(SessionReload? reload, AccountId accountId) {
+    _accountNotFoundReadFailedAt = reload == null ? _now() : null;
+    if (reload != null && reload.session.isDelegatedAccount(accountId)) {
+      _listedAfterAccountNotFound.add(accountId);
+    }
+  }
+
+  bool _waitsBeforeAccountNotFoundRead(AccountId accountId) =>
+      _listedAfterAccountNotFound.contains(accountId) ||
+      // Each failing call would otherwise start another read while the session endpoint is down.
+      _isWithin(accountNotFoundRetryInterval, since: _accountNotFoundReadFailedAt);
+
   DateTime _now() => ref.read(sessionReloadClockProvider)();
+
+  /// A clock moved back gives a negative difference, which counts as elapsed.
+  bool _isWithin(Duration interval, {required DateTime? since}) {
+    if (since == null) return false;
+    final elapsed = _now().difference(since);
+    return !elapsed.isNegative && elapsed < interval;
+  }
 
   /// One read in flight. Calls made meanwhile share a single read that starts after it.
   Future<SessionReload?> _readAfterCurrent({StaleGuard? isOriginReplaced, bool servesResume = false}) {
