@@ -16,6 +16,7 @@ typedef OnCloseProfileSettingMenuAction = void Function();
 
 class ProfileSettingMenuOverlay extends StatelessWidget {
   final String ownEmailAddress;
+  final String? ownDisplayName;
   final List<ProfileSettingActionType> settingActionTypes;
   final ImagePaths imagePaths;
   final OnCopyButtonAction onCopyButtonAction;
@@ -25,6 +26,7 @@ class ProfileSettingMenuOverlay extends StatelessWidget {
   const ProfileSettingMenuOverlay({
     Key? key,
     required this.ownEmailAddress,
+    this.ownDisplayName,
     required this.settingActionTypes,
     required this.imagePaths,
     required this.onCopyButtonAction,
@@ -61,6 +63,8 @@ class ProfileSettingMenuOverlay extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const SizedBox(height: 32),
+                if (ownDisplayName?.trim().isNotEmpty == true)
+                  _buildDisplayName(context, ownDisplayName!.trim()),
                 ProfileLabelWidget(
                   label: ownEmailAddress,
                   copyLabelIcon: imagePaths.icCopy,
@@ -114,5 +118,18 @@ class ProfileSettingMenuOverlay extends StatelessWidget {
     return actionType == ProfileSettingActionType.signOut
         ? HideInsideCozyWidget(child: menuItem)
         : menuItem;
+  }
+
+  Widget _buildDisplayName(BuildContext context, String name) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 24),
+      child: Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+    );
   }
 }

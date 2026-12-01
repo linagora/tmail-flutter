@@ -19,6 +19,7 @@ import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart
 import 'package:tmail_ui_user/main/localizations/localization_service.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 
 class _SlowSwitchView implements AccountSwitchView {
   @override
@@ -122,6 +123,30 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     await tester.pumpAndSettle();
     expect(find.byType(AccountSwitchLoadingDialog), findsNothing);
+  });
+
+  testWidgets('names the owner by the contact name already loaded', (tester) async {
+    final session = DelegationFixtures.session();
+    final named = ProviderContainer(overrides: [
+      contactNameProvider(session, DelegationFixtures.bobAddress).overrideWith((ref) async => 'Robert Stone'),
+    ]);
+    addTearDown(named.dispose);
+    named.read(activeAccountProvider.notifier).applySession(session);
+    DelegationFixtures.turnDelegationOn(named);
+    final keepName = named.listen(contactNameProvider(session, DelegationFixtures.bobAddress), (_, _) {});
+    addTearDown(keepName.close);
+    await tester.pumpWidget(_hostApp(named));
+    await tester.pump();
+
+    final switching = named.read(accountSwitchProvider.notifier).switchTo(DelegationFixtures.bobAccountId, view);
+    await tester.pump();
+    await tester.pump(SwitchLoadingDialogTiming.showDelay);
+
+    expect(find.text("Opening Robert Stone's mailbox…"), findsOneWidget);
+
+    view.loadings.single.complete();
+    await switching;
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Cancel calls cancel on the switch notifier', (tester) async {

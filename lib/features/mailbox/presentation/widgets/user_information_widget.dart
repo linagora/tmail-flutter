@@ -12,6 +12,7 @@ typedef OnSubtitleClick = void Function();
 class UserInformationWidget extends StatelessWidget {
 
   final String ownEmailAddress;
+  final String? ownDisplayName;
   final String? subtitle;
   final EdgeInsetsGeometry? titlePadding;
   final OnSubtitleClick? onSubtitleClick;
@@ -21,6 +22,7 @@ class UserInformationWidget extends StatelessWidget {
   const UserInformationWidget({
     Key? key,
     required this.ownEmailAddress,
+    this.ownDisplayName,
     this.subtitle,
     this.titlePadding,
     this.onSubtitleClick,
@@ -35,7 +37,7 @@ class UserInformationWidget extends StatelessWidget {
       decoration: BoxDecoration(border: border),
       child: Row(children: [
         UserAvatarBuilder(
-          username: ownEmailAddress.firstLetterToUpperCase,
+          username: (ownDisplayName?.trim().isNotEmpty == true ? ownDisplayName!.trim() : ownEmailAddress).firstLetterToUpperCase,
           size: 51,
           textStyle: ThemeUtils.textStyleInter500().copyWith(
             fontSize: 25.5,
@@ -48,15 +50,7 @@ class UserInformationWidget extends StatelessWidget {
         Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SelectableText(
-              ownEmailAddress,
-              maxLines: 1,
-              style: ThemeUtils.defaultTextStyleInterFont.copyWith(
-                fontSize: 17,
-                color: AppColor.colorNameEmail,
-                fontWeight: FontWeight.w600
-              )
-            ),
+            ..._buildNameAndAddress(),
             if (subtitle != null)
               Padding(
                 padding: const EdgeInsetsDirectional.only(top: 10),
@@ -78,5 +72,41 @@ class UserInformationWidget extends StatelessWidget {
         const SizedBox(width: 16),
       ]),
     );
+  }
+
+  List<Widget> _buildNameAndAddress() {
+    final name = ownDisplayName?.trim() ?? '';
+    if (name.isEmpty) {
+      return [
+        SelectableText(
+          ownEmailAddress,
+          maxLines: 1,
+          style: ThemeUtils.defaultTextStyleInterFont.copyWith(
+            fontSize: 17,
+            color: AppColor.colorNameEmail,
+            fontWeight: FontWeight.w600
+          )
+        ),
+      ];
+    }
+    return [
+      Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: ThemeUtils.textStyleInter600().copyWith(
+          fontSize: 22,
+          height: 28 / 22,
+          color: AppColor.gray424244,
+        ),
+      ),
+      SelectableText(
+        ownEmailAddress,
+        maxLines: 1,
+        style: ThemeUtils.textStyleM3BodyMedium.copyWith(
+          color: AppColor.textSecondary.withValues(alpha: 0.48),
+        ),
+      ),
+    ];
   }
 }

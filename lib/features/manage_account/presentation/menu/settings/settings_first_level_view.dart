@@ -1,9 +1,11 @@
 import 'package:core/presentation/extensions/color_extension.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:model/extensions/session_extension.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 import 'package:tmail_ui_user/features/home/domain/extensions/session_extensions.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/widgets/user_information_widget.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/menu/manage_account_menu_controller.dart';
@@ -52,32 +54,20 @@ class SettingsFirstLevelView extends GetWidget<SettingsController> {
           }
 
           if (PlatformInfo.isMobile) {
-            final ownDisplayName = controller
-              .manageAccountDashboardController
-              .sessionCurrent
-              ?.getUserDisplayName() ?? '';
-
-            final oidcUserInfo = controller
-              .manageAccountDashboardController
-              .twakeAppManager
-              .oidcUserInfo;
-
-            return SettingUserInfoWidget(
-              ownEmailAddress: ownEmailAddress,
-              ownDisplayName: ownDisplayName,
-              imagePaths: controller.imagePaths,
-              oidcUserInfo: oidcUserInfo,
-              onOpenCommonSetting: controller.goToCommonSetting,
-            );
+            return _buildMobileUserInfo(ownEmailAddress);
           } else {
-            return UserInformationWidget(
+            final session = controller.manageAccountDashboardController.sessionCurrent;
+            return Consumer(builder: (context, ref, _) => UserInformationWidget(
               ownEmailAddress: ownEmailAddress,
+              ownDisplayName: session == null
+                  ? null
+                  : ref.watch(contactNameProvider(session, ownEmailAddress)).value,
               padding: SettingsUtils.getPaddingInFirstLevel(
                 context,
                 controller.responsiveUtils,
               ),
               titlePadding: const EdgeInsetsDirectional.only(start: 16),
-            );
+            ));
           }
         }),
         divider,
@@ -284,5 +274,32 @@ class SettingsFirstLevelView extends GetWidget<SettingsController> {
       subtitle: menuItem.getExplanation(appLocalizations),
       onActionCallback ?? () => controller.selectSettings(context, menuItem),
     );
+  }
+
+  Widget _buildMobileUserInfo(String ownEmailAddress) {
+    final ownDisplayName = controller
+      .manageAccountDashboardController
+      .sessionCurrent
+      ?.getUserDisplayName() ?? '';
+
+    final oidcUserInfo = controller
+      .manageAccountDashboardController
+      .twakeAppManager
+      .oidcUserInfo;
+
+    final session = controller.manageAccountDashboardController.sessionCurrent;
+
+    return Consumer(builder: (context, ref, _) {
+      final contactName = session == null
+          ? null
+          : ref.watch(contactNameProvider(session, ownEmailAddress)).value;
+      return SettingUserInfoWidget(
+        ownEmailAddress: ownEmailAddress,
+        ownDisplayName: contactName ?? ownDisplayName,
+        imagePaths: controller.imagePaths,
+        oidcUserInfo: oidcUserInfo,
+        onOpenCommonSetting: controller.goToCommonSetting,
+      );
+    });
   }
 }

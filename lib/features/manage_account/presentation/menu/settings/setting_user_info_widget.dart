@@ -39,7 +39,7 @@ class SettingUserInfoWidget extends StatelessWidget {
           Row(
             children: [
               UserAvatarBuilder(
-                username: ownEmailAddress.firstLetterToUpperCase,
+                username: (ownDisplayName.trim().isNotEmpty ? ownDisplayName.trim() : ownEmailAddress).firstLetterToUpperCase,
                 size: 94,
                 textStyle: ThemeUtils.textStyleInter500().copyWith(
                   fontSize: 50,

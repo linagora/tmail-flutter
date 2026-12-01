@@ -14,6 +14,7 @@ typedef OnOpenContactSupportAction = void Function();
 class MailboxAppBar extends StatelessWidget {
   final ImagePaths imagePaths;
   final String username;
+  final String? contactName;
   final OnOpenSettingsAction? openSettingsAction;
   final OnOpenAppGridAction? openAppGridAction;
   final OnOpenContactSupportAction? openContactSupportAction;
@@ -22,6 +23,7 @@ class MailboxAppBar extends StatelessWidget {
     super.key,
     required this.imagePaths,
     required this.username,
+    this.contactName,
     this.openSettingsAction,
     this.openAppGridAction,
     this.openContactSupportAction,
@@ -53,7 +55,7 @@ class MailboxAppBar extends StatelessWidget {
           if (openSettingsAction != null)
             UserAvatarBuilder(
               key: const ValueKey(UiKeys.userAvatar),
-              username: username.firstLetterToUpperCase,
+              username: (contactName?.trim().isNotEmpty == true ? contactName!.trim() : username).firstLetterToUpperCase,
               padding: const EdgeInsetsDirectional.only(start: 4),
               onTapAction: openSettingsAction,
             ),

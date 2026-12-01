@@ -23,4 +23,27 @@ void main() {
     final initials = tester.widget<Text>(find.text('B'));
     expect(initials.style?.fontSize, size * 0.44);
   });
+
+  group('avatarInitial', () {
+    test('takes the first letter of the contact name when there is one', () {
+      expect(avatarInitial('bob@example.com', 'alex Morgan'), 'A');
+    });
+
+    test('takes the first letter of the address without a name', () {
+      expect(avatarInitial('bob@example.com', null), 'B');
+    });
+
+    test('takes the first letter of the address when the name is blank', () {
+      expect(avatarInitial('bob@example.com', '  '), 'B');
+    });
+  });
+
+  testWidgets('shows the initial of the contact name', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: accountSwitcherAvatar('bob@example.com', 40, name: 'Alex Morgan'))),
+    );
+
+    expect(find.text('A'), findsOneWidget);
+    expect(find.text('B'), findsNothing);
+  });
 }

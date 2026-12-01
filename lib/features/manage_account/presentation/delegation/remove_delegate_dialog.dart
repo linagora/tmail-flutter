@@ -10,7 +10,7 @@ import 'package:tmail_ui_user/features/delegation/domain/model/remove_delegate_r
 import 'package:tmail_ui_user/features/delegation/presentation/model/remove_delegate_submission.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/my_delegates_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/remove_delegate_notifier.dart';
-import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/widgets/delegation_person_tile.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/delegation_dialog_frame.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/providers/app_toast_provider.dart';
@@ -65,10 +65,7 @@ class RemoveDelegateDialog extends ConsumerWidget {
         SizedBox(height: _tokens.contentGap),
         LinagoraTileGroup(
           children: [
-            LinagoraPersonTile(
-              name: delegate.username,
-              avatar: accountSwitcherAvatar(delegate.username, 40),
-            ),
+            DelegationPersonTile(session: session, emailAddress: delegate.username),
           ],
         ),
       ],

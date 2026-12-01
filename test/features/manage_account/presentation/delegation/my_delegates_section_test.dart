@@ -33,12 +33,13 @@ import '../../../../fixtures/recording_app_toast.dart';
 class _FakeAutoCompleteRepository implements AutoCompleteRepository {
   final List<AutoCompletePattern> patterns = [];
   Object? error;
+  List<EmailAddress> contacts = [EmailAddress(null, DelegationFixtures.bobAddress)];
 
   @override
   Future<List<EmailAddress>> getAutoComplete(AutoCompletePattern autoCompletePattern) async {
     patterns.add(autoCompletePattern);
     if (error != null) throw error!;
-    return [EmailAddress(null, DelegationFixtures.bobAddress)];
+    return contacts;
   }
 }
 
@@ -74,7 +75,7 @@ void main() {
     container.dispose();
     container = ProviderContainer(overrides: [
       delegateRepositoryProvider.overrideWithValue(repository),
-      delegateAutoCompleteInteractorProvider.overrideWithValue(GetAutoCompleteInteractor(autoComplete)),
+      delegateAutoCompleteInteractorProvider(DelegationFixtures.session()).overrideWithValue(GetAutoCompleteInteractor(autoComplete)),
       appToastProvider.overrideWithValue(appToast.toast),
     ]);
   }
@@ -148,6 +149,81 @@ void main() {
       [l10n.removeAccess, l10n.removeAccess],
     );
     expect(tester.widget<LinagoraButton>(find.byKey(addButton)).onPressed, isNotNull);
+  });
+
+  testWidgets('should show the contact name with the address below when a contact has the delegate address', (tester) async {
+    final autoComplete = _FakeAutoCompleteRepository()
+      ..contacts = [EmailAddress('Bob Builder', DelegationFixtures.bobAddress.toUpperCase())];
+    useAutoComplete(autoComplete);
+    await pumpSection(tester);
+    await completeLoad(tester, [bob]);
+
+    final tile = tester.widget<LinagoraPersonTile>(find.byType(LinagoraPersonTile));
+    expect(tile.name, 'Bob Builder');
+    expect(tile.subtitle, DelegationFixtures.bobAddress);
+    expect(autoComplete.patterns, [
+      AutoCompletePattern(word: 'bob', accountId: DelegationFixtures.session().accountId),
+    ]);
+  });
+
+  testWidgets('should keep the address alone when no contact has exactly the delegate address', (tester) async {
+    useAutoComplete(_FakeAutoCompleteRepository()
+      ..contacts = [EmailAddress('Bob Other', 'other.${DelegationFixtures.bobAddress}')]);
+    await pumpSection(tester);
+    await completeLoad(tester, [bob]);
+
+    final tile = tester.widget<LinagoraPersonTile>(find.byType(LinagoraPersonTile));
+    expect(tile.name, DelegationFixtures.bobAddress);
+    expect(tile.subtitle, isNull);
+  });
+
+  testWidgets('should keep the address alone when the matching contact has a blank name', (tester) async {
+    useAutoComplete(_FakeAutoCompleteRepository()..contacts = [EmailAddress('  ', DelegationFixtures.bobAddress)]);
+    await pumpSection(tester);
+    await completeLoad(tester, [bob]);
+
+    final tile = tester.widget<LinagoraPersonTile>(find.byType(LinagoraPersonTile));
+    expect(tile.name, DelegationFixtures.bobAddress);
+    expect(tile.subtitle, isNull);
+  });
+
+  testWidgets('should keep the address alone when the contact query fails', (tester) async {
+    useAutoComplete(_FakeAutoCompleteRepository()..error = Exception('boom'));
+    await pumpSection(tester);
+    await completeLoad(tester, [bob]);
+    // Lets every retry of the failed contact query run out.
+    await tester.pump(const Duration(minutes: 1));
+
+    final tile = tester.widget<LinagoraPersonTile>(find.byType(LinagoraPersonTile));
+    expect(tile.name, DelegationFixtures.bobAddress);
+    expect(tile.subtitle, isNull);
+  });
+
+  testWidgets('should show the contact name once a failed contact query is retried', (tester) async {
+    final autoComplete = _FakeAutoCompleteRepository()
+      ..error = Exception('offline')
+      ..contacts = [EmailAddress('Bob Martin', DelegationFixtures.bobAddress)];
+    useAutoComplete(autoComplete);
+    await pumpSection(tester);
+    await completeLoad(tester, [bob]);
+    expect(tester.widget<LinagoraPersonTile>(find.byType(LinagoraPersonTile)).name, DelegationFixtures.bobAddress);
+
+    autoComplete.error = null;
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
+
+    final tile = tester.widget<LinagoraPersonTile>(find.byType(LinagoraPersonTile));
+    expect(tile.name, 'Bob Martin');
+    expect(tile.subtitle, DelegationFixtures.bobAddress);
+  });
+
+  testWidgets('should keep the address alone when the server has no contact autocomplete', (tester) async {
+    await pumpSection(tester);
+    await completeLoad(tester, [bob]);
+
+    final tile = tester.widget<LinagoraPersonTile>(find.byType(LinagoraPersonTile));
+    expect(tile.name, DelegationFixtures.bobAddress);
+    expect(tile.subtitle, isNull);
   });
 
   testWidgets('should paint the add button below the list like the empty card one, not in the theme primary', (tester) async {

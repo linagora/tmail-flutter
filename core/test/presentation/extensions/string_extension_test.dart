@@ -23,6 +23,14 @@ void main() {
       expect(two.firstLetterToUpperCase, equals('A'));
     });
 
+    test("from names whose words start with an accented, Cyrillic or CJK letter", () {
+      expect('Élodie Martin'.firstLetterToUpperCase, equals('ÉM'));
+      expect('Đặng Vũ'.firstLetterToUpperCase, equals('ĐV'));
+      expect('Иван Петров'.firstLetterToUpperCase, equals('ИП'));
+      expect('李 明'.firstLetterToUpperCase, equals('李明'));
+      expect('Ølga'.firstLetterToUpperCase, equals('ØL'));
+    });
+
     test("from name with multiple words", () {
       const name = 'Grant big';
       expect(name.firstLetterToUpperCase, equals('GB'));

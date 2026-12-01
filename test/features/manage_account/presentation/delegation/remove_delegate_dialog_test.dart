@@ -109,6 +109,21 @@ void main() {
     expect(repository.removeCalls, isEmpty);
   });
 
+  testWidgets('should show the delegate contact name with the address below in the card', (tester) async {
+    container.dispose();
+    container = ProviderContainer(overrides: [
+      delegateRepositoryProvider.overrideWithValue(repository),
+      appToastProvider.overrideWithValue(appToast.toast),
+      contactNameProvider(DelegationFixtures.session(), DelegationFixtures.bobAddress)
+          .overrideWith((ref) async => 'Bob Builder'),
+    ]);
+    await openDialog(tester);
+
+    final tile = tester.widget<LinagoraPersonTile>(find.descendant(of: dialog(), matching: find.byType(LinagoraPersonTile)));
+    expect(tile.name, 'Bob Builder');
+    expect(tile.subtitle, DelegationFixtures.bobAddress);
+  });
+
   testWidgets('should show the whole title on a phone width with a larger font size', (tester) async {
     tester.view.physicalSize = const Size(360, 800);
     tester.view.devicePixelRatio = 1;

@@ -21,7 +21,7 @@ extension StringExtension on String {
     try {
       final listWord = split(' ');
       if (listWord.length > 1) {
-        final regexLetter = RegExp("([A-Za-z])");
+        final regexLetter = RegExp(r"(\p{L})", unicode: true);
         final firstLetterOfFirstWord = regexLetter.firstMatch(listWord[0].trim())?.group(0);
         final firstLetterOfSecondWord = regexLetter.firstMatch(listWord[1].trim())?.group(0);
 
@@ -35,7 +35,7 @@ extension StringExtension on String {
           return '';
         }
       } else {
-        final regexLetter = RegExp("([A-Za-z])");
+        final regexLetter = RegExp(r"(\p{L})", unicode: true);
         final listMatch = regexLetter.allMatches(trim()).toList();
         if (listMatch.length > 1) {
           final firstLetter = listMatch[0].group(0);

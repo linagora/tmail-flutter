@@ -11,6 +11,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/utils/switch_loading_dialog_timing.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/view/account_switch_loading_dialog.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 
 /// Shows the switch loading dialog above the dashboard once timing allows it.
 class AccountSwitchLoadingDialogHost extends ConsumerStatefulWidget {
@@ -183,6 +184,10 @@ class _AccountSwitchLoadingDialogHostState
     final session = ref.read(activeAccountProvider)?.session;
     final account = session?.accounts[accountId];
     // Session accounts expose the owner's address as name; keep that as the fallback.
-    return account?.name.value ?? '';
+    final address = account?.name.value ?? '';
+    if (session == null || address.isEmpty) return address;
+    // Only a name already loaded: reading an unwatched autoDispose provider would send a query and drop it.
+  final contactName = contactNameProvider(session, address);
+  return (ref.exists(contactName) ? ref.read(contactName).value : null) ?? address;
   }
 }

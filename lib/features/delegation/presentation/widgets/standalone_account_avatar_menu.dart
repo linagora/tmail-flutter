@@ -1,5 +1,4 @@
 import 'package:core/presentation/extensions/color_extension.dart';
-import 'package:core/presentation/extensions/string_extension.dart';
 import 'package:core/presentation/views/image/avatar_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +14,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_a
 import 'package:tmail_ui_user/features/delegation/presentation/model/shown_account_capabilities.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegation_enabled_provider.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/utils/account_switch_failure_toast.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/utils/account_switcher_sections.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/utils/account_switcher_visibility.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
@@ -50,6 +50,9 @@ class StandaloneAccountAvatarMenu extends ConsumerWidget {
       return ProfileSettingIcon(
         key: const ValueKey(UiKeys.userAvatar),
         ownEmailAddress: ownEmailAddress,
+        ownDisplayName: activeAccount == null
+            ? null
+            : ref.watch(contactNameProvider(activeAccount.session, ownEmailAddress)).value,
         settingActionTypes: settingActionTypes,
         onProfileSettingActionTypeClick: onProfileSettingActionTypeClick,
       );
@@ -95,8 +98,13 @@ class _DelegationAvatarMenuState extends ConsumerState<_DelegationAvatarMenu> {
     final sections = buildAccountSwitcherSections(
       session: shown.session,
       l10n: l10n,
-      avatarFor: (email) => accountSwitcherAvatar(email, style.tileStyle.avatarSize),
+      avatarFor: (email, name) => accountSwitcherAvatar(email, style.tileStyle.avatarSize, name: name),
+      contactNameFor: (email) => ref.watch(contactNameProvider(shown.session, email)).value,
     );
+    final headerContactName =
+        ref.watch(contactNameProvider(shown.session, shown.ownerEmailAddress)).value;
+    final mineEmail = shown.session.getOwnEmailAddressOrEmpty();
+    final mineContactName = ref.watch(contactNameProvider(shown.session, mineEmail)).value;
 
     return IgnorePointer(
       ignoring: isSwitching,
@@ -122,17 +130,17 @@ class _DelegationAvatarMenuState extends ConsumerState<_DelegationAvatarMenu> {
           },
           triggerBuilder: (context, state) => _focusRing(
             showsFocusHighlight: state.showsFocusHighlight,
-            child: _avatarTrigger(shown),
+            child: _avatarTrigger(shown, headerContactName, (email: mineEmail, name: mineContactName)),
           ),
           header: LinagoraAccountMenuHeader(
             style: style,
             avatar: accountSwitcherAvatar(
               shown.ownerEmailAddress,
               style.headerAvatarSize,
+              name: headerContactName,
             ),
-            // ADR v1 is address-only. Header shows one line + copy.
-            name: shown.ownerEmailAddress,
-            email: null,
+            name: headerContactName ?? shown.ownerEmailAddress,
+            email: headerContactName == null ? null : shown.ownerEmailAddress,
             onCopyEmail: () => _copyEmail(shown.ownerEmailAddress),
             copyTooltip: l10n.copy,
             badge: ShownAccountCapabilities.of(shown).showsViewingOwnerChrome
@@ -165,12 +173,12 @@ class _DelegationAvatarMenuState extends ConsumerState<_DelegationAvatarMenu> {
   }
 
   /// Single avatar on mine. Stacked mine+owner while viewing delegated (Figma).
-  Widget _avatarTrigger(ActiveAccount shown) {
+  Widget _avatarTrigger(ActiveAccount shown, String? ownerContactName, ({String email, String? name}) mine) {
     // Nav trigger matches Figma (~40). Menu header uses DS headerAvatarSize.
     const size = 40.0;
     if (!ShownAccountCapabilities.of(shown).showsViewingOwnerChrome) {
       return (AvatarBuilder()
-            ..text(shown.ownerEmailAddress.firstCharacterToUpperCase)
+            ..text(avatarInitial(shown.ownerEmailAddress, ownerContactName))
             ..backgroundColor(Colors.white)
             ..textColor(Colors.black)
             ..size(size)
@@ -185,7 +193,6 @@ class _DelegationAvatarMenuState extends ConsumerState<_DelegationAvatarMenu> {
           .build();
     }
 
-    final mineEmail = shown.session.getOwnEmailAddressOrEmpty();
     final stackStyle = LinagoraStackedAvatarsStyle.material().copyWith(
       size: size,
       overlap: 14,
@@ -196,8 +203,8 @@ class _DelegationAvatarMenuState extends ConsumerState<_DelegationAvatarMenu> {
       child: LinagoraStackedAvatars(
         style: stackStyle,
         avatars: [
-          accountSwitcherAvatar(shown.ownerEmailAddress, size),
-          accountSwitcherAvatar(mineEmail, size),
+          accountSwitcherAvatar(shown.ownerEmailAddress, size, name: ownerContactName),
+          accountSwitcherAvatar(mine.email, size, name: mine.name),
         ],
       ),
     );

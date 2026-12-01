@@ -1,9 +1,15 @@
+import 'package:core/utils/app_logger.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/http/http_client.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:model/extensions/presentation_mailbox_extension.dart';
 import 'package:model/extensions/session_extension.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
+import 'package:model/autocomplete/auto_complete_pattern.dart';
+import 'package:model/extensions/session_extension.dart';
+import 'package:tmail_ui_user/features/composer/data/repository/auto_complete_repository_impl.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:tmail_ui_user/features/composer/domain/state/get_autocomplete_state.dart';
 import 'package:tmail_ui_user/features/composer/domain/usecases/get_autocomplete_interactor.dart';
 import 'package:tmail_ui_user/features/delegation/data/datasource/delegate_datasource.dart';
 import 'package:tmail_ui_user/features/delegation/data/datasource_impl/delegate_datasource_impl.dart';
@@ -12,10 +18,13 @@ import 'package:tmail_ui_user/features/delegation/data/repository/delegate_repos
 import 'package:tmail_ui_user/features/delegation/domain/repository/delegate_repository.dart';
 import 'package:tmail_ui_user/features/delegation/domain/usecases/add_delegates_interactor.dart';
 import 'package:tmail_ui_user/features/delegation/domain/usecases/get_delegates_interactor.dart';
+import 'package:tmail_ui_user/features/contact/data/datasource_impl/tmail_contact_datasource_impl.dart';
+import 'package:tmail_ui_user/features/contact/data/network/contact_api.dart';
 import 'package:tmail_ui_user/features/delegation/domain/usecases/remove_delegate_interactor.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/state/get_all_mailboxes_state.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/usecases/get_cached_mailboxes_interactor.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
+import 'package:tmail_ui_user/features/home/domain/extensions/session_extensions.dart';
 import 'package:tmail_ui_user/main/exceptions/thrower/remote_exception_thrower.dart';
 
 part 'delegate_providers.g.dart';
@@ -45,9 +54,14 @@ AddDelegatesInteractor addDelegatesInteractor(Ref ref) =>
 RemoveDelegateInteractor removeDelegateInteractor(Ref ref) =>
     RemoveDelegateInteractor(ref.watch(delegateRepositoryProvider));
 
-/// Null when the server has no contact autocomplete, so the add dialog offers no suggestions.
+/// Null when my account has no TMail contact autocomplete, so delegation offers no suggestion and shows
+/// addresses. Built here instead of read from GetX, which registers it only once a controller injects it.
 @riverpod
-GetAutoCompleteInteractor? delegateAutoCompleteInteractor(Ref ref) => getBinding<GetAutoCompleteInteractor>();
+GetAutoCompleteInteractor? delegateAutoCompleteInteractor(Ref ref, Session session) {
+  if (!session.supportsTMailContactAutocomplete(session.accountId)) return null;
+  final datasource = TMailContactDataSourceImpl(Get.find<ContactAPI>(), Get.find<RemoteExceptionThrower>());
+  return GetAutoCompleteInteractor(AutoCompleteRepositoryImpl({datasource}));
+}
 
 /// Lowercased addresses of the team mailboxes the user is a member of, which cannot be delegates.
 /// Read from the mailbox cache so opening the dialog does not rewrite it. Empty when they cannot be read, since the server still refuses them on add.
@@ -63,4 +77,26 @@ Future<Set<String>> teamMailboxEmails(Ref ref, Session session) async {
       .where((mailbox) => mailbox.isTeamMailboxRoot)
       .map((mailbox) => mailbox.emailTeamMailBoxes.toLowerCase())
       .toSet();
+}
+
+/// Name of my contact whose address is [emailAddress], or null when none matches or my account has
+/// no contact autocomplete, so callers keep showing the address. A failed query throws and is retried.
+@riverpod
+Future<String?> contactName(Ref ref, Session session, String emailAddress) async {
+  final interactor = ref.watch(delegateAutoCompleteInteractorProvider(session));
+  if (interactor == null) return null;
+  // TMail contact search finds nothing for a text containing '@', so it searches the local part and matches the address below.
+  final localPart = emailAddress.split('@').first;
+  final result = await interactor.execute(AutoCompletePattern(word: localPart, accountId: session.accountId));
+  final contacts = result.fold<List<EmailAddress>>(
+    (failure) {
+      logWarning('contactName: autocomplete failed: ${failure.runtimeType}');
+      // Thrown, not read as "no contact", so Riverpod retries a lookup made while offline.
+      throw failure;
+    },
+    (success) => success is GetAutoCompleteSuccess ? success.listEmailAddress : const [],
+  );
+  final address = emailAddress.toLowerCase();
+  final name = contacts.firstWhereOrNull((contact) => contact.email?.toLowerCase() == address)?.name?.trim();
+  return name?.isNotEmpty == true ? name : null;
 }

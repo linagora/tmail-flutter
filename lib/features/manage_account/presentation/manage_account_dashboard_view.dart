@@ -27,6 +27,8 @@ import 'package:tmail_ui_user/features/manage_account/presentation/storage/stora
 import 'package:tmail_ui_user/features/manage_account/presentation/vacation/vacation_view.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/vacation/widgets/vacation_notification_message_widget.dart';
 import 'package:tmail_ui_user/features/quotas/domain/extensions/quota_extensions.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ManageAccountDashBoardView extends GetWidget<ManageAccountDashBoardController> {
 
@@ -61,10 +63,14 @@ class ManageAccountDashBoardView extends GetWidget<ManageAccountDashBoardControl
                           ?.getOwnEmailAddressOrUsername() ?? '';
                       }
 
-                      return NavigationBarWidget(
+                      final session = controller.sessionCurrent;
+                      return Consumer(builder: (context, ref, _) => NavigationBarWidget(
                         imagePaths: controller.imagePaths,
                         accountId: accountId,
                         ownEmailAddress: accountDisplayName,
+                        ownDisplayName: session == null
+                            ? null
+                            : ref.watch(contactNameProvider(session, accountDisplayName)).value,
                         onTapApplicationLogoAction: () =>
                             controller.backToMailboxDashBoard(context: context),
                         settingActionTypes: const [ProfileSettingActionType.signOut],
@@ -73,7 +79,7 @@ class ManageAccountDashBoardView extends GetWidget<ManageAccountDashBoardControl
                             context: context,
                             actionType: actionType,
                           ),
-                      );
+                      ));
                     });
                   },
                 ),

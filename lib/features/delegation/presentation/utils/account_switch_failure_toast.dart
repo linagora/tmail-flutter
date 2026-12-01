@@ -2,6 +2,7 @@ import 'package:core/presentation/utils/app_toast.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
+import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:model/extensions/session_extension.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/account_switch_result.dart';
@@ -9,6 +10,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_
 import 'package:tmail_ui_user/features/delegation/presentation/providers/account_switch_view_factory_provider.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/providers/app_toast_provider.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 
 /// Inputs for [showAccountSwitchFailureToast] (keeps the helper arity low).
 class AccountSwitchFailureToastArgs {
@@ -60,10 +62,12 @@ Future<void> switchShownAccountOrToastFailure({
   required AccountId targetAccountId,
 }) async {
   final returningToMine = targetAccountId == shown.personalAccountId;
-  final ownerDisplayName = returningToMine
+  final ownerAddress = returningToMine
       ? shown.session.getOwnEmailAddressOrEmpty()
-      : shown.session.accounts[targetAccountId]?.name.value ??
-          targetAccountId.id.value;
+      : shown.session.accounts[targetAccountId]?.name.value;
+  final ownerDisplayName = ownerAddress == null
+      ? targetAccountId.id.value
+      : _loadedContactName(ref, shown.session, ownerAddress) ?? ownerAddress;
 
   final view = ref.read(accountSwitchViewFactoryProvider)(context);
   final result = await ref
@@ -80,4 +84,10 @@ Future<void> switchShownAccountOrToastFailure({
       returningToMine: returningToMine,
     ),
   );
+}
+
+/// Only a name already loaded: reading an unwatched autoDispose provider would send a query and drop it.
+String? _loadedContactName(WidgetRef ref, Session session, String address) {
+  final contactName = contactNameProvider(session, address);
+  return ref.exists(contactName) ? ref.read(contactName).value : null;
 }

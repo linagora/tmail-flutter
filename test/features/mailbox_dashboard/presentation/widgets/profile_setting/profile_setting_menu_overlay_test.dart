@@ -13,6 +13,7 @@ import 'package:tmail_ui_user/main/providers/cozy/inside_cozy_provider.dart';
 Future<AppLocalizations> pumpMenuOverlay(
   WidgetTester tester, {
   required bool isInsideCozy,
+  String? ownDisplayName,
   OnProfileSettingActionTypeClick? onProfileSettingActionTypeClick,
 }) async {
   await tester.pumpWidget(
@@ -32,6 +33,7 @@ Future<AppLocalizations> pumpMenuOverlay(
         home: Scaffold(
           body: ProfileSettingMenuOverlay(
             ownEmailAddress: 'alice@domain.tld',
+            ownDisplayName: ownDisplayName,
             settingActionTypes: ProfileSettingActionType.values,
             imagePaths: ImagePaths(),
             onCopyButtonAction: () {},
@@ -51,6 +53,20 @@ Future<AppLocalizations> pumpMenuOverlay(
 
 void main() {
   group('ProfileSettingMenuOverlay', () {
+    testWidgets('should show the name above the address when there is one', (tester) async {
+      await pumpMenuOverlay(tester, isInsideCozy: false, ownDisplayName: 'Alice Archer');
+
+      expect(find.text('Alice Archer'), findsOneWidget);
+      expect(find.text('alice@domain.tld'), findsOneWidget);
+    });
+
+    testWidgets('should show the address alone without a name', (tester) async {
+      await pumpMenuOverlay(tester, isInsideCozy: false, ownDisplayName: '  ');
+
+      expect(find.text('alice@domain.tld'), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is Text && w.data?.trim().isEmpty == true), findsNothing);
+    });
+
     testWidgets(
       'should show manage account and sign out outside Cozy',
       (tester) async {
