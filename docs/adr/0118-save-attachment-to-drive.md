@@ -59,7 +59,9 @@ Proposed
   the OIDC token for a linked-app token scoped to `@io.cozy.apps/mail`.
 - On mobile, `POST /intents?force_session_id=true` returns a Drive URL
   with a `session_code` for login-free page load.
-- UPLOAD and LOOKUP use a headless WebView on mobile. MOVE uses a visible one.
+- UPLOAD and LOOKUP run in a headless WebView on mobile and in a hidden iframe
+  opened from the intent href on web. MOVE is visible on both.
+  Web uses the same gates and preference as mobile.
 - Follow ADR-0096: wait for `intent-<id>:ready`, then dispatch the data
   to the intent client origin. Handle `done`, `error`, and `cancel`.
 - The account holding the attachment supplies the blob and reference accountId.
