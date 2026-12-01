@@ -148,7 +148,8 @@ an iOS Simulator and a real iPhone. Not proven yet:
 ## Consequences
 
 - Wait 20 s for `intent-<id>:ready` on every intent. After dispatch, wait 60 s
-  for an UPLOAD result and 30 s per LOOKUP chunk. MOVE has no result timeout.
+  for an UPLOAD result, about four times the slowest measured save (14 s),
+  and 30 s per LOOKUP chunk, which took up to 12 s. MOVE has no result timeout.
   Fail early on main-frame load errors.
 - Fail the active intent on Android `onRenderProcessGone` or iOS
   `onWebContentProcessDidTerminate`. Allow subsequent intents to run.
