@@ -122,14 +122,13 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - Whether a file that failed at app resume landed in Drive.
 - The production Drive version.
 - Web, inside Cozy Mail and standalone.
-- The first save creating `/Downloads/Mail` with its parents.
-- Saving after the Mail folder is moved.
 - The linked token lifetime against a long Save all.
 - Session doc expiry and cleanup.
 - An unreachable stack on iOS.
+- Delegated blob access on the production backend.
 - The "See in Drive" URL `<Drive root>/#/file/<fileId>`.
 - An abort in the middle of the file body.
-- Whether Drive or the stack logs or stores the download URL.
+- Whether production stack logging records the download URL.
 
 ## Consequences
 
@@ -156,7 +155,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
   Fresh cookies add about 2.4 s and one session doc per intent.
 - Treat an UPLOAD failing at app resume as unknown. Check LOOKUP before retry.
 - On `403` from `/intents`, refresh the linked token once and retry creation.
-- A renamed Mail folder leaves the next save to create a new `/Downloads/Mail`.
+- A renamed or moved Mail folder leaves the next save to create a new `/Downloads/Mail`.
 - Saving again after a not-confirmed outcome may create a numbered copy.
 - Deployment needs a stack that creates files from a source URL
   ([cozy-stack#4968](https://github.com/cozy/cozy-stack/pull/4968)),
@@ -172,8 +171,6 @@ an iOS Simulator and a real iPhone. Not proven yet:
 
 - Should saves keep targeting the renamed or moved Mail folder?
 - Does a move to a Shared Drive preserve the file ID and attachment reference?
-- Does a delegated account advertise blob access and issue download tokens?
-  Mail uses the shown account's `accountId`.
 
 ## Sources
 
