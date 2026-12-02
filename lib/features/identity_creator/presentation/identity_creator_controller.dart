@@ -42,6 +42,7 @@ import 'package:tmail_ui_user/features/base/before_reconnect_manager.dart';
 import 'package:tmail_ui_user/features/composer/presentation/controller/rich_text_mobile_tablet_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/controller/rich_text_web_controller.dart';
 import 'package:tmail_ui_user/features/identity_creator/domain/model/identity_cache.dart';
+import 'package:tmail_ui_user/features/identity_creator/domain/usecase/remove_identity_cache_on_web_interactor.dart';
 import 'package:tmail_ui_user/features/identity_creator/domain/usecase/save_identity_cache_on_web_interactor.dart';
 import 'package:tmail_ui_user/features/composer/presentation/mixin/drag_drog_file_mixin.dart';
 import 'package:tmail_ui_user/features/identity_creator/presentation/model/identity_creator_arguments.dart';
@@ -109,6 +110,7 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
   StreamSubscription<html.Event>? _subscriptionOnDragLeave;
   StreamSubscription<html.Event>? _subscriptionOnDrop;
   StreamSubscription<html.Event>? _subscriptionOnPageHide;
+  StreamSubscription<html.Event>? _subscriptionOnPageShow;
   final _beforeReconnectManager = Get.find<BeforeReconnectManager>();
 
   String? _nameIdentity;
@@ -240,6 +242,8 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
     // only once the page really goes (not when "Leave site?" is cancelled).
     _subscriptionOnPageHide =
         html.window.onPageHide.listen(onPageHideBrowserListener);
+    _subscriptionOnPageShow =
+        html.window.onPageShow.listen(onPageShowBrowserListener);
 
     _subscriptionOnDragEnter = html.window.onDragEnter.listen((event) {
       event.preventDefault();
@@ -305,6 +309,7 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
     _subscriptionOnDragLeave?.cancel();
     _subscriptionOnDrop?.cancel();
     _subscriptionOnPageHide?.cancel();
+    _subscriptionOnPageShow?.cancel();
     _beforeReconnectManager.removeListener(onBeforeReconnect);
     super.onClose();
   }
@@ -999,13 +1004,26 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
 
   @visibleForTesting
   Future<void> onPageHideBrowserListener(html.Event event) async {
-    // A persisted pagehide means the page enters the back/forward cache and
-    // can come back as-is, so no draft must be left behind for it.
+    // Always saved: a page in the back/forward cache can be dropped, and then
+    // only this draft brings the dialog back.
+    await _saveIdentityCacheOnWebAction();
+  }
+
+  @visibleForTesting
+  void onPageShowBrowserListener(html.Event event) {
+    // The page came back from the back/forward cache with its dialog still
+    // open, so the draft saved on pagehide is stale.
     if (event is html.PageTransitionEvent &&
         (event as dynamic).persisted == true) {
-      return;
+      _removeIdentityCacheOnWebAction();
     }
-    await _saveIdentityCacheOnWebAction();
+  }
+
+  void _removeIdentityCacheOnWebAction() {
+    final removeInteractor = getBinding<RemoveIdentityCacheOnWebInteractor>(
+      tag: BindingTag.restoreIdentityCacheInteractorBindingsTag);
+    if (removeInteractor == null) return;
+    consumeState(removeInteractor.execute());
   }
 
   @override

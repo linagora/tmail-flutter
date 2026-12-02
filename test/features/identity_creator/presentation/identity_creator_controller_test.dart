@@ -38,6 +38,7 @@ import 'package:tmail_ui_user/features/composer/presentation/controller/rich_tex
 import 'package:tmail_ui_user/features/email/data/datasource_impl/html_datasource_impl.dart';
 import 'package:tmail_ui_user/features/email/data/local/html_analyzer.dart';
 import 'package:tmail_ui_user/features/identity_creator/domain/model/identity_cache.dart';
+import 'package:tmail_ui_user/features/identity_creator/domain/usecase/remove_identity_cache_on_web_interactor.dart';
 import 'package:tmail_ui_user/features/identity_creator/domain/usecase/save_identity_cache_on_web_interactor.dart';
 import 'package:tmail_ui_user/features/identity_creator/presentation/identity_creator_controller.dart';
 import 'package:tmail_ui_user/features/identity_creator/presentation/model/identity_creator_arguments.dart';
@@ -149,6 +150,7 @@ class _SingleFilePickerPlatform extends FilePickerPlatform {
   MockSpec<CreatePublicAssetInteractor>(),
   MockSpec<HtmlDataSourceImpl>(),
   MockSpec<SaveIdentityCacheOnWebInteractor>(),
+  MockSpec<RemoveIdentityCacheOnWebInteractor>(),
   MockSpec<BeforeReconnectManager>(),
 ])
 void main() {

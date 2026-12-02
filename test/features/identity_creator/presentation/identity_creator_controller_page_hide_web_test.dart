@@ -27,6 +27,7 @@ import 'package:tmail_ui_user/features/composer/domain/usecases/upload_attachmen
 import 'package:tmail_ui_user/features/email/data/datasource_impl/html_datasource_impl.dart';
 import 'package:tmail_ui_user/features/email/data/local/html_analyzer.dart';
 import 'package:tmail_ui_user/features/identity_creator/domain/model/identity_cache.dart';
+import 'package:tmail_ui_user/features/identity_creator/domain/usecase/remove_identity_cache_on_web_interactor.dart';
 import 'package:tmail_ui_user/features/identity_creator/presentation/identity_creator_controller.dart';
 import 'package:tmail_ui_user/features/identity_creator/presentation/model/identity_creator_arguments.dart';
 import 'package:tmail_ui_user/features/login/data/network/interceptors/authorization_interceptors.dart';
@@ -57,6 +58,7 @@ void main() {
   late MockGetAllIdentitiesInteractor mockGetAllIdentitiesInteractor;
   late MockIdentityUtils mockIdentityUtils;
   late MockSaveIdentityCacheOnWebInteractor mockSaveIdentityCacheOnWebInteractor;
+  late MockRemoveIdentityCacheOnWebInteractor mockRemoveIdentityCacheOnWebInteractor;
 
   final accountId = AccountId(Id('value'));
   final session = Session(
@@ -124,12 +126,32 @@ void main() {
     mockIdentityUtils = MockIdentityUtils();
     mockSaveIdentityCacheOnWebInteractor =
         MockSaveIdentityCacheOnWebInteractor();
+    mockRemoveIdentityCacheOnWebInteractor =
+        MockRemoveIdentityCacheOnWebInteractor();
+    when(mockRemoveIdentityCacheOnWebInteractor.execute())
+        .thenAnswer((_) => const Stream.empty());
+    Get.put<RemoveIdentityCacheOnWebInteractor>(
+      mockRemoveIdentityCacheOnWebInteractor,
+      tag: BindingTag.restoreIdentityCacheInteractorBindingsTag,
+    );
   });
 
   tearDown(() {
     PlatformInfo.isTestingForWeb = false;
     Get.delete<PublicAssetController>(tag: BindingTag.publicAssetBindingsTag);
+    Get.delete<RemoveIdentityCacheOnWebInteractor>(
+      tag: BindingTag.restoreIdentityCacheInteractorBindingsTag,
+    );
   });
+
+  void dispatchTransition(String type, {required bool persisted}) {
+    web.window.dispatchEvent(
+      web.PageTransitionEvent(
+        type,
+        web.PageTransitionEventInit(persisted: persisted),
+      ),
+    );
+  }
 
   IdentityCreatorController readyControllerWithPickedEmail() {
     PlatformInfo.isTestingForWeb = true;
@@ -182,18 +204,59 @@ void main() {
     });
 
     test(
-      'should not save the draft '
+      'should save the draft '
       'when pagehide enters the back/forward cache (persisted)',
     () async {
       final controller = readyControllerWithPickedEmail();
       addTearDown(controller.onClose);
 
-      web.window.dispatchEvent(
-        web.PageTransitionEvent(
-          'pagehide',
-          web.PageTransitionEventInit(persisted: true),
+      dispatchTransition('pagehide', persisted: true);
+      await pumpEventQueue();
+
+      final captured = verify(
+        mockSaveIdentityCacheOnWebInteractor.execute(
+          any,
+          any,
+          identityCache: captureAnyNamed('identityCache'),
         ),
-      );
+      ).captured.cast<IdentityCache>();
+      expect(captured.single.identity?.email, pickedEmail);
+    });
+
+    test(
+      'should remove the saved draft '
+      'when pageshow restores the page from the back/forward cache (persisted)',
+    () async {
+      final controller = readyControllerWithPickedEmail();
+      addTearDown(controller.onClose);
+
+      dispatchTransition('pageshow', persisted: true);
+      await pumpEventQueue();
+
+      verify(mockRemoveIdentityCacheOnWebInteractor.execute()).called(1);
+    });
+
+    test(
+      'should keep the saved draft '
+      'when pageshow is not from the back/forward cache',
+    () async {
+      final controller = readyControllerWithPickedEmail();
+      addTearDown(controller.onClose);
+
+      dispatchTransition('pageshow', persisted: false);
+      await pumpEventQueue();
+
+      verifyNever(mockRemoveIdentityCacheOnWebInteractor.execute());
+    });
+
+    test(
+      'should not save the draft '
+      'when pagehide fires after onClose',
+    () async {
+      final controller = readyControllerWithPickedEmail();
+
+      controller.onClose();
+      dispatchTransition('pagehide', persisted: false);
       await pumpEventQueue();
 
       verifyNever(mockSaveIdentityCacheOnWebInteractor.execute(
@@ -204,20 +267,16 @@ void main() {
     });
 
     test(
-      'should not save the draft '
-      'when pagehide fires after onClose',
+      'should not remove the draft '
+      'when pageshow fires after onClose',
     () async {
       final controller = readyControllerWithPickedEmail();
 
       controller.onClose();
-      web.window.dispatchEvent(web.Event('pagehide'));
+      dispatchTransition('pageshow', persisted: true);
       await pumpEventQueue();
 
-      verifyNever(mockSaveIdentityCacheOnWebInteractor.execute(
-        any,
-        any,
-        identityCache: anyNamed('identityCache'),
-      ));
+      verifyNever(mockRemoveIdentityCacheOnWebInteractor.execute());
     });
   });
 }
