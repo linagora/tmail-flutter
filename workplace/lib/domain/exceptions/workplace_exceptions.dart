@@ -2,7 +2,23 @@ class WorkplaceCreateIntentException implements Exception {}
 
 class WorkplaceExchangeTokenException implements Exception {}
 
-class DriveIntentErrorException implements Exception {}
+/// Drive answered an intent with `error`; [status] is its HTTP-like code
+/// (413 = quota) when it sent one.
+class DriveIntentErrorException implements Exception {
+  final String? message;
+  final int? status;
+
+  DriveIntentErrorException({this.message, this.status});
+
+  @override
+  String toString() => 'DriveIntentErrorException: status=$status';
+}
+
+/// `POST /intents` answered with no services: this Drive cannot serve the intent.
+class WorkplaceIntentUnsupportedException implements Exception {}
+
+/// Drive refused the intent request (403) even after a renewed token.
+class WorkplaceIntentForbiddenException implements Exception {}
 
 class DriveIntentPageLoadException implements Exception {
   final String reason;

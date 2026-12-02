@@ -5,9 +5,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:workplace/data/datasource_impl/workplace_datasource_impl.dart';
+import 'package:workplace/data/datasource_impl/workplace_drive_datasource_impl.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/data/model/workplace_intent_request.dart';
+import 'package:workplace/data/repository_impl/workplace_repository_impl.dart';
+import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/data/workplace_dio.dart';
+import 'package:workplace/domain/usecase/exchange_drive_token_interactor.dart';
 import 'package:workplace/l10n/workplace_localizations.dart';
 import 'package:workplace/presentation/extension/workplace_composer_attachment_extension.dart';
 import 'package:workplace/presentation/mixin/drive_picker_state_mixin.dart';
@@ -77,27 +82,39 @@ final _intentResponse = {
 
 // ── Factory ───────────────────────────────────────────────────────────────────
 
+typedef _RemainingCapacityGetter = num? Function(String? composerId);
+typedef _AttachmentLimits = ({num? maxSize, _RemainingCapacityGetter? remainingCapacity});
+
 WorkplaceComposerAttachmentExtension _makeExtension(
   ValueListenable<Uri?> notifier, {
-  String? oidcToken = 'oidc-token',
-  String? Function()? oidcTokenGetter,
-  num? maxAttachmentSizeBytes,
-  num? remainingAttachmentCapacityBytes,
-  num? Function(String? composerId)? remainingAttachmentCapacityBytesGetter,
+  _AttachmentLimits? limits,
   OnDrivePickStateChanged? onPickState,
   UploadFromUrlSupportedGetter? uploadFromUrlSupported,
-  OidcRefreshTrigger? oidcRefreshTrigger,
-}) =>
-    WorkplaceComposerAttachmentExtension(
-      workplaceUri: notifier,
-      uploadFromUrlSupported: uploadFromUrlSupported ?? (_) => true,
-      oidcTokenGetter: oidcTokenGetter ?? () => oidcToken,
-      oidcRefreshTrigger: oidcRefreshTrigger ?? () async => null,
-      maxAttachmentSizeBytesGetter: () => maxAttachmentSizeBytes,
-      remainingAttachmentCapacityBytesGetter: remainingAttachmentCapacityBytesGetter ??
-          (_) => remainingAttachmentCapacityBytes,
-      onPickState: onPickState,
-    );
+}) {
+  final repository = WorkplaceRepositoryImpl(
+    WorkplaceDataSourceImpl(),
+    WorkplaceDriveDataSourceImpl(),
+  );
+  return WorkplaceComposerAttachmentExtension(
+    workplaceUri: notifier,
+    repository: repository,
+    accessModeRunner: WorkplaceAccessModeRunner(
+      exchangeTokenInteractor: ExchangeDriveTokenInteractor(repository),
+      oidcTokenGetter: () => 'oidc-token',
+      oidcRefreshTrigger: () async => null,
+    ),
+    uploadFromUrlSupported: uploadFromUrlSupported ?? (_) => true,
+    maxAttachmentSizeBytesGetter: () => limits?.maxSize,
+    remainingAttachmentCapacityBytesGetter: limits?.remainingCapacity ?? (_) => null,
+    onPickState: onPickState,
+  );
+}
+
+const _filePickerConfig = WorkplaceFilePickerConfigRequest(
+  sharingLink: WorkplaceActionConfigRequest(label: 'Link'),
+  downloadLink: WorkplaceActionConfigRequest(label: 'Attachment'),
+  theme: WorkplaceThemeConfigRequest(type: WorkplaceThemeType.light),
+);
 
 void main() {
   final imagePaths = ImagePaths();
@@ -443,10 +460,13 @@ void main() {
 
       final ext = _makeExtension(
         notifier,
-        remainingAttachmentCapacityBytesGetter: (id) {
-          seenId = id;
-          return 12;
-        },
+        limits: (
+          maxSize: null,
+          remainingCapacity: (id) {
+            seenId = id;
+            return 12;
+          },
+        ),
       );
 
       await tester.pumpWidget(MaterialApp(
@@ -549,11 +569,7 @@ void main() {
 
       final result = await tester.runAsync(
         () => callback(
-          filePickerConfig: const WorkplaceFilePickerConfigRequest(
-            sharingLink: WorkplaceActionConfigRequest(label: 'Link'),
-            downloadLink: WorkplaceActionConfigRequest(label: 'Attachment'),
-            theme: WorkplaceThemeConfigRequest(type: WorkplaceThemeType.light),
-          ),
+          filePickerConfig: _filePickerConfig,
         ),
       );
       expect(result, isNotNull);
@@ -566,7 +582,7 @@ void main() {
       WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
 
       final notifier = ValueNotifier<Uri?>(_platformUri);
-      final ext = _makeExtension(notifier, maxAttachmentSizeBytes: 5000);
+      final ext = _makeExtension(notifier, limits: (maxSize: 5000, remainingCapacity: null));
       final callback = await extractCallback(tester, ext);
 
       await tester.runAsync(
@@ -604,13 +620,7 @@ void main() {
 
       await tester.runAsync(() async {
         await expectLater(
-          callback(
-          filePickerConfig: const WorkplaceFilePickerConfigRequest(
-            sharingLink: WorkplaceActionConfigRequest(label: 'Link'),
-            downloadLink: WorkplaceActionConfigRequest(label: 'Attachment'),
-            theme: WorkplaceThemeConfigRequest(type: WorkplaceThemeType.light),
-          ),
-        ),
+          callback(filePickerConfig: _filePickerConfig),
           throwsA(isA<DioException>()),
         );
       });

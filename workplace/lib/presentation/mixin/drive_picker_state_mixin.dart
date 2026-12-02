@@ -5,7 +5,8 @@ import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/entity/workplace_theme.dart';
 import 'package:workplace/l10n/workplace_localizations.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
-import 'package:workplace/presentation/model/drive_pick_outcome.dart';
+import 'package:workplace/presentation/model/drive_intent_outcome.dart';
+import 'package:workplace/presentation/model/drive_pick_documents.dart';
 import 'package:workplace/presentation/model/drive_pick_state.dart';
 import 'package:workplace/presentation/model/drive_picker_session.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
@@ -33,7 +34,7 @@ mixin DrivePickerStateMixin<T extends StatefulWidget> on State<T> {
   Future<void> onPickerTap() async {
     if (_modalOpen) return;
     _modalOpen = true;
-    final ({DrivePickOutcome? outcome, String? failingMessage}) pick;
+    final ({DriveIntentOutcome? outcome, String? failingMessage}) pick;
     try {
       pick = await _openPicker();
     } finally {
@@ -45,7 +46,7 @@ mixin DrivePickerStateMixin<T extends StatefulWidget> on State<T> {
 
   /// Runs the modal phase, never throwing: every failure comes back as an
   /// outcome so the caller can release the guard before dispatching it.
-  Future<({DrivePickOutcome? outcome, String? failingMessage})>
+  Future<({DriveIntentOutcome? outcome, String? failingMessage})>
       _openPicker() async {
     // Kept outside the try so a failure after localization still toasts it.
     String? failingMessage;
@@ -55,7 +56,7 @@ mixin DrivePickerStateMixin<T extends StatefulWidget> on State<T> {
         // the toast fall back to its generic failure text.
         logError('DrivePickerStateMixin::onPickerTap: state disposed before opening modal');
         return (
-          outcome: DrivePickOutcomeFailed(
+          outcome: DriveIntentOutcomeFailed(
             StateError('drive picker state disposed before modal'),
           ),
           failingMessage: null,
@@ -95,7 +96,7 @@ mixin DrivePickerStateMixin<T extends StatefulWidget> on State<T> {
           stackTrace: s,
         );
         return (
-          outcome: DrivePickOutcomeFailed(e),
+          outcome: DriveIntentOutcomeFailed(e),
           failingMessage: failingMessage,
         );
       }
@@ -108,7 +109,7 @@ mixin DrivePickerStateMixin<T extends StatefulWidget> on State<T> {
         stackTrace: s,
       );
       return (
-        outcome: DrivePickOutcomeFailed(e),
+        outcome: DriveIntentOutcomeFailed(e),
         failingMessage: failingMessage,
       );
     }
@@ -117,10 +118,10 @@ mixin DrivePickerStateMixin<T extends StatefulWidget> on State<T> {
   /// Overridable seam so tests can stub the modal instead of pumping a real
   /// WebView/iframe.
   @protected
-  Future<DrivePickOutcome?> openDrivePickerModal(
+  Future<DriveIntentOutcome?> openDrivePickerModal(
     WorkplaceFilePickerConfigRequest filePickerConfig,
   ) {
-    return showDialog<DrivePickOutcome>(
+    return showDialog<DriveIntentOutcome>(
       context: context,
       useSafeArea: false,
       barrierDismissible: false,
@@ -130,26 +131,41 @@ mixin DrivePickerStateMixin<T extends StatefulWidget> on State<T> {
         intentLoader: () => session.onFetchIntent(
           filePickerConfig: filePickerConfig,
         ),
-        filePickerConfig: filePickerConfig,
+        intentData: filePickerConfig.toJson(),
         imageAssets: driveIntentImageAssets,
       ),
     );
   }
 
   Future<void> _handleOutcome(
-    DrivePickOutcome? outcome,
+    DriveIntentOutcome? outcome,
     String? failingMessage,
   ) async {
     switch (outcome) {
-      case DrivePickOutcomePicked(:final documents):
-        await _dispatch(DrivePickResult(documents));
-      case DrivePickOutcomeFailed(:final error):
+      case DriveIntentOutcomeDone(:final document):
+        await _dispatch(_pickStateOf(document, failingMessage));
+      case DriveIntentOutcomeFailed(:final error):
         // Already reported to Sentry at the failing stage (modal mixin or the
         // catch above) — only dispatch the UI failure callback here.
         await _dispatch(DrivePickFailure(error, message: failingMessage));
-      case DrivePickOutcomeCancelled():
+      case DriveIntentOutcomeCancelled():
       case null:
         break;
+    }
+  }
+
+  /// A `done` payload that is not a document list means the Drive page broke
+  /// the protocol: it is a failure, not an empty pick.
+  DrivePickState _pickStateOf(Object? document, String? failingMessage) {
+    try {
+      return DrivePickResult(parseDrivePickDocuments(document));
+    } on FormatException catch (e, s) {
+      logError(
+        'DrivePickerStateMixin::_pickStateOf: malformed done payload',
+        exception: e,
+        stackTrace: s,
+      );
+      return DrivePickFailure(e, message: failingMessage);
     }
   }
 

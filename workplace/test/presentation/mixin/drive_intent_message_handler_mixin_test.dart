@@ -7,7 +7,7 @@ import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/mixin/drive_intent_message_handler_mixin.dart';
 import 'package:workplace/presentation/model/drive_origin_validator.dart';
-import 'package:workplace/presentation/model/drive_pick_outcome.dart';
+import 'package:workplace/presentation/model/drive_intent_outcome.dart';
 
 // Minimal widget harness — no WebView/iframe needed.
 class _TestWidget extends StatefulWidget {
@@ -20,7 +20,7 @@ class _TestWidget extends StatefulWidget {
 class _TestState extends State<_TestWidget> with DriveIntentMessageHandlerMixin {
   final List<String> ackCalls = [];
   final List<WorkplaceIntent> loadCalls = [];
-  final List<DrivePickOutcome> outcomes = [];
+  final List<DriveIntentOutcome> outcomes = [];
   bool throwOnAck = false;
   bool failAckAsync = false;
   bool throwOnLoad = false;
@@ -52,7 +52,7 @@ class _TestState extends State<_TestWidget> with DriveIntentMessageHandlerMixin 
   }
 
   @override
-  void onFinished(DrivePickOutcome outcome) => outcomes.add(outcome);
+  void onFinished(DriveIntentOutcome outcome) => outcomes.add(outcome);
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
@@ -95,7 +95,7 @@ void _handshakeMessageTests() {
     await tester.pump();
 
     expect(state.outcomes, hasLength(1));
-    expect(state.outcomes.single, isA<DrivePickOutcomeFailed>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeFailed>());
   });
 
   testWidgets('sendAck fails asynchronously → Failed outcome', (tester) async {
@@ -105,7 +105,7 @@ void _handshakeMessageTests() {
     await tester.pump();
 
     expect(state.outcomes, hasLength(1));
-    expect(state.outcomes.single, isA<DrivePickOutcomeFailed>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeFailed>());
   });
 
   testWidgets('readyToUse → hides skeleton, no ack, no outcome', (tester) async {
@@ -117,31 +117,38 @@ void _handshakeMessageTests() {
   });
 }
 
+typedef _OnResult = void Function(DriveIntentOutcome?);
+
 void _terminalMessageTests() {
-  testWidgets('done → Picked outcome with documents, no ack', (tester) async {
+  testWidgets('done → Done outcome with raw documents, no ack', (tester) async {
     final state = await _buildAndApply(tester);
+    const document = [
+      {'id': 'doc1', 'name': 'file.pdf', 'size': 512, 'mimeType': 'application/pdf', 'downloadLink': 'https://example.com/file.pdf'},
+    ];
     state.onMessage(
-      raw: _encode({
-        'type': 'intent-$_intentId:done',
-        'document': [
-          {'id': 'doc1', 'name': 'file.pdf', 'size': 512, 'mimeType': 'application/pdf', 'downloadLink': 'https://example.com/file.pdf'},
-        ],
-      }),
+      raw: _encode({'type': 'intent-$_intentId:done', 'document': document}),
       origin: _origin,
     );
     expect(state.ackCalls, isEmpty);
     expect(state.outcomes, hasLength(1));
-    final outcome = state.outcomes.single as DrivePickOutcomePicked;
-    expect(outcome.documents, hasLength(1));
-    expect(outcome.documents.first.id, 'doc1');
+    final outcome = state.outcomes.single as DriveIntentOutcomeDone;
+    expect(outcome.document, document);
   });
 
   testWidgets('error → Failed outcome with DriveIntentErrorException', (tester) async {
     final state = await _buildAndApply(tester);
-    state.onMessage(raw: _encode({'type': 'intent-$_intentId:error'}), origin: _origin);
+    state.onMessage(
+      raw: _encode({'type': 'intent-$_intentId:error', 'error': {'message': 'Denied', 'status': 403}}),
+      origin: _origin,
+    );
     expect(state.outcomes, hasLength(1));
-    expect(state.outcomes.single, isA<DrivePickOutcomeFailed>());
-    expect((state.outcomes.single as DrivePickOutcomeFailed).error, isA<DriveIntentErrorException>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeFailed>());
+    expect(
+      (state.outcomes.single as DriveIntentOutcomeFailed).error,
+      isA<DriveIntentErrorException>()
+          .having((error) => error.message, 'message', 'Denied')
+          .having((error) => error.status, 'status', 403),
+    );
     expect(state.ackCalls, isEmpty);
   });
 
@@ -149,27 +156,23 @@ void _terminalMessageTests() {
     final state = await _buildAndApply(tester);
     state.onMessage(raw: _encode({'type': 'intent-$_intentId:cancel'}), origin: _origin);
     expect(state.outcomes, hasLength(1));
-    expect(state.outcomes.single, isA<DrivePickOutcomeCancelled>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeCancelled>());
     expect(state.ackCalls, isEmpty);
   });
 }
 
 void _invalidMessageTests() {
-  testWidgets('malformed JSON → no crash, nothing dispatched', (tester) async {
-    final state = await _buildAndApply(tester);
-    state.onMessage(raw: '{not valid json{{', origin: _origin);
-    expect(state.ackCalls, isEmpty);
-    expect(state.outcomes, isEmpty);
-    state.cancelReadyTimeoutForTesting();
-  });
-
-  testWidgets('valid JSON array (not object) → no crash, nothing dispatched', (tester) async {
-    final state = await _buildAndApply(tester);
-    state.onMessage(raw: '[]', origin: _origin);
-    expect(state.ackCalls, isEmpty);
-    expect(state.outcomes, isEmpty);
-    state.cancelReadyTimeoutForTesting();
-  });
+  for (final raw in ['not json', '[]']) {
+    testWidgets('invalid intent message $raw fails with FormatException', (tester) async {
+      final state = await _buildAndApply(tester);
+      state.onMessage(raw: raw, origin: _origin);
+      expect(state.ackCalls, isEmpty);
+      expect(
+        state.outcomes.single,
+        isA<DriveIntentOutcomeFailed>().having((outcome) => outcome.error, 'error', isA<FormatException>()),
+      );
+    });
+  }
 
   testWidgets('unknown type → no crash, nothing dispatched', (tester) async {
     final state = await _buildAndApply(tester);
@@ -274,7 +277,7 @@ void _intentLoadFailureTests() {
 
     expect(state.loadCalls, isEmpty);
     expect(state.outcomes, hasLength(1));
-    expect(state.outcomes.single, isA<DrivePickOutcomeFailed>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeFailed>());
   });
 
   testWidgets('intent loader throws synchronously → Failed outcome, no load attempted', (tester) async {
@@ -284,7 +287,7 @@ void _intentLoadFailureTests() {
 
     expect(state.loadCalls, isEmpty);
     expect(state.outcomes, hasLength(1));
-    expect(state.outcomes.single, isA<DrivePickOutcomeFailed>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeFailed>());
   });
 
   testWidgets('loading the intent throws → Failed outcome', (tester) async {
@@ -296,7 +299,7 @@ void _intentLoadFailureTests() {
     await tester.pump();
 
     expect(state.outcomes, hasLength(1));
-    expect(state.outcomes.single, isA<DrivePickOutcomeFailed>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeFailed>());
   });
 
   testWidgets('loading the intent fails asynchronously → Failed outcome', (tester) async {
@@ -308,7 +311,7 @@ void _intentLoadFailureTests() {
     await tester.pump();
 
     expect(state.outcomes, hasLength(1));
-    expect(state.outcomes.single, isA<DrivePickOutcomeFailed>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeFailed>());
   });
 }
 
@@ -318,7 +321,7 @@ void _pageLoadFailureTests() {
     state.notifyPageLoadFailed(DriveIntentPageLoadException('net::ERR_NAME_NOT_RESOLVED'));
 
     expect(state.outcomes, hasLength(1));
-    final outcome = state.outcomes.single as DrivePickOutcomeFailed;
+    final outcome = state.outcomes.single as DriveIntentOutcomeFailed;
     expect(outcome.error, isA<DriveIntentPageLoadException>());
   });
 
@@ -349,19 +352,19 @@ void _pageLoadFailureTests() {
     state.notifyPageLoadFailed(DriveIntentPageLoadException('HTTP 500'));
 
     expect(state.outcomes, hasLength(1));
-    expect(state.outcomes.single, isA<DrivePickOutcomeCancelled>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeCancelled>());
   });
 }
 
 Future<_TestState> _pumpOnPushedRoute(
   WidgetTester tester, {
-  void Function(DrivePickOutcome?)? onResult,
+  _OnResult? onResult,
 }) async {
   await tester.pumpWidget(MaterialApp(
     home: Builder(
       builder: (context) => TextButton(
         onPressed: () => Navigator.of(context)
-            .push<DrivePickOutcome>(
+            .push<DriveIntentOutcome>(
               MaterialPageRoute(builder: (_) => const _TestWidget()),
             )
             .then((result) => onResult?.call(result)),
@@ -382,18 +385,18 @@ void _finishContractTests() {
     state.cancel();
     await tester.pumpAndSettle();
 
-    expect(state.outcomes.single, isA<DrivePickOutcomeCancelled>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeCancelled>());
     expect(find.byType(_TestWidget), findsNothing);
   });
 
   testWidgets('finish pops the route with the outcome as dialog result', (tester) async {
-    DrivePickOutcome? result;
+    DriveIntentOutcome? result;
     final state = await _pumpOnPushedRoute(tester, onResult: (r) => result = r);
 
     state.cancel();
     await tester.pumpAndSettle();
 
-    expect(result, const DrivePickOutcomeCancelled());
+    expect(result, const DriveIntentOutcomeCancelled());
   });
 }
 
@@ -422,7 +425,7 @@ void _disposeRaceSafetyTests() {
     await tester.pump();
 
     expect(state.outcomes, hasLength(1));
-    expect(state.outcomes.single, isA<DrivePickOutcomeFailed>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeFailed>());
   });
 
   testWidgets('cancel while loader pending → later failure adds no second outcome', (tester) async {
@@ -436,7 +439,7 @@ void _disposeRaceSafetyTests() {
     await tester.pump();
 
     expect(state.outcomes, hasLength(1));
-    expect(state.outcomes.single, isA<DrivePickOutcomeCancelled>());
+    expect(state.outcomes.single, isA<DriveIntentOutcomeCancelled>());
   });
 }
 
@@ -449,7 +452,7 @@ class _TimeoutTestWidget extends StatefulWidget {
 
 class _TimeoutTestState extends State<_TimeoutTestWidget>
     with DriveIntentMessageHandlerMixin {
-  final List<DrivePickOutcome> outcomes = [];
+  final List<DriveIntentOutcome> outcomes = [];
 
   @override
   Duration get readyTimeout => const Duration(milliseconds: 50);
@@ -464,7 +467,7 @@ class _TimeoutTestState extends State<_TimeoutTestWidget>
   Future<void> loadIntent(WorkplaceIntent intent) => Future.value();
 
   @override
-  void onFinished(DrivePickOutcome outcome) => outcomes.add(outcome);
+  void onFinished(DriveIntentOutcome outcome) => outcomes.add(outcome);
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
@@ -484,9 +487,9 @@ Future<_TimeoutTestState> _buildTimeoutState(
 
 void _expectTimeoutFailure(_TimeoutTestState state) {
   expect(state.outcomes, hasLength(1));
-  expect(state.outcomes.single, isA<DrivePickOutcomeFailed>());
+  expect(state.outcomes.single, isA<DriveIntentOutcomeFailed>());
   expect(
-    (state.outcomes.single as DrivePickOutcomeFailed).error,
+    (state.outcomes.single as DriveIntentOutcomeFailed).error,
     isA<DriveIntentTimeoutException>(),
   );
 }
@@ -560,6 +563,75 @@ void _readyTimeoutTests() {
   _recreatedViewTimeoutTests();
 }
 
+void _intentClientTests() {
+  testWidgets('exposes client from resolved intent once applied', (tester) async {
+    final state = await _buildAndApply(tester, intent: _intent(client: 'client-xyz'));
+    expect(state.intentClient, equals('client-xyz'));
+  });
+
+  testWidgets('is null when intent has no client', (tester) async {
+    final state = await _buildAndApply(tester);
+    expect(state.intentClient, isNull);
+  });
+}
+
+void _multiStateIsolationTests() {
+  testWidgets('two states with different intentIds — only matching state handles done', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Column(children: [_TestWidget(), _TestWidget()]),
+    ));
+    final states = tester.stateList<_TestState>(find.byType(_TestWidget)).toList();
+    final stateA = states[0];
+    final stateB = states[1];
+
+    stateA.startLoading(() => Future.value(_intent(intentId: 'intent-a')));
+    stateB.startLoading(() => Future.value(_intent(intentId: 'intent-b')));
+    await tester.pump();
+    stateA.notifyPlatformViewReady();
+    stateB.notifyPlatformViewReady();
+
+    final doneForA = _encode({
+      'type': 'intent-intent-a:done',
+      'document': [
+        {'id': 'doc1', 'name': 'file.pdf', 'size': 100, 'mimeType': 'application/pdf'},
+      ],
+    });
+
+    stateA.onMessage(raw: doneForA, origin: _origin);
+    stateB.onMessage(raw: doneForA, origin: _origin);
+
+    expect(stateA.outcomes, hasLength(1));
+    expect(stateB.outcomes, isEmpty);
+    stateB.cancelReadyTimeoutForTesting();
+  });
+
+  testWidgets('two ready messages → sendAck called twice, no dedup', (tester) async {
+    final state = await _buildAndApply(tester);
+    state.onMessage(raw: _encode({'type': 'intent-$_intentId:ready'}), origin: _origin);
+    state.onMessage(raw: _encode({'type': 'intent-$_intentId:ready'}), origin: _origin);
+    expect(state.ackCalls, hasLength(2));
+    expect(state.outcomes, isEmpty);
+    state.cancelReadyTimeoutForTesting();
+  });
+
+  testWidgets('message after outcome finalized → no second outcome, no crash', (tester) async {
+    final state = await _buildAndApply(tester);
+    state.onMessage(raw: _encode({'type': 'intent-$_intentId:error'}), origin: _origin);
+    expect(state.outcomes, hasLength(1));
+
+    state.onMessage(
+      raw: _encode({
+        'type': 'intent-$_intentId:done',
+        'document': [
+          {'id': 'd1', 'name': 'f.pdf', 'size': 100, 'mimeType': 'application/pdf'},
+        ],
+      }),
+      origin: _origin,
+    );
+    expect(state.outcomes, hasLength(1));
+  });
+}
+
 void main() {
   group('DriveIntentMessageHandlerMixin', () {
     group('handshake messages', _handshakeMessageTests);
@@ -573,73 +645,7 @@ void main() {
     group('finish contract', _finishContractTests);
     group('dispose race safety', _disposeRaceSafetyTests);
 
-    group('intentClient', () {
-      testWidgets('exposes client from resolved intent once applied', (tester) async {
-        final state = await _buildAndApply(tester, intent: _intent(client: 'client-xyz'));
-        expect(state.intentClient, equals('client-xyz'));
-      });
-
-      testWidgets('is null when intent has no client', (tester) async {
-        final state = await _buildAndApply(tester);
-        expect(state.intentClient, isNull);
-      });
-    });
-
-    group('multi-state isolation', () {
-      testWidgets('two states with different intentIds — only matching state handles done', (tester) async {
-        await tester.pumpWidget(const MaterialApp(
-          home: Column(children: [_TestWidget(), _TestWidget()]),
-        ));
-        final states = tester.stateList<_TestState>(find.byType(_TestWidget)).toList();
-        final stateA = states[0];
-        final stateB = states[1];
-
-        stateA.startLoading(() => Future.value(_intent(intentId: 'intent-a')));
-        stateB.startLoading(() => Future.value(_intent(intentId: 'intent-b')));
-        await tester.pump();
-        stateA.notifyPlatformViewReady();
-        stateB.notifyPlatformViewReady();
-
-        final doneForA = _encode({
-          'type': 'intent-intent-a:done',
-          'document': [
-            {'id': 'doc1', 'name': 'file.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-          ],
-        });
-
-        stateA.onMessage(raw: doneForA, origin: _origin);
-        stateB.onMessage(raw: doneForA, origin: _origin);
-
-        expect(stateA.outcomes, hasLength(1));
-        expect(stateB.outcomes, isEmpty);
-        stateB.cancelReadyTimeoutForTesting();
-      });
-
-      testWidgets('two ready messages → sendAck called twice, no dedup', (tester) async {
-        final state = await _buildAndApply(tester);
-        state.onMessage(raw: _encode({'type': 'intent-$_intentId:ready'}), origin: _origin);
-        state.onMessage(raw: _encode({'type': 'intent-$_intentId:ready'}), origin: _origin);
-        expect(state.ackCalls, hasLength(2));
-        expect(state.outcomes, isEmpty);
-        state.cancelReadyTimeoutForTesting();
-      });
-
-      testWidgets('message after outcome finalized → no second outcome, no crash', (tester) async {
-        final state = await _buildAndApply(tester);
-        state.onMessage(raw: _encode({'type': 'intent-$_intentId:error'}), origin: _origin);
-        expect(state.outcomes, hasLength(1));
-
-        state.onMessage(
-          raw: _encode({
-            'type': 'intent-$_intentId:done',
-            'document': [
-              {'id': 'd1', 'name': 'f.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-            ],
-          }),
-          origin: _origin,
-        );
-        expect(state.outcomes, hasLength(1));
-      });
-    });
+    group('intentClient', _intentClientTests);
+    group('multi-state isolation', _multiStateIsolationTests);
   });
 }

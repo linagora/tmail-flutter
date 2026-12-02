@@ -4,16 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/data/model/workplace_intent_request.dart';
-import 'package:workplace/domain/entity/drive_document.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/l10n/workplace_localizations.dart';
 import 'package:workplace/presentation/mixin/drive_picker_state_mixin.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
-import 'package:workplace/presentation/model/drive_pick_outcome.dart';
+import 'package:workplace/presentation/model/drive_intent_outcome.dart';
 import 'package:workplace/presentation/model/drive_pick_state.dart';
 import 'package:workplace/presentation/model/drive_picker_session.dart';
 
-typedef _ModalStub = Future<DrivePickOutcome?> Function();
+typedef _ModalStub = Future<DriveIntentOutcome?> Function();
 
 // Harness overriding the modal seam — no real WebView/iframe is pumped.
 class _TestWidget extends StatefulWidget {
@@ -62,7 +61,7 @@ class _TestState extends State<_TestWidget>
       const DriveIntentImageAssets(driveLogo: '', closeIcon: '', searchIcon: '');
 
   @override
-  Future<DrivePickOutcome?> openDrivePickerModal(
+  Future<DriveIntentOutcome?> openDrivePickerModal(
     WorkplaceFilePickerConfigRequest filePickerConfig,
   ) {
     openCalls.add(filePickerConfig);
@@ -83,19 +82,16 @@ Future<_TestState> _pumpPicker(WidgetTester tester, {ThemeData? theme}) async {
   return tester.state<_TestState>(find.byType(_TestWidget));
 }
 
-DriveDocument _doc() => const DriveDocument(
-      id: 'doc1',
-      name: 'file.pdf',
-      size: 512,
-      mimeType: 'application/pdf',
-    );
+const _document = [
+  {'id': 'doc1', 'name': 'file.pdf', 'size': 512, 'mimeType': 'application/pdf'},
+];
 
 void main() {
   group('DrivePickerStateMixin', () {
     group('outcome dispatch', () {
-      testWidgets('Picked → DrivePickResult with documents', (tester) async {
+      testWidgets('Done → DrivePickResult with documents', (tester) async {
         final state = await _pumpPicker(tester);
-        state.modalStub = () => Future.value(DrivePickOutcomePicked([_doc()]));
+        state.modalStub = () => Future.value(const DriveIntentOutcomeDone(_document));
 
         await state.onPickerTap();
 
@@ -104,10 +100,20 @@ void main() {
         expect(result.documents.single.id, 'doc1');
       });
 
+      testWidgets('Done with a malformed document → DrivePickFailure', (tester) async {
+        final state = await _pumpPicker(tester);
+        state.modalStub = () => Future.value(const DriveIntentOutcomeDone(1));
+
+        await state.onPickerTap();
+
+        final failure = state.pickStates.single as DrivePickFailure;
+        expect(failure.error, isA<FormatException>());
+      });
+
       testWidgets('Failed → DrivePickFailure with error and message', (tester) async {
         final state = await _pumpPicker(tester);
         final error = StateError('token exchange failed');
-        state.modalStub = () => Future.value(DrivePickOutcomeFailed(error));
+        state.modalStub = () => Future.value(DriveIntentOutcomeFailed(error));
 
         await state.onPickerTap();
 
@@ -119,7 +125,7 @@ void main() {
 
       testWidgets('Cancelled → no callback', (tester) async {
         final state = await _pumpPicker(tester);
-        state.modalStub = () => Future.value(const DrivePickOutcomeCancelled());
+        state.modalStub = () => Future.value(const DriveIntentOutcomeCancelled());
 
         await state.onPickerTap();
 
@@ -138,7 +144,7 @@ void main() {
       testWidgets('callback throwing → contained, tap allowed again', (tester) async {
         final state = await _pumpPicker(tester);
         state.pickCallbackThrows = true;
-        state.modalStub = () => Future.value(DrivePickOutcomePicked([_doc()]));
+        state.modalStub = () => Future.value(const DriveIntentOutcomeDone(_document));
 
         await state.onPickerTap();
         await state.onPickerTap();
@@ -205,7 +211,7 @@ void main() {
       testWidgets('downloadLink is set when uploadFromUrlSupported is true', (tester) async {
         final state = await _pumpPicker(tester);
         state.uploadFromUrlSupportedOverride = true;
-        state.modalStub = () => Future.value(const DrivePickOutcomeCancelled());
+        state.modalStub = () => Future.value(const DriveIntentOutcomeCancelled());
 
         await state.onPickerTap();
 
@@ -215,7 +221,7 @@ void main() {
       testWidgets('downloadLink is null when uploadFromUrlSupported is false', (tester) async {
         final state = await _pumpPicker(tester);
         state.uploadFromUrlSupportedOverride = false;
-        state.modalStub = () => Future.value(const DrivePickOutcomeCancelled());
+        state.modalStub = () => Future.value(const DriveIntentOutcomeCancelled());
 
         await state.onPickerTap();
 
@@ -226,7 +232,7 @@ void main() {
     group('theme resolution', () {
       testWidgets('uses the app declared theme (light) regardless of no explicit theme', (tester) async {
         final state = await _pumpPicker(tester);
-        state.modalStub = () => Future.value(const DrivePickOutcomeCancelled());
+        state.modalStub = () => Future.value(const DriveIntentOutcomeCancelled());
 
         await state.onPickerTap();
 
@@ -238,7 +244,7 @@ void main() {
           tester,
           theme: ThemeData(brightness: Brightness.dark),
         );
-        state.modalStub = () => Future.value(const DrivePickOutcomeCancelled());
+        state.modalStub = () => Future.value(const DriveIntentOutcomeCancelled());
 
         await state.onPickerTap();
 
@@ -249,14 +255,14 @@ void main() {
     group('re-entrancy and lifecycle', () {
       testWidgets('second tap while modal is open → ignored', (tester) async {
         final state = await _pumpPicker(tester);
-        final completer = Completer<DrivePickOutcome?>();
+        final completer = Completer<DriveIntentOutcome?>();
         state.modalStub = () => completer.future;
 
         final firstTap = state.onPickerTap();
         await state.onPickerTap();
         expect(state.openCalls, hasLength(1));
 
-        completer.complete(const DrivePickOutcomeCancelled());
+        completer.complete(const DriveIntentOutcomeCancelled());
         await firstTap;
       });
 
@@ -264,7 +270,7 @@ void main() {
         final state = await _pumpPicker(tester);
         final callbackBlocker = Completer<void>();
         state.pickCallbackBlocker = callbackBlocker;
-        state.modalStub = () => Future.value(DrivePickOutcomePicked([_doc()]));
+        state.modalStub = () => Future.value(const DriveIntentOutcomeDone(_document));
 
         final firstTap = state.onPickerTap();
         await tester.pump();
@@ -283,7 +289,7 @@ void main() {
 
       testWidgets('tap allowed again after previous modal closed', (tester) async {
         final state = await _pumpPicker(tester);
-        state.modalStub = () => Future.value(const DrivePickOutcomeCancelled());
+        state.modalStub = () => Future.value(const DriveIntentOutcomeCancelled());
 
         await state.onPickerTap();
         await state.onPickerTap();
@@ -296,7 +302,7 @@ void main() {
         state.modalStub = () => Future.error(StateError('modal crashed'));
         await state.onPickerTap();
 
-        state.modalStub = () => Future.value(const DrivePickOutcomeCancelled());
+        state.modalStub = () => Future.value(const DriveIntentOutcomeCancelled());
         await state.onPickerTap();
 
         expect(state.openCalls, hasLength(2));
@@ -316,14 +322,14 @@ void main() {
 
       testWidgets('pick delivered even though the opener was disposed mid-flight', (tester) async {
         final state = await _pumpPicker(tester);
-        final completer = Completer<DrivePickOutcome?>();
+        final completer = Completer<DriveIntentOutcome?>();
         state.modalStub = () => completer.future;
 
         final tap = state.onPickerTap();
         await tester.pumpWidget(const SizedBox.shrink());
         expect(state.mounted, isFalse, reason: 'sanity: opener really is gone');
 
-        completer.complete(DrivePickOutcomePicked([_doc()]));
+        completer.complete(const DriveIntentOutcomeDone(_document));
         await tap;
 
         expect(state.pickStates, hasLength(1));
@@ -335,13 +341,13 @@ void main() {
       // context, so reading them after the await would lose the message.
       testWidgets('failure after opener disposal keeps the localized message', (tester) async {
         final state = await _pumpPicker(tester);
-        final completer = Completer<DrivePickOutcome?>();
+        final completer = Completer<DriveIntentOutcome?>();
         state.modalStub = () => completer.future;
 
         final tap = state.onPickerTap();
         await tester.pumpWidget(const SizedBox.shrink());
 
-        completer.complete(DrivePickOutcomeFailed(StateError('intent failed')));
+        completer.complete(DriveIntentOutcomeFailed(StateError('intent failed')));
         await tap;
 
         expect(state.pickStates, hasLength(1));
@@ -369,7 +375,7 @@ void main() {
         await state.onPickerTap();
 
         state.sessionResolveThrows = false;
-        state.modalStub = () => Future.value(DrivePickOutcomePicked([_doc()]));
+        state.modalStub = () => Future.value(const DriveIntentOutcomeDone(_document));
         await state.onPickerTap();
 
         expect(state.openCalls, hasLength(1));

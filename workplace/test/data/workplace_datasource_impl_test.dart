@@ -10,6 +10,18 @@ import 'package:workplace/domain/entity/workplace_action_config.dart';
 import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/entity/workplace_theme.dart';
+import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
+
+const _pickConfig = WorkplacePickIntentConfig(
+  addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
+  addAsAttachment: WorkplaceActionConfig(label: 'https://attach.url'),
+  theme: WorkplaceTheme.light,
+);
+
+const _linkOnlyPickConfig = WorkplacePickIntentConfig(
+  addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
+  theme: WorkplaceTheme.light,
+);
 
 /// Captures the last request and returns a fixed JSON response.
 class _MockAdapter implements HttpClientAdapter {
@@ -101,7 +113,7 @@ void main() {
       expect(result.intentUrl.host, equals('drive.example.com'));
     });
 
-    test('Should throw StateError when services list is empty', () {
+    test('Should throw WorkplaceIntentUnsupportedException when services list is empty', () {
       final data = {
         'data': {
           'id': 'intent-1',
@@ -116,7 +128,7 @@ void main() {
 
       expect(
         () => datasource.parseIntentResponse(data, requireHttps: false),
-        throwsA(isA<StateError>()),
+        throwsA(isA<WorkplaceIntentUnsupportedException>()),
       );
     });
 
@@ -249,11 +261,7 @@ void main() {
       final result = await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
         accessMode: const BearerTokenAccessMode('test-token'),
-        config: const WorkplaceIntentConfig(
-          addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
-          addAsAttachment: WorkplaceActionConfig(label: 'https://attach.url'),
-          theme: WorkplaceTheme.light,
-        ),
+        config: _pickConfig,
       );
 
       expect(result.intentId, equals('intent-abc'));
@@ -267,11 +275,7 @@ void main() {
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com/api/'),
         accessMode: const BearerTokenAccessMode('test-token'),
-        config: const WorkplaceIntentConfig(
-          addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
-          addAsAttachment: WorkplaceActionConfig(label: 'https://attach.url'),
-          theme: WorkplaceTheme.light,
-        ),
+        config: _pickConfig,
       );
 
       expect(
@@ -287,11 +291,7 @@ void main() {
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
         accessMode: const BearerTokenAccessMode('test-token'),
-        config: const WorkplaceIntentConfig(
-          addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
-          addAsAttachment: WorkplaceActionConfig(label: 'https://attach.url'),
-          theme: WorkplaceTheme.light,
-        ),
+        config: _pickConfig,
       );
 
       expect(
@@ -307,11 +307,7 @@ void main() {
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
         accessMode: const BearerTokenAccessMode('my-secret-token'),
-        config: const WorkplaceIntentConfig(
-          addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
-          addAsAttachment: WorkplaceActionConfig(label: 'https://attach.url'),
-          theme: WorkplaceTheme.light,
-        ),
+        config: _pickConfig,
       );
 
       expect(
@@ -327,7 +323,7 @@ void main() {
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
         accessMode: const BearerTokenAccessMode('test-token'),
-        config: const WorkplaceIntentConfig(
+        config: const WorkplacePickIntentConfig(
           addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
           addAsAttachment: WorkplaceActionConfig(label: 'https://attach.url'),
           theme: WorkplaceTheme.dark,
@@ -360,7 +356,7 @@ void main() {
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
         accessMode: const BearerTokenAccessMode('test-token'),
-        config: const WorkplaceIntentConfig(
+        config: const WorkplacePickIntentConfig(
           addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
           addAsAttachment: WorkplaceActionConfig(
             label: 'https://attach.url',
@@ -388,10 +384,7 @@ void main() {
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
         accessMode: const BearerTokenAccessMode('test-token'),
-        config: const WorkplaceIntentConfig(
-          addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
-          theme: WorkplaceTheme.light,
-        ),
+        config: _linkOnlyPickConfig,
       );
 
       final body = jsonDecode(jsonEncode(adapter.capturedOptions!.data)) as Map<String, dynamic>;
@@ -409,11 +402,7 @@ void main() {
         () => datasource.createIntent(
           platformUrl: Uri.parse('https://platform.example.com'),
           accessMode: const BearerTokenAccessMode('test-token'),
-          config: const WorkplaceIntentConfig(
-            addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
-            addAsAttachment: WorkplaceActionConfig(label: 'https://attach.url'),
-            theme: WorkplaceTheme.light,
-          ),
+          config: _pickConfig,
         ),
         throwsA(isA<DioException>()),
       );
@@ -427,10 +416,7 @@ void main() {
         () => datasource.createIntent(
           platformUrl: Uri.parse('https://platform.example.com'),
           accessMode: const BearerTokenAccessMode(''),
-          config: const WorkplaceIntentConfig(
-            addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
-            theme: WorkplaceTheme.light,
-          ),
+          config: _linkOnlyPickConfig,
         ),
         throwsA(isA<StateError>()),
       );
@@ -444,10 +430,7 @@ void main() {
         () => datasource.createIntent(
           platformUrl: Uri.parse('https://platform.example.com'),
           accessMode: const BearerTokenAccessMode('   '),
-          config: const WorkplaceIntentConfig(
-            addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
-            theme: WorkplaceTheme.light,
-          ),
+          config: _linkOnlyPickConfig,
         ),
         throwsA(isA<StateError>()),
       );

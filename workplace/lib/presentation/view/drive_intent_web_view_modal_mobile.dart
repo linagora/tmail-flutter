@@ -5,25 +5,34 @@ import '../mixin/drive_intent_message_handler_mixin.dart';
 import '../mixin/drive_intent_shims.dart';
 import '../model/drive_intent_image_assets.dart';
 import '../model/drive_origin_validator.dart';
+import '../router/drive_intent_message_router.dart';
 import 'drive_intent_fake_page.dart';
 import 'drive_intent_skeleton_loader.dart';
 import 'drive_intent_web_view_modal_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
-import 'package:workplace/data/model/workplace_intent_request.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 
 class DriveIntentWebViewModal extends StatefulWidget {
   final DriveIntentLoader intentLoader;
-  final WorkplaceFilePickerConfigRequest filePickerConfig;
+  /// Posted to the Drive page as the answer to its `ready`.
+  final Map<String, dynamic> intentData;
   final DriveIntentImageAssets imageAssets;
+
+  /// Kept for parity with the web modal: mobile always fills the screen.
+  final Size wideSize;
+
+  /// False for intents whose Drive UI owns dismissal (e.g. MOVE).
+  final bool barrierCancels;
 
   const DriveIntentWebViewModal({
     super.key,
     required this.intentLoader,
-    required this.filePickerConfig,
+    required this.intentData,
     required this.imageAssets,
+    this.wideSize = const Size(800, 677),
+    this.barrierCancels = true,
   });
 
   @override
@@ -56,6 +65,13 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
     );
   }
 
+  /// JS channel payload is `[raw, origin]`; anything else is dropped.
+  void _routeChannelMessage(List<dynamic> args) {
+    if (args.isEmpty || args[0] is! String) return;
+    final origin = args.length > 1 && args[1] is String ? args[1] as String : null;
+    DriveIntentMessageRouter.instance.dispatch(args[0] as String, origin);
+  }
+
   // Only main-frame failures mean the page is unusable; subframe errors
   // (favicons, trackers) must not kill the picker. Unknown (null) counts as
   // subframe — worst case is falling back to the ready timeout.
@@ -85,48 +101,48 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: true,
-      left: false,
-      right: false,
-      bottom: false,
-      child: DriveIntentWebViewModalShell(
-        insetPadding: EdgeInsets.zero,
-        constraints: const BoxConstraints.expand(),
-        shape: const RoundedRectangleBorder(),
-        closeIconPath: widget.imageAssets.closeIcon,
-        onClose: cancel,
-        onBarrierTap: () {
-          if (!showSkeleton) cancel();
-        },
-        loadingWidget: showSkeleton
-            ? (closeButton) => DriveIntentSkeletonLoader.list(
-                imageAssets: widget.imageAssets,
-                closeButton: closeButton,
-              )
-            : null,
-        child: InAppWebView(
-          key: const ValueKey('drive-intent-webview'),
-          initialSettings: InAppWebViewSettings(),
-          initialUserScripts: UnmodifiableListView([
-            UserScript(
-              source: DriveIntentShims.parentPostMessageShim,
-              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-            ),
-          ]),
-          onWebViewCreated: (controller) {
-            _webViewController = controller;
-            controller.addJavaScriptHandler(
-              handlerName: DriveIntentShims.handlerName,
-              callback: (args) => onMessage(
-                raw: args[0] as String,
-                origin: args.length > 1 ? args[1] as String? : null,
-              ),
-            );
-            notifyPlatformViewReady();
+    return PopScope(
+      canPop: !crossHidden,
+      child: SafeArea(
+        top: true,
+        left: false,
+        right: false,
+        bottom: false,
+        child: DriveIntentWebViewModalShell(
+          insetPadding: EdgeInsets.zero,
+          constraints: const BoxConstraints.expand(),
+          shape: const RoundedRectangleBorder(),
+          closeIconPath: widget.imageAssets.closeIcon,
+          onClose: cancel,
+          onBarrierTap: () {
+            if (widget.barrierCancels && !showSkeleton && !crossHidden) cancel();
           },
-          onReceivedError: _handleLoadError,
-          onReceivedHttpError: _handleHttpError,
+          loadingWidget: showSkeleton
+              ? (closeButton) => DriveIntentSkeletonLoader.list(
+                  imageAssets: widget.imageAssets,
+                  closeButton: closeButton,
+                )
+              : null,
+          child: InAppWebView(
+            key: const ValueKey('drive-intent-webview'),
+            initialSettings: InAppWebViewSettings(),
+            initialUserScripts: UnmodifiableListView([
+              UserScript(
+                source: DriveIntentShims.parentPostMessageShim,
+                injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+              ),
+            ]),
+            onWebViewCreated: (controller) {
+              _webViewController = controller;
+              controller.addJavaScriptHandler(
+                handlerName: DriveIntentShims.handlerName,
+                callback: _routeChannelMessage,
+              );
+              notifyPlatformViewReady();
+            },
+            onReceivedError: _handleLoadError,
+            onReceivedHttpError: _handleHttpError,
+          ),
         ),
       ),
     );
@@ -139,8 +155,8 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
     }
     // Embedded unquoted: JSON object syntax is valid JS object-literal syntax,
     // so `event.data` in the page ends up a real object, not a JSON string —
-    // Drive's getFilePickerConfig never calls JSON.parse on it.
-    final payload = jsonEncode(widget.filePickerConfig.toJson());
+    // Drive's intent page never calls JSON.parse on it.
+    final payload = jsonEncode(widget.intentData);
     await _webViewController?.evaluateJavascript(source: '''
       window.dispatchEvent(new MessageEvent('message', {
         data: $payload,

@@ -5,24 +5,32 @@ import 'package:flutter/material.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/domain/message/workplace_intent_message.dart';
+import 'package:workplace/presentation/model/drive_intent_outcome.dart';
 import 'package:workplace/presentation/model/drive_origin_validator.dart';
-import 'package:workplace/presentation/model/drive_pick_outcome.dart';
+import 'package:workplace/presentation/router/drive_intent_message_router.dart';
+import 'package:workplace/presentation/router/drive_intent_route.dart';
 
 enum _Phase { waiting, loadingPage, interactive, closed }
 
 /// Lazy so the modal starts the request only after its error handling is live.
 typedef DriveIntentLoader = Future<WorkplaceIntent> Function();
 
-/// Shared loading/messaging lifecycle for the mobile and web Drive picker modals.
+/// Shared loading/messaging lifecycle for the mobile and web Drive intent modals.
 mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
   late String _intentId;
   String _intentOrigin = 'null';
   String? _intentClient;
   Timer? _readyTimeoutTimer;
+  DriveIntentRouteHandle? _routeHandle;
 
   _Phase _phase = _Phase.waiting;
   WorkplaceIntent? _resolvedIntent;
   bool _platformViewReady = false;
+  bool _crossHidden = false;
+
+  /// Drive's own UI is on top of the modal (e.g. a nested folder dialog): Mail
+  /// hides its close control and ignores barrier taps and back.
+  bool get crossHidden => _crossHidden;
 
   bool get showSkeleton =>
       _phase == _Phase.waiting || _phase == _Phase.loadingPage;
@@ -68,7 +76,7 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
       exception: error,
       stackTrace: stackTrace,
     );
-    _finish(DrivePickOutcomeFailed(error));
+    _finish(DriveIntentOutcomeFailed(error));
   }
 
   void _restartReadyTimeout() {
@@ -105,8 +113,26 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
         ? 'null'
         : intent.intentUrl.origin;
     _intentClient = intent.client;
+    // Before the href loads, so an early `ready` is not missed.
+    if (!_registerRoute()) return;
     _setPhase(_Phase.loadingPage);
     unawaited(_applyIntent(intent));
+  }
+
+  bool _registerRoute() {
+    try {
+      _routeHandle = DriveIntentMessageRouter.instance.register(
+        DriveIntentRoute(
+          intentId: _intentId,
+          acceptsOrigin: _isValidOrigin,
+          onMessage: (raw, origin) => onMessage(raw: raw, origin: origin),
+        ),
+      );
+      return true;
+    } catch (e, s) {
+      _failWith('registering the intent route failed', e, s);
+      return false;
+    }
   }
 
   Future<void> _applyIntent(WorkplaceIntent intent) async {
@@ -154,8 +180,10 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
     final WorkplaceIntentMessage msg;
     try {
       msg = WorkplaceIntentMessage.parse(_intentId, raw);
-    } catch (_) {
-      log('driveIntent: failed to parse message: $raw');
+    } catch (e, s) {
+      // The router only delivers messages of this intent: a malformed one
+      // means the Drive page broke the protocol.
+      _failWith('malformed message for the intent', e, s);
       return;
     }
     unawaited(_dispatchWorkplaceMessage(msg));
@@ -185,40 +213,70 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
         log('driveIntent: ready received, sending ack');
         await sendAck();
         break;
+      case WorkplaceIntentDoneMessage():
+        log('driveIntent: done received');
+        _finish(DriveIntentOutcomeDone(msg.document));
+        break;
+      case WorkplaceIntentErrorMessage():
+        _failWith(
+          'drive page reported error',
+          DriveIntentErrorException(message: msg.message, status: msg.status),
+        );
+        break;
+      case WorkplaceIntentCancelMessage():
+        log('driveIntent: cancel received, closing modal');
+        _finish(const DriveIntentOutcomeCancelled());
+        break;
+      default:
+        _handleUiMessage(msg);
+    }
+  }
+
+  /// Messages that change what the modal shows without ending the intent.
+  void _handleUiMessage(WorkplaceIntentMessage msg) {
+    switch (msg) {
       case WorkplaceIntentReadyToUseMessage():
         log('driveIntent: readyToUse received, hiding loading');
         _readyTimeoutTimer?.cancel();
         _setPhase(_Phase.interactive);
         break;
-      case WorkplaceIntentDoneMessage():
-        log('driveIntent: done received, docs: ${msg.documents.map((d) => '{id:${d.id}, name:${d.name}, size:${d.size}, mimeType:${d.mimeType}').join(', ')}');
-        _finish(DrivePickOutcomePicked(msg.documents));
+      case WorkplaceIntentHideCrossMessage():
+        _setCrossHidden(true);
         break;
-      case WorkplaceIntentErrorMessage():
-        _failWith('drive page reported error', DriveIntentErrorException());
-        break;
-      case WorkplaceIntentCancelMessage():
-        log('driveIntent: cancel received, closing modal');
-        _finish(const DrivePickOutcomeCancelled());
+      case WorkplaceIntentShowCrossMessage():
+        _setCrossHidden(false);
         break;
       case WorkplaceIntentUnknownMessage():
         log('driveIntent: unknown message type ${msg.type}, discarded');
         break;
+      default:
+        break;
     }
   }
 
-  void cancel() => _finish(const DrivePickOutcomeCancelled());
+  void _setCrossHidden(bool hidden) {
+    if (_phase == _Phase.closed || hidden == _crossHidden) return;
+    if (mounted) {
+      setState(() => _crossHidden = hidden);
+    } else {
+      _crossHidden = hidden;
+    }
+  }
+
+  void cancel() => _finish(const DriveIntentOutcomeCancelled());
 
   @override
   void dispose() {
     _readyTimeoutTimer?.cancel();
+    _routeHandle?.cancel();
     super.dispose();
   }
 
-  void _finish(DrivePickOutcome outcome) {
+  void _finish(DriveIntentOutcome outcome) {
     if (_phase == _Phase.closed) return;
     _setPhase(_Phase.closed);
     _readyTimeoutTimer?.cancel();
+    _routeHandle?.cancel();
     // Once closed, the timeout is cancelled and _finish won't run again, so
     // the pop must happen even if a subclass hook throws — otherwise the
     // modal hangs with no fallback. Each hook is guarded independently so a
@@ -250,7 +308,7 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
   void onCleanup() {}
 
   @protected
-  void onFinished(DrivePickOutcome outcome) {}
+  void onFinished(DriveIntentOutcome outcome) {}
 
   @visibleForTesting
   void cancelReadyTimeoutForTesting() => _readyTimeoutTimer?.cancel();

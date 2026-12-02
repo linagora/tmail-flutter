@@ -12,7 +12,8 @@ import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/data/model/workplace_intent_request.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
-import 'package:workplace/presentation/model/drive_pick_outcome.dart';
+import 'package:workplace/presentation/model/drive_intent_outcome.dart';
+import 'package:workplace/presentation/router/drive_intent_message_router.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
 
 const _intentId = 'browser-pick';
@@ -22,50 +23,48 @@ const _icon = 'packages/linagora_design_flutter/assets/images/calendar_today.svg
 external void _defineProperty(JSObject object, JSString name, JSObject descriptor);
 
 void main() {
-  testWidgets('the picker listens at its first ready and detaches when popped externally', (tester) async {
+  testWidgets('popping the picker externally leaves no route and no window listener', (tester) async {
     final picker = _BrowserPicker();
     await picker.open(tester);
     expect(find.byType(HtmlElementView), findsOneWidget);
 
-    final ready = _MessageProbe('ready');
     picker.intent.complete(WorkplaceIntent(
       intentId: _intentId,
       intentUrl: Uri.dataFromString('', mimeType: 'text/html'),
     ));
     await tester.pumpAndSettle();
-    ready.dispatch();
-    await tester.pumpAndSettle();
-    expect(ready.reads, 1);
 
     picker.navigator.currentState!.pop();
     await tester.pumpAndSettle();
     expect(await picker.result, isNull);
     expect(find.byType(DriveIntentWebViewModal), findsNothing);
+    expect(DriveIntentMessageRouter.instance.routeCount, 0);
 
+    final ready = _MessageProbe('ready');
     ready.dispatch();
-    expect(ready.reads, 1, reason: 'a disposed picker must stop reading browser messages');
+    expect(ready.reads, 0, reason: 'a disposed picker must stop reading browser messages');
   });
 }
 
 class _BrowserPicker {
   final navigator = GlobalKey<NavigatorState>();
   final intent = Completer<WorkplaceIntent>();
-  late final Future<DrivePickOutcome?> result;
+  late final Future<DriveIntentOutcome?> result;
 
   Future<void> open(WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(
       navigatorKey: navigator,
       home: const Scaffold(),
     ));
-    result = navigator.currentState!.push<DrivePickOutcome>(
+    result = navigator.currentState!.push<DriveIntentOutcome>(
       MaterialPageRoute(
         builder: (_) => DriveIntentWebViewModal(
           intentLoader: () => intent.future,
-          filePickerConfig: const WorkplaceFilePickerConfigRequest(
+          intentData: (const WorkplaceFilePickerConfigRequest(
             sharingLink: WorkplaceActionConfigRequest(),
             downloadLink: null,
             theme: WorkplaceThemeConfigRequest(type: WorkplaceThemeType.light),
-          ),
+          )).toJson(),
           imageAssets: const DriveIntentImageAssets(driveLogo: _icon, closeIcon: _icon, searchIcon: _icon),
         ),
       ),

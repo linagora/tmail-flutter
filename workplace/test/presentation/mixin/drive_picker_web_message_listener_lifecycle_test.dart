@@ -3,27 +3,18 @@ import 'dart:convert';
 import 'package:core/utils/platform_info.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:universal_html/html.dart' as html;
 import 'package:workplace/data/model/workplace_intent_request.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/l10n/workplace_localizations.dart';
 import 'package:workplace/presentation/mixin/drive_intent_message_handler_mixin.dart';
 import 'package:workplace/presentation/mixin/drive_picker_state_mixin.dart';
-import 'package:workplace/presentation/mixin/web_window_message_mixin.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
 import 'package:workplace/presentation/model/drive_origin_validator.dart';
-import 'package:workplace/presentation/model/drive_pick_outcome.dart';
+import 'package:workplace/presentation/model/drive_intent_outcome.dart';
 import 'package:workplace/presentation/model/drive_picker_session.dart';
+import 'package:workplace/presentation/router/drive_intent_message_router.dart';
 
-// Exercises the real `window.postMessage` transport (other tests call
-// onMessage directly). Contract: the modal owns its listener for its own
-// lifetime and must not depend on the opener's — the context-menu tile pops
-// its route on tap and disposes before the handshake arrives.
-//
-// universal_html gives the VM an in-memory DOM, so dispatchEvent reaches
-// addEventListener under `flutter test`. The real web modal can't be pumped
-// (HtmlIframeWidget needs a browser), so these harnesses mirror its wiring.
-
+// Exercise the picker route on the VM, including after its opener is disposed.
 const _origin = 'https://drive.example.com';
 const _intentId = 'intent-1';
 
@@ -38,13 +29,11 @@ Future<WorkplaceIntent> _fetchIntentStub({
 }) async =>
     _intent();
 
-/// Mimics the Drive iframe calling `parent.postMessage(...)`.
-void _driveIframePosts(String type, {String origin = _origin}) {
-  html.window.dispatchEvent(html.MessageEvent(
-    'message',
-    data: jsonEncode({'type': 'intent-$_intentId:$type'}),
-    origin: origin,
-  ));
+void _driveIframePosts(String type, {Object? document}) {
+  DriveIntentMessageRouter.instance.dispatch(
+    jsonEncode({'type': 'intent-$_intentId:$type', if (document != null) 'document': document}),
+    _origin,
+  );
 }
 
 Widget _app(Widget home) => MaterialApp(
@@ -52,76 +41,6 @@ Widget _app(Widget home) => MaterialApp(
       supportedLocales: AppLocalizations.supportedLocales,
       home: home,
     );
-
-// ---------------------------------------------------------------------------
-// Group A — WebWindowMessageMixin: the start/stop primitive.
-// ---------------------------------------------------------------------------
-
-class _ListenerProbe extends StatefulWidget {
-  final List<String> received;
-  const _ListenerProbe(this.received);
-
-  @override
-  State<_ListenerProbe> createState() => _ListenerProbeState();
-}
-
-class _ListenerProbeState extends State<_ListenerProbe>
-    with WebWindowMessageMixin<_ListenerProbe> {
-  @override
-  void initState() {
-    super.initState();
-    startWindowMessageListener((raw, _) => widget.received.add(raw));
-  }
-
-  @override
-  void dispose() {
-    stopWindowMessageListener();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => const SizedBox.shrink();
-}
-
-void _listenerPrimitiveTests() {
-  testWidgets('registers a window listener on initState', (tester) async {
-    final received = <String>[];
-    await tester.pumpWidget(_app(_ListenerProbe(received)));
-
-    _driveIframePosts('ready');
-
-    expect(received, hasLength(1));
-  });
-
-  testWidgets('removes the window listener on dispose', (tester) async {
-    final received = <String>[];
-    await tester.pumpWidget(_app(_ListenerProbe(received)));
-    await tester.pumpWidget(_app(const SizedBox.shrink()));
-
-    _driveIframePosts('ready');
-
-    expect(received, isEmpty);
-  });
-
-  testWidgets('a disposed listener does not block a later one', (tester) async {
-    final first = <String>[];
-    await tester.pumpWidget(_app(_ListenerProbe(first)));
-    await tester.pumpWidget(_app(const SizedBox.shrink()));
-
-    final second = <String>[];
-    await tester.pumpWidget(_app(_ListenerProbe(second)));
-    _driveIframePosts('ready');
-
-    expect(first, isEmpty);
-    expect(second, hasLength(1));
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Group B & C harnesses — a stand-in for the web modal that owns its listener.
-// Same initState/onCleanup wiring as DriveIntentWebViewModal (web), minus the
-// iframe platform view, which is unavailable on the VM.
-// ---------------------------------------------------------------------------
 
 class _DriveModalUnderTest extends StatefulWidget {
   const _DriveModalUnderTest();
@@ -131,13 +50,10 @@ class _DriveModalUnderTest extends StatefulWidget {
 }
 
 class _DriveModalUnderTestState extends State<_DriveModalUnderTest>
-    with
-        DriveIntentMessageHandlerMixin<_DriveModalUnderTest>,
-        WebWindowMessageMixin<_DriveModalUnderTest> {
-  final List<DrivePickOutcome> outcomes = [];
+    with DriveIntentMessageHandlerMixin<_DriveModalUnderTest> {
+  final List<DriveIntentOutcome> outcomes = [];
   final List<String> ackCalls = [];
-  // Records forwarded messages, so a listener leaked after close is observable
-  // independently of the phase-closed guard.
+  // Observe delivery independently of the phase-closed guard.
   final List<String> forwarded = [];
 
   // Fast, but clear of the dialog's entry animation so pumpAndSettle can't
@@ -151,15 +67,15 @@ class _DriveModalUnderTestState extends State<_DriveModalUnderTest>
   @override
   void initState() {
     super.initState();
-    startWindowMessageListener(_forwardMessage);
     startLoading(() async => _intent());
     // Stands in for HtmlIframeWidget.onIframeCreated.
     notifyPlatformViewReady();
   }
 
-  void _forwardMessage(String raw, String? origin) {
+  @override
+  void onMessage({required String raw, required String? origin}) {
     forwarded.add(raw);
-    onMessage(raw: raw, origin: origin);
+    super.onMessage(raw: raw, origin: origin);
   }
 
   @override
@@ -169,16 +85,7 @@ class _DriveModalUnderTestState extends State<_DriveModalUnderTest>
   Future<void> sendAck() async => ackCalls.add('ack');
 
   @override
-  void onCleanup() => stopWindowMessageListener();
-
-  @override
-  void onFinished(DrivePickOutcome outcome) => outcomes.add(outcome);
-
-  @override
-  void dispose() {
-    onCleanup();
-    super.dispose();
-  }
+  void onFinished(DriveIntentOutcome outcome) => outcomes.add(outcome);
 
   @override
   Widget build(BuildContext context) => Text(
@@ -194,7 +101,7 @@ Future<_DriveModalUnderTestState> _openModalInDialog(WidgetTester tester) async 
     return const Scaffold();
   })));
 
-  showDialog<DrivePickOutcome>(
+  showDialog<DriveIntentOutcome>(
     context: hostContext,
     barrierDismissible: false,
     builder: (_) => const _DriveModalUnderTest(),
@@ -206,8 +113,8 @@ Future<_DriveModalUnderTestState> _openModalInDialog(WidgetTester tester) async 
   );
 }
 
-void _modalOwnsListenerTests() {
-  testWidgets('while open, a window message drives the handshake', (tester) async {
+void _modalRouteTests() {
+  testWidgets('while open, router messages drive the handshake', (tester) async {
     final modal = await _openModalInDialog(tester);
 
     _driveIframePosts('ready');
@@ -219,7 +126,7 @@ void _modalOwnsListenerTests() {
     expect(find.text('drive-picker'), findsOneWidget);
   });
 
-  testWidgets('a message is delivered once, not once per live listener',
+  testWidgets('a routed message is delivered once',
       (tester) async {
     final modal = await _openModalInDialog(tester);
 
@@ -229,7 +136,7 @@ void _modalOwnsListenerTests() {
     expect(modal.ackCalls, hasLength(1));
   });
 
-  testWidgets('the modal detaches its window listener when it closes',
+  testWidgets('the modal removes its route when it closes',
       (tester) async {
     final modal = await _openModalInDialog(tester);
     _driveIframePosts('ready');
@@ -239,14 +146,31 @@ void _modalOwnsListenerTests() {
     await tester.pumpAndSettle();
     expect(find.byType(_DriveModalUnderTest), findsNothing);
 
+    expect(DriveIntentMessageRouter.instance.routeCount, 0);
     final beforeCount = modal.forwarded.length;
     _driveIframePosts('readyToUse');
 
     expect(
       modal.forwarded,
       hasLength(beforeCount),
-      reason: 'a closed modal must not keep a live window listener',
+      reason: 'a closed modal must stop receiving routed messages',
     );
+  });
+
+  testWidgets('disposing an open modal removes its route', (tester) async {
+    final modal = await _openModalInDialog(tester);
+    _driveIframePosts('ready');
+    expect(modal.forwarded, hasLength(1));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    expect(DriveIntentMessageRouter.instance.routeCount, 0);
+    _driveIframePosts('readyToUse');
+    expect(modal.forwarded, hasLength(1));
+
+    final nextModal = await _openModalInDialog(tester);
+    _driveIframePosts('ready');
+    expect(modal.forwarded, hasLength(1));
+    expect(nextModal.forwarded, hasLength(1));
   });
 
   testWidgets('no handshake → the modal times out (timeout wiring intact)',
@@ -256,18 +180,11 @@ void _modalOwnsListenerTests() {
     await tester.pump(const Duration(seconds: 6));
 
     expect(modal.outcomes, hasLength(1));
-    expect(modal.outcomes.single, isA<DrivePickOutcomeFailed>());
+    expect(modal.outcomes.single, isA<DriveIntentOutcomeFailed>());
   });
 }
 
-// ---------------------------------------------------------------------------
-// Group C — end-to-end via the attachment context menu. This is the
-// regression: the tile pops its own route on tap, so if the modal ever leaned
-// on the tile's listener the handshake would be lost and the pick would fail.
-// ---------------------------------------------------------------------------
-
-/// Same shape as the real context-menu tile state: pops its own route in
-/// onTap, then opens the picker modal.
+// The context-menu tile pops its own route before opening the picker.
 class _MenuTileUnderTest extends StatefulWidget {
   const _MenuTileUnderTest();
 
@@ -290,10 +207,10 @@ class _MenuTileUnderTestState extends State<_MenuTileUnderTest>
       const DriveIntentImageAssets(driveLogo: '', closeIcon: '', searchIcon: '');
 
   @override
-  Future<DrivePickOutcome?> openDrivePickerModal(
+  Future<DriveIntentOutcome?> openDrivePickerModal(
     WorkplaceFilePickerConfigRequest filePickerConfig,
   ) {
-    return showDialog<DrivePickOutcome>(
+    return showDialog<DriveIntentOutcome>(
       context: context,
       barrierDismissible: false,
       builder: (_) => const _DriveModalUnderTest(),
@@ -354,37 +271,22 @@ void _contextMenuEndToEndTests() {
     },
   );
 
-  testWidgets('a "done" pick from the context-menu flow resolves as Picked',
+  testWidgets('a "done" pick from the context-menu flow resolves as Done',
       (tester) async {
     final modal = await _openPickerFromContextMenu(tester);
 
-    // Handshake over the real window transport proves the listener reaches the
-    // modal after the tile is gone.
     _driveIframePosts('ready');
     await tester.pump();
     expect(modal.ackCalls, hasLength(1));
 
-    // Terminal `done` goes via onMessage, not dispatchEvent: on the VM,
-    // universal_html throws ConcurrentModificationError when onCleanup removes
-    // the listener mid-dispatch (real browsers allow this).
-    modal.onMessage(
-      raw: jsonEncode({
-        'type': 'intent-$_intentId:done',
-        'document': [
-          {
-            'id': 'doc1',
-            'name': 'file.pdf',
-            'size': 512,
-            'mimeType': 'application/pdf',
-          }
-        ],
-      }),
-      origin: _origin,
-    );
+    const document = [
+      {'id': 'doc1', 'name': 'file.pdf', 'size': 512, 'mimeType': 'application/pdf'},
+    ];
+    _driveIframePosts('done', document: document);
     await tester.pumpAndSettle();
 
     expect(modal.outcomes, hasLength(1));
-    expect(modal.outcomes.single, isA<DrivePickOutcomePicked>());
+    expect(modal.outcomes.single, const DriveIntentOutcomeDone(document));
   });
 }
 
@@ -393,8 +295,7 @@ void main() {
   tearDown(() => PlatformInfo.isTestingForWeb = false);
 
   group('Drive picker web message-listener lifecycle', () {
-    group('listener primitive', _listenerPrimitiveTests);
-    group('modal owns its listener', _modalOwnsListenerTests);
+    group('modal route', _modalRouteTests);
     group('context-menu end to end', _contextMenuEndToEndTests);
   });
 }

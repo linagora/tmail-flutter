@@ -3,17 +3,6 @@ import 'dart:convert';
 import 'package:workplace/domain/message/workplace_intent_message.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-WorkplaceIntentDoneMessage _parseDone(
-  String intentId,
-  List<Map<String, dynamic>> docs,
-) {
-  final raw = jsonEncode({
-    'type': 'intent-$intentId:done',
-    'document': docs,
-  });
-  return WorkplaceIntentMessage.parse(intentId, raw) as WorkplaceIntentDoneMessage;
-}
-
 void main() {
   const intentId = 'abc123';
 
@@ -53,44 +42,42 @@ void main() {
     });
 
     group('done type', () {
-      test('returns WorkplaceIntentDoneMessage with parsed documents', () {
-        final done = _parseDone(intentId, [
-          {
-            'id': 'doc1',
-            'name': 'report.pdf',
-            'size': 1024,
-            'mimeType': 'application/pdf',
-            'sharingLink': 'https://sharing.example.com/file',
-            'downloadLink': 'https://download.example.com/file',
-          },
-        ]);
-        expect(done.documents.length, 1);
-        expect(done.documents.first.id, 'doc1');
-        expect(done.documents.first.name, 'report.pdf');
-        expect(done.documents.first.size, 1024);
-        expect(done.documents.first.mimeType, 'application/pdf');
-        expect(done.documents.first.sharingLink, Uri.parse('https://sharing.example.com/file'));
-        expect(done.documents.first.downloadLink, Uri.parse('https://download.example.com/file'));
-      });
+      for (final document in <Object?>[null, 1, {'id': 'doc1'}, ['raw']]) {
+        test('keeps raw document payload $document', () {
+          final raw = encode({'type': 'intent-$intentId:done', 'document': document});
+          final msg = parseWorkplaceIntentMessage(intentId, raw) as WorkplaceIntentDoneMessage;
+          expect(msg.document, document);
+        });
+      }
 
-      test('returns empty list when document key is absent', () {
-        final msg = WorkplaceIntentMessage.parse(intentId, encode({'type': 'intent-$intentId:done'})) as WorkplaceIntentDoneMessage;
-        expect(msg.documents, isEmpty);
+      test('returns a null document when its key is absent', () {
+        final raw = encode({'type': 'intent-$intentId:done'});
+        final msg = parseWorkplaceIntentMessage(intentId, raw) as WorkplaceIntentDoneMessage;
+        expect(msg.document, isNull);
       });
+    });
 
-      test('returns empty list when document is null', () {
-        final msg = WorkplaceIntentMessage.parse(intentId, encode({'type': 'intent-$intentId:done', 'document': null})) as WorkplaceIntentDoneMessage;
-        expect(msg.documents, isEmpty);
-      });
+    group('error payload', () {
+      for (final (error, message, status) in [
+        ('Denied', 'Denied', null),
+        ({'message': 'Denied', 'status': 403}, 'Denied', 403),
+        ({'message': 'Denied', 'status': '403'}, 'Denied', 403),
+        ({'message': 1, 'status': 'invalid'}, null, null),
+        (null, null, null),
+      ]) {
+        test('parses $error', () {
+          final raw = encode({'type': 'intent-$intentId:error', 'error': error});
+          final msg = parseWorkplaceIntentMessage(intentId, raw) as WorkplaceIntentErrorMessage;
+          expect(msg.message, message);
+          expect(msg.status, status);
+        });
+      }
+    });
 
-      test('parses multiple documents', () {
-        final done = _parseDone(intentId, [
-          {'id': 'd1', 'name': 'a.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-          {'id': 'd2', 'name': 'b.png', 'size': 200, 'mimeType': 'image/png'},
-        ]);
-        expect(done.documents.length, 2);
-        expect(done.documents.map((d) => d.id), containsAllInOrder(['d1', 'd2']));
-      });
+    test('rejects non-object JSON', () {
+      for (final raw in ['[]', 'null', '1', '"message"']) {
+        expect(() => parseWorkplaceIntentMessage(intentId, raw), throwsFormatException);
+      }
     });
 
     group('unknown type', () {
@@ -181,6 +168,8 @@ void main() {
         'readyToUse': WorkplaceIntentReadyToUseMessage,
         'error': WorkplaceIntentErrorMessage,
         'cancel': WorkplaceIntentCancelMessage,
+        'hideCross': WorkplaceIntentHideCrossMessage,
+        'showCross': WorkplaceIntentShowCrossMessage,
       }.entries) {
         test('${entry.key} action resolves correctly for intentId=$otherId', () {
           final raw = encode({'type': 'intent-$otherId:${entry.key}'});
@@ -194,126 +183,7 @@ void main() {
         final raw = encode({'type': 'intent-$otherId:done', 'document': []});
         final msg = WorkplaceIntentMessage.parse(otherId, raw);
         expect(msg, isA<WorkplaceIntentDoneMessage>());
-        expect((msg as WorkplaceIntentDoneMessage).documents, isEmpty);
-      });
-    });
-
-    group('done — document field edge cases', () {
-      test('document entry with only required fields parses without error', () {
-        final done = _parseDone(intentId, [
-          {'id': 'd1', 'name': 'file.txt', 'size': 0, 'mimeType': 'text/plain'},
-        ]);
-        expect(done.documents.first.sharingLink, isNull);
-        expect(done.documents.first.downloadLink, isNull);
-      });
-
-      test('document entry with size zero is valid', () {
-        final done = _parseDone(intentId, [
-          {'id': 'd0', 'name': 'empty.bin', 'size': 0, 'mimeType': 'application/octet-stream'},
-        ]);
-        expect(done.documents.first.size, 0);
-      });
-
-      test('document list with many items preserves order', () {
-        final docs = List.generate(
-          10,
-          (i) => {'id': 'doc$i', 'name': 'f$i.pdf', 'size': i * 100, 'mimeType': 'application/pdf'},
-        );
-        final done = _parseDone(intentId, docs);
-        expect(done.documents.length, 10);
-        expect(done.documents.map((d) => d.id), List.generate(10, (i) => 'doc$i'));
-      });
-
-      test('malformed document entry is skipped, valid ones kept', () {
-        final raw = jsonEncode({
-          'type': 'intent-$intentId:done',
-          'document': [
-            {'id': 'good', 'name': 'ok.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-            'not-an-object',
-            {'id': 'also-good', 'name': 'ok2.pdf', 'size': 200, 'mimeType': 'image/png'},
-          ],
-        });
-        final done = WorkplaceIntentMessage.parse(intentId, raw) as WorkplaceIntentDoneMessage;
-        expect(done.documents.length, 2);
-        expect(done.documents.map((d) => d.id), containsAllInOrder(['good', 'also-good']));
-      });
-
-      test('document with negative size is filtered out', () {
-        final done = _parseDone(intentId, [
-          {'id': 'bad', 'name': 'bad.pdf', 'size': -1, 'mimeType': 'application/pdf'},
-          {'id': 'good', 'name': 'good.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-        ]);
-        expect(done.documents.length, 1);
-        expect(done.documents.first.id, 'good');
-      });
-
-      test('document with non-http(s) url scheme is filtered out', () {
-        final done = _parseDone(intentId, [
-          {'id': 'unsafe', 'name': 'evil.pdf', 'size': 100, 'mimeType': 'application/pdf', 'downloadLink': 'javascript:alert(1)'},
-          {'id': 'safe', 'name': 'safe.pdf', 'size': 100, 'mimeType': 'application/pdf', 'downloadLink': 'https://drive.example.com/file'},
-        ]);
-        expect(done.documents.length, 1);
-        expect(done.documents.first.id, 'safe');
-      });
-
-      test('document with http url scheme is accepted', () {
-        final done = _parseDone(intentId, [
-          {'id': 'http-doc', 'name': 'file.pdf', 'size': 100, 'mimeType': 'application/pdf', 'downloadLink': 'http://drive.example.com/file'},
-        ]);
-        expect(done.documents.length, 1);
-      });
-
-      test('document with no url (null links) is accepted', () {
-        final done = _parseDone(intentId, [
-          {'id': 'no-url', 'name': 'file.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-        ]);
-        expect(done.documents.length, 1);
-      });
-    });
-
-    group('done — missing required fields', () {
-      test('document missing id is skipped', () {
-        final done = _parseDone(intentId, [
-          {'name': 'file.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-          {'id': 'ok', 'name': 'ok.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-        ]);
-        expect(done.documents.length, 1);
-        expect(done.documents.first.id, 'ok');
-      });
-
-      test('document missing name is skipped', () {
-        final done = _parseDone(intentId, [
-          {'id': 'bad', 'size': 100, 'mimeType': 'application/pdf'},
-          {'id': 'ok', 'name': 'ok.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-        ]);
-        expect(done.documents.length, 1);
-        expect(done.documents.first.id, 'ok');
-      });
-
-      test('document missing size is skipped', () {
-        final done = _parseDone(intentId, [
-          {'id': 'bad', 'name': 'bad.pdf', 'mimeType': 'application/pdf'},
-          {'id': 'ok', 'name': 'ok.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-        ]);
-        expect(done.documents.length, 1);
-        expect(done.documents.first.id, 'ok');
-      });
-
-      test('document missing mimeType is kept with a null mimeType', () {
-        final done = _parseDone(intentId, [
-          {'id': 'no-mime', 'name': 'no-mime.pdf', 'size': 100},
-          {'id': 'ok', 'name': 'ok.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-        ]);
-        expect(done.documents.length, 2);
-        expect(done.documents.first.mimeType, isNull);
-      });
-
-      test('all documents missing required field → empty list', () {
-        final done = _parseDone(intentId, [
-          {'name': 'a.pdf', 'size': 100, 'mimeType': 'application/pdf'},
-          {'id': 'b', 'size': 100, 'mimeType': 'application/pdf'},
-        ]);
-        expect(done.documents, isEmpty);
+        expect((msg as WorkplaceIntentDoneMessage).document, isEmpty);
       });
     });
   });

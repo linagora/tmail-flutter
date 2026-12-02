@@ -25,7 +25,7 @@ Widget _modal(Future<WorkplaceIntent> intent) {
   return MaterialApp(
     home: DriveIntentWebViewModal(
       intentLoader: () => intent,
-      filePickerConfig: _filePickerConfig,
+      intentData: _filePickerConfig.toJson(),
       imageAssets: _imageAssets,
     ),
   );

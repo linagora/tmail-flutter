@@ -1,9 +1,5 @@
 @TestOn('vm')
 
-import 'package:core/utils/logging/app_logger_registry.dart';
-import 'package:core/utils/logging/log_handler.dart';
-import 'package:core/utils/logging/log_level.dart';
-import 'package:core/utils/logging/log_record.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,7 +8,8 @@ import 'package:workplace/data/model/workplace_intent_request.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
-import 'package:workplace/presentation/model/drive_pick_outcome.dart';
+import 'package:workplace/presentation/model/drive_intent_outcome.dart';
+import 'package:workplace/presentation/router/drive_intent_message_router.dart';
 import 'package:workplace/presentation/view/drive_intent_skeleton_loader.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
 
@@ -23,9 +20,9 @@ const _icon = 'packages/linagora_design_flutter/assets/images/calendar_today.svg
 
 void main() {
   for (final entry in {
-    'done': isA<DrivePickOutcomePicked>(),
+    'done': isA<DriveIntentOutcomeDone>(),
     'error': _failure(isA<DriveIntentErrorException>()),
-    'cancel': isA<DrivePickOutcomeCancelled>(),
+    'cancel': isA<DriveIntentOutcomeCancelled>(),
   }.entries) {
     testWidgets('${entry.key} closes the picker once', (tester) async {
       final picker = await _openPicker(tester);
@@ -37,6 +34,7 @@ void main() {
       picker.send('ready');
       picker.send('done');
       await tester.pumpAndSettle();
+      expect(DriveIntentMessageRouter.instance.routeCount, 0);
       expect(picker.controller.scripts, isEmpty);
       expect(picker.outcomes, hasLength(1));
       expect(find.text('Open picker'), findsOneWidget);
@@ -55,20 +53,25 @@ void main() {
     expect(picker.outcomes, isEmpty);
   });
 
-  testWidgets('logs a malformed message and keeps the intent open', (tester) async {
-    final logger = _CapturingLogger();
-    AppLoggerRegistry.instance.registerHandler(logger);
-    addTearDown(AppLoggerRegistry.instance.resetForTesting);
+  testWidgets('drops an unparsable message and still acknowledges ready', (tester) async {
     final picker = await _openPicker(tester);
-    picker.sendRaw('{"type":"intent-$_intentId:done","document":1}');
+    picker.sendRaw('not json');
     await tester.pump();
 
-    expect(logger.records.single.rawMessage, startsWith('driveIntent: failed to parse message:'));
-    expect(logger.records.single.level, Level.info);
     expect(picker.outcomes, isEmpty);
+    expect(find.byType(DriveIntentWebViewModal), findsOneWidget);
     picker.send('ready');
     expect(picker.controller.scripts, hasLength(1));
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('closes the picker once with the raw scalar document', (tester) async {
+    final picker = await _openPicker(tester);
+    picker.sendRaw('{"type":"intent-$_intentId:done","document":1}');
+    await tester.pumpAndSettle();
+
+    expect(picker.outcomes, [const DriveIntentOutcomeDone(1)]);
+    expect(find.byType(DriveIntentWebViewModal), findsNothing);
   });
 
   testWidgets('fails the intent at the default 20-second deadline', (tester) async {
@@ -91,7 +94,7 @@ void main() {
 }
 
 Matcher _failure(Matcher error) =>
-    isA<DrivePickOutcomeFailed>().having((outcome) => outcome.error, 'error', error);
+    isA<DriveIntentOutcomeFailed>().having((outcome) => outcome.error, 'error', error);
 
 Future<_Picker> _openPicker(WidgetTester tester, {bool settle = true}) async {
   final previousPlatform = InAppWebViewPlatform.instance;
@@ -106,7 +109,7 @@ Future<_Picker> _openPicker(WidgetTester tester, {bool settle = true}) async {
     home: const Scaffold(body: Text('Open picker')),
   ));
   navigator.currentState!
-      .push<DrivePickOutcome>(MaterialPageRoute(builder: (_) => picker.modal))
+      .push<DriveIntentOutcome>(MaterialPageRoute(builder: (_) => picker.modal))
       .then(picker.outcomes.add);
   await tester.pump();
   final webView = find.byType(InAppWebView, skipOffstage: false);
@@ -118,16 +121,16 @@ Future<_Picker> _openPicker(WidgetTester tester, {bool settle = true}) async {
 
 class _Picker {
   final controller = _StubController();
-  final outcomes = <DrivePickOutcome?>[];
+  final outcomes = <DriveIntentOutcome?>[];
   late final webViewController = InAppWebViewController.fromPlatform(platform: controller);
   late final PlatformInAppWebViewWidgetCreationParams params;
   Widget get modal => DriveIntentWebViewModal(
         intentLoader: () async => WorkplaceIntent(intentId: _intentId, intentUrl: _url, client: _origin),
-        filePickerConfig: const WorkplaceFilePickerConfigRequest(
+        intentData: (const WorkplaceFilePickerConfigRequest(
           sharingLink: WorkplaceActionConfigRequest(),
           downloadLink: null,
           theme: WorkplaceThemeConfigRequest(type: WorkplaceThemeType.light),
-        ),
+        )).toJson(),
         imageAssets: const DriveIntentImageAssets(driveLogo: _icon, closeIcon: _icon, searchIcon: _icon),
       );
 
@@ -183,11 +186,4 @@ class _StubController extends Fake implements PlatformInAppWebViewController {
   Future<void> evaluateJavascript({required String source, ContentWorld? contentWorld}) async {
     scripts.add(source);
   }
-}
-
-class _CapturingLogger extends LogHandler {
-  final records = <LogRecord>[];
-
-  @override
-  void handle(LogRecord record) => records.add(record);
 }
