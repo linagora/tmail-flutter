@@ -141,6 +141,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - Background beyond 31 s, a locked screen, and Android background.
 - Whether a file that failed at app resume landed in Drive.
 - The production Drive version.
+- The largest attachment that saves within 10 s on production.
 - Web, inside Cozy Mail and standalone.
 - The linked token lifetime against a long Save all.
 - Session doc expiry and cleanup.
@@ -168,6 +169,10 @@ an iOS Simulator and a real iPhone. Not proven yet:
   without logging in until it expires after about 300 s, even after UPLOAD is `done`.
 - Save files sequentially, with one Drive page load per file: 5.5–14 s per file
   on staging. Parallel UPLOAD gave no gain.
+- The stack ends a source download 10 s after it starts, body included
+  (cozy-stack `pkg/safehttp/client.go`). This bounds a saved file by the stack-to-backend
+  throughput: 14 MB saved on the local stack. A slower attachment fails as a source error
+  and nothing is saved. A retry can fail the same way.
 - LOOKUP on email open costs one headless page load and one session doc
   per opened email with attachments.
 - An app-level store keyed by `<accountId>:<emailId>` holds LOOKUP results
