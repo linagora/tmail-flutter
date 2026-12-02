@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io' as io;
 import 'dart:typed_data';
 
@@ -37,6 +38,7 @@ import 'package:tmail_ui_user/features/composer/domain/usecases/upload_attachmen
 import 'package:tmail_ui_user/features/composer/presentation/controller/rich_text_web_controller.dart';
 import 'package:tmail_ui_user/features/email/data/datasource_impl/html_datasource_impl.dart';
 import 'package:tmail_ui_user/features/email/data/local/html_analyzer.dart';
+import 'package:tmail_ui_user/features/identity_creator/data/model/identity_cache_model.dart';
 import 'package:tmail_ui_user/features/identity_creator/domain/model/identity_cache.dart';
 import 'package:tmail_ui_user/features/identity_creator/domain/usecase/remove_identity_cache_on_web_interactor.dart';
 import 'package:tmail_ui_user/features/identity_creator/domain/usecase/save_identity_cache_on_web_interactor.dart';
@@ -48,6 +50,7 @@ import 'package:tmail_ui_user/features/login/domain/usecases/delete_credential_i
 import 'package:tmail_ui_user/features/mailbox_creator/domain/state/verify_name_view_state.dart';
 import 'package:tmail_ui_user/features/mailbox_creator/domain/usecases/verify_name_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/data/local/language_cache_manager.dart';
+import 'package:tmail_ui_user/features/manage_account/domain/model/edit_identity_request.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_identities_state.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_all_identities_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/log_out_oidc_interactor.dart';
@@ -1048,6 +1051,141 @@ void main() {
 
         expect(saved, contains('New'));
         expect(saved, isNot(contains('onerror')));
+      });
+    });
+
+    group('when the draft of an identity is cached', () {
+      final identityId = IdentityId(Id('identity-1'));
+
+      IdentityCreatorController newController() {
+        PlatformInfo.isTestingForWeb = true;
+        addTearDown(() => PlatformInfo.isTestingForWeb = false);
+        final controller = IdentityCreatorController(
+          mockVerifyNameInteractor,
+          mockGetAllIdentitiesInteractor,
+          mockSaveIdentityCacheOnWebInteractor,
+          mockIdentityUtils);
+        addTearDown(controller.onClose);
+        when(mockGetAllIdentitiesInteractor.execute(
+          any,
+          any,
+          properties: anyNamed('properties'),
+        )).thenAnswer((_) => const Stream.empty());
+        when(mockVerifyNameInteractor.execute(any, any))
+            .thenAnswer((_) => Right(VerifyNameViewState()));
+        return controller;
+      }
+
+      Future<IdentityCache> cacheSavedOnPageHide({
+        Identity? identity,
+        IdentityActionType actionType = IdentityActionType.create,
+      }) async {
+        final controller = newController();
+        controller.arguments = IdentityCreatorArguments(
+          accountId,
+          session,
+          ownEmailAddress,
+          identity: identity,
+          actionType: actionType,
+        );
+        controller.onReady();
+        await pumpEventQueue();
+        clearInteractions(mockSaveIdentityCacheOnWebInteractor);
+
+        await controller.onPageHideBrowserListener(Event('pagehide'));
+
+        return verify(mockSaveIdentityCacheOnWebInteractor.execute(
+          any,
+          any,
+          identityCache: captureAnyNamed('identityCache'),
+        )).captured.single as IdentityCache;
+      }
+
+      test(
+        'should keep the id of the identity '
+        'when the draft of an existing identity is saved',
+      () async {
+        final cache = await cacheSavedOnPageHide(
+          identity: Identity(
+            id: identityId,
+            name: 'Test Identity',
+            email: ownEmailAddress,
+          ),
+          actionType: IdentityActionType.edit,
+        );
+
+        expect(cache.identity?.id, identityId);
+      });
+
+      test(
+        'should have no id '
+        'when the draft of a new identity is saved',
+      () async {
+        final cache = await cacheSavedOnPageHide();
+
+        expect(cache.identity?.id, isNull);
+      });
+
+      test(
+        'should keep the id of the identity '
+        'when the cache goes through its stored JSON',
+      () {
+        final cache = IdentityCache(
+          identity: Identity(id: identityId, name: 'Test Identity'),
+          identityActionType: IdentityActionType.edit,
+          isDefault: false,
+          publicAssetsInIdentityArguments: null);
+
+        final stored = jsonEncode(IdentityCacheModel.fromDomain(cache).toJson());
+        final restored = IdentityCacheModel.fromJson(jsonDecode(stored));
+
+        expect(restored.identity?.id, identityId);
+      });
+
+      testWidgets(
+        'should build an edit request with the id '
+        'when saving a draft restored from the cache of an existing identity',
+      (tester) async {
+        final cache = (await tester.runAsync(() => cacheSavedOnPageHide(
+          identity: Identity(
+            id: identityId,
+            name: 'Test Identity',
+            email: ownEmailAddress,
+          ),
+          actionType: IdentityActionType.edit,
+        )))!;
+        final restoredCache = IdentityCacheModel.fromJson(
+          jsonDecode(jsonEncode(IdentityCacheModel.fromDomain(cache).toJson())));
+        final restoredController = newController();
+        restoredController.arguments = IdentityCreatorArguments(
+          accountId,
+          session,
+          ownEmailAddress,
+          identity: restoredCache.identity,
+          isDefault: restoredCache.isDefault,
+          publicAssetsInIdentityArguments:
+              restoredCache.publicAssetsInIdentityArguments,
+          actionType: restoredCache.identityActionType,
+        );
+        restoredController.onReady();
+        late BuildContext capturedContext;
+        await tester.pumpWidget(GetMaterialApp(
+          home: Scaffold(body: Builder(builder: (context) {
+            capturedContext = context;
+            return const SizedBox.shrink();
+          })),
+        ));
+        Object? result;
+        Get.to<Object?>(() => const SizedBox.shrink())
+            ?.then((value) => result = value);
+        await tester.pumpAndSettle();
+
+        restoredController.createNewIdentity(capturedContext);
+        await tester.runAsync(pumpEventQueue);
+        await tester.pumpAndSettle();
+
+        expect(result, isA<EditIdentityRequest>());
+        expect((result as EditIdentityRequest).identityId, identityId);
       });
     });
   });

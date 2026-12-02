@@ -581,6 +581,8 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
     );
     
     final newIdentity = Identity(
+      // The cached draft keeps the id so a restored edit can still be saved.
+      id: forCache ? identity?.id : null,
       name: _nameIdentity,
       email: emailOfIdentity.value?.email,
       replyTo: replyToAddress,
