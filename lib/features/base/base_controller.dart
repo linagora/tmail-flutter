@@ -104,7 +104,6 @@ abstract class BaseController extends GetxController
   GetCompanyServerLoginInfoInteractor? getCompanyServerLoginInfoInteractor;
 
   StreamSubscription<html.Event>? _onBeforeUnloadBrowserSubscription;
-  StreamSubscription<html.Event>? _onUnloadBrowserSubscription;
 
   final viewState = Rx<Either<Failure, Success>>(Right(UIState.idle));
   FpsCallback? fpsCallback;
@@ -120,19 +119,14 @@ abstract class BaseController extends GetxController
   void _triggerBrowserReloadListener() {
     _onBeforeUnloadBrowserSubscription =
         html.window.onBeforeUnload.listen(onBeforeUnloadBrowserListener);
-    _onUnloadBrowserSubscription =
-        html.window.onUnload.listen(onUnloadBrowserListener);
   }
 
   Future<void> onBeforeUnloadBrowserListener(html.Event event) async {}
-
-  Future<void> onUnloadBrowserListener(html.Event event) async {}
 
   @override
   void onClose() {
     if (PlatformInfo.isWeb) {
       _onBeforeUnloadBrowserSubscription?.cancel();
-      _onUnloadBrowserSubscription?.cancel();
     }
     super.onClose();
   }

@@ -44,4 +44,4 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decision: the identity creator saves its draft to sessionStorage when the window fires `pagehide`, and no longer listens to `unload`. `beforeunload` still only shows the browser leave prompt.
 - Decided by: Dat H. Pham, in linagora/tmail-flutter#5223.
 - Why: Chrome deprecated `unload` and Chrome 158 no longer fires it on a reload, so the draft was lost. `pagehide` fires on a reload, and only once the page really goes away, not when the user cancels the "Leave site?" prompt.
-- Scope: `identity_creator_controller.dart`. `BaseController` still subscribes to `unload` for other controllers.
+- Scope: `identity_creator_controller.dart`. `base_controller.dart` no longer subscribes to `unload`, since nothing used it.
