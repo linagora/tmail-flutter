@@ -64,7 +64,9 @@ class WebIdentityReloadRobot extends CoreRobot
   }
 
   @override
-  void dispatchPageHide() => html.window.dispatchEvent(html.Event('pagehide'));
+  void dispatchPageHide() => html.window.dispatchEvent(
+    html.PageTransitionEvent('pagehide', {'persisted': false}),
+  );
 
   @override
   Future<void> waitForDraftSaved() => waitForCondition(
