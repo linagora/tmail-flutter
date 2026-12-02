@@ -120,6 +120,9 @@ Proposed
 - See in Drive opens `<Drive root>/#/file/<fileId>` with the stored file ID,
   updated by MOVE results: a new tab on web, the Drive app or external browser
   on mobile, behind Drive's own login.
+  A mobile browser with no Drive session shows the login page and then Drive's home,
+  so the file route is lost. A logged-in browser opens the file route (staging, iPhone
+  Safari and an Android browser, no Drive app installed).
   A file deleted since the last LOOKUP opens Drive's not-found page.
 - Put "Save all to Drive" in the attachments header.
 - Show one toast per press: "Saved to Twake Drive" on full success,
@@ -138,7 +141,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
 
 - iOS memory over a long Save all.
 - Airplane mode and mobile data.
-- Background beyond 31 s, a locked screen, and Android background.
+- Background beyond 60 s on Android, and Android battery limits or a release build.
 - Whether a file that failed at app resume landed in Drive.
 - The production Drive version.
 - The largest attachment that saves within 10 s on production.
@@ -147,8 +150,8 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - Session doc expiry and cleanup.
 - An unreachable stack on iOS.
 - Delegated blob access on the production backend.
-- The "See in Drive" URL `<Drive root>/#/file/<fileId>`.
-- Whether See in Drive asks for a login in the mobile browser.
+- The "See in Drive" URL with a real file ID. The check used a placeholder ID.
+- See in Drive with the Drive app installed.
 - An abort in the middle of the file body.
 - Whether production stack logging records the download URL.
 
@@ -186,8 +189,13 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - A save keeps running when the user leaves the email. Reopening shows its progress.
 - Keep the WebView cookie jar between intents.
   Fresh cookies add about 2.4 s and one session doc per intent.
-- On iOS, request background time for the UPLOAD in flight.
-  Android has no background work that can host a WebView.
+- iOS freezes the page when the app goes to the background (spike, one real iPhone).
+  Its open request is cut about 4 s later, or about 32 s later with `beginBackgroundTask`,
+  which expires after about 26 s. Mail requests background time for the UPLOAD in flight.
+  That covers a short app switch only. On resume the page reports `done` or `error`.
+- On Android the headless WebView kept running for 60 s in the background, also with
+  the screen locked, where its timers ran at about half rate (spike, one real phone).
+  Mail requests no background time there.
 - An UPLOAD cut by backgrounding, a timeout or renderer loss is unknown.
   On resume, or before a retry, keep the chip on checking until 15 s after the UPLOAD
   dispatch (the stack's 10 s download deadline plus a margin). Then run a fresh LOOKUP
@@ -218,6 +226,8 @@ an iOS Simulator and a real iPhone. Not proven yet:
 
 - Should saves keep targeting the renamed or moved Mail folder?
 - Does a move to a Shared Drive preserve the file ID and attachment reference?
+- Can See in Drive carry a login-free session, so that a mobile browser without a
+  Drive session lands on the file and not on Drive's home?
 - On mobile, can See in Drive open the file in the Drive app instead of the browser,
   through an app link / universal link that the Drive app handles, or a Drive intent?
 
