@@ -91,6 +91,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(picker.outcomes, [_failure(isA<DriveIntentPageLoadException>())]);
   });
+  _closeTests();
+}
+
+void _closeTests() {
+  testWidgets('a lost renderer closes the picker even with the cross hidden', (tester) async {
+    final picker = await _openPicker(tester);
+    picker.send('readyToUse');
+    picker.send('hideCross');
+    await tester.pump();
+    picker.params.onWebContentProcessDidTerminate!(picker.webViewController);
+    await tester.pumpAndSettle();
+    expect(picker.outcomes, [_failure(isA<DriveIntentPageLoadException>())]);
+  });
+
+  testWidgets('finishing under another dialog closes only its own route', (tester) async {
+    final picker = await _openPicker(tester);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    final upper = navigator.push<void>(
+      MaterialPageRoute(builder: (_) => const Text('Upper')),
+    );
+    await tester.pumpAndSettle();
+    picker.send('cancel');
+    await tester.pumpAndSettle();
+    expect(picker.outcomes, [isA<DriveIntentOutcomeCancelled>()]);
+    expect(find.text('Upper'), findsOneWidget);
+    navigator.pop();
+    await upper;
+  });
 }
 
 Matcher _failure(Matcher error) =>

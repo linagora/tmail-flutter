@@ -125,7 +125,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
               : null,
           child: InAppWebView(
             key: const ValueKey('drive-intent-webview'),
-            initialSettings: InAppWebViewSettings(),
+            initialSettings: InAppWebViewSettings(useOnRenderProcessGone: true),
             initialUserScripts: UnmodifiableListView([
               UserScript(
                 source: DriveIntentShims.parentPostMessageShim,
@@ -142,6 +142,8 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
             },
             onReceivedError: _handleLoadError,
             onReceivedHttpError: _handleHttpError,
+            onRenderProcessGone: (_, __) => notifyRendererGone(),
+            onWebContentProcessDidTerminate: (_) => notifyRendererGone(),
           ),
         ),
       ),

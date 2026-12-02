@@ -158,6 +158,14 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
     _failWith('platform view failed to load page', error);
   }
 
+  /// The page's renderer died: no further message can come, in any phase.
+  void notifyRendererGone() {
+    _failWith(
+      'web view renderer terminated',
+      DriveIntentPageLoadException('renderer terminated'),
+    );
+  }
+
   void _handleReadyTimeout() {
     _failWith(
       'timed out waiting for ready after $readyTimeout',
@@ -295,9 +303,21 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
     // Guarded like the hooks above: _finish runs from Timer/unawaited paths, so
     // a throwing pop must not escape as an uncaught async error.
     try {
-      if (mounted) Navigator.of(context).pop(outcome);
+      if (mounted) _popOwnRoute(outcome);
     } catch (e, s) {
       logError('driveIntent: pop failed', exception: e, stackTrace: s);
+    }
+  }
+
+  /// Closes this dialog's own route: with another Drive dialog on top, a plain
+  /// pop would hand the outcome to the wrong one.
+  void _popOwnRoute(DriveIntentOutcome outcome) {
+    final navigator = Navigator.of(context);
+    final route = ModalRoute.of(context);
+    if (route == null || route.isCurrent) {
+      navigator.pop(outcome);
+    } else {
+      navigator.removeRoute(route, outcome);
     }
   }
 
