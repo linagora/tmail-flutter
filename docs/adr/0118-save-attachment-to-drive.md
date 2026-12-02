@@ -183,6 +183,8 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - A size mismatch is a known outcome, so no fresh LOOKUP runs for it.
   The store keeps that file ID, and a LOOKUP hit on it leaves the attachment idle.
   LOOKUP returns no size, so after an app restart that file shows as saved.
+  A Save press on that attachment saves nothing. It shows "Could not confirm the save,
+  check Drive before trying again" and opens See in Drive on that file.
 - The linked token is never refreshed, per ADR-0108. On `403` from `/intents`,
   run one new exchange and retry creation once. This also covers a token
   that expires during Save all. A second `403` stops the batch.
