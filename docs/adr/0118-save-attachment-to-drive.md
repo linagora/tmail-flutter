@@ -218,6 +218,8 @@ an iOS Simulator and a real iPhone. Not proven yet:
 
 - Should saves keep targeting the renamed or moved Mail folder?
 - Does a move to a Shared Drive preserve the file ID and attachment reference?
+- On mobile, can See in Drive open the file in the Drive app instead of the browser,
+  through an app link / universal link that the Drive app handles, or a Drive intent?
 
 ## Sources
 
