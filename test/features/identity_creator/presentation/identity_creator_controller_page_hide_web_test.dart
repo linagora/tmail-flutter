@@ -163,7 +163,12 @@ void main() {
       final controller = readyControllerWithPickedEmail();
       addTearDown(controller.onClose);
 
-      web.window.dispatchEvent(web.Event('pagehide'));
+      web.window.dispatchEvent(
+        web.PageTransitionEvent(
+          'pagehide',
+          web.PageTransitionEventInit(persisted: false),
+        ),
+      );
       await pumpEventQueue();
 
       final captured = verify(
