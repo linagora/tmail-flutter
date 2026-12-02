@@ -151,3 +151,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Rene Cordier, in linagora/tmail-flutter#5286.
 - Why: the dev team needs the cap, which keeps the image build from starving the parallel Patrol tests. linagora/tmail-flutter#5281 dropped it because the cache was never pruned and reached 44 GB and 13 GB on Jenkins agents. It is hardly reused between runs. The builder is shared by the jobs of an agent: removing it would break a build in progress, while a prune keeps the cache in use.
 - Scope: `Jenkinsfile`.
+
+## 2026-12-02, [Tech] The thread list decides auto-load-more from its laid-out scroll extent, on web too
+
+- Decision: replaces the web row estimate of ADR-0091: after a first page, a failed read, a push refresh, a loaded page, a search result or a browser resize, the thread waits for the next frame and loads one more page only while the list cannot scroll yet (`maxScrollExtent <= 0`) and the server has more. The check is dropped if the controller closed, another folder opened, the list was reloaded, the thread no longer owns the search results, or a page is already loading. Web falls back to the row estimate only while the list is not on screen.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5216.
+- Why: the estimate assumed 40 px rows, shorter than the real rows, so a full first page looked short and every return to a folder sent page 2 again though the list could already scroll.
+- Scope: `thread_controller.dart`, `thread_search_execution_observer.dart`.

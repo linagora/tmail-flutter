@@ -110,6 +110,9 @@ part 'thread_search_execution_observer.dart';
 typedef StartRangeSelection = int;
 typedef EndRangeSelection = int;
 
+typedef StillAppliesCheck = bool Function();
+typedef BrowserInnerHeightReader = int Function();
+
 class ThreadController extends BaseController
     with EmailActionController, ActiveAccountReader, ShownAccountStateConsumer {
 
@@ -142,6 +145,10 @@ class ThreadController extends BaseController
   final latestEmailSelectedOrUnselected = Rxn<PresentationEmail>();
   @visibleForTesting
   bool isListEmailScrollViewJumping = false;
+  // Bumped on each list reload so a layout check queued for the old list is dropped.
+  int _listLoadGeneration = 0;
+  @visibleForTesting
+  BrowserInnerHeightReader browserInnerHeightReader = () => html.window.innerHeight ?? 0;
   WebSocketQueueHandler? _webSocketQueueHandler;
   jmap.State? _stoppedDrainCursor;
   FocusNode? keyboardFocusNode;
@@ -570,21 +577,37 @@ class ThreadController extends BaseController
       dispatchRoute: mailboxDashBoardController.dispatchRoute,
       isClosed: () => isClosed,
       mobileOwnerRegistry: _searchEmailLayoutOwnerRegistry,
-      onBrowserResize: _validateBrowserHeight,
+      onBrowserResize: _autoLoadMoreAfterLayout,
     );
   }
 
-  void _validateBrowserHeight() {
-    if (_isAutoLoadMore) {
-      _performAutomaticallyLoadMoreEmails();
-    }
+  // The list extent is only up to date once the frame that renders the new rows
+  // or the new viewport is laid out, so the decision waits for it.
+  void _autoLoadMoreAfterLayout({
+    StillAppliesCheck? stillApplies,
+    VoidCallback? onLoadMoreNotNeeded,
+  }) {
+    final mailboxId = selectedMailboxId;
+    final listLoad = _listLoadGeneration;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (isClosed || mailboxId != selectedMailboxId) return;
+      if (listLoad != _listLoadGeneration) return;
+      if (stillApplies?.call() == false) return;
+      if (loadingMoreStatus.value.isRunning) return;
+      if (_isAutoLoadMore) {
+        _performAutomaticallyLoadMoreEmails();
+      } else {
+        onLoadMoreNotNeeded?.call();
+      }
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   bool get _isAutoLoadMore {
-    if (!PlatformInfo.isWeb) {
-      return _isNonWebAutoLoadMore;
+    if (listEmailController.hasClients || !PlatformInfo.isWeb) {
+      return _isAutoLoadMoreByScrollExtent;
     }
-    final browserInnerHeight = html.window.innerHeight ?? 0;
+    final browserInnerHeight = browserInnerHeightReader();
     final currentListEmails = mailboxDashBoardController.emailsInCurrentMailbox;
     final totalHeightListEmails = currentListEmails.isEmpty
         ? 0
@@ -606,10 +629,10 @@ class ThreadController extends BaseController
     return isAutoLoadMore;
   }
 
-  bool get _isNonWebAutoLoadMore {
+  bool get _isAutoLoadMoreByScrollExtent {
     if (!listEmailController.hasClients) {
       logTrace(
-        'ThreadController::_isNonWebAutoLoadMore(): listEmailController.hasClients = false',
+        'ThreadController::_isAutoLoadMoreByScrollExtent(): listEmailController.hasClients = false',
       );
       return false;
     }
@@ -619,7 +642,7 @@ class ThreadController extends BaseController
     final isAutoLoadMore = AutoLoadMorePolicy.shouldAutoLoadMoreByScrollExtent(maxScroll);
 
     logTrace(
-      'ThreadController::_isNonWebAutoLoadMore():'
+      'ThreadController::_isAutoLoadMoreByScrollExtent():'
       'maxScroll = $maxScroll, '
       'viewport = $viewport, '
       'CanLoadMore = $canLoadMore, '
@@ -763,11 +786,8 @@ class ThreadController extends BaseController
     // first page means the folder is exhausted, collapsed or not.
     final hasMore = emailList.length >= ThreadConstants.maxCountEmails;
     canLoadMore = hasMore;
-    if (_isAutoLoadMore && hasMore) {
-      // Re-enable so _loadMoreEmails guard passes.
-      // _loadMoreEmailsSuccess will reset canLoadMore from serverEmailCount afterward.
-      canLoadMore = true;
-      _performAutomaticallyLoadMoreEmails();
+    if (hasMore) {
+      _autoLoadMoreAfterLayout();
     }
   }
 
@@ -777,12 +797,10 @@ class ThreadController extends BaseController
       refocusMailShortcutFocus();
     }
 
-    if (_isAutoLoadMore) {
-      _performAutomaticallyLoadMoreEmails();
-    } else {
+    _autoLoadMoreAfterLayout(onLoadMoreNotNeeded: () {
       canLoadMore = false;
       loadingMoreStatus.value = LoadingMoreStatus.idle;
-    }
+    });
   }
 
   void _refreshChangesAllEmailSuccess(RefreshChangesAllEmailSuccess success) {
@@ -819,9 +837,7 @@ class ThreadController extends BaseController
       'canLoadMore = $canLoadMore',
     );
 
-    if (_isAutoLoadMore) {
-      _performAutomaticallyLoadMoreEmails();
-    }
+    _autoLoadMoreAfterLayout();
   }
 
   void _refreshLoadMoreState(EmailChangeResponse? emailChangeResponse) {
@@ -835,6 +851,7 @@ class ThreadController extends BaseController
     bool forceEmailQuery = false,
   }) {
     log('ThreadController::_getAllEmailAction:getLatestChanges = $getLatestChanges');
+    _listLoadGeneration++;
     _folderLoadMore.resetList();
     _syncLoadMoreStatus();
     if (_session != null &&_accountId != null) {
@@ -1170,8 +1187,8 @@ class ThreadController extends BaseController
       appendedCount: appendableList.length,
     );
     _syncLoadMoreStatus();
-    if (_isAutoLoadMore && canLoadMore) {
-      _performAutomaticallyLoadMoreEmails();
+    if (canLoadMore) {
+      _autoLoadMoreAfterLayout();
     }
   }
 
