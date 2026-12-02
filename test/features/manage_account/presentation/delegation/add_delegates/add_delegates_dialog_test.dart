@@ -171,6 +171,11 @@ void main() {
         matching: find.text(text),
       );
 
+  Finder droppedTeamMailboxesMessage() => find.descendant(
+        of: find.byKey(const ValueKey(UiKeys.addDelegatesDroppedTeamMailboxesMessage)),
+        matching: find.text(l10n.cannotDelegateToTeamMailbox),
+      );
+
   Finder tappableSuggestion(String name) =>
       find.ancestor(of: find.text(name), matching: find.byType(InkWell));
 
@@ -258,7 +263,22 @@ void main() {
 
     expect(find.descendant(of: find.byType(Chip), matching: find.text(DelegationFixtures.bobAddress)), findsOneWidget);
     expect(find.descendant(of: find.byType(Chip), matching: find.text(teamAddress)), findsNothing);
-    expect(refusalMessage(l10n.cannotDelegateToTeamMailbox), findsOneWidget);
+    expect(droppedTeamMailboxesMessage(), findsOneWidget);
+  });
+
+  testWidgets('should keep the refusal of the typed address when the list loads and drops a chip', (tester) async {
+    teamMailboxLookup = Completer();
+    await openDialog(tester);
+
+    await typeAddress(tester, teamAddress);
+    await typeAddress(tester, 'erin@other.tld');
+
+    teamMailboxLookup!.complete({teamAddress});
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Chip), findsNothing);
+    expect(refusalMessage(l10n.delegateNotInYourDomain), findsOneWidget);
+    expect(droppedTeamMailboxesMessage(), findsOneWidget);
   });
 
   testWidgets('should keep picking when the team mailbox list never loads', (tester) async {

@@ -88,6 +88,8 @@ class AddDelegatesDialog extends ConsumerWidget {
           isEnabled: !form.isSubmitting,
         ),
         if (refusalMessage != null) _buildError(refusalMessage, key: UiKeys.addDelegatesRefusalMessage),
+        if (form.hasDroppedTeamMailboxes && form.refusal?.reason != DelegateAddressRefusal.teamMailbox)
+          _buildError(l10n.cannotDelegateToTeamMailbox, key: UiKeys.addDelegatesDroppedTeamMailboxesMessage),
         if (hasRejected) _buildError(l10n.someDelegatesCouldNotBeAdded),
       ],
     );

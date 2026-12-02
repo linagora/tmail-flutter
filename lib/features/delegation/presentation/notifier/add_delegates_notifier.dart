@@ -70,14 +70,11 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
   void refuseTeamMailboxes(Set<String> teamMailboxEmails) {
     // The request already holds its chips, so the server refuses them instead.
     if (state.isSubmitting) return;
-    final teamMailboxes = state.candidates
-        .where((candidate) => _containsIgnoreCase(teamMailboxEmails, candidate.username.toLowerCase()))
+    final kept = state.candidates
+        .where((candidate) => !_containsIgnoreCase(teamMailboxEmails, candidate.username.toLowerCase()))
         .toList();
-    if (teamMailboxes.isEmpty) return;
-    state = state.copyWith(
-      candidates: state.candidates.where((candidate) => !teamMailboxes.contains(candidate)).toList(),
-      refusal: (reason: DelegateAddressRefusal.teamMailbox, address: teamMailboxes.first.username),
-    );
+    if (kept.length == state.candidates.length) return;
+    state = state.copyWith(candidates: kept, hasDroppedTeamMailboxes: true);
   }
 
   void unpick(DelegateCandidate candidate) {

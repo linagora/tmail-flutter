@@ -162,14 +162,37 @@ void main() {
   group('refuseTeamMailboxes', () {
     const teamAddress = 'team@domain.tld';
 
-    test('should drop a team mailbox chip whatever its case and show the refusal', () {
+    test('should drop every team mailbox chip whatever its case and flag them', () {
       pick('Team@Domain.tld');
       pick(DelegationFixtures.bobAddress);
+      pick('sales@domain.tld');
+
+      notifier().refuseTeamMailboxes({teamAddress, 'sales@domain.tld'});
+
+      expect(form().candidates.map((candidate) => candidate.username), [DelegationFixtures.bobAddress]);
+      expect(form().hasDroppedTeamMailboxes, isTrue);
+    });
+
+    test('should keep the refusal of the typed address when it drops a chip', () {
+      pick(teamAddress);
+      pick('erin@other.tld');
 
       notifier().refuseTeamMailboxes({teamAddress});
 
-      expect(form().candidates.map((candidate) => candidate.username), [DelegationFixtures.bobAddress]);
-      expect(form().refusal, (reason: DelegateAddressRefusal.teamMailbox, address: 'Team@Domain.tld'));
+      expect(form().refusal, (reason: DelegateAddressRefusal.otherDomain, address: 'erin@other.tld'));
+      expect(form().hasDroppedTeamMailboxes, isTrue);
+    });
+
+    test('should keep the flag when a chip is removed and clear it when the address is edited', () {
+      pick(teamAddress);
+      pick(DelegationFixtures.bobAddress);
+      notifier().refuseTeamMailboxes({teamAddress});
+
+      notifier().unpick(form().candidates.single);
+      expect(form().hasDroppedTeamMailboxes, isTrue);
+
+      notifier().typeAddress('carol');
+      expect(form().hasDroppedTeamMailboxes, isFalse);
     });
 
     test('should keep the chips and the shown refusal when none is a team mailbox', () {
@@ -180,6 +203,7 @@ void main() {
 
       expect(form().candidates, hasLength(1));
       expect(form().refusal?.reason, DelegateAddressRefusal.otherDomain);
+      expect(form().hasDroppedTeamMailboxes, isFalse);
     });
 
     test('should not drop a chip while submitting', () async {
