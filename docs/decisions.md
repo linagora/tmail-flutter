@@ -55,7 +55,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-02, [Product] Save all and the chip Save share one save queue per email
 
-- Decision: a chip Save and Save all add their files to one queue per email, saved one after another. The Save all button shows from 2 eligible attachments, hides when all are saved, and shows "n/m" while the queue runs. The queue continues after a file failure and stops on full Drive, `403` after one new exchange, or unsupported UPLOAD. It keeps running when the user leaves the email. One toast per queue run, and Organize gets the files saved in that run. Details in ADR-0120.
+- Decision: a chip Save and Save all add their files to one queue per email, saved one after another. The Save all button shows from 2 eligible attachments, hides when all are saved, and shows "n/m" while the queue runs. The queue continues after a file failure and stops on full Drive, `403` after one new exchange, or unsupported UPLOAD. It keeps running when the user leaves the email, and a press on the busy button stops it. One toast per queue run, and Organize gets the files saved in that run. Details in ADR-0120.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5237.
 - Why: two flows on one email would run two UPLOADs at once and end in several toasts.
 - Scope: Save to Drive (#4791), `docs/adr/0120-save-all-to-drive.md`.

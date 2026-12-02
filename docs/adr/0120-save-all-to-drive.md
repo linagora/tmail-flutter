@@ -42,7 +42,7 @@ Proposed
 - Hide it when every eligible attachment is saved.
 - While the queue runs it is busy and shows progress "n/m": n files finished, m files in the run.
 - m grows when files are added to the running queue.
-- A busy button takes no press.
+- A press on the busy button stops the queue (see Lifecycle).
 
 ### Rules
 
@@ -53,8 +53,12 @@ Proposed
 
 ### Lifecycle
 
-- The queue keeps running when the user leaves the email.
+- The queue keeps running when the user leaves the email. A save the user started is finished: leaving is not a cancel.
+- A press on the busy Save all button stops the queue. The file in flight ends, and the queued files return to idle.
+- The end-of-run toast shows wherever the user is in the app.
 - Reopening the email shows the chips and the button with their progress.
+- The queue lives in the app-level store of ADR-0121, which already outlives the email view.
+- LOOKUPs for other opened emails can run beside the UPLOAD in flight.
 - iOS holds background time for the UPLOAD in flight (ADR-0118). A cut ends that file as not confirmed. The remaining files continue on resume.
 - Android requests no background time (ADR-0118). The queue continues while the WebView runs,
   proven for 60 s. A cut shows as a timeout or renderer loss: the file in flight ends as not
@@ -77,7 +81,7 @@ Proposed
 
 Not proven yet:
 
-- iOS memory over a long queue.
+- iOS memory over a long queue, with LOOKUPs for other emails beside it.
 - The linked token lifetime over a long queue.
 - Android background beyond 60 s, including the Android 14 cached app state.
 
