@@ -3118,6 +3118,51 @@ void main() {
         });
       }
 
+      for (final keepsOwnership in [true, false]) {
+        testWidgets(
+          'GIVEN desktop shows a search result that can load more on a short list '
+          'WHEN the browser is resized ${keepsOwnership ? 'within the desktop layout' : 'into the mobile layout'} '
+          'THEN the thread ${keepsOwnership ? 'SHOULD' : 'SHOULD NOT'} search more',
+        (tester) async {
+          PlatformInfo.isTestingForWeb = true;
+          addTearDown(() {
+            PlatformInfo.isTestingForWeb = false;
+            appProviderContainer
+                .read(searchEmailPresentationProvider.notifier)
+                .setCanSearchMore(false);
+          });
+          when(mockResponsiveUtils.isWebDesktop(any)).thenReturn(keepsOwnership);
+          when(mockMailboxDashBoardController.selectedMailbox)
+              .thenReturn(Rxn(PresentationMailbox(mailboxId)));
+          when(mockMailboxDashBoardController.emailsInCurrentMailbox)
+              .thenReturn(RxList([PresentationEmail(id: EmailId(Id('found')))]));
+          when(mockMailboxDashBoardController.searchController)
+              .thenReturn(mockSearchController);
+          when(mockSearchController.isSearchEmailRunning).thenReturn(true);
+          appProviderContainer
+              .read(searchEmailPresentationProvider.notifier)
+              .setCanSearchMore(true);
+          await tester.pumpWidget(GetMaterialApp(
+            home: SizedBox(
+              height: 600,
+              child: ListView(controller: threadController.listEmailController),
+            ),
+          ));
+          clearInteractions(mockMailboxDashBoardController);
+
+          threadController.handleBrowserResize();
+          await tester.pump();
+
+          // Search-more builds its dispatch context from the session, and stops
+          // there as the test session is null.
+          if (keepsOwnership) {
+            verify(mockMailboxDashBoardController.sessionCurrent).called(1);
+          } else {
+            verifyNever(mockMailboxDashBoardController.sessionCurrent);
+          }
+        });
+      }
+
       testWidgets(
         'GIVEN the layout is not web desktop (small screen) '
         'WHEN a search result is dispatched by the executor '

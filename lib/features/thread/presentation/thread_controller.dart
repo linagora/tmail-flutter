@@ -145,7 +145,7 @@ class ThreadController extends BaseController
   final latestEmailSelectedOrUnselected = Rxn<PresentationEmail>();
   @visibleForTesting
   bool isListEmailScrollViewJumping = false;
-  // Bumped on each list reload so a layout check queued for the old list is dropped.
+  // Bumped each time the list is reloaded or replaced, so a layout check queued for the old list is dropped.
   int _listLoadGeneration = 0;
   @visibleForTesting
   BrowserInnerHeightReader browserInnerHeightReader = () => html.window.innerHeight ?? 0;
@@ -156,7 +156,7 @@ class ThreadController extends BaseController
   StreamSubscription<MailListShortcutActionViewEvent>? shortcutActionEventSubscription;
 
   ProviderSubscription<PreferencesSetting>? _localSettingsSubscription;
-  late final SearchExecutionObserver _searchExecutionObserver =
+  late final ThreadSearchExecutionObserver _searchExecutionObserver =
       ThreadSearchExecutionObserver(this);
   @visibleForTesting
   late final SearchLayoutCoordinator searchLayoutCoordinator =
@@ -577,9 +577,15 @@ class ThreadController extends BaseController
       dispatchRoute: mailboxDashBoardController.dispatchRoute,
       isClosed: () => isClosed,
       mobileOwnerRegistry: _searchEmailLayoutOwnerRegistry,
-      onBrowserResize: _autoLoadMoreAfterLayout,
+      onBrowserResize: handleBrowserResize,
     );
   }
+
+  // A resize can hand search results to the mobile layout, which then pages them itself.
+  @visibleForTesting
+  void handleBrowserResize() => _autoLoadMoreAfterLayout(
+        stillApplies: () => !isSearchActive || _searchExecutionObserver._ownsSearchResults,
+      );
 
   // The list extent is only up to date once the frame that renders the new rows
   // or the new viewport is laid out, so the decision waits for it.
@@ -711,6 +717,7 @@ class ThreadController extends BaseController
     mailboxDashBoardController.emailsInCurrentMailbox.clear();
     mailboxDashBoardController.listEmailSelected.clear();
     mailboxDashBoardController.currentSelectMode.value = SelectMode.INACTIVE;
+    _listLoadGeneration++;
     _folderLoadMore.resetList();
     canLoadMore = true;
     appProviderContainer
@@ -823,6 +830,7 @@ class ThreadController extends BaseController
       isSearchEmailRunning: searchController.isSearchEmailRunning
     );
     mailboxDashBoardController.updateEmailList(emailListSynced);
+    _listLoadGeneration++;
     if (mailboxDashBoardController.isSelectionEnabled()) {
       mailboxDashBoardController.listEmailSelected.value = listEmailSelected;
     }
