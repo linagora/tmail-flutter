@@ -36,13 +36,15 @@ Proposed
 
 ### When it runs
 
-- On email open, when the gates of ADR-0118 hold and the email has attachments.
+- On email open, when the gates of ADR-0118 hold and the email has attachments and the `savedtodrive` keyword.
+  A save sets that keyword on the email with `Email/set`. An email saved before the keyword
+  shows idle chips, and a Save press finds its files through the pre-save LOOKUP.
 - Once per save queue run, before the first save, for all eligible attachments of the email.
 - After an unknown save outcome: a fresh LOOKUP for that file, skipping the stored result.
   It starts 15 s after the UPLOAD dispatch (the stack's 10 s download deadline plus a margin).
   The chip shows checking until then.
 - Each chunk is its own intent with its own headless page load. All chunks of one run share one linked-token exchange.
-  An email with up to 100 attachments costs one intent and one page load per LOOKUP run.
+  An opened email with the keyword and up to 100 attachments costs one intent and one page load per LOOKUP run.
 
 ### Store
 
@@ -88,3 +90,4 @@ Proposed
 - [ADR-0118: Save an attachment to Twake Drive](0118-save-attachment-to-drive.md)
 - [ADR-0120: Save all attachments to Twake Drive](0120-save-all-to-drive.md)
 - [Mail React LOOKUP](https://github.com/Crash--/twake-mail-frontend/pull/1205)
+- [Mail React savedtodrive keyword](https://github.com/Crash--/twake-mail-frontend/pull/1237)

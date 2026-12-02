@@ -62,7 +62,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-02, [Architecture] Drive LOOKUP is the only source of saved state, owned by one app-level store
 
-- Decision: Mail reads saved state with the Drive LOOKUP intent on email open, before a save queue run and after an unknown save outcome. One app-level store per email owns all attachment save state; LOOKUP, the save queue and the chip are its clients. A file saved without a reference stays saved for the app session. Details in ADR-0121.
+- Decision: Mail reads saved state with the Drive LOOKUP intent on opening an email with the `savedtodrive` keyword, which a save sets, before a save queue run and after an unknown save outcome. One app-level store per email owns all attachment save state; LOOKUP, the save queue and the chip are its clients. A file saved without a reference stays saved for the app session. Details in ADR-0121.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5239.
 - Why: LOOKUP rules were spread over ADR-0118, and a reference-free save went back to idle on reopen.
 - Scope: Save to Drive (#4791), `docs/adr/0121-drive-lookup-saved-state.md`.
