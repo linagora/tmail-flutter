@@ -72,6 +72,17 @@ void main() {
     expect(name, isNull);
   });
 
+  test('should give the name of a later match when the first match of the address has no name', () async {
+    build([
+      EmailAddress('', DelegationFixtures.bobAddress),
+      EmailAddress('Bob Builder', DelegationFixtures.bobAddress),
+    ]);
+
+    final name = await container.read(contactNameProvider(session, DelegationFixtures.bobAddress).future);
+
+    expect(name, 'Bob Builder');
+  });
+
   test('should not query when the local part is shorter than the minimum input length of my account', () async {
     session = _withMinInputLength(session, 3);
     build([EmailAddress('Al', 'al@domain.tld')]);

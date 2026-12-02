@@ -105,6 +105,10 @@ Future<String?> contactName(Ref ref, Session session, String emailAddress) async
     (success) => success is GetAutoCompleteSuccess ? success.listEmailAddress : const [],
   );
   final address = emailAddress.toLowerCase();
-  final name = contacts.firstWhereOrNull((contact) => contact.email?.toLowerCase() == address)?.name?.trim() ?? '';
-  return name.isEmpty || name.toLowerCase() == address ? null : name;
+  // The server keeps one entry per address and name, so a nameless entry can come before a named one.
+  return contacts
+      .where((contact) => contact.email?.toLowerCase() == address)
+      .map((contact) => contact.name?.trim() ?? '')
+      .where((name) => name.isNotEmpty && name.toLowerCase() != address)
+      .firstOrNull;
 }
