@@ -219,8 +219,8 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - UPLOAD references and MOVE labels are provided by
   [Drive #4662](https://github.com/linagora/twake-drive/pull/4662).
 - Drive without #4662 saves the file without a reference.
-- Saved-state rollout depends on deployment of
-  [Drive #4664](https://github.com/linagora/twake-drive/pull/4664).
+- Saved-state rollout depends on a Drive release with LOOKUP
+  ([Drive #4664](https://github.com/linagora/twake-drive/pull/4664), merged) and its deployment.
 
 ## Open questions
 
