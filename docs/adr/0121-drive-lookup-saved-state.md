@@ -1,0 +1,87 @@
+# 121. Drive LOOKUP and the saved state of attachments
+
+Date: 2026-12-02
+
+## Status
+
+Proposed
+
+## Reference
+
+- [#4791](https://github.com/linagora/tmail-flutter/issues/4791) Save to my Drive
+- [#5239](https://github.com/linagora/tmail-flutter/issues/5239) ADR - Drive LOOKUP saved state
+- [ADR-0118](0118-save-attachment-to-drive.md) holds the per-file save
+- [ADR-0120](0120-save-all-to-drive.md) holds the save queue
+
+## Context
+
+- Mail shows whether an attachment is already in the user's Drive.
+- Drive answers through the LOOKUP intent ([Drive #4664](https://github.com/linagora/twake-drive/pull/4664)).
+- The chip, the save queue and See in Drive all read and write that state.
+- This ADR defines the Drive contract, when LOOKUP runs, the store that owns the state,
+  and the rules for failure, cancel and logging.
+
+## Decision
+
+### Drive contract
+
+- Each reference has type `io.cozy.mails.attachments` and ID `<accountId>:<emailId>:<blobId>`.
+- LOOKUP takes `references` and returns `null` or `{ fileId }` per reference, with no size.
+- A found file enables "See in Drive" at `<Drive root>/#/file/<fileId>`.
+  A `null` entry enables "Save to my Drive".
+- A moved file is still found. A trashed file returns `null`.
+- A call takes 1 to 100 references. 101 fails the call. Mail splits longer lists into chunks of 100.
+- An invalid reference fails its entire chunk.
+- A full chunk took about 12 s on staging.
+
+### When it runs
+
+- On email open, when the gates of ADR-0118 hold and the email has attachments.
+- Once per save queue run, before the first save, for all eligible attachments of the email.
+- After an unknown save outcome: a fresh LOOKUP for that file, skipping the stored result.
+  It starts 15 s after the UPLOAD dispatch (the stack's 10 s download deadline plus a margin).
+  The chip shows checking until then.
+- All chunks of one run use one linked-token exchange, one headless page load and one session doc.
+  The cost per opened email with attachments is that one page load and one session doc.
+
+### Store
+
+- One app-level store, keyed `<accountId>:<emailId>`, owns all attachment save state for the app session.
+- The LOOKUP runner, the save queue and the chip are its clients. The chip never calls LOOKUP.
+- It is cleared on account switch and logout.
+
+### State model
+
+- Three writers: a LOOKUP answer, a save outcome, and a recovery LOOKUP.
+- A LOOKUP answer never overwrites a file that is saving, or that was saved after that LOOKUP started.
+- A save writes its outcome as soon as it ends.
+- Reopening the email within 60 s reads the store and does not repeat LOOKUP. A later reopen runs LOOKUP again,
+  so changes made by other clients show.
+- One LOOKUP runs per email at a time, shared by email open and Save presses.
+  It is cancelled when no caller waits for it.
+- A size mismatch is a known outcome. The store keeps its file ID, and a LOOKUP hit on it leaves the attachment idle.
+  LOOKUP returns no size, so after an app restart that file shows as saved.
+- A file saved without a reference stays saved in the store for the app session.
+  A LOOKUP `null` does not clear it. After an app restart it shows idle.
+
+### Failure, cancel and logging
+
+- A LOOKUP with no answer leaves its attachments idle, with no automatic retry. The causes are:
+  a `ready` or result timeout, `error`, renderer loss, a failed chunk, and backgrounding.
+- `services: []` means LOOKUP is unsupported. Hide See in Drive from the start. The Save chip stays, idle.
+- Log the intent ID, the chunk count, the outcome type and the duration.
+  Never log tokens, URLs, reference IDs or file names.
+
+## Consequences
+
+- Wait 30 s per chunk for the LOOKUP result, after the 20 s `ready` wait of ADR-0118.
+- A saved-state rollout needs a Drive release with LOOKUP ([Drive #4664](https://github.com/linagora/twake-drive/pull/4664), merged) and its deployment.
+- Without LOOKUP, saving again after a not-confirmed outcome may create a numbered copy.
+
+## Sources
+
+- [ADR-0096: Drive intent handshake](0096-postmessage-handshake-for-drive-intent-webview.md)
+- [ADR-0108: Workplace call transport](0108-workplace-call-transport.md)
+- [ADR-0118: Save an attachment to Twake Drive](0118-save-attachment-to-drive.md)
+- [ADR-0120: Save all attachments to Twake Drive](0120-save-all-to-drive.md)
+- [Mail React LOOKUP](https://github.com/Crash--/twake-mail-frontend/pull/1205)

@@ -30,7 +30,7 @@ Proposed
 - A size-mismatched file is not queued. A Save press on it shows "Could not confirm the save,
   check Drive before trying again" and opens See in Drive, as ADR-0118 states.
 - Save the files one after another, one UPLOAD at a time, in one Workplace session per queue run.
-- Run the pre-save LOOKUP once per queue run, for all eligible attachments of the email. Reuse the store as ADR-0118 does.
+- Run the pre-save LOOKUP once per queue run, for all eligible attachments of the email. Reuse the store as ADR-0121 defines.
 - If that LOOKUP gives no answer, save anyway. A numbered copy is possible.
 
 ### Save all button
@@ -86,4 +86,5 @@ Not proven yet:
 ## Sources
 
 - [ADR-0118: Save an attachment to Twake Drive](0118-save-attachment-to-drive.md)
+- [ADR-0121: Drive LOOKUP and the saved state of attachments](0121-drive-lookup-saved-state.md)
 - [ADR-0119: Shared Drive intent message router](0119-drive-intent-message-router.md)

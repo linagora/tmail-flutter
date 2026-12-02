@@ -27,14 +27,10 @@ Proposed
 
 ### Flow
 
-1. On email open, use one linked-token exchange for all LOOKUP chunks.
-   Each reference has type `io.cozy.mails.attachments` and ID
-   `<accountId>:<emailId>:<blobId>`.
-2. LOOKUP takes `references` and returns `null` or `{ fileId }` per reference, with no size.
+1. On email open, resolve saved state with LOOKUP ([ADR-0121](0121-drive-lookup-saved-state.md)).
    A found file enables "See in Drive" at `<Drive root>/#/file/<fileId>`.
    A `null` entry enables "Save to my Drive".
-   A moved file is still found. A trashed file returns null.
-3. A Save press adds its files to the email's save queue
+2. A Save press adds its files to the email's save queue
    ([ADR-0120](0120-save-all-to-drive.md)). The queue checks LOOKUP before saving
    where LOOKUP is supported. Skip attachments found in Drive.
    A LOOKUP already running for the email is reused.
@@ -42,21 +38,21 @@ Proposed
    A file already in Drive becomes a numbered copy.
    A size-mismatched attachment is not added to the queue. That press shows
    "Could not confirm the save, check Drive before trying again" and opens See in Drive on that file.
-4. Mint a token with `UnauthenticatedBlobAccess/set` for the next blob.
+3. Mint a token with `UnauthenticatedBlobAccess/set` for the next blob.
    Build the download URL from the capability's `endpoint` template.
-5. Send one UPLOAD with `url`, `folderId: io.cozy.apps/mail`, `name`,
+4. Send one UPLOAD with `url`, `folderId: io.cozy.apps/mail`, `name`,
    and `reference`. Drive handles filename collisions with numbered copies.
-6. Read `done.document`. Each file ends in one outcome:
+5. Read `done.document`. Each file ends in one outcome:
    - Saved: `relationships.referenced_by.data` holds the sent reference, and
      `attributes.size` equals `Attachment.size`. Without an attachment size,
      the reference alone decides.
    - Saved without a reference: no reference, and the sizes match.
-     It counts as saved in this session. LOOKUP cannot find it later.
+     It counts as saved in this session. LOOKUP cannot find it later, and [ADR-0121](0121-drive-lookup-saved-state.md) keeps it saved.
      Report it and do not retry automatically.
    - Not confirmed: a size mismatch, no reference with no attachment size,
      a timeout, renderer loss, or app resume.
    - Not saved: UPLOAD `error` or `cancel`.
-7. Organize sends MOVE with the IDs of the files saved in that queue run, with or
+6. Organize sends MOVE with the IDs of the files saved in that queue run, with or
    without a reference, the Drive tab, the saved folder as the default,
    and `confirmLabel: "Save to"`.
 
@@ -84,11 +80,7 @@ Proposed
 - `services: []` means the requested intent is unsupported. Hide its action once it is known.
   Mail learns that UPLOAD is unsupported on the first Save press. That press shows
   "Save to Drive is not available" and hides the Save chip and Save all for the app session.
-  LOOKUP runs on email open, so an unsupported LOOKUP hides See in Drive from the start.
-  The Save chip stays, idle.
-- An invalid reference fails its entire LOOKUP chunk.
-- A LOOKUP with no answer leaves its attachments idle, with no automatic retry: a `ready`
-  or result timeout, `error`, renderer loss, a failed chunk, or backgrounding.
+  An unsupported LOOKUP is handled in [ADR-0121](0121-drive-lookup-saved-state.md).
 - Save all, the save queue and its stop rules are in [ADR-0120](0120-save-all-to-drive.md).
 - Organize includes only files saved in that queue run. Files that LOOKUP found are not included.
 
@@ -113,7 +105,8 @@ Proposed
 - Reveal in order: chip save → saved state → Organize → Save all.
 - The attachment chip has idle, checking, saving, and saved states.
   Checking shows while LOOKUP runs for that file and blocks Save.
-  A saved file keeps the saved state until a later LOOKUP returns null for it.
+  A saved file keeps the saved state until a later LOOKUP returns null for it,
+  except a file saved without a reference ([ADR-0121](0121-drive-lookup-saved-state.md)).
   After an unknown outcome, the chip shows checking during a fresh LOOKUP,
   then saved or idle. Without LOOKUP it returns to idle.
 - The chip and Save all button are design-system components. They take the
@@ -160,12 +153,11 @@ an iOS Simulator and a real iPhone. Not proven yet:
 ## Consequences
 
 - Wait 20 s for `intent-<id>:ready` on every intent. After dispatch, wait 60 s
-  for an UPLOAD result, about four times the slowest measured save (14 s),
-  and 30 s per LOOKUP chunk, which took up to 12 s. MOVE has no result timeout.
+  for an UPLOAD result, about four times the slowest measured save (14 s).
+  MOVE has no result timeout. The LOOKUP timeout is in [ADR-0121](0121-drive-lookup-saved-state.md).
   Fail early on main-frame load errors.
 - Fail the active intent on Android `onRenderProcessGone` or iOS
   `onWebContentProcessDidTerminate`. Allow subsequent intents to run.
-- Chunk LOOKUP at 100 references. 101 fails the call. A full chunk took about 12 s.
 - Mint each download URL just before UPLOAD. Hold one UPLOAD per blob from
   the mint until the UPLOAD ends, so no later mint ends a URL Drive has not fetched.
 - A mint for the same blob from another device or session ends the earlier URL.
@@ -178,16 +170,8 @@ an iOS Simulator and a real iPhone. Not proven yet:
   (cozy-stack `pkg/safehttp/client.go`). This bounds a saved file by the stack-to-backend
   throughput: 14 MB saved on the local stack. A slower attachment fails as a source error
   and nothing is saved. A retry can fail the same way.
-- LOOKUP on email open costs one headless page load and one session doc
-  per opened email with attachments.
-- An app-level store keyed by `<accountId>:<emailId>` holds LOOKUP results
-  and running saves for the app session. It is cleared on account switch and logout.
-  Reopening the email within 60 s reads it and does not repeat LOOKUP, as Mail React does.
-  A later reopen runs LOOKUP again, so changes from other clients show.
-- One LOOKUP runs per email at a time, shared by email open and Save presses.
-  It is cancelled when no caller waits for it.
-- A save writes its result to the store as soon as it ends. A LOOKUP answer
-  never overwrites a file that is saving, or that was saved after that LOOKUP started.
+- Running saves and their results live in the app-level store of [ADR-0121](0121-drive-lookup-saved-state.md).
+  A save writes its result there as soon as it ends.
 - A save keeps running when the user leaves the email. Reopening shows its progress.
 - Keep the WebView cookie jar between intents.
   Fresh cookies add about 2.4 s and one session doc per intent.
@@ -199,14 +183,10 @@ an iOS Simulator and a real iPhone. Not proven yet:
   the screen locked, where its timers ran at about half rate (spike, one real phone).
   Mail requests no background time there.
 - An UPLOAD cut by backgrounding, a timeout or renderer loss is unknown.
-  On resume, or before a retry, keep the chip on checking until 15 s after the UPLOAD
-  dispatch (the stack's 10 s download deadline plus a margin). Then run a fresh LOOKUP
-  for that file against Drive, skipping the stored result, and store the answer.
+  On resume, or before a retry, a fresh LOOKUP for that file resolves it ([ADR-0121](0121-drive-lookup-saved-state.md)).
 - The stack creates the file before Drive writes its reference. A page cut between the
   two leaves a file that LOOKUP cannot find, and a retry makes a numbered copy.
-- A size mismatch is a known outcome, so no fresh LOOKUP runs for it.
-  The store keeps that file ID, and a LOOKUP hit on it leaves the attachment idle.
-  LOOKUP returns no size, so after an app restart that file shows as saved.
+- A size mismatch is a known outcome, so no fresh LOOKUP runs for it ([ADR-0121](0121-drive-lookup-saved-state.md) covers its stored state).
   A Save press on that attachment saves nothing. It shows "Could not confirm the save,
   check Drive before trying again" and opens See in Drive on that file.
 - The linked token is never refreshed, per ADR-0108. On `403` from `/intents`,
@@ -221,8 +201,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - UPLOAD references and MOVE labels are provided by
   [Drive #4662](https://github.com/linagora/twake-drive/pull/4662).
 - Drive without #4662 saves the file without a reference.
-- Saved-state rollout depends on a Drive release with LOOKUP
-  ([Drive #4664](https://github.com/linagora/twake-drive/pull/4664), merged) and its deployment.
+- Saved-state rollout is in [ADR-0121](0121-drive-lookup-saved-state.md).
 
 ## Open questions
 
@@ -239,9 +218,9 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - [ADR-0108: Workplace call transport](0108-workplace-call-transport.md)
 - [ADR-0119: Shared Drive intent message router](0119-drive-intent-message-router.md)
 - [ADR-0120: Save all attachments to Twake Drive](0120-save-all-to-drive.md)
+- [ADR-0121: Drive LOOKUP and the saved state of attachments](0121-drive-lookup-saved-state.md)
 - [ADR-0114: Delegated mailbox access](0114-delegated-mailbox-access.md)
 - [tmail-backend: Unauthenticated Blob Access](https://github.com/linagora/tmail-backend/blob/master/docs/modules/ROOT/pages/tmail-backend/jmap-extensions/unauthenticatedBlobAccess.adoc)
 - [cozy-stack: upload from a source URL](https://github.com/cozy/cozy-stack/pull/4968)
 - [Mail manifest grants for reference access, closed: Mail asks Drive through intents](https://github.com/linagora/cozy-twakemail/pull/58)
 - [Mail React UPLOAD](https://github.com/Crash--/twake-mail-frontend/pull/1203)
-- [Mail React LOOKUP](https://github.com/Crash--/twake-mail-frontend/pull/1205)
