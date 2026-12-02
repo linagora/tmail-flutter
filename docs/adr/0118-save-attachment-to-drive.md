@@ -34,10 +34,11 @@ Proposed
    A found file enables "See in Drive" at `<Drive root>/#/file/<fileId>`.
    A `null` entry enables "Save to my Drive".
    A moved file is still found. A trashed file returns null.
-3. Each Save press starts its own Workplace session flow and checks LOOKUP
-   before saving where LOOKUP is supported. Skip attachments found in Drive.
+3. A Save press adds its files to the email's save queue
+   ([ADR-0120](0120-save-all-to-drive.md)). The queue checks LOOKUP before saving
+   where LOOKUP is supported. Skip attachments found in Drive.
    A LOOKUP already running for the email is reused.
-   If that LOOKUP gives no answer, the press saves anyway.
+   If that LOOKUP gives no answer, the queue saves anyway.
    A file already in Drive becomes a numbered copy.
 4. Mint a token with `UnauthenticatedBlobAccess/set` for the next blob.
    Build the download URL from the capability's `endpoint` template.
@@ -53,7 +54,7 @@ Proposed
    - Not confirmed: a size mismatch, no reference with no attachment size,
      a timeout, renderer loss, or app resume.
    - Not saved: UPLOAD `error` or `cancel`.
-7. Organize sends MOVE with the IDs of the files saved in that press, with or
+7. Organize sends MOVE with the IDs of the files saved in that queue run, with or
    without a reference, the Drive tab, the saved folder as the default,
    and `confirmLabel: "Save to"`.
 
@@ -86,10 +87,8 @@ Proposed
 - An invalid reference fails its entire LOOKUP chunk.
 - A LOOKUP with no answer leaves its attachments idle, with no automatic retry: a `ready`
   or result timeout, `error`, renderer loss, a failed chunk, or backgrounding.
-- Save all skips saved or in-progress files and continues after file failures.
-  Stop the batch on full Drive, access denied, or unsupported UPLOAD.
-- Hide Save all when no file is eligible. An empty batch does nothing.
-- Organize includes only files saved in that press. Files that LOOKUP found are not included.
+- Save all, the save queue and its stop rules are in [ADR-0120](0120-save-all-to-drive.md).
+- Organize includes only files saved in that queue run. Files that LOOKUP found are not included.
 
 ### Errors
 
@@ -125,13 +124,13 @@ Proposed
   so the file route is lost. A logged-in browser opens the file route (staging, iPhone
   Safari and an Android browser, no Drive app installed).
   A file deleted since the last LOOKUP opens Drive's not-found page.
-- Put "Save all to Drive" in the attachments header.
-- Show one toast per press: "Saved to Twake Drive" on full success,
+- Put "Save all to Drive" in the attachments header ([ADR-0120](0120-save-all-to-drive.md)).
+- Show one toast per queue run: "Saved to Twake Drive" on full success,
   or "N saved, M not saved, K not confirmed" with the first failure on partial success.
   A file with an unknown outcome counts as not confirmed, never as not saved.
-- A file saved without a reference counts as saved. If the press has any, the toast
+- A file saved without a reference counts as saved. If the run has any, the toast
   adds "Other devices will not show it as saved" (one file) or "… show them …" (several).
-- Offer Organize if any file was saved in that press. Show the cause on total failure.
+- Offer Organize if any file was saved in that queue run. Show the cause on total failure.
 - Design: Figma Teammail 1.1, section `11884:12035`, first three frames
   (left to right): `14482:7806`, `14482:8273`, `14482:8809`.
 
@@ -140,14 +139,14 @@ Proposed
 Measured on a local stack and on staging, with an Android emulator,
 an iOS Simulator and a real iPhone. Not proven yet:
 
-- iOS memory over a long Save all.
+- iOS memory over a long queue ([ADR-0120](0120-save-all-to-drive.md)).
 - Airplane mode and mobile data.
 - Background beyond 60 s on Android, and Android battery limits or a release build.
 - Whether a file that failed at app resume landed in Drive.
 - The production Drive version.
 - The largest attachment that saves within 10 s on production.
 - Web, inside Cozy Mail and standalone.
-- The linked token lifetime against a long Save all.
+- The linked token lifetime against a long queue ([ADR-0120](0120-save-all-to-drive.md)).
 - Session doc expiry and cleanup.
 - An unreachable stack on iOS.
 - Delegated blob access on the production backend.
@@ -210,7 +209,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
   check Drive before trying again" and opens See in Drive on that file.
 - The linked token is never refreshed, per ADR-0108. On `403` from `/intents`,
   run one new exchange and retry creation once. This also covers a token
-  that expires during Save all. A second `403` stops the batch.
+  that expires during a long queue. A second `403` stops the queue.
 - A renamed or moved Mail folder leaves the next save to create a new `/Downloads/Mail`.
 - Without LOOKUP, saving again after a not-confirmed outcome may create a numbered copy.
 - Deployment needs a stack that creates files from a source URL
@@ -237,6 +236,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - [ADR-0096: Drive intent handshake](0096-postmessage-handshake-for-drive-intent-webview.md)
 - [ADR-0108: Workplace call transport](0108-workplace-call-transport.md)
 - [ADR-0119: Shared Drive intent message router](0119-drive-intent-message-router.md)
+- [ADR-0120: Save all attachments to Twake Drive](0120-save-all-to-drive.md)
 - [ADR-0114: Delegated mailbox access](0114-delegated-mailbox-access.md)
 - [tmail-backend: Unauthenticated Blob Access](https://github.com/linagora/tmail-backend/blob/master/docs/modules/ROOT/pages/tmail-backend/jmap-extensions/unauthenticatedBlobAccess.adoc)
 - [cozy-stack: upload from a source URL](https://github.com/cozy/cozy-stack/pull/4968)

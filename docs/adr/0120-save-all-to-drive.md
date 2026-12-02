@@ -1,0 +1,82 @@
+# 120. Save all attachments to Twake Drive
+
+Date: 2026-12-02
+
+## Status
+
+Proposed
+
+## Reference
+
+- [#4791](https://github.com/linagora/tmail-flutter/issues/4791) Save to my Drive
+- [#5237](https://github.com/linagora/tmail-flutter/issues/5237) ADR - Save all to Drive
+- [#5208](https://github.com/linagora/tmail-flutter/issues/5208) Save all to Drive in the attachments header
+- [ADR-0118](0118-save-attachment-to-drive.md) holds the per-file save
+
+## Context
+
+- A chip press saves one attachment. Save all saves every eligible attachment of an email.
+- Both start from the same email and write to the same Drive folder.
+- This ADR defines the queue they share, the button, the stop rules, the lifecycle and the feedback.
+
+## Decision
+
+### Queue
+
+- One save queue per email, keyed `<accountId>:<emailId>`.
+- A chip Save and Save all both add their files to it.
+- A running queue takes only the new files.
+- Skip a file that is saved, saving, queued, checking, size-mismatched or unverifiable, or has an invalid reference.
+- Save the files one after another, one UPLOAD at a time, in one Workplace session per queue run.
+- Run the pre-save LOOKUP once per queue run, for all eligible attachments of the email. Reuse the store as ADR-0118 does.
+- If that LOOKUP gives no answer, save anyway. A numbered copy is possible.
+
+### Save all button
+
+- The button is a design-system component with no attachment or Drive types.
+- States: hidden, enabled, busy.
+- Show it when the email has at least 2 eligible attachments and at least one is not saved.
+- Hide it when every eligible attachment is saved.
+- While the queue runs it is busy and shows progress "n/m": n files finished, m files in the run.
+- m grows when files are added to the running queue.
+- A busy button takes no press.
+
+### Rules
+
+- Continue after a failure of one file.
+- Stop on full Drive (`413`), on `403` after one new linked-token exchange, and on unsupported UPLOAD.
+- A stop returns the remaining queued files to idle. They are not counted.
+- The linked token is never refreshed. The one new exchange also covers a token that expires during a long run.
+
+### Lifecycle
+
+- The queue keeps running when the user leaves the email.
+- Reopening the email shows the chips and the button with their progress.
+- iOS holds background time for the UPLOAD in flight (ADR-0118). A cut ends that file as not confirmed. The remaining files continue on resume.
+- Android keeps running in the background.
+- An app kill drops the queue. Files already saved show again through LOOKUP on the next open.
+- An account switch or logout stops the queue before its next file and drops its toast.
+
+### Feedback
+
+- One toast per queue run, shown when the run ends. It counts every file of the run.
+- Files added to a running queue join that toast.
+- A run that saves nothing shows no toast.
+- Organize gets the files saved in that run, with or without a reference. Files that LOOKUP found are not included.
+
+## Limitations
+
+Not proven yet:
+
+- iOS memory over a long queue.
+- The linked token lifetime over a long queue.
+
+## Consequences
+
+- A chip press during a running queue never starts a second flow, so no two UPLOADs run for one email.
+- The per-file outcomes, errors and toast texts stay in ADR-0118. This ADR only fixes how files are grouped into runs.
+
+## Sources
+
+- [ADR-0118: Save an attachment to Twake Drive](0118-save-attachment-to-drive.md)
+- [ADR-0119: Shared Drive intent message router](0119-drive-intent-message-router.md)
