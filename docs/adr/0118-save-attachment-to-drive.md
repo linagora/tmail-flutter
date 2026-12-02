@@ -51,7 +51,8 @@ Proposed
      Report it and do not retry automatically.
    - Not confirmed: a size mismatch, no reference with no attachment size,
      a timeout, renderer loss, or app resume.
-   - Not saved: UPLOAD `error` or `cancel`.
+   - Not saved: UPLOAD `error` or `cancel` while the app stayed in the foreground,
+     or a failure before the UPLOAD data was sent. An `error` reported on resume is not confirmed.
 6. Organize sends MOVE with the IDs of the files saved in that queue run, with or
    without a reference, the Drive tab, the saved folder as the default,
    and `confirmLabel: "Save to"`.
@@ -60,8 +61,8 @@ Proposed
 
 - Web inside Cozy Mail uses the bridge. Standalone web and mobile exchange
   the OIDC token for a linked-app token scoped to `@io.cozy.apps/mail`.
-- On mobile, `POST /intents?force_session_id=true` returns a Drive URL
-  with a `session_code` for login-free page load.
+- Outside Cozy Mail, `POST /intents?force_session_id=true` returns a Drive URL
+  with a `session_code` for login-free page load, on web and on mobile.
 - UPLOAD and LOOKUP run in a headless WebView on mobile and in a hidden iframe
   opened from the intent href on web. MOVE is visible on both.
   Web uses the same gates and preference as mobile.
@@ -94,7 +95,8 @@ Proposed
 | UPLOAD quota error (`413`) | Your Drive is full |
 | `/intents` still returns `403` after a new exchange | Drive access denied |
 | UPLOAD returns `services: []` | Save to Drive is not available |
-| Frame load failure, renderer loss, or timeout | Could not confirm the save, check Drive before trying again |
+| Frame load failure, or a `ready` timeout or renderer loss before the data is sent | Could not reach Drive, try again |
+| Result timeout or renderer loss after the data is sent | Could not confirm the save, check Drive before trying again |
 | UPLOAD `done` with no matching reference and a matching size | Saved, but other devices will not show it as saved |
 | Stored size differs from the attachment size | Could not confirm the save, check Drive before trying again |
 | MOVE launch failure | Could not open Organize, with Retry |
@@ -182,7 +184,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - On Android the headless WebView kept running for 60 s in the background, also with
   the screen locked, where its timers ran at about half rate (spike, one real phone).
   Mail requests no background time there.
-- An UPLOAD cut by backgrounding, a timeout or renderer loss is unknown.
+- An UPLOAD cut after its data is sent, by backgrounding, a timeout or renderer loss, is unknown.
   On resume, or before a retry, a fresh LOOKUP for that file resolves it ([ADR-0121](0121-drive-lookup-saved-state.md)).
 - The stack creates the file before Drive writes its reference. A page cut between the
   two leaves a file that LOOKUP cannot find, and a retry makes a numbered copy.
@@ -192,7 +194,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - The linked token is never refreshed, per ADR-0108. On `403` from `/intents`,
   run one new exchange and retry creation once. This also covers a token
   that expires during a long queue. A second `403` stops the queue.
-- A renamed or moved Mail folder leaves the next save to create a new `/Downloads/Mail`.
+- Saves do not yet follow a renamed or moved Mail folder, as #4791 requires. This needs a Drive change.
 - Without LOOKUP, saving again after a not-confirmed outcome may create a numbered copy.
 - Deployment needs a stack that creates files from a source URL
   ([cozy-stack#4968](https://github.com/cozy/cozy-stack/pull/4968)),
@@ -205,10 +207,11 @@ an iOS Simulator and a real iPhone. Not proven yet:
 
 ## Open questions
 
-- Should saves keep targeting the renamed or moved Mail folder?
 - Does a move to a Shared Drive preserve the file ID and attachment reference?
 - Can See in Drive carry a login-free session, so that a mobile browser without a
   Drive session lands on the file and not on Drive's home?
+  Drive `OPEN` ([twake-drive#4672](https://github.com/linagora/twake-drive/pull/4672), not merged)
+  would answer it, as Mail React does behind a flag.
 - On mobile, can See in Drive open the file in the Drive app instead of the browser,
   through an app link / universal link that the Drive app handles, or a Drive intent?
 
