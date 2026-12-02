@@ -69,6 +69,17 @@ One router receives every Drive intent message, on web and on mobile.
 - A `data:` development page has the opaque origin `null` and sends `*`.
 - A message with another origin is dropped and logged.
 
+### Mobile WebView security
+
+- An intent href must be `https` on the Drive origin of the intent. A `data:` page is accepted in debug builds only.
+  Any other href fails the intent before load.
+- A main-frame navigation off the intent origin is cancelled and fails the intent as a page load failure.
+- The message shim runs in the main frame only. A message is routed only while the main-frame URL is on the intent origin.
+- Before sending data, the host reads the main-frame URL and fails the intent if it left the intent origin.
+  The UPLOAD blob URL is never sent to another origin.
+- Intent hrefs, blob URLs and `session_code` are never logged.
+- Logout clears the WebView cookies and storage, so the next account never inherits a Drive session.
+
 ### Unknown and malformed messages
 
 - A message with no route is dropped with a debug log: unknown, cancelled, or timed-out intent.
