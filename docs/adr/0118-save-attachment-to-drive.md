@@ -189,8 +189,11 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - On iOS, request background time for the UPLOAD in flight.
   Android has no background work that can host a WebView.
 - An UPLOAD cut by backgrounding, a timeout or renderer loss is unknown.
-  On resume, or before a retry, run a fresh LOOKUP for that file against Drive,
-  skipping the stored result, and store the answer.
+  On resume, or before a retry, keep the chip on checking until 15 s after the UPLOAD
+  dispatch (the stack's 10 s download deadline plus a margin). Then run a fresh LOOKUP
+  for that file against Drive, skipping the stored result, and store the answer.
+- The stack creates the file before Drive writes its reference. A page cut between the
+  two leaves a file that LOOKUP cannot find, and a retry makes a numbered copy.
 - A size mismatch is a known outcome, so no fresh LOOKUP runs for it.
   The store keeps that file ID, and a LOOKUP hit on it leaves the attachment idle.
   LOOKUP returns no size, so after an app restart that file shows as saved.
