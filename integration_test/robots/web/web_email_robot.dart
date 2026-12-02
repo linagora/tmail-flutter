@@ -3,6 +3,7 @@ import 'package:patrol/patrol.dart';
 
 import '../mobile/mobile_email_robot.dart';
 import 'web_email_assertion_robot.dart';
+import 'web_email_body_robot.dart';
 import 'web_email_label_robot.dart';
 
 class WebEmailRobot extends MobileEmailRobot {
@@ -11,6 +12,7 @@ class WebEmailRobot extends MobileEmailRobot {
           $,
           assertionRobot: WebEmailAssertionRobot($),
           labelRobot: WebEmailLabelRobot($),
+          body: WebEmailBodyRobot($),
         );
 
   @override

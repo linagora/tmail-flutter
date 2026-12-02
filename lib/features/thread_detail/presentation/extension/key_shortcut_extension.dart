@@ -16,6 +16,8 @@ extension KeyShortcutExtension on KeyShortcut {
       return MailViewActionShortcutType.newMessage;
     } else if (matches('backspace') || matches('delete')) {
       return MailViewActionShortcutType.delete;
+    } else if (matches('escape')) {
+      return MailViewActionShortcutType.closeThreadDetail;
     }
     return null;
   }
