@@ -125,6 +125,8 @@ Proposed
 - Show one toast per press: "Saved to Twake Drive" on full success,
   or "N saved, M not saved, K not confirmed" with the first failure on partial success.
   A file with an unknown outcome counts as not confirmed, never as not saved.
+- A file saved without a reference counts as saved. If the press has any, the toast
+  adds "Other devices will not show it as saved" (one file) or "… show them …" (several).
 - Offer Organize if any file was saved in that press. Show the cause on total failure.
 - Design: Figma Teammail 1.1, section `11884:12035`, first three frames
   (left to right): `14482:7806`, `14482:8273`, `14482:8809`.
