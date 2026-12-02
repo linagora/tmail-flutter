@@ -48,7 +48,7 @@ Proposed
 
 - Continue after a failure of one file.
 - Stop on full Drive (`413`), on `403` after one new linked-token exchange, and on unsupported UPLOAD.
-- A stop returns the remaining queued files to idle. They are not counted.
+- A stop returns the remaining queued files to idle. They count as not saved.
 - The linked token is never refreshed. The one new exchange also covers a token that expires during a long run.
 
 ### Lifecycle
@@ -64,11 +64,13 @@ Proposed
 
 ### Feedback
 
-- One toast per queue run, shown when the run ends. It counts every file the run started.
-- Files added to a running queue join that toast.
-- A stop adds its cause to the toast. Files returned to idle by the stop are not counted.
-- A run where every started file fails or is not confirmed shows the total-failure cause from ADR-0118.
-- A run that only skipped files, with nothing started, shows no toast.
+- One toast per queue run, shown when the run ends. Texts and counts are in ADR-0118.
+  - All saved: "Saved to Twake Drive".
+  - Some saved: the counts and the first failure cause.
+  - None saved: the total-failure cause.
+  - Stopped: the counts and the stop cause. Files the stop returned to idle count as not saved.
+  - Nothing started, every file skipped: no toast.
+- Files added to a running queue join that run's toast.
 - Organize gets the files saved in that run, with or without a reference. Files that LOOKUP found are not included.
 
 ## Limitations
