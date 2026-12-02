@@ -37,6 +37,8 @@ Proposed
 3. Each Save press starts its own Workplace session flow and checks LOOKUP
    before saving where LOOKUP is supported. Skip attachments found in Drive.
    A LOOKUP already running for the email is reused.
+   If that LOOKUP gives no answer, the press saves anyway.
+   A file already in Drive becomes a numbered copy.
 4. Mint a token with `UnauthenticatedBlobAccess/set` for the next blob.
    Build the download URL from the capability's `endpoint` template.
 5. Send one UPLOAD with `url`, `folderId: io.cozy.apps/mail`, `name`,
@@ -78,9 +80,11 @@ Proposed
 - `services: []` means the requested intent is unsupported. Hide its action once it is known.
   Mail learns that UPLOAD is unsupported on the first Save press. That press shows
   "Save to Drive is not available" and hides the Save chip and Save all for the app session.
-  LOOKUP runs on email open, so an unsupported LOOKUP hides saved-state controls from the start.
+  LOOKUP runs on email open, so an unsupported LOOKUP hides See in Drive from the start.
+  The Save chip stays, idle.
 - An invalid reference fails its entire LOOKUP chunk.
-  A failed chunk leaves saved state unknown for its attachments.
+- A LOOKUP with no answer leaves its attachments idle, with no automatic retry: a `ready`
+  or result timeout, `error`, renderer loss, a failed chunk, or backgrounding.
 - Save all skips saved or in-progress files and continues after file failures.
   Stop the batch on full Drive, access denied, or unsupported UPLOAD.
 - Hide Save all when no file is eligible. An empty batch does nothing.
