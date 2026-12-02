@@ -60,14 +60,17 @@ Proposed
 - One LOOKUP runs per email at a time, shared by email open and Save presses.
   It is cancelled when no caller waits for it.
 - A size mismatch is a known outcome. The store keeps its file ID, and a LOOKUP hit on it leaves the attachment idle.
+  A LOOKUP `null` for it clears the mismatch and its file ID, so the attachment can be saved again.
   LOOKUP returns no size, so after an app restart that file shows as saved.
 - A file saved without a reference stays saved in the store for the app session.
   A LOOKUP `null` does not clear it. After an app restart it shows idle.
 
 ### Failure, cancel and logging
 
-- A LOOKUP with no answer leaves its attachments idle, with no automatic retry. The causes are:
+- A LOOKUP with no answer keeps the stored state of its attachments. One with no stored state stays idle.
+  There is no automatic retry. The causes are:
   a `ready` or result timeout, `error`, renderer loss, a failed chunk, and backgrounding.
+- After an unknown save outcome, a fresh LOOKUP with no answer returns that file to idle (ADR-0118).
 - `services: []` means LOOKUP is unsupported. Hide See in Drive from the start. The Save chip stays, idle.
 - Log the intent ID, the chunk count, the outcome type and the duration.
   Never log tokens, URLs, reference IDs or file names.
