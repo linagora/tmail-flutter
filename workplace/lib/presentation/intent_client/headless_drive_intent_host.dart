@@ -1,0 +1,101 @@
+import 'dart:collection';
+import 'dart:convert';
+
+import 'package:core/utils/app_logger.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+
+import '../../domain/exceptions/workplace_exceptions.dart';
+import '../mixin/drive_intent_shims.dart';
+import '../model/drive_origin_validator.dart';
+import '../router/drive_intent_message_router.dart';
+import 'drive_intent_host.dart';
+
+DriveIntentHost createBackgroundDriveIntentHost({
+  required DriveIntentMessageRouter router,
+}) =>
+    HeadlessDriveIntentHost(router);
+
+/// Mobile host: a headless WebView whose JS channel feeds the router. Cookies
+/// are never cleared, so Drive keeps its session between intents.
+class HeadlessDriveIntentHost implements DriveIntentHost {
+  HeadlessDriveIntentHost(this._router);
+
+  final DriveIntentMessageRouter _router;
+  HeadlessInAppWebView? _webView;
+
+  @override
+  DriveOriginValidator get originValidator => const MobileDriveOriginValidator();
+
+  @override
+  Future<void> open(
+    Uri href, {
+    required DriveIntentPageFailureCallback onPageLoadFailed,
+    required DriveIntentRendererGoneCallback onRendererGone,
+  }) async {
+    final webView = HeadlessInAppWebView(
+      initialUrlRequest: URLRequest(url: WebUri.uri(href)),
+      initialSettings: InAppWebViewSettings(useOnRenderProcessGone: true),
+      initialUserScripts: UnmodifiableListView([
+        UserScript(
+          source: DriveIntentShims.parentPostMessageShim,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        ),
+      ]),
+      onWebViewCreated: _addChannel,
+      onReceivedError: (_, request, error) {
+        if (request.isForMainFrame == true) {
+          onPageLoadFailed(DriveIntentPageLoadException('${error.type}: ${error.description}'));
+        }
+      },
+      onReceivedHttpError: (_, request, response) {
+        if (request.isForMainFrame == true) {
+          onPageLoadFailed(DriveIntentPageLoadException('HTTP ${response.statusCode}'));
+        }
+      },
+      onRenderProcessGone: (_, __) => onRendererGone(),
+      onWebContentProcessDidTerminate: (_) => onRendererGone(),
+    );
+    _webView = webView;
+    await webView.run();
+  }
+
+  void _addChannel(InAppWebViewController controller) {
+    controller.addJavaScriptHandler(
+      handlerName: DriveIntentShims.handlerName,
+      callback: (args) {
+        if (args.isEmpty || args[0] is! String) return;
+        final origin = args.length > 1 && args[1] is String ? args[1] as String : null;
+        _router.dispatch(args[0] as String, origin);
+      },
+    );
+  }
+
+  @override
+  Future<void> postData(
+    Map<String, dynamic> data, {
+    required Uri href,
+    String? client,
+  }) async {
+    if (!isValidDriveClient(client)) throw WorkplaceNoIntentClientException();
+    final controller = _webView?.webViewController;
+    if (controller == null) throw DriveIntentPageLoadException('WebView is not running');
+    await controller.evaluateJavascript(source: '''
+      window.dispatchEvent(new MessageEvent('message', {
+        data: ${jsonEncode(data)},
+        origin: ${jsonEncode(client)},
+        source: window
+      }));
+    ''');
+  }
+
+  @override
+  Future<void> close() async {
+    final webView = _webView;
+    _webView = null;
+    try {
+      await webView?.dispose();
+    } catch (error) {
+      log('HeadlessDriveIntentHost: dispose failed: ${error.runtimeType}');
+    }
+  }
+}
