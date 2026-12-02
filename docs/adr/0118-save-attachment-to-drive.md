@@ -66,11 +66,11 @@ Proposed
 - UPLOAD and LOOKUP run in a headless WebView on mobile and in a hidden iframe
   opened from the intent href on web. MOVE is visible on both.
   Web uses the same gates and preference as mobile.
-- Follow ADR-0096: wait for `intent-<id>:ready`, then dispatch the data
-  to the intent client origin. Handle `done`, `error`, and `cancel`.
-- On web, the intent client registers one `message` listener with
-  `addEventListener`, never `window.onmessage`, while any intent is pending.
-  It routes by `intent-<id>` and removes the listener when none remains.
+- Follow ADR-0096 for the handshake: wait for `intent-<id>:ready`, then dispatch the
+  data to the intent client origin. Handle `done`, `error`, and `cancel`.
+- Every intent message, on web and mobile, goes through one shared intent message
+  router. Its owner, lifecycle, origin check and routing are decided in a separate ADR
+  that amends ADR-0096 ([#5233](https://github.com/linagora/tmail-flutter/issues/5233)).
 - The account holding the attachment supplies the blob and reference accountId.
   The destination remains the user's own Drive, including for team mailboxes.
 - Gate the actions, and LOOKUP on email open, on the shown account's blob access
