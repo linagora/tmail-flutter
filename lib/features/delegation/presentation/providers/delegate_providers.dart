@@ -79,14 +79,22 @@ Future<Set<String>> teamMailboxEmails(Ref ref, Session session) async {
       .toSet();
 }
 
-/// Name of my contact whose address is [emailAddress], or null when none matches or my account has
-/// no contact autocomplete, so callers keep showing the address. A failed query throws and is retried.
-@riverpod
+/// One lookup and at most two retries, so a permanent failure costs three queries per address, not ten.
+Duration? retryContactNameLookup(int retryCount, Object error) =>
+    ProviderContainer.defaultRetry(retryCount, error, maxRetries: 2);
+
+/// Name of my contact whose address is [emailAddress], or null when none matches, the name is only the
+/// address, or my account has no contact autocomplete, so callers keep showing the address.
+/// A failed query throws and is retried by [retryContactNameLookup].
+@Riverpod(retry: retryContactNameLookup)
 Future<String?> contactName(Ref ref, Session session, String emailAddress) async {
   final interactor = ref.watch(delegateAutoCompleteInteractorProvider(session));
   if (interactor == null) return null;
   // TMail contact search finds nothing for a text containing '@', so it searches the local part and matches the address below.
   final localPart = emailAddress.split('@').first;
+  // The server searches n-grams of this length, so a shorter word always comes back empty.
+  final minInputLength = session.getMinInputLengthAutocomplete(session.accountId)?.value.toInt() ?? 0;
+  if (localPart.length < minInputLength) return null;
   final result = await interactor.execute(AutoCompletePattern(word: localPart, accountId: session.accountId));
   final contacts = result.fold<List<EmailAddress>>(
     (failure) {
@@ -97,6 +105,6 @@ Future<String?> contactName(Ref ref, Session session, String emailAddress) async
     (success) => success is GetAutoCompleteSuccess ? success.listEmailAddress : const [],
   );
   final address = emailAddress.toLowerCase();
-  final name = contacts.firstWhereOrNull((contact) => contact.email?.toLowerCase() == address)?.name?.trim();
-  return name?.isNotEmpty == true ? name : null;
+  final name = contacts.firstWhereOrNull((contact) => contact.email?.toLowerCase() == address)?.name?.trim() ?? '';
+  return name.isEmpty || name.toLowerCase() == address ? null : name;
 }
