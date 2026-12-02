@@ -67,6 +67,7 @@ class _DriveIntentRun {
       _route = _protocol.router.register(DriveIntentRoute(
         intentId: _intent.intentId,
         acceptsOrigin: _acceptsOrigin,
+        acceptsSource: _request.host.ownsMessage,
         onMessage: _onRaw,
       ));
     } catch (error) {

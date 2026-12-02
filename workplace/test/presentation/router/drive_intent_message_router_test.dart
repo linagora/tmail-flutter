@@ -8,7 +8,7 @@ class _FakeWindowSource implements DriveIntentWindowSource {
   int stops = 0;
 
   @override
-  void start(DriveIntentRawHandler handler) => starts++;
+  void start(DriveIntentWindowHandler handler) => starts++;
 
   @override
   void stop() => stops++;
@@ -27,11 +27,17 @@ void main() {
   late DriveIntentMessageRouter router;
   late List<_Delivered> delivered;
 
-  DriveIntentRouteHandle register(String id, {bool Function(String?)? accepts}) =>
+  DriveIntentRouteHandle register(
+    String id, {
+    bool Function(String?)? accepts,
+    bool Function(Object?)? acceptsSource,
+    void Function(String, String?)? onMessage,
+  }) =>
       router.register(DriveIntentRoute(
         intentId: id,
         acceptsOrigin: accepts ?? (_) => true,
-        onMessage: (raw, origin) => delivered.add(_Delivered(raw, origin)),
+        acceptsSource: acceptsSource ?? (_) => true,
+        onMessage: onMessage ?? (raw, origin) => delivered.add(_Delivered(raw, origin)),
       ));
 
   setUp(() {
@@ -45,7 +51,7 @@ void main() {
       register('a');
       register('b');
 
-      router.dispatch(_msg('b'), 'https://drive.example.com');
+      router.dispatch(_msg('b'), 'https://drive.example.com', null);
 
       expect(delivered.single.raw, _msg('b'));
       expect(delivered.single.origin, 'https://drive.example.com');
@@ -54,7 +60,7 @@ void main() {
     test('drops a message for an unknown intent id', () {
       register('a');
 
-      router.dispatch(_msg('zzz'), 'https://drive.example.com');
+      router.dispatch(_msg('zzz'), 'https://drive.example.com', null);
 
       expect(delivered, isEmpty);
     });
@@ -62,16 +68,41 @@ void main() {
     test('drops a message from an origin the route rejects', () {
       register('a', accepts: (origin) => origin == 'https://drive.example.com');
 
-      router.dispatch(_msg('a'), 'https://evil.example.com');
+      router.dispatch(_msg('a'), 'https://evil.example.com', null);
 
       expect(delivered, isEmpty);
+    });
+
+    test('drops a message sent by another frame than the route\'s own', () {
+      final own = Object();
+      register('a', acceptsSource: (source) => identical(source, own));
+
+      router.dispatch(_msg('a'), 'https://drive.example.com', Object());
+      router.dispatch(_msg('a'), 'https://drive.example.com', null);
+      expect(delivered, isEmpty);
+
+      router.dispatch(_msg('a'), 'https://drive.example.com', own);
+      expect(delivered, hasLength(1));
+    });
+
+    test('a throwing handler does not stop messages to other routes', () {
+      register('a', onMessage: (_, __) => throw StateError('boom'));
+      register('b');
+
+      expect(
+        () => router.dispatch(_msg('a'), 'https://drive.example.com', null),
+        returnsNormally,
+      );
+      router.dispatch(_msg('b'), 'https://drive.example.com', null);
+
+      expect(delivered.single.raw, _msg('b'));
     });
 
     test('drops raw strings that are not intent messages', () {
       register('a');
 
       for (final raw in ['not json', '[]', '{"type":1}', '{"type":"other:ready"}', '{}']) {
-        router.dispatch(raw, 'https://drive.example.com');
+        router.dispatch(raw, 'https://drive.example.com', null);
       }
 
       expect(delivered, isEmpty);
@@ -80,7 +111,7 @@ void main() {
     test('drops a late message after the route was cancelled', () {
       register('a').cancel();
 
-      router.dispatch(_msg('a', 'done'), 'https://drive.example.com');
+      router.dispatch(_msg('a', 'done'), 'https://drive.example.com', null);
 
       expect(delivered, isEmpty);
     });

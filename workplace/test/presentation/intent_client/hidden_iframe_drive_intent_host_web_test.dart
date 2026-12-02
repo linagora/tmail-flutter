@@ -21,4 +21,15 @@ void main() {
     expect(html.document.querySelector('iframe[aria-hidden="true"]'), isNull);
     await host.close();
   });
+
+  test('owns no message without an iframe source', () async {
+    final host = HiddenIframeDriveIntentHost();
+    await host.open(Uri.parse('about:blank'), onPageLoadFailed: (_) {}, onRendererGone: () {});
+
+    final fromWindow = html.MessageEvent('message', data: 'x', origin: Uri.base.origin);
+
+    expect(host.ownsMessage(null), isFalse);
+    expect(host.ownsMessage(fromWindow), isFalse);
+    await host.close();
+  });
 }

@@ -9,7 +9,8 @@ import 'package:workplace/presentation/router/drive_intent_window_source.dart';
 class _Received {
   final String data;
   final String? origin;
-  const _Received(this.data, this.origin);
+  final Object? source;
+  const _Received(this.data, this.origin, this.source);
 }
 
 final _payload = jsonEncode({'type': 'intent-test:readyToUse'});
@@ -25,7 +26,7 @@ void main() {
   setUp(() {
     source = createDriveIntentWindowSource();
     received = [];
-    source.start((data, origin) => received.add(_Received(data, origin)));
+    source.start((data, origin, source) => received.add(_Received(data, origin, source)));
   });
 
   tearDown(() => source.stop());
@@ -35,6 +36,7 @@ void main() {
 
     expect(received.single.data, _payload);
     expect(received.single.origin, Uri.base.origin);
+    expect(received.single.source, isA<html.MessageEvent>());
   });
 
   test('forwards object data as JSON', () {
@@ -50,7 +52,7 @@ void main() {
   });
 
   test('a second start does not duplicate deliveries', () {
-    source.start((data, origin) => received.add(_Received(data, origin)));
+    source.start((data, origin, source) => received.add(_Received(data, origin, source)));
 
     _post(_payload);
 

@@ -31,6 +31,9 @@ class _TestState extends State<_TestWidget> with DriveIntentMessageHandlerMixin 
   DriveOriginValidator get originValidator => const MobileDriveOriginValidator();
 
   @override
+  bool ownsMessageSource(Object? source) => true;
+
+  @override
   Future<void> sendAck() {
     if (throwOnAck) throw StateError('send ack failed');
     if (failAckAsync) return Future.error(StateError('send ack failed async'));
@@ -459,6 +462,9 @@ class _TimeoutTestState extends State<_TimeoutTestWidget>
 
   @override
   DriveOriginValidator get originValidator => const MobileDriveOriginValidator();
+
+  @override
+  bool ownsMessageSource(Object? source) => true;
 
   @override
   Future<void> sendAck() => Future.value();

@@ -33,6 +33,7 @@ void _driveIframePosts(String type, {Object? document}) {
   DriveIntentMessageRouter.instance.dispatch(
     jsonEncode({'type': 'intent-$_intentId:$type', if (document != null) 'document': document}),
     _origin,
+    null,
   );
 }
 
@@ -63,6 +64,9 @@ class _DriveModalUnderTestState extends State<_DriveModalUnderTest>
 
   @override
   DriveOriginValidator get originValidator => const WebDriveOriginValidator();
+
+  @override
+  bool ownsMessageSource(Object? source) => true;
 
   @override
   void initState() {

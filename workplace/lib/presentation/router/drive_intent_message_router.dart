@@ -35,7 +35,7 @@ class DriveIntentMessageRouter {
     if (_routes.isEmpty) _windowSource.stop();
   }
 
-  void dispatch(String raw, String? origin) {
+  void dispatch(String raw, String? origin, Object? source) {
     final id = intentIdOf(raw);
     if (id == null) return;
     final route = _routes[id];
@@ -47,7 +47,19 @@ class DriveIntentMessageRouter {
       log('DriveIntentMessageRouter: dropped message from origin $origin');
       return;
     }
-    route.onMessage(raw, origin);
+    if (!route.acceptsSource(source)) {
+      log('DriveIntentMessageRouter: dropped message from another frame');
+      return;
+    }
+    try {
+      route.onMessage(raw, origin);
+    } catch (error, stackTrace) {
+      logError(
+        'DriveIntentMessageRouter: route handler failed',
+        exception: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   static String? intentIdOf(String raw) {

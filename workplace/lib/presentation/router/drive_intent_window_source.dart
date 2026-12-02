@@ -5,7 +5,7 @@ import 'drive_intent_window_source_stub.dart'
 /// Where raw intent messages enter the router: the browser `window` on web,
 /// nothing on mobile (each WebView's JS channel calls the router directly).
 abstract class DriveIntentWindowSource {
-  void start(DriveIntentRawHandler handler);
+  void start(DriveIntentWindowHandler handler);
 
   void stop();
 }

@@ -65,7 +65,7 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
       callback: (args) {
         if (args.isEmpty || args[0] is! String) return;
         final origin = args.length > 1 && args[1] is String ? args[1] as String : null;
-        _router.dispatch(args[0] as String, origin);
+        _router.dispatch(args[0] as String, origin, this);
       },
     );
   }
@@ -87,6 +87,9 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
       }));
     ''');
   }
+
+  @override
+  bool ownsMessage(Object? source) => identical(source, this);
 
   @override
   Future<void> close() async {

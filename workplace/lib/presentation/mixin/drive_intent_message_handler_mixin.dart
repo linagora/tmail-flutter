@@ -125,6 +125,7 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
         DriveIntentRoute(
           intentId: _intentId,
           acceptsOrigin: _isValidOrigin,
+          acceptsSource: ownsMessageSource,
           onMessage: (raw, origin) => onMessage(raw: raw, origin: origin),
         ),
       );
@@ -214,6 +215,10 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
   /// Platform-specific origin matching rules (web vs mobile JS channel).
   @protected
   DriveOriginValidator get originValidator;
+
+  /// True when [source] is this modal's own frame (web iframe window, mobile WebView).
+  @protected
+  bool ownsMessageSource(Object? source);
 
   Future<void> _handleWorkplaceMessage(WorkplaceIntentMessage msg) async {
     switch (msg) {

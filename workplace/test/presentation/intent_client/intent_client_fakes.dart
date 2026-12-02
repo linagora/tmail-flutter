@@ -39,7 +39,7 @@ DriveIntentMessageRouter fakeRouter() =>
 
 class _NoWindowSource implements DriveIntentWindowSource {
   @override
-  void start(DriveIntentRawHandler handler) {}
+  void start(DriveIntentWindowHandler handler) {}
 
   @override
   void stop() {}
@@ -49,7 +49,7 @@ String message(String type, {String id = 'i1', Map<String, dynamic>? extra}) =>
     jsonEncode({'type': 'intent-$id:$type', ...?extra});
 
 void send(DriveIntentMessageRouter router, String raw, {String origin = driveOrigin}) =>
-    router.dispatch(raw, origin);
+    router.dispatch(raw, origin, null);
 
 class FakeHost implements DriveIntentHost {
   DriveIntentPageFailureCallback? onPageLoadFailed;
@@ -80,6 +80,9 @@ class FakeHost implements DriveIntentHost {
     posted.add(data);
     onPost?.call(data);
   }
+
+  @override
+  bool ownsMessage(Object? source) => true;
 
   @override
   Future<void> close() async => closeCount++;

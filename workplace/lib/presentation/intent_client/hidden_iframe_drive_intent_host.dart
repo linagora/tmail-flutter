@@ -1,3 +1,4 @@
+import 'package:core/presentation/views/html_viewer/iframe_message_source.dart';
 import 'package:universal_html/html.dart' as html;
 
 import '../model/drive_origin_validator.dart';
@@ -44,6 +45,10 @@ class HiddenIframeDriveIntentHost implements DriveIntentHost {
   }) async {
     _iframe?.contentWindow?.postMessage(data, href.origin);
   }
+
+  @override
+  bool ownsMessage(Object? source) =>
+      source != null && isMessageFromIframe(source, _iframe);
 
   @override
   Future<void> close() async {

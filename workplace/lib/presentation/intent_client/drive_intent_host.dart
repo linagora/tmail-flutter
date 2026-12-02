@@ -22,6 +22,9 @@ abstract class DriveIntentHost {
     String? client,
   });
 
+  /// True when [source] is this host's own page.
+  bool ownsMessage(Object? source);
+
   /// Safe to call on every terminal path.
   Future<void> close();
 }

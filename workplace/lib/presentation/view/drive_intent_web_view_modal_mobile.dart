@@ -48,6 +48,9 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
   DriveOriginValidator get originValidator => const MobileDriveOriginValidator();
 
   @override
+  bool ownsMessageSource(Object? source) => identical(source, this);
+
+  @override
   void initState() {
     super.initState();
     startLoading(widget.intentLoader);
@@ -69,7 +72,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
   void _routeChannelMessage(List<dynamic> args) {
     if (args.isEmpty || args[0] is! String) return;
     final origin = args.length > 1 && args[1] is String ? args[1] as String : null;
-    DriveIntentMessageRouter.instance.dispatch(args[0] as String, origin);
+    DriveIntentMessageRouter.instance.dispatch(args[0] as String, origin, this);
   }
 
   // Only main-frame failures mean the page is unusable; subframe errors

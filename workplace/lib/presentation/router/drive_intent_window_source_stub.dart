@@ -6,7 +6,7 @@ DriveIntentWindowSource createPlatformDriveIntentWindowSource() =>
 
 class _NoWindowSource implements DriveIntentWindowSource {
   @override
-  void start(DriveIntentRawHandler handler) {}
+  void start(DriveIntentWindowHandler handler) {}
 
   @override
   void stop() {}

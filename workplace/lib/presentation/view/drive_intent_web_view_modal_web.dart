@@ -1,6 +1,7 @@
 import 'package:core/presentation/utils/responsive_utils.dart';
 import 'package:core/presentation/views/button/tmail_button_widget.dart';
 import 'package:core/presentation/views/html_viewer/html_iframe_widget.dart';
+import 'package:core/presentation/views/html_viewer/iframe_message_source.dart';
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:universal_html/html.dart' as html;
@@ -43,6 +44,10 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
 
   @override
   DriveOriginValidator get originValidator => const WebDriveOriginValidator();
+
+  @override
+  bool ownsMessageSource(Object? source) =>
+      source != null && isMessageFromIframe(source, _iframeElement);
 
   bool wideScreen(BuildContext context) {
     return ResponsiveUtils().isDesktop(context) ||

@@ -14,7 +14,7 @@ class _WebWindowSource implements DriveIntentWindowSource {
   void Function(html.Event)? _listener;
 
   @override
-  void start(DriveIntentRawHandler handler) {
+  void start(DriveIntentWindowHandler handler) {
     if (_listener != null) return;
     void listener(html.Event event) {
       if (event is! html.MessageEvent) return;
@@ -23,7 +23,7 @@ class _WebWindowSource implements DriveIntentWindowSource {
         data = jsonEncode(data);
       }
       if (data is! String) return;
-      handler(data, event.origin);
+      handler(data, event.origin, event);
     }
 
     _listener = listener;
