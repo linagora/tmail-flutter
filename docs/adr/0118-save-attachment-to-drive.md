@@ -69,8 +69,9 @@ Proposed
 - Follow ADR-0096 for the handshake: wait for `intent-<id>:ready`, then dispatch the
   data to the intent client origin. Handle `done`, `error`, and `cancel`.
 - Every intent message, on web and mobile, goes through one shared intent message
-  router. Its owner, lifecycle, origin check and routing are decided in a separate ADR
-  that amends ADR-0096 ([#5233](https://github.com/linagora/tmail-flutter/issues/5233)).
+  router. Its owner, lifecycle, origin check and routing are decided in
+  [ADR-0119](0119-drive-intent-message-router.md), which amends ADR-0096
+  ([#5233](https://github.com/linagora/tmail-flutter/issues/5233)).
 - The account holding the attachment supplies the blob and reference accountId.
   The destination remains the user's own Drive, including for team mailboxes.
 - Gate the actions, and LOOKUP on email open, on the shown account's blob access
@@ -235,6 +236,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
 
 - [ADR-0096: Drive intent handshake](0096-postmessage-handshake-for-drive-intent-webview.md)
 - [ADR-0108: Workplace call transport](0108-workplace-call-transport.md)
+- [ADR-0119: Shared Drive intent message router](0119-drive-intent-message-router.md)
 - [ADR-0114: Delegated mailbox access](0114-delegated-mailbox-access.md)
 - [tmail-backend: Unauthenticated Blob Access](https://github.com/linagora/tmail-backend/blob/master/docs/modules/ROOT/pages/tmail-backend/jmap-extensions/unauthenticatedBlobAccess.adoc)
 - [cozy-stack: upload from a source URL](https://github.com/cozy/cozy-stack/pull/4968)

@@ -4,7 +4,7 @@ Date: 2026-05-29
 
 ## Status
 
-Accepted
+Accepted. Amended by [ADR-0119](0119-drive-intent-message-router.md) (section 3 web listener, section 5 message handler).
 
 ## Context
 
