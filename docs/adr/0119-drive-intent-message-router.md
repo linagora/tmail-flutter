@@ -54,6 +54,8 @@ One router receives every Drive intent message, on web and on mobile.
 - Each route is bound to its own frame. On web, the event `source` must be the route's iframe
   `contentWindow`. On mobile, each WebView's handler passes itself and the route accepts only
   its own WebView. The message `type` alone never selects the sender.
+- The picker can recreate its iframe while it loads. Its route then follows the current iframe:
+  the new iframe's `ready` is accepted, and messages from the replaced iframe are dropped.
 - A caller registers its route before its frame or WebView loads the intent href, so an early `ready` is never missed.
 - A route is removed on any terminal outcome: `done`, `error`, `cancel`, a timeout, renderer loss, a cancel by the caller, or dispose. The frame or WebView is destroyed at the same time.
 - Registering an ID that is already routed is a programming error and throws.
