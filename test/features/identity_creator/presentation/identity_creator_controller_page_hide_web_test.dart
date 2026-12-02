@@ -178,6 +178,28 @@ void main() {
 
     test(
       'should not save the draft '
+      'when pagehide enters the back/forward cache (persisted)',
+    () async {
+      final controller = readyControllerWithPickedEmail();
+      addTearDown(controller.onClose);
+
+      web.window.dispatchEvent(
+        web.PageTransitionEvent(
+          'pagehide',
+          web.PageTransitionEventInit(persisted: true),
+        ),
+      );
+      await pumpEventQueue();
+
+      verifyNever(mockSaveIdentityCacheOnWebInteractor.execute(
+        any,
+        any,
+        identityCache: anyNamed('identityCache'),
+      ));
+    });
+
+    test(
+      'should not save the draft '
       'when pagehide fires after onClose',
     () async {
       final controller = readyControllerWithPickedEmail();

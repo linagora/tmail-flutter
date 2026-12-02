@@ -998,8 +998,15 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
   }
 
   @visibleForTesting
-  Future<void> onPageHideBrowserListener(html.Event event) =>
-      _saveIdentityCacheOnWebAction();
+  Future<void> onPageHideBrowserListener(html.Event event) async {
+    // A persisted pagehide means the page enters the back/forward cache and
+    // can come back as-is, so no draft must be left behind for it.
+    if (event is html.PageTransitionEvent &&
+        (event as dynamic).persisted == true) {
+      return;
+    }
+    await _saveIdentityCacheOnWebAction();
+  }
 
   @override
   Future<void> onBeforeReconnect() => _saveIdentityCacheOnWebAction();
