@@ -14,7 +14,7 @@ import 'package:tmail_ui_user/features/delegation/domain/usecases/add_delegates_
 import 'package:tmail_ui_user/features/delegation/domain/usecases/get_delegates_interactor.dart';
 import 'package:tmail_ui_user/features/delegation/domain/usecases/remove_delegate_interactor.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/state/get_all_mailboxes_state.dart';
-import 'package:tmail_ui_user/features/mailbox/domain/usecases/get_all_mailbox_interactor.dart';
+import 'package:tmail_ui_user/features/mailbox/domain/usecases/get_cached_mailboxes_interactor.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:tmail_ui_user/main/exceptions/thrower/remote_exception_thrower.dart';
 
@@ -50,20 +50,17 @@ RemoveDelegateInteractor removeDelegateInteractor(Ref ref) =>
 GetAutoCompleteInteractor? delegateAutoCompleteInteractor(Ref ref) => getBinding<GetAutoCompleteInteractor>();
 
 /// Lowercased addresses of the team mailboxes the user is a member of, which cannot be delegates.
-/// Empty when they cannot be read, since the server still refuses them on add.
+/// Read from the mailbox cache so opening the dialog does not rewrite it. Empty when they cannot be read, since the server still refuses them on add.
 @riverpod
 Future<Set<String>> teamMailboxEmails(Ref ref, Session session) async {
   // shortcut: unregistered after a web reload straight into Settings, so only the server refuses then, use a Riverpod mailbox provider once one exists.
-  final interactor = getBinding<GetAllMailboxInteractor>();
+  final interactor = getBinding<GetCachedMailboxesInteractor>();
   if (interactor == null) return {};
-  var emails = <String>{};
-  await for (final result in interactor.execute(session, session.accountId)) {
-    final success = result.fold((_) => null, (success) => success);
-    if (success is! GetAllMailboxSuccess) continue;
-    emails = success.mailboxList
-        .where((mailbox) => mailbox.isTeamMailboxRoot)
-        .map((mailbox) => mailbox.emailTeamMailBoxes.toLowerCase())
-        .toSet();
-  }
-  return emails;
+  final results = await interactor.execute(session, session.accountId).toList();
+  final success = results.last.fold((_) => null, (success) => success);
+  if (success is! GetAllMailboxSuccess) return {};
+  return success.mailboxList
+      .where((mailbox) => mailbox.isTeamMailboxRoot)
+      .map((mailbox) => mailbox.emailTeamMailBoxes.toLowerCase())
+      .toSet();
 }

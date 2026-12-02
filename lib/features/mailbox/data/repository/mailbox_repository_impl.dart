@@ -162,6 +162,10 @@ class MailboxRepositoryImpl extends MailboxRepository {
   }
 
   @override
+  Future<List<Mailbox>> getAllMailboxCache(AccountId accountId, UserName userName) =>
+      mapDataSource[DataSourceType.local]!.getAllMailboxCache(accountId, userName);
+
+  @override
   Stream<MailboxResponse> refresh(Session session, AccountId accountId, State currentState, {Properties? properties}) async* {
     final localMailboxList = await mapDataSource[DataSourceType.local]!.getAllMailboxCache(accountId, session.username);
 
