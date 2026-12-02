@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/profile_setting/profile_setting_action_type.dart';
@@ -61,7 +62,7 @@ class WebMailboxMenuRobot extends MobileMailboxMenuRobot {
   Future<void> _tapAvatarMenuItem(String label, ProfileSettingActionType action) async {
     await $(const ValueKey(UiKeys.userAvatar)).tap();
     // With delegation on, the avatar opens the account switcher menu, whose footer has the row.
-    final switcherRow = $(const ValueKey(UiKeys.accountSwitcherMenu)).$(label);
+    final switcherRow = $(LinagoraAccountSwitcher.menuKey).$(label);
     final profileItem = $(ValueKey(action.name));
     await waitForCondition(
       () => switcherRow.exists || profileItem.exists,

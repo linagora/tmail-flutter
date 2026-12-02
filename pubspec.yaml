@@ -347,7 +347,9 @@ dependency_overrides:
   linagora_design_flutter:
     git:
       url: https://github.com/linagora/linagora-design-flutter.git
-      ref: master
+      # Temporary: LinagoraAccountSwitcher triggerBuilder, unmerged.
+      # Switch back to master once the design-system PR is merged.
+      ref: feature/tf-5228-account-switcher-trigger
 
   ### Original dependency is abandoned, so we use fork
   intl_generator:

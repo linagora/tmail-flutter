@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -9,13 +12,16 @@ import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/base/widget/keyboard/keyboard_handler_wrapper.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/account_switch_result.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_switch_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/notifier/shown_account_input_block_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/account_switch_view_factory_provider.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/utils/account_switch_failure_toast.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/widgets/standalone_account_avatar_menu.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/profile_setting/profile_setting_action_type.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/widgets/shown_account_input_blocker.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/widgets/profile_setting/profile_setting_icon.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/widgets/profile_setting/profile_setting_menu_overlay.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -49,18 +55,16 @@ Widget _app(ProviderContainer container, {required Widget child}) {
   );
 }
 
-FocusNode _avatarFocusNode(WidgetTester tester) => tester
-    .widget<FocusableActionDetector>(find.ancestor(
+Finder get _avatarDetector => find.descendant(
       of: find.byKey(const ValueKey(UiKeys.userAvatar)),
       matching: find.byType(FocusableActionDetector),
-    ))
-    .focusNode!;
+    );
+
+FocusNode _avatarFocusNode(WidgetTester tester) =>
+    tester.widget<FocusableActionDetector>(_avatarDetector).focusNode!;
 
 BoxBorder? _avatarFocusRing(WidgetTester tester) {
-  final detector = find.ancestor(
-    of: find.byKey(const ValueKey(UiKeys.userAvatar)),
-    matching: find.byType(FocusableActionDetector),
-  );
+  final detector = _avatarDetector;
   final ring = tester.widget<DecoratedBox>(
     find.descendant(of: detector, matching: find.byType(DecoratedBox)).first,
   );
@@ -107,7 +111,7 @@ void main() {
     await tester.pump();
 
     expect(find.byType(ProfileSettingIcon), findsOneWidget);
-    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsNothing);
+    expect(find.byKey(LinagoraAccountSwitcher.menuKey), findsNothing);
   });
 
   testWidgets('opens the account menu with mine and delegated rows',
@@ -125,7 +129,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final l10n = AppLocalizations();
-    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsOneWidget);
+    expect(find.byKey(LinagoraAccountSwitcher.menuKey), findsOneWidget);
     expect(find.text(l10n.yourMailbox), findsOneWidget);
     expect(find.text(l10n.delegatedToYou), findsOneWidget);
     expect(
@@ -146,47 +150,82 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsOneWidget);
+    expect(find.byKey(LinagoraAccountSwitcher.menuKey), findsOneWidget);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsNothing);
+    expect(find.byKey(LinagoraAccountSwitcher.menuKey), findsNothing);
   });
 
-  testWidgets('Esc closes the open account menu and moves the focus from the search to the avatar',
+  testWidgets('Esc closes a menu opened over a focused shortcut handler and never reaches its shortcuts',
       (tester) async {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
     DelegationFixtures.turnDelegationOn(container);
-    final searchFocus = FocusNode();
-    addTearDown(searchFocus.dispose);
-    final searchController = TextEditingController(text: 'query');
-    addTearDown(searchController.dispose);
+    final shortcutFocus = FocusNode();
+    addTearDown(shortcutFocus.dispose);
+    final shortcutKeys = <LogicalKeyboardKey>[];
     await tester.pumpWidget(_app(
       container,
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         _menu(),
-        SizedBox(
-          width: 200,
-          child: TextField(focusNode: searchFocus, controller: searchController),
+        KeyboardHandlerWrapper(
+          focusNode: shortcutFocus,
+          onKeyDownEventAction: (event) => shortcutKeys.add(event.logicalKey),
+          child: const SizedBox.square(dimension: 100),
         ),
       ]),
     ));
     await tester.pump();
-    searchFocus.requestFocus();
+    expect(shortcutFocus.hasPrimaryFocus, isTrue);
     await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
     await tester.pumpAndSettle();
-    expect(searchFocus.hasFocus, isTrue);
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsNothing);
+    expect(find.byKey(LinagoraAccountSwitcher.menuKey), findsNothing);
+    expect(shortcutKeys, isEmpty);
     expect(_avatarFocusNode(tester).hasPrimaryFocus, isTrue);
-    expect(searchFocus.hasFocus, isFalse);
-    expect(searchController.text, 'query');
+  });
+
+  testWidgets('a mouse tap outside the menu closes it and gives the focus back to the shortcut handler',
+      (tester) async {
+    container
+        .read(activeAccountProvider.notifier)
+        .applySession(DelegationFixtures.session());
+    DelegationFixtures.turnDelegationOn(container);
+    final shortcutFocus = FocusNode();
+    addTearDown(shortcutFocus.dispose);
+    final shortcutKeys = <LogicalKeyboardKey>[];
+    await tester.pumpWidget(_app(
+      container,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        _menu(),
+        KeyboardHandlerWrapper(
+          focusNode: shortcutFocus,
+          onKeyDownEventAction: (event) => shortcutKeys.add(event.logicalKey),
+          child: const SizedBox.square(dimension: 100),
+        ),
+      ]),
+    ));
+    await tester.pump();
+    await tester.tap(
+      find.byKey(const ValueKey(UiKeys.userAvatar)),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pumpAndSettle();
+    expect(shortcutFocus.hasFocus, isFalse);
+
+    await tester.tapAt(const Offset(10, 590), kind: PointerDeviceKind.mouse);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+
+    expect(find.byKey(LinagoraAccountSwitcher.menuKey), findsNothing);
+    expect(shortcutFocus.hasPrimaryFocus, isTrue);
+    expect(shortcutKeys, [LogicalKeyboardKey.keyN]);
   });
 
   for (final (name, key) in [
@@ -207,7 +246,7 @@ void main() {
       await tester.sendKeyEvent(key);
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsOneWidget);
+      expect(find.byKey(LinagoraAccountSwitcher.menuKey), findsOneWidget);
     });
   }
 
@@ -248,7 +287,7 @@ void main() {
     Actions.invoke(_avatarFocusNode(tester).context!, const ButtonActivateIntent());
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsOneWidget);
+    expect(find.byKey(LinagoraAccountSwitcher.menuKey), findsOneWidget);
   });
 
   testWidgets('the stacked avatar of a shown delegated mailbox takes the focus back on Esc',
@@ -287,7 +326,7 @@ void main() {
     final handled = await tester.sendKeyEvent(LogicalKeyboardKey.escape);
 
     expect(handled, isFalse);
-    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsNothing);
+    expect(find.byKey(LinagoraAccountSwitcher.menuKey), findsNothing);
   });
 
   testWidgets('Esc is left to others once the menu is gone while open',
@@ -330,7 +369,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(clicked, [actionType]);
-      expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsNothing);
+      expect(find.byKey(LinagoraAccountSwitcher.menuKey), findsNothing);
     });
   }
 
@@ -348,7 +387,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsOneWidget);
+    expect(find.byKey(LinagoraAccountSwitcher.menuKey), findsOneWidget);
     expect(
       find.ancestor(
         of: find.byKey(LinagoraAccountMenu.itemKey(DelegationFixtures.bobAccountId)),
@@ -356,7 +395,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byType(PointerInterceptor), findsNWidgets(2));
+    // One interceptor around the whole overlay, the outside-tap barrier included.
+    expect(find.byType(PointerInterceptor), findsOneWidget);
   });
 
   testWidgets('hides Manage and keeps Sign out while a delegated mailbox is shown',
@@ -436,34 +476,43 @@ void main() {
     expect(switchNotifier.switchToCalls, [DelegationFixtures.bobAccountId]);
   });
 
-  testWidgets('selecting a delegated row releases the focus of the shown mailbox',
+  testWidgets('the avatar does not take the focus back while the switch blocks input, nor after it',
       (tester) async {
-    container
+    final load = Completer<void>();
+    late final ProviderContainer switchContainer;
+    switchContainer = ProviderContainer(
+      overrides: [
+        accountSwitchViewFactoryProvider.overrideWithValue(
+          (_) => _InputBlockingSwitchView(switchContainer, load.future),
+        ),
+        appToastProvider.overrideWithValue(appToast.toast),
+      ],
+    );
+    addTearDown(switchContainer.dispose);
+    switchContainer
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
-    final searchFocus = FocusNode();
-    addTearDown(searchFocus.dispose);
+    DelegationFixtures.turnDelegationOn(switchContainer);
 
-    await tester.pumpWidget(_app(
-      container,
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        _menu(),
-        SizedBox(width: 200, child: TextField(focusNode: searchFocus)),
-      ]),
-    ));
+    await tester.pumpWidget(
+      _app(switchContainer, child: ShownAccountInputBlocker(child: _menu())),
+    );
     await tester.pump();
-    searchFocus.requestFocus();
     await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
     await tester.pumpAndSettle();
-    expect(searchFocus.hasFocus, isTrue);
-
     await tester.tap(
       find.byKey(LinagoraAccountMenu.itemKey(DelegationFixtures.bobAccountId)),
     );
     await tester.pumpAndSettle();
 
-    expect(searchFocus.hasFocus, isFalse);
+    expect(switchContainer.read(accountSwitchProvider).isSwitching, isTrue);
+    expect(_avatarFocusNode(tester).hasFocus, isFalse);
+
+    load.complete();
+    await tester.pumpAndSettle();
+
+    expect(switchContainer.read(accountSwitchProvider).isSwitching, isFalse);
+    expect(_avatarFocusNode(tester).hasFocus, isFalse);
   });
 
   testWidgets('toasts when switchTo fails after a menu select', (tester) async {
@@ -571,4 +620,21 @@ void main() {
       [AppLocalizations().couldNotOpenOwnerMailbox('unlisted-account')],
     );
   });
+}
+
+/// Blocks input the way the dashboard does, and loads until [_load] completes.
+class _InputBlockingSwitchView extends FakeAccountSwitchView {
+  final ProviderContainer _container;
+  final Future<void> _load;
+
+  _InputBlockingSwitchView(this._container, this._load);
+
+  @override
+  void blockInput() => _container.read(shownAccountInputBlockProvider.notifier).block();
+
+  @override
+  void unblockInput() => _container.read(shownAccountInputBlockProvider.notifier).unblock();
+
+  @override
+  Future<void> loadAccount(account, int switchAttemptId) => _load;
 }

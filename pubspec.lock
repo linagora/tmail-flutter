@@ -1489,11 +1489,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: master
-      resolved-ref: e354a80f4a0a81052872104e5f4480b664004587
+      ref: "feature/tf-5228-account-switcher-trigger"
+      resolved-ref: "9041a02b1d89d1c59edbec421faf194604c9e1c6"
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
-    version: "0.4.3"
+    version: "0.4.4"
   linkify:
     dependency: transitive
     description:

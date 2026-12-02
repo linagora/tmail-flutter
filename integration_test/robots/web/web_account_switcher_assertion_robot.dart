@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
@@ -19,7 +20,7 @@ class WebAccountSwitcherAssertionRobot extends AccountSwitcherAssertionRobot {
       findsNothing,
     );
     expect(
-      find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)),
+      find.byKey(LinagoraAccountSwitcher.menuKey),
       findsNothing,
     );
   }
