@@ -113,7 +113,7 @@ void main() {
     return tester.widget<ButtonStyleButton>(button.first).enabled;
   }
 
-  Future<void> openDialog(WidgetTester tester) async {
+  Future<void> openDialog(WidgetTester tester, {String? username}) async {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: GetMaterialApp(
@@ -129,7 +129,7 @@ void main() {
           body: Builder(
             builder: (_) => TextButton(
               onPressed: () => AddDelegatesDialog.show(AddDelegatesDialog(
-                session: DelegationFixtures.session(),
+                session: DelegationFixtures.session(username: username ?? DelegationFixtures.aliceAddress),
                 loadSuggestions: loadSuggestions,
                 onDelegatesAdded: addedResults.add,
                 onAddFailed: () => failedAdds++,
@@ -206,6 +206,30 @@ void main() {
     await typeAddress(tester, DelegationFixtures.carolAddress);
 
     expect(refusalMessage(l10n.alreadyHasDelegateAccess(DelegationFixtures.carolAddress)), findsOneWidget);
+  });
+
+  testWidgets('should accept an address of another domain when my username has none', (tester) async {
+    await openDialog(tester, username: 'alice');
+
+    await typeAddress(tester, 'erin@other-domain.tld');
+
+    expect(find.byKey(const ValueKey(UiKeys.addDelegatesRefusalMessage)), findsNothing);
+    expect(appToast.errorMessages, isEmpty);
+    expect(
+      find.descendant(of: find.byType(Chip), matching: find.text('erin@other-domain.tld')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('should suggest other domains when my username has none', (tester) async {
+    await openDialog(tester, username: 'alice');
+
+    await searchContacts(tester);
+
+    expect(find.text('Erin'), findsOneWidget);
+    expect(find.text('Bob'), findsOneWidget);
+    expect(find.text('Carol'), findsNothing);
+    expect(find.text('Team'), findsNothing);
   });
 
   testWidgets('should refuse an address of another domain under the field without a toast', (tester) async {

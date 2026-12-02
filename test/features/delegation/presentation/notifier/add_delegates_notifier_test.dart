@@ -138,8 +138,11 @@ void main() {
       expect(pick('carol@domain.tld', ownUsername: 'ALICE@DOMAIN.TLD'), isNull);
     });
 
-    test('should not check the domain when my username has none', () {
-      expect(pick(DelegationFixtures.bobAddress, ownUsername: 'alice'), isNull);
+    test('should accept an address of another domain when my username has none', () {
+      expect(pick('erin@other-domain.tld', ownUsername: 'alice'), isNull);
+
+      expect(form().candidates.single.username, 'erin@other-domain.tld');
+      expect(form().refusal, isNull);
     });
 
     test('should refuse a team mailbox whatever its case', () {
