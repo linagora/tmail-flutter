@@ -61,9 +61,11 @@ Proposed
 
 ### Feedback
 
-- One toast per queue run, shown when the run ends. It counts every file of the run.
+- One toast per queue run, shown when the run ends. It counts every file the run started.
 - Files added to a running queue join that toast.
-- A run that saves nothing shows no toast.
+- A stop adds its cause to the toast. Files returned to idle by the stop are not counted.
+- A run where every started file fails or is not confirmed shows the total-failure cause from ADR-0118.
+- A run that only skipped files, with nothing started, shows no toast.
 - Organize gets the files saved in that run, with or without a reference. Files that LOOKUP found are not included.
 
 ## Limitations
