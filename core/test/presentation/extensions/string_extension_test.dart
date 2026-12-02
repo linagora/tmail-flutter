@@ -29,6 +29,15 @@ void main() {
       expect('Иван Петров'.firstLetterToUpperCase, equals('ИП'));
       expect('李 明'.firstLetterToUpperCase, equals('李明'));
       expect('Ølga'.firstLetterToUpperCase, equals('ØL'));
+      expect('किरण'.firstLetterToUpperCase, equals('किर'));
+      expect('किरण राम'.firstLetterToUpperCase, equals('किरा'));
+    });
+
+    test("from Devanagari names without cutting a conjunct or a mark", () {
+      expect('क्षमा'.firstLetterToUpperCase, equals('क्षमा'));
+      expect('क्षमा राम'.firstLetterToUpperCase, equals('क्षरा'));
+      expect('श्री'.firstLetterToUpperCase, equals('श्री'));
+      expect('किं'.firstLetterToUpperCase, equals('किं'));
     });
 
     test("from name with multiple words", () {
@@ -98,6 +107,17 @@ void main() {
 
     test('should handle complex extensions', () {
       expect('archive.tar.gz'.fileExtension, equals('gz'));
+    });
+  });
+
+  group('firstCharacterToUpperCase', () {
+    test('should keep a character outside the BMP whole', () {
+      expect('𠮷田'.firstCharacterToUpperCase, equals('𠮷'));
+    });
+
+    test('should uppercase the first letter and return empty for an empty string', () {
+      expect('bob'.firstCharacterToUpperCase, equals('B'));
+      expect(''.firstCharacterToUpperCase, equals(''));
     });
   });
 

@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 
 extension StringExtension on String {
 
+  static final RegExp _letter = RegExp(r'\p{L}', unicode: true);
+
   static final RegExp _bidiAndControlCharacters = RegExp(
     r'[\u0000-\u001F\u007F-\u009F\u061C\u200E\u200F\u2028\u2029\u202A-\u202E\u2066-\u2069]',
   );
@@ -17,13 +19,15 @@ extension StringExtension on String {
       replaceAll(_bidiAndControlCharacters, '');
 
 
+  /// User-perceived characters (grapheme clusters) holding a letter, so Devanagari marks and conjuncts stay whole.
+  static Iterable<String> _letterClusters(String text) => text.characters.where(_letter.hasMatch);
+
   String get firstLetterToUpperCase {
     try {
       final listWord = split(' ');
       if (listWord.length > 1) {
-        final regexLetter = RegExp(r"(\p{L})", unicode: true);
-        final firstLetterOfFirstWord = regexLetter.firstMatch(listWord[0].trim())?.group(0);
-        final firstLetterOfSecondWord = regexLetter.firstMatch(listWord[1].trim())?.group(0);
+        final firstLetterOfFirstWord = _letterClusters(listWord[0]).firstOrNull;
+        final firstLetterOfSecondWord = _letterClusters(listWord[1]).firstOrNull;
 
         if (firstLetterOfFirstWord != null && firstLetterOfSecondWord != null) {
           return '${firstLetterOfFirstWord.toUpperCase()}${firstLetterOfSecondWord.toUpperCase()}';
@@ -35,14 +39,9 @@ extension StringExtension on String {
           return '';
         }
       } else {
-        final regexLetter = RegExp(r"(\p{L})", unicode: true);
-        final listMatch = regexLetter.allMatches(trim()).toList();
-        if (listMatch.length > 1) {
-          final firstLetter = listMatch[0].group(0);
-          final secondLetter = listMatch[1].group(0);
-          return firstLetter != null && secondLetter != null
-              ? '${firstLetter.toUpperCase()}${secondLetter.toUpperCase()}'
-              : '';
+        final letters = _letterClusters(this).take(2);
+        if (letters.isNotEmpty) {
+          return letters.join().toUpperCase();
         } else {
           final firstLetter = substring(0, length > 1 ? 2 : 1);
           return firstLetter.toUpperCase();
@@ -54,7 +53,7 @@ extension StringExtension on String {
     }
   }
 
-  String get firstCharacterToUpperCase => isNotEmpty ? this[0].toUpperCase() : '';
+  String get firstCharacterToUpperCase => isNotEmpty ? String.fromCharCode(runes.first).toUpperCase() : '';
 
   String get fileExtension {
     int dotIndex = lastIndexOf('.');
