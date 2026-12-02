@@ -18,7 +18,9 @@ Amends [ADR-0096](0096-postmessage-handshake-for-drive-intent-webview.md) (web l
 - Several Drive intents can be open at once: the file picker, a hidden UPLOAD or LOOKUP, a MOVE dialog.
 - On web, every intent frame posts to the same `window`.
 - On mobile, each WebView has its own JS channel.
-- ADR-0096 gives the picker its own `window` listener, registered by the composer.
+- Today the picker modal adds its own `window` `message` listener in `initState`
+  (`drive_intent_web_view_modal_web.dart`) and removes it in `dispose`.
+  ADR-0096 section 5's `DrivePickerWebStateMixin` does not exist in the code.
 - [ADR-0118](0118-save-attachment-to-drive.md) adds intents that live outside the composer.
 
 ## Decision
@@ -27,17 +29,33 @@ One router receives every Drive intent message, on web and on mobile.
 
 ### Owner and lifecycle
 
-- `DriveIntentMessageRouter` lives in the `workplace` module. The app has one instance.
+- `DriveIntentMessageRouter` lives in the `workplace` module. `DriveIntentMessageRouter.instance` is the app's one instance.
+- The web listener sits behind a conditional import (`drive_intent_window_source_web.dart`, a stub elsewhere).
+  Mobile has no window listener.
+- Tests build a router with a fake window source and inject it into the callers.
 - On web it is the only `message` listener for Drive intents. Other listeners, such as the rich-text editor's, are untouched.
 - The web listener attaches when the first route registers and detaches when the last route leaves.
 - On mobile, the `driveIntentMessage` JS handler of every WebView calls the router.
 - The router holds no intent state beyond its routes. Account switch and logout cancel the callers, and the callers remove their routes.
 
+### API
+
+- `register(DriveIntentRoute(intentId, acceptsOrigin, acceptsSource, onMessage))` returns a handle.
+  `handle.cancel()` removes the route and is safe to call on every terminal path.
+- The caller owns removal. It cancels the handle and destroys the frame or WebView in the same step,
+  on any terminal outcome and on dispose. A frame never outlives its route.
+- A handler that throws is caught and logged by the router. Other routes are unaffected.
+- The two callers, the background intent run and the picker modal, register in the same method
+  that then loads the href.
+
 ### Routing
 
 - A route is keyed by the intent ID. A message belongs to a route when its `type` starts with `intent-<id>:`.
+- Each route is bound to its own frame. On web, the event `source` must be the route's iframe
+  `contentWindow`. On mobile, each WebView's handler passes itself and the route accepts only
+  its own WebView. The message `type` alone never selects the sender.
 - A caller registers its route before its frame or WebView loads the intent href, so an early `ready` is never missed.
-- A route is removed on any terminal outcome: `done`, `error`, `cancel`, a timeout, renderer loss, a cancel by the caller, or dispose.
+- A route is removed on any terminal outcome: `done`, `error`, `cancel`, a timeout, renderer loss, a cancel by the caller, or dispose. The frame or WebView is destroyed at the same time.
 - Registering an ID that is already routed is a programming error and throws.
 - The route owner parses its messages with the typed message model of ADR-0096.
 

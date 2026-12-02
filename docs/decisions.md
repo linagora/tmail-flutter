@@ -48,7 +48,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-02, [Architecture] Every Drive intent message goes through one shared router
 
-- Decision: one `DriveIntentMessageRouter` in the `workplace` module receives the messages of every Drive intent, on web and on mobile. Callers register a route per intent ID before the frame loads and remove it on any terminal outcome. Each route has its own origin rule. A message with no route is dropped. The picker registers a route and owns no `window` listener. Details in ADR-0119.
+- Decision: one `DriveIntentMessageRouter` in the `workplace` module receives the messages of every Drive intent, on web and on mobile. Callers register a route per intent ID before the frame loads and remove it on any terminal outcome. Each route has its own origin rule. A message with no route is dropped. The picker registers a route and owns no `window` listener. Each route is bound to its own frame. Details in ADR-0119.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5233.
 - Why: the picker, UPLOAD, LOOKUP and MOVE can be open together, and each extra `window` listener hears the messages of the others.
 - Scope: `workplace` module, `docs/adr/0119-drive-intent-message-router.md`, amends ADR-0096.
