@@ -26,7 +26,9 @@ Proposed
 - One save queue per email, keyed `<accountId>:<emailId>`.
 - A chip Save and Save all both add their files to it.
 - A running queue takes only the new files.
-- Skip a file that is saved, saving, queued, checking, size-mismatched or unverifiable, or has an invalid reference.
+- Skip a file that is saved, saving, queued or checking, or has an invalid reference.
+- A size-mismatched file is not queued. A Save press on it shows "Could not confirm the save,
+  check Drive before trying again" and opens See in Drive, as ADR-0118 states.
 - Save the files one after another, one UPLOAD at a time, in one Workplace session per queue run.
 - Run the pre-save LOOKUP once per queue run, for all eligible attachments of the email. Reuse the store as ADR-0118 does.
 - If that LOOKUP gives no answer, save anyway. A numbered copy is possible.

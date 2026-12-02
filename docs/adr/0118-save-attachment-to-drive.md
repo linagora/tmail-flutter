@@ -40,6 +40,8 @@ Proposed
    A LOOKUP already running for the email is reused.
    If that LOOKUP gives no answer, the queue saves anyway.
    A file already in Drive becomes a numbered copy.
+   A size-mismatched attachment is not added to the queue. That press shows
+   "Could not confirm the save, check Drive before trying again" and opens See in Drive on that file.
 4. Mint a token with `UnauthenticatedBlobAccess/set` for the next blob.
    Build the download URL from the capability's `endpoint` template.
 5. Send one UPLOAD with `url`, `folderId: io.cozy.apps/mail`, `name`,
