@@ -55,7 +55,9 @@ Proposed
 - The queue keeps running when the user leaves the email.
 - Reopening the email shows the chips and the button with their progress.
 - iOS holds background time for the UPLOAD in flight (ADR-0118). A cut ends that file as not confirmed. The remaining files continue on resume.
-- Android keeps running in the background.
+- Android requests no background time (ADR-0118). The queue continues while the WebView runs,
+  proven for 60 s. A cut shows as a timeout or renderer loss: the file in flight ends as not
+  confirmed and gets the fresh LOOKUP of ADR-0118. The remaining files continue on resume.
 - An app kill drops the queue. Files already saved show again through LOOKUP on the next open.
 - An account switch or logout stops the queue before its next file and drops its toast.
 
@@ -74,6 +76,7 @@ Not proven yet:
 
 - iOS memory over a long queue.
 - The linked token lifetime over a long queue.
+- Android background beyond 60 s, including the Android 14 cached app state.
 
 ## Consequences
 
