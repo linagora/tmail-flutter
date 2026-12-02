@@ -41,8 +41,8 @@ Proposed
 - After an unknown save outcome: a fresh LOOKUP for that file, skipping the stored result.
   It starts 15 s after the UPLOAD dispatch (the stack's 10 s download deadline plus a margin).
   The chip shows checking until then.
-- All chunks of one run use one linked-token exchange, one headless page load and one session doc.
-  The cost per opened email with attachments is that one page load and one session doc.
+- Each chunk is its own intent with its own headless page load. All chunks of one run share one linked-token exchange.
+  An email with up to 100 attachments costs one intent and one page load per LOOKUP run.
 
 ### Store
 
@@ -74,7 +74,7 @@ Proposed
 
 ## Consequences
 
-- Wait 30 s per chunk for the LOOKUP result, after the 20 s `ready` wait of ADR-0118.
+- Each chunk waits 20 s for `ready` (ADR-0118), then 30 s for its LOOKUP result.
 - A saved-state rollout needs a Drive release with LOOKUP ([Drive #4664](https://github.com/linagora/twake-drive/pull/4664), merged) and its deployment.
 - Without LOOKUP, saving again after a not-confirmed outcome may create a numbered copy.
 
