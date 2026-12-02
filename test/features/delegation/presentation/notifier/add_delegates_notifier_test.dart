@@ -159,6 +159,39 @@ void main() {
     });
   });
 
+  group('refuseTeamMailboxes', () {
+    const teamAddress = 'team@domain.tld';
+
+    test('should drop a team mailbox chip whatever its case and show the refusal', () {
+      pick('Team@Domain.tld');
+      pick(DelegationFixtures.bobAddress);
+
+      notifier().refuseTeamMailboxes({teamAddress});
+
+      expect(form().candidates.map((candidate) => candidate.username), [DelegationFixtures.bobAddress]);
+      expect(form().refusal, (reason: DelegateAddressRefusal.teamMailbox, address: 'Team@Domain.tld'));
+    });
+
+    test('should keep the chips and the shown refusal when none is a team mailbox', () {
+      pick(DelegationFixtures.bobAddress);
+      pick('bob@other.tld');
+
+      notifier().refuseTeamMailboxes({teamAddress});
+
+      expect(form().candidates, hasLength(1));
+      expect(form().refusal?.reason, DelegateAddressRefusal.otherDomain);
+    });
+
+    test('should not drop a chip while submitting', () async {
+      pick(teamAddress);
+      unawaited(notifier().submit(session));
+
+      notifier().refuseTeamMailboxes({teamAddress});
+
+      expect(form().candidates, hasLength(1));
+    });
+  });
+
   group('unpick', () {
     test('should remove the chip', () {
       pick(DelegationFixtures.bobAddress);

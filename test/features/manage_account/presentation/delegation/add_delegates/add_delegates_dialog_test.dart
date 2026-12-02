@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/presentation/extensions/color_extension.dart';
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/state/failure.dart';
@@ -53,9 +55,17 @@ void main() {
   late List<AddDelegatesResult> addedResults;
   late List<String> suggestionQueries;
   late int failedAdds;
+  Completer<Set<String>>? teamMailboxLookup;
+  bool loadTeamMailboxesDuringSearch = false;
+  Completer<void>? pendingSearch;
 
   Future<List<EmailAddress>> loadSuggestions(String query, {int? limit}) async {
     suggestionQueries.add(query);
+    await pendingSearch?.future;
+    if (loadTeamMailboxesDuringSearch) {
+      teamMailboxLookup!.complete({teamAddress});
+      await Future<void>.delayed(Duration.zero);
+    }
     return [
       EmailAddress('Alice', DelegationFixtures.aliceAddress),
       EmailAddress('Bob', DelegationFixtures.bobAddress),
@@ -68,6 +78,9 @@ void main() {
   Delegate delegate(String username) => Delegate(id: Id(username.split('@').first), username: username);
 
   setUp(() {
+    teamMailboxLookup = null;
+    loadTeamMailboxesDuringSearch = false;
+    pendingSearch = null;
     repository = FakeDelegateRepository();
     appToast = RecordingAppToast();
     addedResults = [];
@@ -78,7 +91,7 @@ void main() {
     container = ProviderContainer(overrides: [
       delegateRepositoryProvider.overrideWithValue(repository),
       appToastProvider.overrideWithValue(appToast.toast),
-      teamMailboxEmailsProvider.overrideWith((ref, _) async => {teamAddress}),
+      teamMailboxEmailsProvider.overrideWith((ref, _) => teamMailboxLookup?.future ?? Future.value({teamAddress})),
     ]);
     // Stands in for the section, which keeps the list alive and shows the re-read one.
     container.listen(myDelegatesProvider, (_, __) {});
@@ -218,6 +231,69 @@ void main() {
     await tester.pump();
 
     expect(find.byKey(const ValueKey(UiKeys.addDelegatesRefusalMessage)), findsNothing);
+  });
+
+  testWidgets('should keep the refusal when a chip is removed', (tester) async {
+    await openDialog(tester);
+    await typeAddress(tester, DelegationFixtures.bobAddress);
+    await typeAddress(tester, teamAddress);
+
+    await tester.tap(find.descendant(of: find.byType(Chip), matching: find.byType(SvgPicture)).last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Chip), findsNothing);
+    expect(refusalMessage(l10n.cannotDelegateToTeamMailbox), findsOneWidget);
+  });
+
+  testWidgets('should drop a team mailbox picked while the list loads and show the refusal once it loads', (tester) async {
+    teamMailboxLookup = Completer();
+    await openDialog(tester);
+
+    await typeAddress(tester, teamAddress);
+    await typeAddress(tester, DelegationFixtures.bobAddress);
+    expect(find.byType(Chip), findsNWidgets(2));
+
+    teamMailboxLookup!.complete({teamAddress});
+    await tester.pumpAndSettle();
+
+    expect(find.descendant(of: find.byType(Chip), matching: find.text(DelegationFixtures.bobAddress)), findsOneWidget);
+    expect(find.descendant(of: find.byType(Chip), matching: find.text(teamAddress)), findsNothing);
+    expect(refusalMessage(l10n.cannotDelegateToTeamMailbox), findsOneWidget);
+  });
+
+  testWidgets('should keep picking when the team mailbox list never loads', (tester) async {
+    teamMailboxLookup = Completer();
+    await openDialog(tester);
+
+    await typeAddress(tester, DelegationFixtures.bobAddress);
+
+    expect(find.byType(Chip), findsOneWidget);
+  });
+
+  testWidgets('should not suggest a team mailbox whose list loads during the contact search', (tester) async {
+    teamMailboxLookup = Completer();
+    await openDialog(tester);
+
+    loadTeamMailboxesDuringSearch = true;
+
+    await searchContacts(tester);
+
+    expect(find.text('Bob'), findsOneWidget);
+    expect(find.text('Team'), findsNothing);
+  });
+
+  testWidgets('should drop the suggestions of a search that ends after the dialog closed', (tester) async {
+    pendingSearch = Completer();
+    await openDialog(tester);
+    await searchContacts(tester);
+
+    await tester.tap(find.byKey(const ValueKey(UiKeys.addDelegatesCancelButton)));
+    await tester.pumpAndSettle();
+    pendingSearch!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey(UiKeys.addDelegatesDialog)), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('should suggest only my domain, without me, a delegate or a team mailbox', (tester) async {

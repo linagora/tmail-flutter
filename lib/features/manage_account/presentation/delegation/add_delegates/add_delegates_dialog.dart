@@ -50,8 +50,11 @@ class AddDelegatesDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final form = ref.watch(addDelegatesProvider);
-    // Watched so the list loads once while the dialog is open.
-    ref.watch(teamMailboxEmailsProvider(session));
+    // Listened so the list loads once while the dialog is open, and refuses chips picked before it did.
+    ref.listen(teamMailboxEmailsProvider(session), (_, lookup) {
+      final teamMailboxEmails = lookup.value;
+      if (teamMailboxEmails != null) ref.read(addDelegatesProvider.notifier).refuseTeamMailboxes(teamMailboxEmails);
+    });
 
     return DelegationDialogFrame(
       key: const ValueKey(UiKeys.addDelegatesDialog),
@@ -136,6 +139,9 @@ class AddDelegatesDialog extends ConsumerWidget {
   }
 
   Future<List<EmailAddress>> _loadAllowedSuggestions(WidgetRef ref, String query, {int? limit}) async {
+    final contacts = await loadSuggestions(query, limit: limit);
+    if (!ref.context.mounted) return const [];
+    // Read after the search, so a list loaded meanwhile counts.
     final ownUsername = session.username.value.toLowerCase();
     final excluded = {
       ownUsername,
@@ -143,7 +149,6 @@ class AddDelegatesDialog extends ConsumerWidget {
       ..._teamMailboxEmails(ref),
     }.map((username) => username.toLowerCase()).toSet();
     final ownDomain = ownUsername.contains('@') ? ownUsername.substring(ownUsername.lastIndexOf('@')) : null;
-    final contacts = await loadSuggestions(query, limit: limit);
     return contacts.where((contact) {
       final address = contact.emailAddress.toLowerCase();
       return !excluded.contains(address) && (ownDomain == null || address.endsWith(ownDomain));
@@ -153,6 +158,7 @@ class AddDelegatesDialog extends ConsumerWidget {
   /// Read at each use, so a list re-read while the dialog is open counts.
   Set<String> _delegateUsernames(WidgetRef ref) => ref.read(myDelegatesProvider.notifier).lastUsernames;
 
+  /// Empty while loading, so picks never wait on it. Chips picked meanwhile are re-checked once it loads.
   Set<String> _teamMailboxEmails(WidgetRef ref) => ref.read(teamMailboxEmailsProvider(session)).value ?? const {};
 
   bool _pick(BuildContext context, WidgetRef ref, EmailAddress emailAddress) {

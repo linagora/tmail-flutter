@@ -48,13 +48,13 @@ class AddDelegatesForm with EquatableMixin {
     bool? isSubmitting,
     String? pendingAddress,
     RefusedDelegateAddress? refusal,
+    bool clearRefusal = false,
   }) {
-    // Any other change makes the shown refusal stale, so it is dropped unless passed again.
     return AddDelegatesForm(
       candidates: candidates ?? this.candidates,
       isSubmitting: isSubmitting ?? this.isSubmitting,
       pendingAddress: pendingAddress ?? this.pendingAddress,
-      refusal: refusal,
+      refusal: clearRefusal ? null : refusal ?? this.refusal,
     );
   }
 

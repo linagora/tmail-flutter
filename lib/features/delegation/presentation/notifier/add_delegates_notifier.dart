@@ -33,7 +33,7 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
       return refusal;
     }
     final candidate = DelegateCandidate(EmailAddress(emailAddress.name, address));
-    state = state.copyWith(candidates: [...state.candidates, candidate]);
+    state = state.copyWith(candidates: [...state.candidates, candidate], clearRefusal: true);
     return null;
   }
 
@@ -66,13 +66,27 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
   bool _containsIgnoreCase(Set<String> addresses, String username) =>
       addresses.any((address) => address.toLowerCase() == username);
 
+  /// Drops chips picked before the team mailbox list loaded that turn out to be team mailboxes.
+  void refuseTeamMailboxes(Set<String> teamMailboxEmails) {
+    // The request already holds its chips, so the server refuses them instead.
+    if (state.isSubmitting) return;
+    final teamMailboxes = state.candidates
+        .where((candidate) => _containsIgnoreCase(teamMailboxEmails, candidate.username.toLowerCase()))
+        .toList();
+    if (teamMailboxes.isEmpty) return;
+    state = state.copyWith(
+      candidates: state.candidates.where((candidate) => !teamMailboxes.contains(candidate)).toList(),
+      refusal: (reason: DelegateAddressRefusal.teamMailbox, address: teamMailboxes.first.username),
+    );
+  }
+
   void unpick(DelegateCandidate candidate) {
     if (state.isSubmitting) return;
     state = state.copyWith(candidates: state.candidates.where((item) => item != candidate).toList());
   }
 
   void typeAddress(String text) {
-    if (text != state.pendingAddress) state = state.copyWith(pendingAddress: text);
+    if (text != state.pendingAddress) state = state.copyWith(pendingAddress: text, clearRefusal: true);
   }
 
   bool get _hasChipsToSend => state.candidates.isNotEmpty && state.canAdd;
@@ -82,7 +96,7 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
     if (state.isSubmitting || !_hasChipsToSend) return const AddDelegatesIgnored();
     final usernames = state.candidates.map((candidate) => candidate.username).toSet();
     final interactor = ref.read(addDelegatesInteractorProvider);
-    state = state.copyWith(isSubmitting: true);
+    state = state.copyWith(isSubmitting: true, clearRefusal: true);
 
     AddDelegatesResult? result;
     var wasRoutedAsUrgent = false;
