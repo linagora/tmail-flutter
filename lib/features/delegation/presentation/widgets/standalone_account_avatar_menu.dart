@@ -84,6 +84,7 @@ class _DelegationAvatarMenu extends ConsumerStatefulWidget {
 class _DelegationAvatarMenuState extends ConsumerState<_DelegationAvatarMenu> {
   final ValueNotifier<bool> _isExpandedNotifier = ValueNotifier(false);
   final FocusNode _avatarFocusNode = FocusNode();
+  bool _showsFocusHighlight = false;
 
   @override
   void initState() {
@@ -222,12 +223,22 @@ class _DelegationAvatarMenuState extends ConsumerState<_DelegationAvatarMenu> {
   Widget _focusableTrigger(Widget trigger) {
     return FocusableActionDetector(
       focusNode: _avatarFocusNode,
+      onShowFocusHighlight: (shows) => setState(() => _showsFocusHighlight = shows),
       actions: {
         ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => _toggleMenu()),
         // Web maps Enter to this intent, not to ActivateIntent.
         ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(onInvoke: (_) => _toggleMenu()),
       },
-      child: ExcludeFocus(child: trigger),
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: BoxDecoration(
+          border: _showsFocusHighlight
+              ? Border.all(color: AppColor.primaryColor, width: 2)
+              : null,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: ExcludeFocus(child: trigger),
+      ),
     );
   }
 

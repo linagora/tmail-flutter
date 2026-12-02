@@ -56,6 +56,17 @@ FocusNode _avatarFocusNode(WidgetTester tester) => tester
     ))
     .focusNode!;
 
+BoxBorder? _avatarFocusRing(WidgetTester tester) {
+  final detector = find.ancestor(
+    of: find.byKey(const ValueKey(UiKeys.userAvatar)),
+    matching: find.byType(FocusableActionDetector),
+  );
+  final ring = tester.widget<DecoratedBox>(
+    find.descendant(of: detector, matching: find.byType(DecoratedBox)).first,
+  );
+  return (ring.decoration as BoxDecoration).border;
+}
+
 StandaloneAccountAvatarMenu _menu({
   List<ProfileSettingActionType>? settingActionTypes,
   OnProfileSettingActionTypeClick? onProfileSettingActionTypeClick,
@@ -199,6 +210,29 @@ void main() {
       expect(find.byKey(const ValueKey(UiKeys.accountSwitcherMenu)), findsOneWidget);
     });
   }
+
+  testWidgets('the keyboard-focused avatar shows a focus ring that goes away on blur',
+      (tester) async {
+    FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
+    addTearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+    container
+        .read(activeAccountProvider.notifier)
+        .applySession(DelegationFixtures.session());
+    DelegationFixtures.turnDelegationOn(container);
+    await tester.pumpWidget(_app(container, child: _menu()));
+    await tester.pump();
+    expect(_avatarFocusRing(tester), isNull);
+
+    _avatarFocusNode(tester).requestFocus();
+    await tester.pump();
+    expect(_avatarFocusRing(tester), isNotNull);
+
+    _avatarFocusNode(tester).unfocus();
+    await tester.pump();
+    expect(_avatarFocusNode(tester).hasFocus, isFalse);
+    await tester.pump();
+    expect(_avatarFocusRing(tester), isNull);
+  });
 
   testWidgets('the web Enter intent on the focused avatar opens the account menu',
       (tester) async {
