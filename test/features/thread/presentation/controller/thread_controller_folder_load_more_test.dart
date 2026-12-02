@@ -840,6 +840,74 @@ void main() {
         verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
       });
 
+      testWidgets('keeps load-more on when a push refresh lands after a failed read, before the list is laid out',
+          (tester) async {
+        final listed = makeEmails(2 * pageSize);
+        final controller = createController();
+        answerRefresh(listed, changes: EmailChangeResponse(destroyed: [EmailId(Id('gone'))]));
+        await mountRows(tester, controller, rowHeight: 40);
+        controller.onInit();
+        await tester.pump();
+        displayedEmails.assignAll(listed);
+        await tester.pumpAndSettle();
+        controller.canLoadMore = false;
+
+        controller.viewState.value = Left(GetAllEmailFailure(Exception('network')));
+        controller.onDone();
+        emailUIAction.value = RefreshChangeEmailAction(newState: jmap.State('new-state'));
+        await tester.pumpAndSettle();
+
+        expect(controller.canLoadMore, isTrue);
+      });
+
+      testWidgets('drops a check queued before a clean-cache refresh cleared the list',
+          (tester) async {
+        final controller = createController();
+        await mountRows(tester, controller, rowHeight: 10);
+        answerPagesThenEnd(0);
+        final pendingRead = StreamController<Either<Failure, Success>>();
+        addTearDown(pendingRead.close);
+        when(mockCleanAndGetEmailsInMailboxInteractor.execute(
+          any,
+          any,
+          limit: anyNamed('limit'),
+          sort: anyNamed('sort'),
+          emailFilter: anyNamed('emailFilter'),
+          propertiesCreated: anyNamed('propertiesCreated'),
+          propertiesUpdated: anyNamed('propertiesUpdated'),
+          getLatestChanges: anyNamed('getLatestChanges'),
+          useCache: anyNamed('useCache'),
+        )).thenAnswer((_) => pendingRead.stream);
+
+        completeFirstPage(controller, makeEmails(pageSize));
+        await controller.onCleanAndRefresh();
+        await tester.pumpAndSettle();
+
+        verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+      });
+
+      for (final (rowHeight, loadsMore) in [(10.0, true), (40.0, false)]) {
+        testWidgets('on web, ${loadsMore ? 'loads more when a browser resize leaves the list unfilled' : 'does not load more on a browser resize when the list scrolls'}',
+            (tester) async {
+          final controller = createController();
+          PlatformInfo.isTestingForWeb = true;
+          await mountRows(tester, controller, rowHeight: 40);
+          answerPagesThenEnd(0);
+          completeFirstPage(controller, makeEmails(pageSize));
+          await tester.pumpAndSettle();
+
+          await mountRows(tester, controller, rowHeight: rowHeight);
+          controller.handleBrowserResize();
+          await tester.pumpAndSettle();
+
+          if (loadsMore) {
+            verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
+          } else {
+            verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+          }
+        });
+      }
+
       final specialFolders = {
         'action required': PresentationMailbox.actionRequiredFolder,
         'starred': PresentationMailbox.favoriteFolder,
