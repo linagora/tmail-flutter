@@ -26,7 +26,8 @@ Proposed
 - One save queue per email, keyed `<accountId>:<emailId>`.
 - A chip Save and Save all both add their files to it.
 - A running queue takes only the new files.
-- Skip a file that is saved, saving, queued or checking, or has an invalid reference.
+- Skip a file that is saved, saving or queued, or has an invalid reference.
+- Queue a file that is checking. It waits for its LOOKUP: a found file is skipped, a `null` or no answer is saved.
 - A size-mismatched file is not queued. A Save press on it shows "Could not confirm the save,
   check Drive before trying again" and opens See in Drive, as ADR-0118 states.
 - Save the files one after another, one UPLOAD at a time, in one Workplace session per queue run.
