@@ -49,7 +49,7 @@ final _bridgeIntentResponse = {
       'type': 'files',
       'permissions': ['GET'],
       'services': [
-        {'href': 'https://drive.example.com/pick'},
+        {'slug': 'drive', 'href': 'https://drive.example.com/pick'},
       ],
     },
   },
