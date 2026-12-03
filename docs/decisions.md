@@ -45,3 +45,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5227. Cache-only read agreed with the reviewers in linagora/tmail-flutter#5230.
 - Why: James answers the same "User … does not exist" for another domain and for an unknown local address, so only a client check can give the reason, and a toast behind the dialog barrier was easy to miss.
 - Scope: `add_delegates_notifier.dart`, `add_delegates_dialog.dart`, `delegate_providers.dart`, ADR-0115.
+
+## 2026-12-02, [Architecture] Mail saves attachments to Twake Drive through Drive intents
+
+- Decision: Mail saves, finds and organizes attachments in the user's Drive with the Drive UPLOAD, LOOKUP and MOVE intents, never with direct stack calls. Details in ADR-0118.
+- Decided by: Quentin Valmori, in linagora/cozy-twakemail#58.
+- Why: direct calls need Mail manifest grants on Drive files and references, which were refused.
+- Scope: Save to Drive (#4791), `docs/adr/0118-save-attachment-to-drive.md`.
