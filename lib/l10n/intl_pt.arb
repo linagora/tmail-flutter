@@ -435,7 +435,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "Marcou {count} elementos como favoritos",
+  "marked_star_multiple_item": "{count,plural, =1{1 mensagem marcada como favorita}other{{count} mensagens marcadas como favoritas}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -445,7 +445,7 @@
       "count": {}
     }
   },
-  "marked_unstar_multiple_item": "Desmarcou {count} elementos como favoritos",
+  "marked_unstar_multiple_item": "{count,plural, =1{1 mensagem desmarcada como favorita}other{{count} mensagens desmarcadas como favoritas}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [

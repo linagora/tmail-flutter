@@ -439,7 +439,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "Marked star {count} item",
+  "marked_star_multiple_item": "{count,plural, =1{Starred 1 message}other{Starred {count} messages}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -449,7 +449,7 @@
       "count": {}
     }
   },
-  "marked_unstar_multiple_item": "Marked unstar {count} item",
+  "marked_unstar_multiple_item": "{count,plural, =1{Unstarred 1 message}other{Unstarred {count} messages}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [

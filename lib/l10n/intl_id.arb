@@ -459,7 +459,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "{count} item ditandai berbintang",
+  "marked_star_multiple_item": "{count,plural, =1{1 pesan ditandai berbintang}other{{count} pesan ditandai berbintang}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -469,7 +469,7 @@
       "count": {}
     }
   },
-  "marked_unstar_multiple_item": "{count} item ditandai tidak berbintang",
+  "marked_unstar_multiple_item": "{count,plural, =1{Bintang dihapus dari 1 pesan}other{Bintang dihapus dari {count} pesan}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [

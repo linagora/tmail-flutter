@@ -459,7 +459,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "{count} зүйлийг одтой гэж тэмдэглэв",
+  "marked_star_multiple_item": "{count,plural, =1{1 мессежийг одтой гэж тэмдэглэв}other{{count} мессежийг одтой гэж тэмдэглэв}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -469,7 +469,7 @@
       "count": {}
     }
   },
-  "marked_unstar_multiple_item": "{count} зүйлийн одыг арилгав",
+  "marked_unstar_multiple_item": "{count,plural, =1{1 мессежийн одыг арилгав}other{{count} мессежийн одыг арилгав}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [

@@ -3347,7 +3347,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_unstar_multiple_item": "已为 {count} 项移除星标",
+  "marked_unstar_multiple_item": "{count,plural, =1{已为 1 封邮件移除星标}other{已为 {count} 封邮件移除星标}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -3407,7 +3407,7 @@
       "count": {}
     }
   },
-  "marked_star_multiple_item": "已为 {count} 项加注星标",
+  "marked_star_multiple_item": "{count,plural, =1{已为 1 封邮件加注星标}other{已为 {count} 封邮件加注星标}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [

@@ -16,9 +16,11 @@ import '../utils/test_timeouts.dart';
 import '../utils/wait_for_condition.dart';
 import 'abstract/abstract_thread_assertion_robot.dart';
 import 'abstract/abstract_thread_empty_trash_robot.dart';
+import 'abstract/abstract_thread_selection_robot.dart';
 import 'abstract/abstract_thread_viewport_robot.dart';
 import 'thread_assertion_robot.dart';
 import 'thread_empty_trash_robot.dart';
+import 'thread_selection_robot.dart';
 
 class ThreadRobot extends CoreRobot {
   static const Duration _emailOpenPumpDuration = Duration(seconds: 2);
@@ -26,14 +28,17 @@ class ThreadRobot extends CoreRobot {
 
   final AbstractThreadAssertionRobot assertion;
   final AbstractThreadEmptyTrashRobot emptyTrash;
+  final AbstractThreadSelectionRobot selection;
   final AbstractThreadViewportRobot? viewport;
 
   ThreadRobot(
     PatrolIntegrationTester $, {
     AbstractThreadEmptyTrashRobot? emptyTrashRobot,
+    AbstractThreadSelectionRobot? selectionRobot,
     this.viewport,
   })  : assertion = ThreadAssertionRobot($),
         emptyTrash = emptyTrashRobot ?? ThreadEmptyTrashRobot($),
+        selection = selectionRobot ?? ThreadSelectionRobot($),
         super($);
 
   Future<void> openComposer() async {
@@ -174,13 +179,6 @@ class ThreadRobot extends CoreRobot {
     await $(AppLocalizations().deleteAllSpamEmails).tap();
   }
 
-  Future<void> longPressEmailWithSubject(String subject) => waitForCondition(
-        () async {
-          await $(subject).longPress();
-          return $(#moreAction_selected_email_button).exists;
-        },
-      );
-
   Future<void> moveEmailToMailboxWithName(String mailboxName) async {
     await $(#moreAction_selected_email_button).tap();
 
@@ -199,12 +197,6 @@ class ThreadRobot extends CoreRobot {
     await $.pumpAndTrySettle();
   }
 
-  Future<void> tapMarkAsStarAction() async {
-    await $(#moreAction_selected_email_button).tap();
-    await $.pumpAndTrySettle();
-    await $(#markAsStarred_action).tap();
-    await $.pumpAndTrySettle();
-  }
 
   Future<void> tapMarkAsSpamAction() async {
     await $(#moreAction_selected_email_button).tap();

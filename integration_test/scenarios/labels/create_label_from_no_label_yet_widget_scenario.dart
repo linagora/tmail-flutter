@@ -33,7 +33,7 @@ class CreateLabelFromNoLabelYetWidgetScenario extends BaseTestScenario {
     );
     await $.pumpAndSettle(duration: const Duration(seconds: 2));
 
-    await threadRobot.longPressEmailWithSubject(
+    await threadRobot.selection.selectEmailWithSubject(
       'Test email for create label from no-label widget',
     );
     await $.pumpAndTrySettle();

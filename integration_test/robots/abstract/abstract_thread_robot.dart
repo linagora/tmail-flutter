@@ -1,10 +1,12 @@
 import 'abstract_thread_assertion_robot.dart';
 import 'abstract_thread_empty_trash_robot.dart';
+import 'abstract_thread_selection_robot.dart';
 import 'abstract_thread_viewport_robot.dart';
 
 abstract class AbstractThreadRobot {
   AbstractThreadAssertionRobot get assertion;
   AbstractThreadEmptyTrashRobot get emptyTrash;
+  AbstractThreadSelectionRobot get selection;
 
   /// Window resizing, null where the platform keeps the device viewport.
   AbstractThreadViewportRobot? get viewport;

@@ -44,7 +44,7 @@ class CreateLabelFromChooseLabelModalWithExistingLabelsScenario
     await expectViewVisible($(SidebarLabelItem));
     await mobileBack($);
 
-    await threadRobot.longPressEmailWithSubject(
+    await threadRobot.selection.selectEmailWithSubject(
       'Email 1 subject ${existingLabel.safeDisplayName}',
     );
     await $.pumpAndTrySettle();

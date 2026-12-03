@@ -573,7 +573,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "குறிக்கப்பட்ட விண்மீன் {count} உருப்படி",
+  "marked_star_multiple_item": "{count,plural, =1{1 செய்திக்கு நட்சத்திரம் இடப்பட்டது}other{{count} செய்திகளுக்கு நட்சத்திரம் இடப்பட்டது}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -583,7 +583,7 @@
       "count": {}
     }
   },
-  "marked_unstar_multiple_item": "குறிக்கப்பட்ட அன்ச்டார் {count} உருப்படி",
+  "marked_unstar_multiple_item": "{count,plural, =1{1 செய்தியிலிருந்து நட்சத்திரம் நீக்கப்பட்டது}other{{count} செய்திகளிலிருந்து நட்சத்திரம் நீக்கப்பட்டது}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [

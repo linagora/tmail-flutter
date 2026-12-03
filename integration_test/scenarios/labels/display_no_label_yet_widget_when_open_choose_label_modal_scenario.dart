@@ -31,7 +31,7 @@ class DisplayNoLabelYetWidgetWhenOpenChooseLabelModalScenario
     );
     await $.pumpAndSettle(duration: const Duration(seconds: 2));
 
-    await threadRobot.longPressEmailWithSubject('Test email for no-label modal');
+    await threadRobot.selection.selectEmailWithSubject('Test email for no-label modal');
     await $.pumpAndTrySettle();
 
     await threadRobot.tapLabelAsButton();

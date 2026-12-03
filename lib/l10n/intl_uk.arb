@@ -579,7 +579,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "marked_star_multiple_item": "Позначено зірочкою {count} елемент",
+  "marked_star_multiple_item": "{count,plural, =1{{count} повідомлення позначено зірочкою}other{Позначено зірочкою повідомлень: {count}}}",
   "@marked_star_multiple_item": {
     "type": "text",
     "placeholders_order": [
@@ -589,7 +589,7 @@
       "count": {}
     }
   },
-  "marked_unstar_multiple_item": "Позначено зняти зірочку з {count} елемента",
+  "marked_unstar_multiple_item": "{count,plural, =1{Зірочку знято з {count} повідомлення}other{Зірочку знято з повідомлень: {count}}}",
   "@marked_unstar_multiple_item": {
     "type": "text",
     "placeholders_order": [

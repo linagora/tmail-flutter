@@ -486,18 +486,22 @@ class AppLocalizations {
   }
 
   String marked_star_multiple_item(int count) {
-    return Intl.message(
-        'Marked star $count item',
-        name: 'marked_star_multiple_item',
-        args: [count]
+    return Intl.plural(
+      count,
+      one: 'Starred 1 message',
+      other: 'Starred $count messages',
+      name: 'marked_star_multiple_item',
+      args: [count],
     );
   }
 
   String marked_unstar_multiple_item(int count) {
-    return Intl.message(
-        'Marked unstar $count item',
-        name: 'marked_unstar_multiple_item',
-        args: [count]
+    return Intl.plural(
+      count,
+      one: 'Unstarred 1 message',
+      other: 'Unstarred $count messages',
+      name: 'marked_unstar_multiple_item',
+      args: [count],
     );
   }
 
