@@ -17,12 +17,7 @@ class AddDelegatesRobot extends CoreRobot implements AbstractAddDelegatesRobot {
   @override
   Future<void> enterDelegateAddress(String address) async {
     await $(const ValueKey(UiKeys.addDelegatesAddressField)).$(TextField).enterTextWithoutTapAction(address);
-    // Profile web builds keep the mock text input registered, which swallows the browser's Enter.
-    if ($.tester.testTextInput.isRegistered) {
-      await $.tester.testTextInput.receiveAction(TextInputAction.done);
-    } else {
-      await $.platformAutomator.web.pressKeyCombo(keys: ['Enter']);
-    }
+    await pressEnterOnFocusedField();
     await $.pumpAndTrySettle();
   }
 

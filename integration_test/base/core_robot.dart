@@ -32,4 +32,13 @@ abstract class CoreRobot {
     // The mock input must own the connection again before the next enterText.
     if (registerMockTextInput) $.tester.testTextInput.register();
   }
+
+  // Profile web builds keep the mock text input registered, which swallows the browser's Enter.
+  Future<void> pressEnterOnFocusedField() async {
+    if ($.tester.testTextInput.isRegistered) {
+      await $.tester.testTextInput.receiveAction(TextInputAction.done);
+    } else {
+      await $.platformAutomator.web.pressKeyCombo(keys: ['Enter']);
+    }
+  }
 }

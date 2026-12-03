@@ -135,6 +135,8 @@ class _EditTextDialogBuilderState extends State<EditTextDialogBuilder> {
                         color: AppColor.m3SurfaceBackground,
                       ),
                       onTextChange: _onTextChanged,
+                      textInputAction: TextInputAction.done,
+                      onTextSubmitted: (_) => _onPositiveAction(),
                       decoration: InputDecoration(
                         contentPadding: const EdgeInsetsDirectional.only(
                           start: 12,
