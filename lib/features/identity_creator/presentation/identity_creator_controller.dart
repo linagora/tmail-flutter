@@ -195,6 +195,10 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
       session = arguments!.session;
       identity = arguments!.identity;
       actionType.value = arguments!.actionType;
+      final restoredIsDefault = arguments!.isDefault;
+      if (restoredIsDefault != null) {
+        isDefaultIdentity.value = restoredIsDefault;
+      }
       if (actionType.value == IdentityActionType.create
         && arguments!.publicAssetsInIdentityArguments == null
       ) {
