@@ -8,6 +8,7 @@ import 'package:universal_html/html.dart' as html;
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/presentation/mixin/drive_intent_message_handler_mixin.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
+import 'package:workplace/presentation/model/drive_intent_modal_dismiss.dart';
 import 'package:workplace/presentation/model/drive_origin_validator.dart';
 import 'package:workplace/presentation/view/drive_intent_skeleton_loader.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal_shell.dart';
@@ -21,8 +22,7 @@ class DriveIntentWebViewModal extends StatefulWidget {
   /// Card size on wide screens.
   final Size wideSize;
 
-  /// False for intents whose Drive UI owns dismissal (e.g. MOVE).
-  final bool barrierCancels;
+  final DriveIntentModalDismiss dismiss;
 
   const DriveIntentWebViewModal({
     super.key,
@@ -30,7 +30,7 @@ class DriveIntentWebViewModal extends StatefulWidget {
     required this.intentData,
     required this.imageAssets,
     this.wideSize = const Size(800, 677),
-    this.barrierCancels = true,
+    this.dismiss = DriveIntentModalDismiss.barrierOrBack,
   });
 
   @override
@@ -106,7 +106,10 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
       closeIconPath: widget.imageAssets.closeIcon,
       onClose: cancel,
       onBarrierTap: () {
-        if (widget.barrierCancels && !showSkeleton && !crossHidden) cancel();
+        if (widget.dismiss == DriveIntentModalDismiss.barrierOrBack &&
+            !showSkeleton && !crossHidden) {
+          cancel();
+        }
       },
       loadingWidget: showSkeleton
           ? (closeButton) => _loadingWidget(

@@ -4,6 +4,7 @@ import 'dart:convert';
 import '../mixin/drive_intent_message_handler_mixin.dart';
 import '../mixin/drive_intent_shims.dart';
 import '../model/drive_intent_image_assets.dart';
+import '../model/drive_intent_modal_dismiss.dart';
 import '../model/drive_origin_validator.dart';
 import '../model/drive_web_view_guard.dart';
 import '../router/drive_intent_message_router.dart';
@@ -24,8 +25,7 @@ class DriveIntentWebViewModal extends StatefulWidget {
   /// Kept for parity with the web modal: mobile always fills the screen.
   final Size wideSize;
 
-  /// False for intents whose Drive UI owns dismissal (e.g. MOVE).
-  final bool barrierCancels;
+  final DriveIntentModalDismiss dismiss;
 
   const DriveIntentWebViewModal({
     super.key,
@@ -33,7 +33,7 @@ class DriveIntentWebViewModal extends StatefulWidget {
     required this.intentData,
     required this.imageAssets,
     this.wideSize = const Size(800, 677),
-    this.barrierCancels = true,
+    this.dismiss = DriveIntentModalDismiss.barrierOrBack,
   });
 
   @override
@@ -126,7 +126,10 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
           closeIconPath: widget.imageAssets.closeIcon,
           onClose: cancel,
           onBarrierTap: () {
-            if (widget.barrierCancels && !showSkeleton && !crossHidden) cancel();
+            if (widget.dismiss == DriveIntentModalDismiss.barrierOrBack &&
+                !showSkeleton && !crossHidden) {
+              cancel();
+            }
           },
           loadingWidget: showSkeleton
               ? (closeButton) => DriveIntentSkeletonLoader.list(

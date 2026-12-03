@@ -6,6 +6,7 @@ import '../../domain/entity/drive_stored_file.dart';
 import '../../domain/entity/workplace_intent_config.dart';
 import '../mixin/drive_intent_message_handler_mixin.dart';
 import '../model/drive_intent_image_assets.dart';
+import '../model/drive_intent_modal_dismiss.dart';
 import '../model/drive_intent_outcome.dart';
 import '../view/drive_intent_web_view_modal.dart';
 import 'drive_stored_file_parser.dart';
@@ -27,7 +28,7 @@ Future<DriveMoveOutcome> launchDriveMove(
       intentData: WorkplaceIntentDataBuilder.dataOf(config),
       imageAssets: assets,
       wideSize: const Size(800, 645),
-      barrierCancels: false,
+      dismiss: DriveIntentModalDismiss.closeButtonOnly,
     ),
   );
   return switch (outcome) {

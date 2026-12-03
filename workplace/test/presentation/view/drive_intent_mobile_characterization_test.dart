@@ -8,10 +8,12 @@ import 'package:workplace/data/model/workplace_intent_request.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
+import 'package:workplace/presentation/model/drive_intent_modal_dismiss.dart';
 import 'package:workplace/presentation/model/drive_intent_outcome.dart';
 import 'package:workplace/presentation/router/drive_intent_message_router.dart';
 import 'package:workplace/presentation/view/drive_intent_skeleton_loader.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
+import 'package:workplace/presentation/view/drive_intent_web_view_modal_shell.dart';
 
 const _origin = 'https://drive.example.com';
 const _intentId = 'pick-1';
@@ -98,6 +100,7 @@ void main() {
 
 void _pickerGroups() {
   _closeTests();
+  _dismissModeTests();
   _originTests();
 }
 
@@ -140,10 +143,37 @@ void _originTests() {
   });
 }
 
+void _dismissModeTests() {
+  for (final dismiss in DriveIntentModalDismiss.values) {
+    testWidgets('the barrier follows the ${dismiss.name} dismiss mode', (tester) async {
+      final picker = await _openPicker(tester, dismiss: dismiss);
+      await picker.send('readyToUse');
+      await tester.pump();
+      final shell = tester.widget<DriveIntentWebViewModalShell>(
+        find.byType(DriveIntentWebViewModalShell),
+      );
+
+      shell.onBarrierTap!();
+      await tester.pumpAndSettle();
+
+      if (dismiss == DriveIntentModalDismiss.closeButtonOnly) {
+        expect(picker.outcomes, isEmpty);
+        shell.onClose();
+        await tester.pumpAndSettle();
+      }
+      expect(picker.outcomes, [isA<DriveIntentOutcomeCancelled>()]);
+    });
+  }
+}
+
 Matcher _failure(Matcher error) =>
     isA<DriveIntentOutcomeFailed>().having((outcome) => outcome.error, 'error', error);
 
-Future<_Picker> _openPicker(WidgetTester tester, {bool settle = true}) async {
+Future<_Picker> _openPicker(
+  WidgetTester tester, {
+  bool settle = true,
+  DriveIntentModalDismiss dismiss = DriveIntentModalDismiss.barrierOrBack,
+}) async {
   final previousPlatform = InAppWebViewPlatform.instance;
   InAppWebViewPlatform.instance = _StubWebViewPlatform();
   if (previousPlatform != null) {
@@ -156,7 +186,7 @@ Future<_Picker> _openPicker(WidgetTester tester, {bool settle = true}) async {
     home: const Scaffold(body: Text('Open picker')),
   ));
   navigator.currentState!
-      .push<DriveIntentOutcome>(MaterialPageRoute(builder: (_) => picker.modal))
+      .push<DriveIntentOutcome>(MaterialPageRoute(builder: (_) => picker.modal(dismiss)))
       .then(picker.outcomes.add);
   await tester.pump();
   final webView = find.byType(InAppWebView, skipOffstage: false);
@@ -171,7 +201,8 @@ class _Picker {
   final outcomes = <DriveIntentOutcome?>[];
   late final webViewController = InAppWebViewController.fromPlatform(platform: controller);
   late final PlatformInAppWebViewWidgetCreationParams params;
-  Widget get modal => DriveIntentWebViewModal(
+  Widget modal(DriveIntentModalDismiss dismiss) => DriveIntentWebViewModal(
+        dismiss: dismiss,
         intentLoader: () async => WorkplaceIntent(intentId: _intentId, intentUrl: _url, client: _origin),
         intentData: (const WorkplaceFilePickerConfigRequest(
           sharingLink: WorkplaceActionConfigRequest(),
