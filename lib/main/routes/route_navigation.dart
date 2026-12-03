@@ -24,11 +24,14 @@ void popBack({dynamic result, bool closeOverlays = false}) {
   Get.back(closeOverlays: closeOverlays, result: result);
 }
 
+/// True for a Flutter `showDialog` route too, which Get.isOverlaysOpen misses.
+bool get isPopupRouteOpen => Get.routing.route is PopupRoute;
+
 /// System Back on an overlay. A dialog whose PopScope refuses to pop (e.g. Drive
 /// MOVE hides its close action) gets the event through maybePop, so its own
 /// handler runs and canPop:false keeps it open; anything else is popped.
 void popBackOrLetDialogHandleIt() {
-  final blocksPop = Get.isDialogOpen == true &&
+  final blocksPop = isPopupRouteOpen &&
       Get.routing.route?.popDisposition == RoutePopDisposition.doNotPop;
   if (blocksPop) {
     unawaited(Get.key.currentState?.maybePop());
