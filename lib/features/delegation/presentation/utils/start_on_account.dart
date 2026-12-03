@@ -56,7 +56,5 @@ String _ownerDisplayName(ProviderContainer container, AccountId accountId) {
   final session = container.read(activeAccountProvider)?.session;
   final address = session?.accounts[accountId]?.name.value;
   if (session == null || address == null) return accountId.id.value;
-  // Only a name already loaded: reading an unwatched autoDispose provider would send a query and drop it.
-  final contactName = contactNameProvider(session, address);
-  return (container.exists(contactName) ? container.read(contactName).value : null) ?? address;
+  return loadedContactNameOrAddress(container, session, address);
 }

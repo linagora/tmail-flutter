@@ -38,6 +38,20 @@ void main() {
     });
   });
 
+  group('avatarSourceText', () {
+    test('gives the trimmed name when there is one', () {
+      expect(avatarSourceText('bob@example.com', '  Alex Morgan '), 'Alex Morgan');
+    });
+
+    test('gives the address without a name', () {
+      expect(avatarSourceText('bob@example.com', null), 'bob@example.com');
+    });
+
+    test('gives the address when the name is blank', () {
+      expect(avatarSourceText('bob@example.com', '  '), 'bob@example.com');
+    });
+  });
+
   testWidgets('shows the initial of the contact name', (tester) async {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: accountSwitcherAvatar('bob@example.com', 40, name: 'Alex Morgan'))),

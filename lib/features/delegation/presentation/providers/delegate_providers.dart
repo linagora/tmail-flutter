@@ -110,3 +110,10 @@ Future<String?> contactName(Ref ref, Session session, String emailAddress) async
       .where((name) => name.isNotEmpty && name.toLowerCase() != address)
       .firstOrNull;
 }
+
+/// The contact name of [address] when [contactNameProvider] already loaded it, else [address].
+/// Reading an unwatched autoDispose provider would send a query and drop it, so this never starts one.
+String loadedContactNameOrAddress(ProviderContainer container, Session session, String address) {
+  final contactName = contactNameProvider(session, address);
+  return (container.exists(contactName) ? container.read(contactName).value : null) ?? address;
+}

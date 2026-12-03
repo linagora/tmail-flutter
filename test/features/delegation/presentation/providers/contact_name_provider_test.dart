@@ -101,6 +101,31 @@ void main() {
     expect(name, 'Al');
   });
 
+  test('should give the loaded contact name instead of the address', () async {
+    build([EmailAddress('Bob Builder', DelegationFixtures.bobAddress)]);
+    final provider = contactNameProvider(session, DelegationFixtures.bobAddress);
+    container.listen(provider, (_, __) {});
+    await container.read(provider.future);
+
+    expect(loadedContactNameOrAddress(container, session, DelegationFixtures.bobAddress), 'Bob Builder');
+  });
+
+  test('should give the address without querying when the name is not loaded', () {
+    build([EmailAddress('Bob Builder', DelegationFixtures.bobAddress)]);
+
+    expect(loadedContactNameOrAddress(container, session, DelegationFixtures.bobAddress), DelegationFixtures.bobAddress);
+    expect(repository.patterns, isEmpty);
+  });
+
+  test('should give the address when the loaded lookup found no name', () async {
+    build(const []);
+    final provider = contactNameProvider(session, DelegationFixtures.bobAddress);
+    container.listen(provider, (_, __) {});
+    await container.read(provider.future);
+
+    expect(loadedContactNameOrAddress(container, session, DelegationFixtures.bobAddress), DelegationFixtures.bobAddress);
+  });
+
   test('should retry a failed lookup at most twice', () {
     final error = Exception('offline');
 

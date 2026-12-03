@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:tmail_ui_user/features/base/widget/material_text_button.dart';
 import 'package:tmail_ui_user/features/base/widget/user_avatar_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
 
 typedef OnSubtitleClick = void Function();
 
@@ -37,7 +38,7 @@ class UserInformationWidget extends StatelessWidget {
       decoration: BoxDecoration(border: border),
       child: Row(children: [
         UserAvatarBuilder(
-          username: (ownDisplayName?.trim().isNotEmpty == true ? ownDisplayName!.trim() : ownEmailAddress).firstLetterToUpperCase,
+          username: avatarSourceText(ownEmailAddress, ownDisplayName).firstLetterToUpperCase,
           size: 51,
           textStyle: ThemeUtils.textStyleInter500().copyWith(
             fontSize: 25.5,

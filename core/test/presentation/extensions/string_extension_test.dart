@@ -45,6 +45,10 @@ void main() {
       expect(name.firstLetterToUpperCase, equals('GB'));
     });
 
+    test("from one word with a single letter", () {
+      expect('a1'.firstLetterToUpperCase, equals('A'));
+    });
+
     test("from name with one word", () {
       const name = 'Grant';
       expect(name.firstLetterToUpperCase, equals('GR'));

@@ -6,6 +6,7 @@ import 'package:tmail_ui_user/features/base/widget/application_logo_with_text_wi
 import 'package:tmail_ui_user/features/base/widget/user_avatar_builder.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/widgets/app_grid/app_grid_icon.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/widgets/support/contact_support_icon.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
 
 typedef OnOpenSettingsAction = void Function();
 typedef OnOpenAppGridAction = void Function();
@@ -55,7 +56,7 @@ class MailboxAppBar extends StatelessWidget {
           if (openSettingsAction != null)
             UserAvatarBuilder(
               key: const ValueKey(UiKeys.userAvatar),
-              username: (contactName?.trim().isNotEmpty == true ? contactName!.trim() : username).firstLetterToUpperCase,
+              username: avatarSourceText(username, contactName).firstLetterToUpperCase,
               padding: const EdgeInsetsDirectional.only(start: 4),
               onTapAction: openSettingsAction,
             ),

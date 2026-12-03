@@ -186,8 +186,6 @@ class _AccountSwitchLoadingDialogHostState
     // Session accounts expose the owner's address as name; keep that as the fallback.
     final address = account?.name.value ?? '';
     if (session == null || address.isEmpty) return address;
-    // Only a name already loaded: reading an unwatched autoDispose provider would send a query and drop it.
-  final contactName = contactNameProvider(session, address);
-  return (ref.exists(contactName) ? ref.read(contactName).value : null) ?? address;
+    return loadedContactNameOrAddress(ProviderScope.containerOf(context, listen: false), session, address);
   }
 }

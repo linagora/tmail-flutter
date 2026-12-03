@@ -2,7 +2,6 @@ import 'package:core/presentation/utils/app_toast.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
-import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:model/extensions/session_extension.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/account_switch_result.dart';
@@ -67,7 +66,7 @@ Future<void> switchShownAccountOrToastFailure({
       : shown.session.accounts[targetAccountId]?.name.value;
   final ownerDisplayName = ownerAddress == null
       ? targetAccountId.id.value
-      : _loadedContactName(ref, shown.session, ownerAddress) ?? ownerAddress;
+      : loadedContactNameOrAddress(ProviderScope.containerOf(context, listen: false), shown.session, ownerAddress);
 
   final view = ref.read(accountSwitchViewFactoryProvider)(context);
   final result = await ref
@@ -84,10 +83,4 @@ Future<void> switchShownAccountOrToastFailure({
       returningToMine: returningToMine,
     ),
   );
-}
-
-/// Only a name already loaded: reading an unwatched autoDispose provider would send a query and drop it.
-String? _loadedContactName(WidgetRef ref, Session session, String address) {
-  final contactName = contactNameProvider(session, address);
-  return ref.exists(contactName) ? ref.read(contactName).value : null;
 }

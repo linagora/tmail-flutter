@@ -20,7 +20,10 @@ Widget accountSwitcherAvatar(String emailAddress, double size, {String? name}) {
   );
 }
 
-String avatarInitial(String emailAddress, String? name) {
+String avatarInitial(String emailAddress, String? name) => avatarSourceText(emailAddress, name).firstCharacterToUpperCase;
+
+/// The trimmed [name] when it is not blank, else [emailAddress]: the text an avatar takes its initials from.
+String avatarSourceText(String emailAddress, String? name) {
   final trimmedName = name?.trim() ?? '';
-  return (trimmedName.isNotEmpty ? trimmedName : emailAddress).firstCharacterToUpperCase;
+  return trimmedName.isNotEmpty ? trimmedName : emailAddress;
 }
