@@ -63,7 +63,7 @@ class _DriveModalUnderTestState extends State<_DriveModalUnderTest>
   Duration get readyTimeout => const Duration(seconds: 5);
 
   @override
-  DriveOriginValidator get originValidator => const WebDriveOriginValidator();
+  DriveOriginValidator get originValidator => const DriveOriginValidator();
 
   @override
   bool ownsMessageSource(Object? source) => true;

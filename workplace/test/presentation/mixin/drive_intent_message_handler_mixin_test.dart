@@ -28,7 +28,7 @@ class _TestState extends State<_TestWidget> with DriveIntentMessageHandlerMixin 
   bool throwOnCleanup = false;
 
   @override
-  DriveOriginValidator get originValidator => const MobileDriveOriginValidator();
+  DriveOriginValidator get originValidator => const DriveOriginValidator();
 
   @override
   bool ownsMessageSource(Object? source) => true;
@@ -201,10 +201,17 @@ void _originFilterTests() {
     state.cancelReadyTimeoutForTesting();
   });
 
-  testWidgets('data: URI origin accepts * from mobile shim', (tester) async {
+  testWidgets('data: URI origin accepts the opaque origin null', (tester) async {
+    final state = await _buildAndApply(tester, intent: _intent(url: 'data:text/html,hi'));
+    state.onMessage(raw: _encode({'type': 'intent-$_intentId:ready'}), origin: 'null');
+    expect(state.ackCalls, hasLength(1));
+  });
+
+  testWidgets('data: URI origin drops *', (tester) async {
     final state = await _buildAndApply(tester, intent: _intent(url: 'data:text/html,hi'));
     state.onMessage(raw: _encode({'type': 'intent-$_intentId:ready'}), origin: '*');
-    expect(state.ackCalls, hasLength(1));
+    expect(state.ackCalls, isEmpty);
+    state.cancelReadyTimeoutForTesting();
   });
 }
 
@@ -461,7 +468,7 @@ class _TimeoutTestState extends State<_TimeoutTestWidget>
   Duration get readyTimeout => const Duration(milliseconds: 50);
 
   @override
-  DriveOriginValidator get originValidator => const MobileDriveOriginValidator();
+  DriveOriginValidator get originValidator => const DriveOriginValidator();
 
   @override
   bool ownsMessageSource(Object? source) => true;

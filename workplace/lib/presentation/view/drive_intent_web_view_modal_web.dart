@@ -43,7 +43,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
   html.IFrameElement? _iframeElement;
 
   @override
-  DriveOriginValidator get originValidator => const WebDriveOriginValidator();
+  DriveOriginValidator get originValidator => const DriveOriginValidator();
 
   @override
   bool ownsMessageSource(Object? source) =>

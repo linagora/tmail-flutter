@@ -62,7 +62,7 @@ class FakeHost implements DriveIntentHost {
   Future<void>? postGate;
 
   @override
-  DriveOriginValidator get originValidator => const WebDriveOriginValidator();
+  DriveOriginValidator get originValidator => const DriveOriginValidator();
 
   @override
   Future<void> open(

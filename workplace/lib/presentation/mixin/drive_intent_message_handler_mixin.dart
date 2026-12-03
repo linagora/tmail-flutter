@@ -217,10 +217,9 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
   bool _isValidOrigin(String? origin) => originValidator.isValid(
         origin,
         intentOrigin: _intentOrigin,
-        intentClient: _intentClient,
       );
 
-  /// Platform-specific origin matching rules (web vs mobile JS channel).
+  /// Origin rule for the messages of this host.
   @protected
   DriveOriginValidator get originValidator;
 

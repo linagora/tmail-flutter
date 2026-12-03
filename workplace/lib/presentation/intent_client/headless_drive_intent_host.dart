@@ -5,6 +5,7 @@ import 'package:core/utils/app_logger.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../../domain/exceptions/workplace_exceptions.dart';
+import '../mixin/drive_intent_message_channel.dart';
 import '../mixin/drive_intent_shims.dart';
 import '../model/drive_origin_validator.dart';
 import '../model/drive_web_view_guard.dart';
@@ -27,7 +28,7 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
   DriveWebViewGuard? _guard;
 
   @override
-  DriveOriginValidator get originValidator => const MobileDriveOriginValidator();
+  DriveOriginValidator get originValidator => const DriveOriginValidator();
 
   @override
   Future<void> open(
@@ -40,7 +41,6 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
       throw DriveIntentPageLoadException('intent href rejected');
     }
     final webView = HeadlessInAppWebView(
-      initialUrlRequest: URLRequest(url: WebUri.uri(href)),
       initialSettings: InAppWebViewSettings(
         useOnRenderProcessGone: true,
         useShouldOverrideUrlLoading: true,
@@ -51,7 +51,7 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
         ),
       ]),
-      onWebViewCreated: _addChannel,
+      onWebViewCreated: (controller) => _attach(controller, href, onPageLoadFailed),
       shouldOverrideUrlLoading: (_, action) async {
         if (action.isForMainFrame && !(_guard?.isOnIntentOrigin(action.request.url) ?? false)) {
           onPageLoadFailed(DriveIntentPageLoadException('navigation left the intent origin'));
@@ -78,16 +78,23 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
     await running;
   }
 
-  void _addChannel(InAppWebViewController controller) {
-    controller.addJavaScriptHandler(
-      handlerName: DriveIntentShims.handlerName,
-      callback: (args) async {
-        if (args.isEmpty || args[0] is! String) return;
-        final origin = args.length > 1 && args[1] is String ? args[1] as String : null;
+  Future<void> _attach(
+    InAppWebViewController controller,
+    Uri href,
+    DriveIntentPageFailureCallback onPageLoadFailed,
+  ) async {
+    try {
+      await DriveIntentMessageChannel.attach(controller, (raw, origin) async {
         if (!(_guard?.isOnIntentOrigin(await controller.getUrl()) ?? false)) return;
-        _router.dispatch(args[0] as String, origin, this);
-      },
-    );
+        _router.dispatch(raw, origin, this);
+      });
+      await controller.loadUrl(urlRequest: URLRequest(url: WebUri.uri(href)));
+    } catch (error) {
+      log('HeadlessDriveIntentHost: attach failed: ${error.runtimeType}');
+      onPageLoadFailed(
+        error is DriveIntentPageLoadException ? error : DriveIntentPageLoadException('$error'),
+      );
+    }
   }
 
   @override

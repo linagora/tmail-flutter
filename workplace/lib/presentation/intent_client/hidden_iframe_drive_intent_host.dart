@@ -17,7 +17,7 @@ class HiddenIframeDriveIntentHost implements DriveIntentHost {
   html.IFrameElement? _iframe;
 
   @override
-  DriveOriginValidator get originValidator => const WebDriveOriginValidator();
+  DriveOriginValidator get originValidator => const DriveOriginValidator();
 
   @override
   Future<void> open(

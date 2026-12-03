@@ -6,116 +6,32 @@ const _otherOrigin = 'https://evil.example.com';
 const _client = 'client-xyz';
 
 void main() {
-  group('WebDriveOriginValidator', () {
-    const validator = WebDriveOriginValidator();
+  group('DriveOriginValidator', () {
+    const validator = DriveOriginValidator();
 
     test('null origin → false', () {
-      expect(
-        validator.isValid(null, intentOrigin: _origin, intentClient: null),
-        isFalse,
-      );
+      expect(validator.isValid(null, intentOrigin: _origin), isFalse);
     });
 
     test('origin matches intentOrigin → true', () {
-      expect(
-        validator.isValid(_origin, intentOrigin: _origin, intentClient: null),
-        isTrue,
-      );
+      expect(validator.isValid(_origin, intentOrigin: _origin), isTrue);
     });
 
     test('mismatched origin → false', () {
-      expect(
-        validator.isValid(_otherOrigin, intentOrigin: _origin, intentClient: null),
-        isFalse,
-      );
+      expect(validator.isValid(_otherOrigin, intentOrigin: _origin), isFalse);
     });
 
-    test('origin matches intentClient but not intentOrigin → false (web ignores client)', () {
-      expect(
-        validator.isValid(_client, intentOrigin: _origin, intentClient: _client),
-        isFalse,
-      );
+    test('an intent client id is not an origin → false', () {
+      expect(validator.isValid(_client, intentOrigin: _origin), isFalse);
     });
 
-    test('data: URI intent (intentOrigin "null") accepts "*"', () {
-      expect(
-        validator.isValid('*', intentOrigin: 'null', intentClient: null),
-        isTrue,
-      );
+    test('data: URI intent (opaque origin "null") accepts "null"', () {
+      expect(validator.isValid('null', intentOrigin: 'null'), isTrue);
     });
 
-    test('"*" rejected when intentOrigin is not "null"', () {
-      expect(
-        validator.isValid('*', intentOrigin: _origin, intentClient: null),
-        isFalse,
-      );
-    });
-  });
-
-  group('MobileDriveOriginValidator', () {
-    const validator = MobileDriveOriginValidator();
-
-    test('null origin → false', () {
-      expect(
-        validator.isValid(null, intentOrigin: _origin, intentClient: _client),
-        isFalse,
-      );
-    });
-
-    test('origin matches intentOrigin → true', () {
-      expect(
-        validator.isValid(_origin, intentOrigin: _origin, intentClient: _client),
-        isTrue,
-      );
-    });
-
-    test('origin matches intentClient (not intentOrigin) → true', () {
-      expect(
-        validator.isValid(_client, intentOrigin: _origin, intentClient: _client),
-        isTrue,
-      );
-    });
-
-    test('origin matches neither intentOrigin nor intentClient → false', () {
-      expect(
-        validator.isValid(_otherOrigin, intentOrigin: _origin, intentClient: _client),
-        isFalse,
-      );
-    });
-
-    test('intentClient null → client branch never matches', () {
-      expect(
-        validator.isValid(_otherOrigin, intentOrigin: _origin, intentClient: null),
-        isFalse,
-      );
-    });
-
-    test('data: URI intent (intentOrigin "null") accepts "*"', () {
-      expect(
-        validator.isValid('*', intentOrigin: 'null', intentClient: null),
-        isTrue,
-      );
-    });
-
-    test('wildcard intentClient does not match wildcard origin on HTTPS intent → false', () {
-      expect(
-        validator.isValid('*', intentOrigin: _origin, intentClient: '*'),
-        isFalse,
-      );
-    });
-
-    test('blank/whitespace intentClient never matches → false', () {
-      expect(
-        validator.isValid('   ', intentOrigin: _origin, intentClient: '   '),
-        isFalse,
-      );
-    });
-
-    test('valid non-wildcard intentClient still matches (unchanged behavior)', () {
-      expect(
-        validator.isValid(_client, intentOrigin: _origin, intentClient: _client),
-        isTrue,
-      );
+    test('"*" is rejected, also for a data: URI intent', () {
+      expect(validator.isValid('*', intentOrigin: 'null'), isFalse);
+      expect(validator.isValid('*', intentOrigin: _origin), isFalse);
     });
   });
 

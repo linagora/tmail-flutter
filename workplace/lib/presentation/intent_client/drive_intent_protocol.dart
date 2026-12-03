@@ -89,7 +89,6 @@ class _DriveIntentRun {
   bool _acceptsOrigin(String? origin) => _request.host.originValidator.isValid(
         origin,
         intentOrigin: _intent.intentUrl.origin,
-        intentClient: _intent.client,
       );
 
   Future<void> _open() async {

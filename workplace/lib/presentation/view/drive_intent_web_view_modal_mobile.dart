@@ -1,6 +1,7 @@
 import 'dart:collection';
 import 'dart:convert';
 
+import '../mixin/drive_intent_message_channel.dart';
 import '../mixin/drive_intent_message_handler_mixin.dart';
 import '../mixin/drive_intent_shims.dart';
 import '../model/drive_intent_image_assets.dart';
@@ -47,7 +48,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
   DriveWebViewGuard? _guard;
 
   @override
-  DriveOriginValidator get originValidator => const MobileDriveOriginValidator();
+  DriveOriginValidator get originValidator => const DriveOriginValidator();
 
   @override
   bool ownsMessageSource(Object? source) => identical(source, this);
@@ -75,12 +76,9 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
     );
   }
 
-  /// JS channel payload is `[raw, origin]`; anything else is dropped.
-  Future<void> _routeChannelMessage(List<dynamic> args) async {
-    if (args.isEmpty || args[0] is! String) return;
-    final origin = args.length > 1 && args[1] is String ? args[1] as String : null;
+  Future<void> _routeChannelMessage(String raw, String origin) async {
     if (!(_guard?.isOnIntentOrigin(await _webViewController?.getUrl()) ?? false)) return;
-    DriveIntentMessageRouter.instance.dispatch(args[0] as String, origin, this);
+    DriveIntentMessageRouter.instance.dispatch(raw, origin, this);
   }
 
   // Only main-frame failures mean the page is unusable; subframe errors
@@ -149,12 +147,16 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
                 injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
               ),
             ]),
-            onWebViewCreated: (controller) {
+            onWebViewCreated: (controller) async {
               _webViewController = controller;
-              controller.addJavaScriptHandler(
-                handlerName: DriveIntentShims.handlerName,
-                callback: _routeChannelMessage,
-              );
+              try {
+                await DriveIntentMessageChannel.attach(controller, _routeChannelMessage);
+              } catch (error) {
+                notifyPageLoadFailed(
+                  error is DriveIntentPageLoadException ? error : DriveIntentPageLoadException('$error'),
+                );
+                return;
+              }
               notifyPlatformViewReady();
             },
             shouldOverrideUrlLoading: (_, action) async {

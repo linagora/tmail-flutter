@@ -142,6 +142,27 @@ void _originTests() {
     expect(picker.controller.scripts, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('drops a ready from a frame inside the Drive page', (tester) async {
+    final picker = await _openPicker(tester);
+    await picker.sendRaw('{"type":"intent-$_intentId:ready"}', isMainFrame: false);
+    await tester.pump();
+
+    expect(picker.controller.scripts, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('drops a ready stamped with another origin', (tester) async {
+    final picker = await _openPicker(tester);
+    await picker.sendRaw(
+      '{"type":"intent-$_intentId:ready"}',
+      origin: 'https://other.example',
+    );
+    await tester.pump();
+
+    expect(picker.controller.scripts, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
 
 void _navigationTests() {
@@ -220,6 +241,7 @@ Future<_Picker> _openPicker(
   final webView = find.byType(InAppWebView, skipOffstage: false);
   picker.params = tester.widget<InAppWebView>(webView).platform.params;
   picker.params.onWebViewCreated!(picker.webViewController);
+  await tester.pump();
   if (settle) await tester.pumpAndSettle();
   return picker;
 }
@@ -242,7 +264,16 @@ class _Picker {
 
   Future<void> send(String action) => sendRaw('{"type":"intent-$_intentId:$action"}');
 
-  Future<void> sendRaw(String raw) async => controller.handler([raw, _origin]);
+  Future<void> sendRaw(
+    String raw, {
+    bool isMainFrame = true,
+    String origin = _origin,
+  }) async => controller.listener.onPostMessage!(
+        WebMessage(data: raw),
+        WebUri(origin),
+        isMainFrame,
+        _FakeReplyProxy(),
+      );
 
   Future<NavigationActionPolicy?> navigate(Uri url, {bool isMainFrame = true}) =>
       params.shouldOverrideUrlLoading!(
@@ -262,7 +293,31 @@ class _StubWebViewPlatform extends InAppWebViewPlatform {
   PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(
     PlatformInAppWebViewWidgetCreationParams params,
   ) => _StubWebView(params);
+
+  @override
+  PlatformWebMessageListener createPlatformWebMessageListener(
+    PlatformWebMessageListenerCreationParams params,
+  ) => _StubWebMessageListener(params);
+
+  @override
+  PlatformWebViewFeature createPlatformWebViewFeatureStatic() => _StubWebViewFeature();
 }
+
+class _StubWebViewFeature extends PlatformWebViewFeature {
+  _StubWebViewFeature() : super.implementation(const PlatformWebViewFeatureCreationParams());
+
+  @override
+  Future<bool> isFeatureSupported(WebViewFeature feature) async => true;
+}
+
+class _StubWebMessageListener extends PlatformWebMessageListener {
+  _StubWebMessageListener(super.params) : super.implementation();
+
+  @override
+  void dispose() {}
+}
+
+class _FakeReplyProxy extends Fake implements PlatformJavaScriptReplyProxy {}
 
 class _StubWebView extends PlatformInAppWebViewWidget {
   _StubWebView(PlatformInAppWebViewWidgetCreationParams params)
@@ -280,7 +335,7 @@ class _StubWebView extends PlatformInAppWebViewWidget {
 }
 
 class _StubController extends Fake implements PlatformInAppWebViewController {
-  late JavaScriptHandlerCallback handler;
+  late PlatformWebMessageListener listener;
   Uri? loadedUrl;
   Uri? currentUrl;
   final scripts = <String>[];
@@ -292,8 +347,8 @@ class _StubController extends Fake implements PlatformInAppWebViewController {
   }
 
   @override
-  void addJavaScriptHandler({required String handlerName, required JavaScriptHandlerCallback callback}) {
-    handler = callback;
+  Future<void> addWebMessageListener(PlatformWebMessageListener webMessageListener) async {
+    listener = webMessageListener;
   }
 
   @override
