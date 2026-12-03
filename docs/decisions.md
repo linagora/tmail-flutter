@@ -38,3 +38,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5188.
 - Why: the session is read only at sign in, so a grant or a revoke made while the app runs reached the With me list but not the switcher, which then offered a mailbox the server refuses or hid one just granted.
 - Scope: `delegated_to_me_notifier.dart`, `delegated_to_me_section.dart`.
+
+## 2026-12-02, [Architecture] Mail saves attachments to Twake Drive through Drive intents
+
+- Decision: Mail saves, finds and organizes attachments in the user's Drive with the Drive UPLOAD, LOOKUP and MOVE intents, never with direct stack calls. Details in ADR-0118.
+- Decided by: Quentin Valmori, in linagora/cozy-twakemail#58.
+- Why: direct calls need Mail manifest grants on Drive files and references, which were refused.
+- Scope: Save to Drive (#4791), `docs/adr/0118-save-attachment-to-drive.md`.
