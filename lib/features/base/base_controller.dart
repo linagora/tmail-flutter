@@ -77,6 +77,7 @@ import 'package:tmail_ui_user/main/utils/toast_manager.dart';
 import 'package:tmail_ui_user/features/base/urgent_exception_handler.dart';
 import 'package:tmail_ui_user/main/utils/twake_app_manager.dart';
 import 'package:uuid/uuid.dart';
+import 'package:workplace/presentation/utils/drive_web_view_data_cleaner.dart';
 
 abstract class BaseController extends GetxController
     with PopupContextMenuActionMixin, LogoutMixin, EmitStateMixin
@@ -731,6 +732,7 @@ abstract class BaseController extends GetxController
           deleteCredentialInteractor.execute(),
         cachingManager.clearAll(),
         languageCacheManager.removeLanguage(),
+        if (PlatformInfo.isMobile) clearDriveWebViewData(),
       ]);
       await cachingManager.closeHive();
     } catch (e) {

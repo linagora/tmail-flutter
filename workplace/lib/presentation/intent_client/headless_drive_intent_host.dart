@@ -7,6 +7,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import '../../domain/exceptions/workplace_exceptions.dart';
 import '../mixin/drive_intent_shims.dart';
 import '../model/drive_origin_validator.dart';
+import '../model/drive_web_view_guard.dart';
 import '../router/drive_intent_message_router.dart';
 import 'drive_intent_host.dart';
 
@@ -16,12 +17,13 @@ DriveIntentHost createBackgroundDriveIntentHost({
     HeadlessDriveIntentHost(router);
 
 /// Mobile host: a headless WebView whose JS channel feeds the router. Cookies
-/// are never cleared, so Drive keeps its session between intents.
+/// persist between intents and are cleared on logout.
 class HeadlessDriveIntentHost implements DriveIntentHost {
   HeadlessDriveIntentHost(this._router);
 
   final DriveIntentMessageRouter _router;
   HeadlessInAppWebView? _webView;
+  DriveWebViewGuard? _guard;
 
   @override
   DriveOriginValidator get originValidator => const MobileDriveOriginValidator();
@@ -32,9 +34,16 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
     required DriveIntentPageFailureCallback onPageLoadFailed,
     required DriveIntentRendererGoneCallback onRendererGone,
   }) async {
+    _guard = DriveWebViewGuard(href);
+    if (!_guard!.isAllowedIntentUrl) {
+      throw DriveIntentPageLoadException('intent href rejected');
+    }
     final webView = HeadlessInAppWebView(
       initialUrlRequest: URLRequest(url: WebUri.uri(href)),
-      initialSettings: InAppWebViewSettings(useOnRenderProcessGone: true),
+      initialSettings: InAppWebViewSettings(
+        useOnRenderProcessGone: true,
+        useShouldOverrideUrlLoading: true,
+      ),
       initialUserScripts: UnmodifiableListView([
         UserScript(
           source: DriveIntentShims.parentPostMessageShim,
@@ -42,6 +51,13 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
         ),
       ]),
       onWebViewCreated: _addChannel,
+      shouldOverrideUrlLoading: (_, action) async {
+        if (action.isForMainFrame && !(_guard?.isOnIntentOrigin(action.request.url) ?? false)) {
+          onPageLoadFailed(DriveIntentPageLoadException('navigation left the intent origin'));
+          return NavigationActionPolicy.CANCEL;
+        }
+        return NavigationActionPolicy.ALLOW;
+      },
       onReceivedError: (_, request, error) {
         if (request.isForMainFrame == true) {
           onPageLoadFailed(DriveIntentPageLoadException('${error.type}: ${error.description}'));
@@ -62,9 +78,10 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
   void _addChannel(InAppWebViewController controller) {
     controller.addJavaScriptHandler(
       handlerName: DriveIntentShims.handlerName,
-      callback: (args) {
+      callback: (args) async {
         if (args.isEmpty || args[0] is! String) return;
         final origin = args.length > 1 && args[1] is String ? args[1] as String : null;
+        if (!(_guard?.isOnIntentOrigin(await controller.getUrl()) ?? false)) return;
         _router.dispatch(args[0] as String, origin, this);
       },
     );
@@ -79,6 +96,9 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
     if (!isValidDriveClient(client)) throw WorkplaceNoIntentClientException();
     final controller = _webView?.webViewController;
     if (controller == null) throw DriveIntentPageLoadException('WebView is not running');
+    if (!(_guard?.isOnIntentOrigin(await controller.getUrl()) ?? false)) {
+      throw DriveIntentPageLoadException('page left the intent origin');
+    }
     await controller.evaluateJavascript(source: '''
       window.dispatchEvent(new MessageEvent('message', {
         data: ${jsonEncode(data)},

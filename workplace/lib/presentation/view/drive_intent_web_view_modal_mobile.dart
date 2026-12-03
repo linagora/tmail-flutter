@@ -5,6 +5,7 @@ import '../mixin/drive_intent_message_handler_mixin.dart';
 import '../mixin/drive_intent_shims.dart';
 import '../model/drive_intent_image_assets.dart';
 import '../model/drive_origin_validator.dart';
+import '../model/drive_web_view_guard.dart';
 import '../router/drive_intent_message_router.dart';
 import 'drive_intent_fake_page.dart';
 import 'drive_intent_skeleton_loader.dart';
@@ -43,6 +44,7 @@ class DriveIntentWebViewModal extends StatefulWidget {
 class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
     with DriveIntentMessageHandlerMixin {
   InAppWebViewController? _webViewController;
+  DriveWebViewGuard? _guard;
 
   @override
   DriveOriginValidator get originValidator => const MobileDriveOriginValidator();
@@ -57,7 +59,12 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
   }
 
   @override
-  Future<void> loadIntent(WorkplaceIntent intent) {
+  Future<void> loadIntent(WorkplaceIntent intent) async {
+    _guard = DriveWebViewGuard(intent.intentUrl);
+    if (!_guard!.isAllowedIntentUrl) {
+      notifyPageLoadFailed(DriveIntentPageLoadException('intent href rejected'));
+      return;
+    }
     if (intent.intentUrl.scheme == 'data') {
       return _webViewController!.loadData(
         data: DriveIntentFakePage.buildHtml(intent.intentId),
@@ -69,9 +76,10 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
   }
 
   /// JS channel payload is `[raw, origin]`; anything else is dropped.
-  void _routeChannelMessage(List<dynamic> args) {
+  Future<void> _routeChannelMessage(List<dynamic> args) async {
     if (args.isEmpty || args[0] is! String) return;
     final origin = args.length > 1 && args[1] is String ? args[1] as String : null;
+    if (!(_guard?.isOnIntentOrigin(await _webViewController?.getUrl()) ?? false)) return;
     DriveIntentMessageRouter.instance.dispatch(args[0] as String, origin, this);
   }
 
@@ -128,7 +136,10 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
               : null,
           child: InAppWebView(
             key: const ValueKey('drive-intent-webview'),
-            initialSettings: InAppWebViewSettings(useOnRenderProcessGone: true),
+            initialSettings: InAppWebViewSettings(
+              useOnRenderProcessGone: true,
+              useShouldOverrideUrlLoading: true,
+            ),
             initialUserScripts: UnmodifiableListView([
               UserScript(
                 source: DriveIntentShims.parentPostMessageShim,
@@ -142,6 +153,13 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
                 callback: _routeChannelMessage,
               );
               notifyPlatformViewReady();
+            },
+            shouldOverrideUrlLoading: (_, action) async {
+              if (action.isForMainFrame && !(_guard?.isOnIntentOrigin(action.request.url) ?? false)) {
+                notifyPageLoadFailed(DriveIntentPageLoadException('navigation left the intent origin'));
+                return NavigationActionPolicy.CANCEL;
+              }
+              return NavigationActionPolicy.ALLOW;
             },
             onReceivedError: _handleLoadError,
             onReceivedHttpError: _handleHttpError,
@@ -157,6 +175,9 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
   Future<void> sendAck() async {
     if (!isValidDriveClient(intentClient)) {
       throw WorkplaceNoIntentClientException();
+    }
+    if (!(_guard?.isOnIntentOrigin(await _webViewController?.getUrl()) ?? false)) {
+      throw DriveIntentPageLoadException('page left the intent origin');
     }
     // Embedded unquoted: JSON object syntax is valid JS object-literal syntax,
     // so `event.data` in the page ends up a real object, not a JSON string —

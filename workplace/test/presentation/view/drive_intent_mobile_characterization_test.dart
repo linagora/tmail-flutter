@@ -26,13 +26,13 @@ void main() {
   }.entries) {
     testWidgets('${entry.key} closes the picker once', (tester) async {
       final picker = await _openPicker(tester);
-      picker.send(entry.key);
+      await picker.send(entry.key);
       await tester.pumpAndSettle();
       expect(picker.outcomes, [entry.value]);
       expect(find.byType(DriveIntentWebViewModal), findsNothing);
 
-      picker.send('ready');
-      picker.send('done');
+      await picker.send('ready');
+      await picker.send('done');
       await tester.pumpAndSettle();
       expect(DriveIntentMessageRouter.instance.routeCount, 0);
       expect(picker.controller.scripts, isEmpty);
@@ -45,9 +45,10 @@ void main() {
     final picker = await _openPicker(tester);
     expect(picker.controller.loadedUrl, _url);
     expect(find.byType(DriveIntentSkeletonLoader), findsOneWidget);
-    picker.send('ready');
+    await picker.send('ready');
+    await tester.pump();
     expect(picker.controller.scripts, hasLength(1));
-    picker.send('readyToUse');
+    await picker.send('readyToUse');
     await tester.pump();
     expect(find.byType(DriveIntentSkeletonLoader), findsNothing);
     expect(picker.outcomes, isEmpty);
@@ -55,19 +56,20 @@ void main() {
 
   testWidgets('drops an unparsable message and still acknowledges ready', (tester) async {
     final picker = await _openPicker(tester);
-    picker.sendRaw('not json');
+    await picker.sendRaw('not json');
     await tester.pump();
 
     expect(picker.outcomes, isEmpty);
     expect(find.byType(DriveIntentWebViewModal), findsOneWidget);
-    picker.send('ready');
+    await picker.send('ready');
+    await tester.pump();
     expect(picker.controller.scripts, hasLength(1));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('closes the picker once with the raw scalar document', (tester) async {
     final picker = await _openPicker(tester);
-    picker.sendRaw('{"type":"intent-$_intentId:done","document":1}');
+    await picker.sendRaw('{"type":"intent-$_intentId:done","document":1}');
     await tester.pumpAndSettle();
 
     expect(picker.outcomes, [const DriveIntentOutcomeDone(1)]);
@@ -91,14 +93,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(picker.outcomes, [_failure(isA<DriveIntentPageLoadException>())]);
   });
+  _pickerGroups();
+}
+
+void _pickerGroups() {
   _closeTests();
+  _originTests();
 }
 
 void _closeTests() {
   testWidgets('a lost renderer closes the picker even with the cross hidden', (tester) async {
     final picker = await _openPicker(tester);
-    picker.send('readyToUse');
-    picker.send('hideCross');
+    await picker.send('readyToUse');
+    await picker.send('hideCross');
     await tester.pump();
     picker.params.onWebContentProcessDidTerminate!(picker.webViewController);
     await tester.pumpAndSettle();
@@ -112,12 +119,24 @@ void _closeTests() {
       MaterialPageRoute(builder: (_) => const Text('Upper')),
     );
     await tester.pumpAndSettle();
-    picker.send('cancel');
+    await picker.send('cancel');
     await tester.pumpAndSettle();
     expect(picker.outcomes, [isA<DriveIntentOutcomeCancelled>()]);
     expect(find.text('Upper'), findsOneWidget);
     navigator.pop();
     await upper;
+  });
+}
+
+void _originTests() {
+  testWidgets('drops messages while the page is off the intent origin', (tester) async {
+    final picker = await _openPicker(tester);
+    picker.controller.currentUrl = Uri.parse('https://other.example/');
+    await picker.send('ready');
+    await tester.pump();
+
+    expect(picker.controller.scripts, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }
 
@@ -162,9 +181,9 @@ class _Picker {
         imageAssets: const DriveIntentImageAssets(driveLogo: _icon, closeIcon: _icon, searchIcon: _icon),
       );
 
-  void send(String action) => sendRaw('{"type":"intent-$_intentId:$action"}');
+  Future<void> send(String action) => sendRaw('{"type":"intent-$_intentId:$action"}');
 
-  void sendRaw(String raw) => controller.handler([raw, _origin]);
+  Future<void> sendRaw(String raw) async => controller.handler([raw, _origin]);
 
   void httpFailure({required bool isMainFrame}) => params.onReceivedHttpError!(
         webViewController,
@@ -198,7 +217,14 @@ class _StubWebView extends PlatformInAppWebViewWidget {
 class _StubController extends Fake implements PlatformInAppWebViewController {
   late JavaScriptHandlerCallback handler;
   Uri? loadedUrl;
+  Uri? currentUrl;
   final scripts = <String>[];
+
+  @override
+  Future<WebUri?> getUrl() async {
+    final url = currentUrl ?? loadedUrl;
+    return url == null ? null : WebUri.uri(url);
+  }
 
   @override
   void addJavaScriptHandler({required String handlerName, required JavaScriptHandlerCallback callback}) {
