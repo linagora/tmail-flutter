@@ -14,11 +14,7 @@ DriveUploadOutcome classifyUploadDone(
   if (file == null) return _malformed(dispatchedAt);
   final expected = request.expectedSize;
   if (expected != null && expected != file.size) {
-    return DriveUploadUnconfirmed(
-      DriveUnconfirmedReason.sizeMismatch,
-      file: file,
-      dispatchedAt: dispatchedAt,
-    );
+    return const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch);
   }
   if (_isReferenced(document, request.reference.id)) {
     return DriveUploadSaved(file);

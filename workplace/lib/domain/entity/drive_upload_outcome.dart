@@ -9,11 +9,11 @@ enum DriveNotSavedReason {
   unsupported,
   unreachable,
   stopped,
+  sizeMismatch,
 }
 
 /// The save may or may not have happened; a later LOOKUP can tell.
 enum DriveUnconfirmedReason {
-  sizeMismatch,
   unverifiable,
   timeout,
   rendererGone,
