@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/home/domain/extensions/session_extensions.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/save_to_drive_config.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/preferences/model/preference_option.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/main/error/capability_validator.dart';
 import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
 import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_provider.dart';
 
@@ -36,13 +36,15 @@ class SaveToDrivePreferenceOption extends LocalPreferenceOption {
 
   @override
   bool isAvailable(PreferencesContext context) {
-    final account = _container.read(activeAccountProvider);
-    final supportsCapability = account?.supportsCapability(
-          SessionExtensions.linagoraUnauthenticatedBlobAccessCapability,
-        ) ??
-        false;
+    final session = context.session;
+    final accountId = context.accountId;
+    if (session == null || accountId == null) return false;
+    if (!SessionExtensions.linagoraUnauthenticatedBlobAccessCapability
+        .isSupported(session, accountId)) {
+      return false;
+    }
     final fqdn = _container.read(workplaceFqdnProvider);
-    return supportsCapability && fqdn != null && fqdn.isNotEmpty;
+    return fqdn != null && fqdn.isNotEmpty;
   }
 
   @override
