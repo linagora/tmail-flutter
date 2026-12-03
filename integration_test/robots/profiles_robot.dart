@@ -31,6 +31,15 @@ class ProfilesRobot extends CoreRobot {
         .tap();
   }
 
+  /// Whether a row for [identityName] is present in the identity list.
+  bool hasIdentityRow(String identityName) {
+    return $(IdentityListTileBuilder)
+        .which<IdentityListTileBuilder>(
+          (widget) => widget.identity.name == identityName,
+        )
+        .exists;
+  }
+
   /// Whether the row of [identityName] shows the selected radio icon.
   bool isIdentityDefault(String identityName, ImagePaths imagePaths) {
     return $(IdentityListTileBuilder)
@@ -49,6 +58,11 @@ class ProfilesRobot extends CoreRobot {
     ImagePaths imagePaths, {
     bool isDefault = true,
   }) {
+    expect(
+      hasIdentityRow(identityName),
+      isTrue,
+      reason: 'Identity "$identityName" should be listed',
+    );
     expect(isIdentityDefault(identityName, imagePaths), isDefault);
   }
 

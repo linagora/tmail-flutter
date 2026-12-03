@@ -53,7 +53,9 @@ class RestoreEditedIdentityDraftAfterReloadScenario extends BaseTestScenario {
 
     await reloadRobot.saveIdentity();
     await waitForCondition(
-      () => !profilesRobot.isIdentityDefault(defaultName, imagePaths),
+      () =>
+          profilesRobot.hasIdentityRow(defaultName) &&
+          !profilesRobot.isIdentityDefault(defaultName, imagePaths),
       timeout: TestTimeouts.long,
       reason: 'The edited identity should no longer be the default',
     );
