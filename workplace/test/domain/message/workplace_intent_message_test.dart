@@ -93,6 +93,56 @@ void main() {
       });
     });
 
+    group('upload and error payloads', () {
+      test('done keeps a non-list document raw and has no picked documents', () {
+        final message = parseWorkplaceIntentMessage(
+          'i1',
+          jsonEncode({'type': 'intent-i1:done', 'document': {'_id': 'f'}}),
+        ) as WorkplaceIntentDoneMessage;
+        expect(message.document, {'_id': 'f'});
+        expect(message.documents, isEmpty);
+      });
+
+      test('error reads a plain string', () {
+        final message = parseWorkplaceIntentMessage(
+          'i1',
+          jsonEncode({'type': 'intent-i1:error', 'error': 'boom'}),
+        ) as WorkplaceIntentErrorMessage;
+        expect(message.message, 'boom');
+        expect(message.status, isNull);
+      });
+
+      test('error reads message and a numeric or string status', () {
+        for (final status in [413, '413']) {
+          final message = parseWorkplaceIntentMessage(
+            'i1',
+            jsonEncode({
+              'type': 'intent-i1:error',
+              'error': {'message': 'quota', 'status': status},
+            }),
+          ) as WorkplaceIntentErrorMessage;
+          expect(message.message, 'quota');
+          expect(message.status, 413);
+        }
+      });
+
+      test('error with any other shape has no detail', () {
+        final message = parseWorkplaceIntentMessage(
+          'i1',
+          jsonEncode({'type': 'intent-i1:error', 'error': 7}),
+        ) as WorkplaceIntentErrorMessage;
+        expect(message.message, isNull);
+        expect(message.status, isNull);
+      });
+
+      test('a JSON value that is not an object throws FormatException', () {
+        expect(
+          () => parseWorkplaceIntentMessage('i1', '[1]'),
+          throwsFormatException,
+        );
+      });
+    });
+
     group('unknown type', () {
       test('unrecognised type string returns WorkplaceIntentUnknownMessage', () {
         final raw = encode({'type': 'some-other-event'});
