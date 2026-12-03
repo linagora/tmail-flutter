@@ -37,8 +37,9 @@ Proposed
 ### When it runs
 
 - On email open, when the gates of ADR-0118 hold and the email has attachments and the `savedtodrive` keyword.
-  A save sets that keyword on the email with `Email/set` after its UPLOAD ends saved.
-  An app kill between the two, and an email saved before the keyword, show idle chips:
+  A save sets that keyword on the email with `Email/set` after its UPLOAD ends saved, and so does a LOOKUP that finds a file of an email without it.
+  A failed keyword write is logged and leaves the save result unchanged.
+  An app kill between the two, an email saved before the keyword, and an email whose keywords the user cannot change show idle chips:
   a Save press finds the file through the pre-save LOOKUP and saves no copy.
 - Before the first save of a queue run, unless the email's answer is fresh (State model).
 - After an unknown save outcome: a fresh LOOKUP for that file, skipping the stored result.
