@@ -71,7 +71,7 @@ One router receives every Drive intent message, on web and on mobile.
 
 ### Mobile WebView security
 
-- An intent href must be `https` on the Drive origin of the intent. A `data:` page is accepted in debug builds only.
+- In release builds an intent href must be `https`. Other builds also accept `http` for a local Drive stack and a `data:` development page.
   Any other href fails the intent before load.
 - A main-frame navigation off the intent origin is cancelled and fails the intent as a page load failure.
 - The message shim runs in the main frame only. A message is routed only while the main-frame URL is on the intent origin.
