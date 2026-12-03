@@ -33,6 +33,7 @@ extension SessionExtensions on Session {
   static final CapabilityIdentifier linagoraDownloadAllCapability = CapabilityIdentifier(Uri.parse('com:linagora:params:downloadAll'));
   static final CapabilityIdentifier linagoraSaaSCapability = CapabilityIdentifier(Uri.parse('com:linagora:params:saas'));
   static final CapabilityIdentifier linagoraUploadFromUrlCapability = CapabilityIdentifier(Uri.parse('com:linagora:params:jmap:upload:from-url'));
+  static final CapabilityIdentifier linagoraUnauthenticatedBlobAccessCapability = CapabilityIdentifier(Uri.parse('com:linagora:params:jmap:unauthenticated:blob:access'));
 
   static final Map<CapabilityIdentifier, CapabilityProperties Function(Map<String, dynamic>)> customMapCapabilitiesConverter = {
     linagoraContactSupportCapability: ContactSupportCapability.deserialize,
@@ -41,6 +42,7 @@ extension SessionExtensions on Session {
     capabilityServerSettings: SettingsCapability.deserialize,
     linagoraSaaSCapability: SaaSAccountCapability.deserialize,
     linagoraUploadFromUrlCapability: UploadFromUrlCapability.deserialize,
+    linagoraUnauthenticatedBlobAccessCapability: UnauthenticatedBlobAccessCapability.deserialize,
     AiCapabilities.aiCapability: AICapability.fromJson,
     LabelsConstants.labelsCapability: LabelsCapability.fromJson,
   };
