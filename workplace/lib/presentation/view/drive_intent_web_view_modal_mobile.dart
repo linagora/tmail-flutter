@@ -77,7 +77,11 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
   }
 
   Future<void> _routeChannelMessage(String raw, String origin) async {
-    if (!(_guard?.isOnIntentOrigin(await _webViewController?.getUrl()) ?? false)) return;
+    try {
+      if (!(_guard?.isOnIntentOrigin(await _webViewController?.getUrl()) ?? false)) return;
+    } catch (_) {
+      return; // the WebView is being torn down
+    }
     DriveIntentMessageRouter.instance.dispatch(raw, origin, this);
   }
 
@@ -152,7 +156,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
               try {
                 await DriveIntentMessageChannel.attach(controller, _routeChannelMessage);
               } catch (error) {
-                notifyPageLoadFailed(
+                notifyPlatformViewFailed(
                   error is DriveIntentPageLoadException ? error : DriveIntentPageLoadException('$error'),
                 );
                 return;

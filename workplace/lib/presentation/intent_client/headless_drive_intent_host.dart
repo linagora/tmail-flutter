@@ -85,7 +85,11 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
   ) async {
     try {
       await DriveIntentMessageChannel.attach(controller, (raw, origin) async {
-        if (!(_guard?.isOnIntentOrigin(await controller.getUrl()) ?? false)) return;
+        try {
+          if (!(_guard?.isOnIntentOrigin(await controller.getUrl()) ?? false)) return;
+        } catch (_) {
+          return; // the WebView is being torn down
+        }
         _router.dispatch(raw, origin, this);
       });
       await controller.loadUrl(urlRequest: URLRequest(url: WebUri.uri(href)));

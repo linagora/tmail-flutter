@@ -143,6 +143,13 @@ void _originTests() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('a failed listener setup closes the picker at once', (tester) async {
+    final picker = await _openPicker(tester, failListener: true);
+    await tester.pumpAndSettle();
+
+    expect(picker.outcomes, [_failure(isA<DriveIntentPageLoadException>())]);
+  });
+
   testWidgets('drops a ready from a frame inside the Drive page', (tester) async {
     final picker = await _openPicker(tester);
     await picker.sendRaw('{"type":"intent-$_intentId:ready"}', isMainFrame: false);
@@ -222,6 +229,7 @@ Future<_Picker> _openPicker(
   WidgetTester tester, {
   bool settle = true,
   DriveIntentModalDismiss dismiss = DriveIntentModalDismiss.barrierOrBack,
+  bool failListener = false,
 }) async {
   final previousPlatform = InAppWebViewPlatform.instance;
   InAppWebViewPlatform.instance = _StubWebViewPlatform();
@@ -229,6 +237,7 @@ Future<_Picker> _openPicker(
     addTearDown(() => InAppWebViewPlatform.instance = previousPlatform);
   }
   final picker = _Picker();
+  picker.controller.failListener = failListener;
   final navigator = GlobalKey<NavigatorState>();
   await tester.pumpWidget(MaterialApp(
     navigatorKey: navigator,
@@ -336,6 +345,7 @@ class _StubWebView extends PlatformInAppWebViewWidget {
 
 class _StubController extends Fake implements PlatformInAppWebViewController {
   late PlatformWebMessageListener listener;
+  bool failListener = false;
   Uri? loadedUrl;
   Uri? currentUrl;
   final scripts = <String>[];
@@ -348,6 +358,7 @@ class _StubController extends Fake implements PlatformInAppWebViewController {
 
   @override
   Future<void> addWebMessageListener(PlatformWebMessageListener webMessageListener) async {
+    if (failListener) throw StateError('no message listener');
     listener = webMessageListener;
   }
 

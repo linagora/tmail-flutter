@@ -159,6 +159,11 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
     _failWith('platform view failed to load page', error);
   }
 
+  /// The platform view could not be set up (e.g. no message listener): fails in any phase.
+  void notifyPlatformViewFailed(Object error) {
+    _failWith('platform view setup failed', error);
+  }
+
   /// The page left the intent origin: it can no longer finish the intent, in any phase.
   void notifyLeftIntentOrigin() {
     _failWith(
