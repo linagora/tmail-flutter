@@ -70,6 +70,7 @@ Proposed
   It ends when the conversation view leaves.
 - A size mismatch is a known outcome. The store keeps its file ID, and a LOOKUP hit on it leaves the attachment idle.
   A LOOKUP `null` for it clears the mismatch and its file ID, so the attachment can be saved again.
+  A Save press on it runs a fresh LOOKUP for that file ([ADR-0118](0118-save-attachment-to-drive.md)).
   LOOKUP returns no size, so after an app restart that file shows as saved.
 - A file saved without a reference stays saved in the store for the app session.
   A LOOKUP `null` does not clear it. After an app restart it shows idle.

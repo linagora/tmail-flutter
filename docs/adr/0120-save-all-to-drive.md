@@ -28,8 +28,7 @@ Proposed
 - A running queue takes only the new files.
 - Skip a file that is saved, saving or queued, or has an invalid reference.
 - Queue a file that is checking. It waits for its LOOKUP: a found file is skipped, a `null` or no answer is saved.
-- A size-mismatched file is not queued. A Save press on it shows "Could not confirm the save,
-  check Drive before trying again" and opens See in Drive, as ADR-0118 states.
+- Save all skips a size-mismatched file. A chip press on it runs a fresh LOOKUP first, as ADR-0118 states.
 - Save the files one after another, one UPLOAD at a time, in one Workplace session per queue run.
 - Before the first save of a run, use the email's stored LOOKUP answer while it is fresh, or the LOOKUP running for the email.
   Otherwise run one LOOKUP for all eligible attachments of the email. Freshness is defined in ADR-0121.

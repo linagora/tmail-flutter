@@ -35,8 +35,10 @@ Proposed
    checks it first ([ADR-0121](0121-drive-lookup-saved-state.md) freshness). Skip attachments found in Drive.
    If that LOOKUP gives no answer, the queue saves anyway.
    A file already in Drive becomes a numbered copy.
-   A size-mismatched attachment is not added to the queue. That press shows
-   "Could not confirm the save, check Drive before trying again" and opens See in Drive on that file.
+   A Save press on a size-mismatched attachment runs a fresh LOOKUP for that file, skipping the store.
+   A `null` clears the mismatch and queues the file. A hit shows "The file in Drive has a different size.
+   Delete it in Drive, then save again." and opens See in Drive on that file. No answer keeps the mismatch
+   and shows "Could not confirm the save, check Drive before trying again".
 3. Mint a token with `UnauthenticatedBlobAccess/set` for the next blob.
    Build the download URL from the capability's `endpoint` template.
 4. Send one UPLOAD with `url`, `folderId: io.cozy.apps/mail`, `name`,
@@ -98,7 +100,7 @@ Proposed
 | Frame load failure, or a `ready` timeout or renderer loss before the data is sent | Could not reach Drive, try again |
 | Result timeout or renderer loss after the data is sent | Could not confirm the save, check Drive before trying again |
 | UPLOAD `done` with no matching reference and a matching size | Saved, but other devices will not show it as saved |
-| Stored size differs from the attachment size | Could not confirm the save, check Drive before trying again |
+| Stored size differs, and a fresh LOOKUP still finds the file | The file in Drive has a different size. Delete it in Drive, then save again |
 | Leaving the conversation view during a save | No message. The chips show the outcome when the email shows again |
 | MOVE launch failure | Could not open Organize, with Retry |
 | MOVE cancel | Close Organize |
@@ -191,9 +193,8 @@ an iOS Simulator and a real iPhone. Not proven yet:
   On resume, before a retry, or when the email shows again, a fresh LOOKUP for that file resolves it ([ADR-0121](0121-drive-lookup-saved-state.md)).
 - The stack creates the file before Drive writes its reference. A page cut between the
   two leaves a file that LOOKUP cannot find, and a retry makes a numbered copy.
-- A size mismatch is a known outcome, so no fresh LOOKUP runs for it ([ADR-0121](0121-drive-lookup-saved-state.md) covers its stored state).
-  A Save press on that attachment saves nothing. It shows "Could not confirm the save,
-  check Drive before trying again" and opens See in Drive on that file.
+- A size mismatch is a known outcome, so no automatic fresh LOOKUP runs for it ([ADR-0121](0121-drive-lookup-saved-state.md) covers its stored state).
+  A Save press on it runs one, as the Flow states.
 - The linked token is never refreshed, per ADR-0108. On `403` from `/intents`,
   run one new exchange and retry creation once. This also covers a token
   that expires during a long queue. A second `403` stops the queue.
