@@ -101,6 +101,7 @@ One router receives every Drive intent message, on web and on mobile.
 - One listener serves any number of concurrent intents. Unrelated intents never see each other's messages.
 - The picker, UPLOAD, LOOKUP and MOVE share one handshake and one origin check.
 - The picker refactor and the new intents depend on this router, and a characterization of today's behavior comes first.
+- The picker moves off the `driveIntentMessage` JS handler, so on an Android WebView without the message listener feature it fails before load, where it works today.
 
 ## Sources
 
