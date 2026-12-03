@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:back_button_interceptor/back_button_interceptor.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,9 @@ import '../../../../fixtures/delegation_fixtures.dart';
 class _SlowSwitchView implements AccountSwitchView {
   @override
   bool hasOpenComposer = false;
+
+  @override
+  Future<int> closeComposers(AccountId endedAccountId) async => 0;
 
   final loadings = <Completer<void>>[];
 

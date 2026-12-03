@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 
 import '../base/core_robot.dart';
+import '../utils/test_timeouts.dart';
 import '../utils/wait_for_condition.dart';
 
 /// Account lookup and switch-state waits shared by the account switchers.
@@ -32,7 +33,7 @@ mixin AccountSwitchRobotMixin on CoreRobot {
     throw StateError('no account listed for $emailAddress');
   }
 
-  Future<void> waitSwitchIdleOn(String ownerAddress) {
+  Future<void> waitSwitchIdleOn(String ownerAddress, {Duration timeout = TestTimeouts.medium}) {
     return waitForCondition(
       () {
         final container = appContainer();
@@ -40,6 +41,7 @@ mixin AccountSwitchRobotMixin on CoreRobot {
         final active = container.read(activeAccountProvider);
         return active != null && active.ownerEmailAddress == ownerAddress;
       },
+      timeout: timeout,
       reason: 'switched to $ownerAddress and idle',
     );
   }
