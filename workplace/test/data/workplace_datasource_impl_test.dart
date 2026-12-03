@@ -10,6 +10,8 @@ import 'package:workplace/domain/entity/workplace_action_config.dart';
 import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/entity/workplace_theme.dart';
+import 'package:workplace/domain/entity/drive_attachment_reference.dart';
+import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 
 const _pickConfig = WorkplacePickIntentConfig(
@@ -282,6 +284,71 @@ void main() {
         adapter.capturedOptions!.uri.pathSegments.last,
         equals('intents'),
       );
+    });
+
+    group('request body', () {
+      const reference = DriveAttachmentReference(
+        accountId: 'acc-1',
+        emailId: 'email-1',
+        blobId: 'blob-1',
+      );
+
+      Future<Map<String, dynamic>> postedAttributes(WorkplaceIntentConfig config) async {
+        final adapter = _MockAdapter(intentResponse);
+        WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
+        await datasource.createIntent(
+          platformUrl: Uri.parse('https://platform.example.com'),
+          accessMode: const BearerTokenAccessMode('test-token'),
+          config: config,
+        );
+        final options = adapter.capturedOptions!;
+        expect(options.method, equals('POST'));
+        final body = options.data as Map<String, dynamic>;
+        expect(body['data']['type'], equals('io.cozy.intents'));
+        return body['data']['attributes'] as Map<String, dynamic>;
+      }
+
+      test('UPLOAD sends the source URL, name and attachment reference', () async {
+        final attributes = await postedAttributes(WorkplaceUploadIntentConfig(
+          DriveUploadRequest(
+            url: Uri.parse('https://stack.example.com/blob'),
+            name: 'a.pdf',
+            reference: reference,
+          ),
+        ));
+
+        expect(attributes['action'], equals('UPLOAD'));
+        expect(attributes['permissions'], equals(['GET']));
+        final data = attributes['data'] as Map<String, dynamic>;
+        expect(data['url'], equals('https://stack.example.com/blob'));
+        expect(data['name'], equals('a.pdf'));
+        expect(data['reference'], equals(reference.toJson()));
+        expect(data.containsKey('folderId'), isTrue);
+      });
+
+      test('LOOKUP sends the attachment references', () async {
+        final attributes = await postedAttributes(
+          const WorkplaceLookupIntentConfig([reference]),
+        );
+
+        expect(attributes['action'], equals('LOOKUP'));
+        expect(
+          (attributes['data'] as Map<String, dynamic>)['references'],
+          equals([reference.toJson()]),
+        );
+      });
+
+      test('MOVE sends the file ids on the drive tab', () async {
+        final attributes = await postedAttributes(
+          const WorkplaceMoveIntentConfig(fileIds: ['f1', 'f2'], defaultDirId: 'dir'),
+        );
+
+        expect(attributes['action'], equals('MOVE'));
+        final data = attributes['data'] as Map<String, dynamic>;
+        expect(data['fileIds'], equals(['f1', 'f2']));
+        expect(data['tabs'], equals(['drive']));
+        expect(data['defaultDirId'], equals('dir'));
+      });
     });
 
     test('Should include force_session_id=true query parameter', () async {
