@@ -12,28 +12,32 @@ void main() {
   late DriveIntentMessageRouter router;
   late FakeHost host;
   late DriveIntentCancelSignal cancel;
-  late List<DateTime> dispatched;
+  final sentAt = DateTime.utc(2026);
 
   setUp(() {
     router = fakeRouter();
     host = FakeHost();
     cancel = DriveIntentCancelSignal();
-    dispatched = [];
   });
 
   Future<DriveIntentResult> run({Duration? resultTimeout = const Duration(seconds: 60)}) =>
-      DriveIntentProtocol(router: router).run(DriveIntentRunRequest(
+      DriveIntentProtocol(router: router, now: () => sentAt).run(DriveIntentRunRequest(
         intent: fakeIntent(),
         data: {'k': 'v'},
         host: host,
         resultTimeout: resultTimeout,
         cancel: cancel,
-        onDispatched: dispatched.add,
       ));
 
   void expectClean() {
     expect(router.routeCount, 0);
     expect(host.closeCount, 1);
+  }
+
+  void expectUnanswered(DriveIntentResult? result, DriveIntentCut cut) {
+    expect(result, isA<DriveIntentUnanswered>()
+        .having((result) => result.cut, 'cut', cut)
+        .having((result) => result.sentAt, 'sentAt', sentAt));
   }
 
   test('posts the data once per ready and finishes on done', () async {
@@ -47,7 +51,7 @@ void main() {
     final result = await future as DriveIntentDone;
     expect(result.document, {'id': 'f'});
     expect(host.posted, [{'k': 'v'}]);
-    expect(dispatched, hasLength(1));
+    expect(result.sentAt, sentAt);
     expectClean();
   });
 
@@ -79,7 +83,8 @@ void main() {
     DriveIntentResult? first;
     unawaited(run().then((value) => first = value));
     await tester.pump(const Duration(seconds: 20));
-    expect((first as DriveIntentTimedOut).dispatched, isFalse);
+    expect(first, isA<DriveIntentUnsent>()
+        .having((result) => result.cut, 'cut', DriveIntentCut.timeout));
 
     host = FakeHost();
     DriveIntentResult? second;
@@ -89,7 +94,7 @@ void main() {
     await tester.pump(const Duration(seconds: 59));
     expect(second, isNull);
     await tester.pump(const Duration(seconds: 1));
-    expect((second as DriveIntentTimedOut).dispatched, isTrue);
+    expectUnanswered(second, DriveIntentCut.timeout);
   });
 
   testWidgets('has no result deadline when resultTimeout is null', (tester) async {
@@ -103,7 +108,7 @@ void main() {
     expect(result, isNull);
     cancel.cancel();
     await tester.pump();
-    expect((result as DriveIntentAborted).dispatched, isTrue);
+    expectUnanswered(result, DriveIntentCut.stopped);
   });
 
   test('a post failure is a page failure', () async {
@@ -128,21 +133,34 @@ void main() {
     await pumpEventQueue();
     host.onPageLoadFailed!(StateError('late'));
     host.onRendererGone!();
-    expect((await future as DriveIntentRendererGone).dispatched, isTrue);
+    expectUnanswered(await future, DriveIntentCut.rendererGone);
     expectClean();
   });
 
-  test('cancel aborts with the dispatch state and cleans up', () async {
+  test('stops before ready and cleans up', () async {
     final future = run();
     await pumpEventQueue();
     cancel.cancel();
-    expect((await future as DriveIntentAborted).dispatched, isFalse);
+    expect(await future, isA<DriveIntentUnsent>()
+        .having((result) => result.cut, 'cut', DriveIntentCut.stopped));
+    expect(host.posted, isEmpty);
     expectClean();
   });
 
-  for (final (description, interrupt, isExpected) in <(String, void Function(), bool Function(DriveIntentResult))>[
-    ('a cancel', () => cancel.cancel(), (r) => r is DriveIntentAborted && r.dispatched),
-    ('a lost renderer', () => host.onRendererGone!(), (r) => r is DriveIntentRendererGone && r.dispatched),
+  test('stops after posting and cleans up', () async {
+    final future = run();
+    await pumpEventQueue();
+    send(router, message('ready'));
+    await pumpEventQueue();
+    cancel.cancel();
+
+    expectUnanswered(await future, DriveIntentCut.stopped);
+    expectClean();
+  });
+
+  for (final (description, interrupt, cut) in [
+    ('a stop', () => cancel.cancel(), DriveIntentCut.stopped),
+    ('a lost renderer', () => host.onRendererGone!(), DriveIntentCut.rendererGone),
   ]) {
     test('$description while the data is being posted may have reached Drive', () async {
       final gate = Completer<void>();
@@ -152,8 +170,7 @@ void main() {
       send(router, message('ready'));
       await pumpEventQueue();
       interrupt();
-      expect(isExpected(await future), isTrue);
-      expect(dispatched, hasLength(1));
+      expectUnanswered(await future, cut);
       gate.complete();
       expectClean();
     });

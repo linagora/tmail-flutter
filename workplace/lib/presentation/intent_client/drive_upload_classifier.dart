@@ -21,9 +21,9 @@ DriveUploadOutcome classifyUploadDone(
     );
   }
   if (_isReferenced(document, request.reference.id)) {
-    return DriveUploadSaved(file, referenced: true);
+    return DriveUploadSaved(file);
   }
-  if (expected != null) return DriveUploadSaved(file, referenced: false);
+  if (expected != null) return DriveUploadSavedUnreferenced(file);
   return DriveUploadUnconfirmed(
     DriveUnconfirmedReason.unverifiable,
     file: file,

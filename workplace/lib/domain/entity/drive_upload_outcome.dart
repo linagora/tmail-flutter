@@ -1,6 +1,6 @@
 import 'drive_stored_file.dart';
 
-/// The save is known to have failed; nothing reached Drive.
+/// Why the save is known to have failed.
 enum DriveNotSavedReason {
   uploadError,
   cancelled,
@@ -8,6 +8,7 @@ enum DriveNotSavedReason {
   forbidden,
   unsupported,
   unreachable,
+  stopped,
 }
 
 /// The save may or may not have happened; a later LOOKUP can tell.
@@ -17,25 +18,32 @@ enum DriveUnconfirmedReason {
   timeout,
   rendererGone,
   malformed,
+  stopped,
 }
 
 sealed class DriveUploadOutcome {
   const DriveUploadOutcome();
 }
 
-/// Drive confirmed the file; [referenced] says the attachment reference is on it.
+/// Drive confirmed a file with the attachment reference.
 final class DriveUploadSaved extends DriveUploadOutcome {
   final DriveStoredFile file;
-  final bool referenced;
 
-  const DriveUploadSaved(this.file, {required this.referenced});
+  const DriveUploadSaved(this.file);
+}
+
+/// The size confirms the file even though Drive returned no matching reference.
+final class DriveUploadSavedUnreferenced extends DriveUploadOutcome {
+  final DriveStoredFile file;
+
+  const DriveUploadSavedUnreferenced(this.file);
 }
 
 final class DriveUploadUnconfirmed extends DriveUploadOutcome {
   final DriveUnconfirmedReason reason;
   final DriveStoredFile? file;
 
-  /// When the UPLOAD data reached Drive; a recovery LOOKUP waits from here.
+  /// When posting began, for timing the recovery LOOKUP.
   final DateTime? dispatchedAt;
 
   const DriveUploadUnconfirmed(this.reason, {this.file, this.dispatchedAt});

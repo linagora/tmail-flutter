@@ -34,10 +34,8 @@ void main() {
       'relationships': referencedBy(refId),
     });
 
-    expect((flat as DriveUploadSaved).file.dirId, 'd');
-    expect(flat.referenced, isFalse);
+    expect((flat as DriveUploadSavedUnreferenced).file.dirId, 'd');
     expect((nested as DriveUploadSaved).file.size, 10);
-    expect(nested.referenced, isTrue);
   });
 
   test('a size different from the expected one, or none, is a mismatch', () {
@@ -52,7 +50,7 @@ void main() {
   test('another reference does not count as referenced', () {
     final outcome = classify({'_id': 'f', 'size': 10, 'relationships': referencedBy('other')});
 
-    expect((outcome as DriveUploadSaved).referenced, isFalse);
+    expect(outcome, isA<DriveUploadSavedUnreferenced>());
   });
 
   test('a reference entry of another type does not count', () {
@@ -68,14 +66,14 @@ void main() {
       },
     });
 
-    expect((outcome as DriveUploadSaved).referenced, isFalse);
+    expect(outcome, isA<DriveUploadSavedUnreferenced>());
   });
 
   test('without an expected size only the reference proves the save', () {
     final referenced = classify({'_id': 'f', 'relationships': referencedBy(refId)}, expectedSize: null);
     final bare = classify({'_id': 'f', 'size': 10}, expectedSize: null);
 
-    expect((referenced as DriveUploadSaved).referenced, isTrue);
+    expect(referenced, isA<DriveUploadSaved>());
     expect((bare as DriveUploadUnconfirmed).reason, DriveUnconfirmedReason.unverifiable);
   });
 }

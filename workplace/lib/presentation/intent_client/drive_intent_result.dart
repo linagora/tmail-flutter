@@ -1,13 +1,13 @@
-/// How one background Drive intent ended. `dispatched` says whether the intent
-/// data had already reached Drive, i.e. whether the action may have happened.
+/// How one background Drive intent ended.
 sealed class DriveIntentResult {
   const DriveIntentResult();
 }
 
 final class DriveIntentDone extends DriveIntentResult {
   final Object? document;
+  final DateTime sentAt;
 
-  const DriveIntentDone(this.document);
+  const DriveIntentDone(this.document, this.sentAt);
 }
 
 final class DriveIntentErrored extends DriveIntentResult {
@@ -21,26 +21,25 @@ final class DriveIntentCancelledByDrive extends DriveIntentResult {
   const DriveIntentCancelledByDrive();
 }
 
-final class DriveIntentTimedOut extends DriveIntentResult {
-  final bool dispatched;
-
-  const DriveIntentTimedOut({required this.dispatched});
-}
-
 final class DriveIntentPageFailed extends DriveIntentResult {
   final Object error;
 
   const DriveIntentPageFailed(this.error);
 }
 
-final class DriveIntentRendererGone extends DriveIntentResult {
-  final bool dispatched;
+enum DriveIntentCut { timeout, rendererGone, stopped }
 
-  const DriveIntentRendererGone({required this.dispatched});
+/// Cut before the data could reach Drive: nothing happened.
+final class DriveIntentUnsent extends DriveIntentResult {
+  final DriveIntentCut cut;
+
+  const DriveIntentUnsent(this.cut);
 }
 
-final class DriveIntentAborted extends DriveIntentResult {
-  final bool dispatched;
+/// Cut after the data was posted at [sentAt]: Drive may have acted.
+final class DriveIntentUnanswered extends DriveIntentResult {
+  final DriveIntentCut cut;
+  final DateTime sentAt;
 
-  const DriveIntentAborted({required this.dispatched});
+  const DriveIntentUnanswered(this.cut, this.sentAt);
 }

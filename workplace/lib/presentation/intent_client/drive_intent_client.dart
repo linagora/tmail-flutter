@@ -24,8 +24,7 @@ class DriveIntentClient {
     required this._creator,
     required this._protocol,
     required this._hostFactory,
-    DateTime Function()? now,
-  }) : _now = now ?? DateTime.now;
+  });
 
   static const uploadResultTimeout = Duration(seconds: 60);
   static const lookupChunkTimeout = Duration(seconds: 30);
@@ -34,7 +33,6 @@ class DriveIntentClient {
   final DriveIntentCreator _creator;
   final DriveIntentProtocol _protocol;
   final DriveIntentHostFactory _hostFactory;
-  final DateTime Function() _now;
 
   Future<DriveUploadOutcome> upload(
     WorkplaceAccessSession session,
@@ -43,7 +41,7 @@ class DriveIntentClient {
     DriveIntentCancelSignal? cancel,
   }) async {
     if (cancel?.isCancelled ?? false) {
-      return const DriveUploadNotSaved(DriveNotSavedReason.cancelled);
+      return const DriveUploadNotSaved(DriveNotSavedReason.stopped);
     }
     final config = WorkplaceUploadIntentConfig(request);
     final WorkplaceIntent intent;
@@ -52,17 +50,14 @@ class DriveIntentClient {
     } catch (error) {
       return DriveUploadNotSaved(_creationReason(error), error: error);
     }
-    final createdAt = _now();
-    DateTime? dispatchedAt;
     final result = await _protocol.run(DriveIntentRunRequest(
       intent: intent,
       data: WorkplaceIntentDataBuilder.dataOf(config),
       host: _hostFactory(),
       resultTimeout: uploadResultTimeout,
       cancel: cancel ?? DriveIntentCancelSignal(),
-      onDispatched: (at) => dispatchedAt = at,
     ));
-    return _uploadOutcome(result, request, dispatchedAt ?? createdAt);
+    return _uploadOutcome(result, request);
   }
 
   DriveNotSavedReason _creationReason(Object error) => switch (error) {
@@ -74,25 +69,25 @@ class DriveIntentClient {
   DriveUploadOutcome _uploadOutcome(
     DriveIntentResult result,
     DriveUploadRequest request,
-    DateTime dispatchedAt,
-  ) {
-    DriveUploadUnconfirmed unconfirmed(DriveUnconfirmedReason reason) =>
-        DriveUploadUnconfirmed(reason, dispatchedAt: dispatchedAt);
-    return switch (result) {
-      DriveIntentDone(:final document) => classifyUploadDone(document, request, dispatchedAt),
+  ) => switch (result) {
+      DriveIntentDone(:final document, :final sentAt) => classifyUploadDone(document, request, sentAt),
       DriveIntentErrored(:final message, :final status) => DriveUploadNotSaved(
           status == 413 ? DriveNotSavedReason.quotaExceeded : DriveNotSavedReason.uploadError,
           error: DriveIntentErrorException(message: message, status: status),
         ),
       DriveIntentCancelledByDrive() => const DriveUploadNotSaved(DriveNotSavedReason.cancelled),
       DriveIntentPageFailed(:final error) => DriveUploadNotSaved(DriveNotSavedReason.unreachable, error: error),
-      DriveIntentTimedOut(dispatched: false) ||
-      DriveIntentRendererGone(dispatched: false) => const DriveUploadNotSaved(DriveNotSavedReason.unreachable),
-      DriveIntentAborted(dispatched: false) => const DriveUploadNotSaved(DriveNotSavedReason.cancelled),
-      DriveIntentTimedOut() || DriveIntentAborted() => unconfirmed(DriveUnconfirmedReason.timeout),
-      DriveIntentRendererGone() => unconfirmed(DriveUnconfirmedReason.rendererGone),
+      DriveIntentUnsent(cut: DriveIntentCut.stopped) => const DriveUploadNotSaved(DriveNotSavedReason.stopped),
+      DriveIntentUnsent() => const DriveUploadNotSaved(DriveNotSavedReason.unreachable),
+      DriveIntentUnanswered(:final cut, :final sentAt) =>
+        DriveUploadUnconfirmed(_unconfirmedReason(cut), dispatchedAt: sentAt),
     };
-  }
+
+  DriveUnconfirmedReason _unconfirmedReason(DriveIntentCut cut) => switch (cut) {
+        DriveIntentCut.timeout => DriveUnconfirmedReason.timeout,
+        DriveIntentCut.rendererGone => DriveUnconfirmedReason.rendererGone,
+        DriveIntentCut.stopped => DriveUnconfirmedReason.stopped,
+      };
 
   /// Asks Drive which [references] already have a saved file, 100 per intent.
   /// A reference missing from the answer is unknown, never "not saved".
@@ -108,20 +103,17 @@ class DriveIntentClient {
     final unanswered = <String>{};
     for (var start = 0; start < unique.length; start += lookupChunkSize) {
       final chunk = unique.skip(start).take(lookupChunkSize).toList();
-      final ids = chunk.map((reference) => reference.id).toList();
-      if (cancel?.isCancelled ?? false) {
-        unanswered.addAll(ids);
-        continue;
-      }
       final Map<String, String?>? answer;
       try {
         answer = await _lookupChunk(session, platformUrl, chunk, cancel);
       } on WorkplaceIntentUnsupportedException {
         return const DriveLookupUnsupported();
       }
-      for (final id in ids) {
-        if (answer != null && answer.containsKey(id)) {
-          fileIdByRefId[id] = answer[id];
+      final answered = answer ?? const <String, String?>{};
+      for (final reference in chunk) {
+        final id = reference.id;
+        if (answered.containsKey(id)) {
+          fileIdByRefId[id] = answered[id];
         } else {
           unanswered.add(id);
         }
@@ -138,6 +130,7 @@ class DriveIntentClient {
     List<DriveAttachmentReference> chunk,
     DriveIntentCancelSignal? cancel,
   ) async {
+    if (cancel?.isCancelled ?? false) return null;
     final config = WorkplaceLookupIntentConfig(chunk);
     final WorkplaceIntent intent;
     try {

@@ -10,8 +10,6 @@ import 'drive_intent_cancel_signal.dart';
 import 'drive_intent_host.dart';
 import 'drive_intent_result.dart';
 
-typedef DriveIntentDispatchedCallback = void Function(DateTime at);
-
 /// Everything one intent run needs. [resultTimeout] null = wait for Drive
 /// (MOVE has its own UI and no deadline).
 class DriveIntentRunRequest {
@@ -20,7 +18,6 @@ class DriveIntentRunRequest {
   final DriveIntentHost host;
   final Duration? resultTimeout;
   final DriveIntentCancelSignal cancel;
-  final DriveIntentDispatchedCallback? onDispatched;
 
   const DriveIntentRunRequest({
     required this.intent,
@@ -28,7 +25,6 @@ class DriveIntentRunRequest {
     required this.host,
     required this.resultTimeout,
     required this.cancel,
-    this.onDispatched,
   });
 }
 
@@ -57,14 +53,15 @@ class _DriveIntentRun {
   final Completer<DriveIntentResult> _completer = Completer<DriveIntentResult>();
   DriveIntentRouteHandle? _route;
   Timer? _timer;
-  bool _ready = false;
-  bool _dispatched = false;
-  bool _posting = false;
-
-  // The data may have reached Drive while postData is still in flight.
-  bool get _maybeSent => _dispatched || _posting;
+  _Stage _stage = _Stage.loading;
+  DateTime? _sentAt;
 
   WorkplaceIntent get _intent => _request.intent;
+
+  DriveIntentResult _cut(DriveIntentCut cut) {
+    final sentAt = _sentAt;
+    return sentAt == null ? DriveIntentUnsent(cut) : DriveIntentUnanswered(cut, sentAt);
+  }
 
   Future<DriveIntentResult> start() {
     try {
@@ -80,10 +77,10 @@ class _DriveIntentRun {
     }
     _timer = Timer(
       _protocol.readyTimeout,
-      () => _finish(DriveIntentTimedOut(dispatched: _maybeSent)),
+      () => _finish(_cut(DriveIntentCut.timeout)),
     );
     unawaited(_request.cancel.whenCancelled.then(
-      (_) => _finish(DriveIntentAborted(dispatched: _maybeSent)),
+      (_) => _finish(_cut(DriveIntentCut.stopped)),
     ));
     unawaited(_open());
     return _completer.future;
@@ -100,7 +97,7 @@ class _DriveIntentRun {
       await _request.host.open(
         _intent.intentUrl,
         onPageLoadFailed: _onPageFailed,
-        onRendererGone: () => _finish(DriveIntentRendererGone(dispatched: _maybeSent)),
+        onRendererGone: () => _finish(_cut(DriveIntentCut.rendererGone)),
       );
     } catch (error) {
       _finish(DriveIntentPageFailed(error));
@@ -109,7 +106,7 @@ class _DriveIntentRun {
 
   void _onPageFailed(Object error) {
     // Once dispatched, only Drive's own answer or a timeout decides.
-    if (!_dispatched) _finish(DriveIntentPageFailed(error));
+    if (_stage != _Stage.sent) _finish(DriveIntentPageFailed(error));
   }
 
   void _onRaw(String raw, String? origin) {
@@ -124,7 +121,7 @@ class _DriveIntentRun {
       case WorkplaceIntentReadyMessage():
         _onReady();
       case WorkplaceIntentDoneMessage(:final document):
-        _finish(DriveIntentDone(document));
+        _finish(DriveIntentDone(document, _sentAt ?? _protocol.now()));
       case WorkplaceIntentErrorMessage(:final message, :final status):
         _finish(DriveIntentErrored(message: message, status: status));
       case WorkplaceIntentCancelMessage():
@@ -135,15 +132,14 @@ class _DriveIntentRun {
   }
 
   void _onReady() {
-    if (_ready) return;
-    _ready = true;
+    if (_stage != _Stage.loading) return;
+    _stage = _Stage.posting;
     unawaited(_postData());
   }
 
   Future<void> _postData() async {
-    _posting = true;
-    // Stamped at post start: never later than the real send, so a recovery LOOKUP waits long enough.
-    _request.onDispatched?.call(_protocol.now());
+    // Stamp at post start so a recovery LOOKUP can account for an in-flight post.
+    _sentAt = _protocol.now();
     try {
       await _request.host.postData(
         _request.data,
@@ -155,12 +151,12 @@ class _DriveIntentRun {
       return;
     }
     if (_completer.isCompleted) return;
-    _dispatched = true;
+    _stage = _Stage.sent;
     _timer?.cancel();
     final timeout = _request.resultTimeout;
     _timer = timeout == null
         ? null
-        : Timer(timeout, () => _finish(const DriveIntentTimedOut(dispatched: true)));
+        : Timer(timeout, () => _finish(_cut(DriveIntentCut.timeout)));
   }
 
   void _finish(DriveIntentResult result) {
@@ -179,3 +175,5 @@ class _DriveIntentRun {
     }
   }
 }
+
+enum _Stage { loading, posting, sent }

@@ -22,6 +22,7 @@ void main() {
   late List<FakeHost> hosts;
   late _Answer answer;
   late DriveIntentClient client;
+  final sentAt = DateTime.utc(2026);
   final url = Uri.parse(driveOrigin);
 
   setUp(() {
@@ -31,7 +32,7 @@ void main() {
     answer = (id, _) => message('done', id: id, extra: {'document': {'_id': 'f', 'size': 10}});
     client = DriveIntentClient(
       creator: DriveIntentCreator(repository),
-      protocol: DriveIntentProtocol(router: router),
+      protocol: DriveIntentProtocol(router: router, now: () => sentAt),
       hostFactory: () {
         final id = 'i${repository.counter}';
         final host = FakeHost()
@@ -47,12 +48,21 @@ void main() {
     test('posts the UPLOAD data and returns the classified file', () async {
       final outcome = await client.upload(fakeSession(), url, fakeUploadRequest());
 
-      expect((outcome as DriveUploadSaved).file.fileId, 'f');
+      expect((outcome as DriveUploadSavedUnreferenced).file.fileId, 'f');
       expect(hosts.single.posted.single, containsPair('name', 'a.pdf'));
       expect(hosts.single.posted.single['reference'], {
         'type': 'io.cozy.mails.attachments',
         'id': fakeReference().id,
       });
+    });
+
+    test('uses the post timestamp when Drive returns a malformed document', () async {
+      answer = (id, _) => message('done', id: id);
+
+      final outcome = await client.upload(fakeSession(), url, fakeUploadRequest()) as DriveUploadUnconfirmed;
+
+      expect(outcome.reason, DriveUnconfirmedReason.malformed);
+      expect(outcome.dispatchedAt, sentAt);
     });
 
     test('maps creation failures to not saved', () async {
@@ -74,7 +84,7 @@ void main() {
 
       final outcome = await client.upload(fakeSession(), url, fakeUploadRequest(), cancel: cancel);
 
-      expect((outcome as DriveUploadNotSaved).reason, DriveNotSavedReason.cancelled);
+      expect((outcome as DriveUploadNotSaved).reason, DriveNotSavedReason.stopped);
       expect(repository.configs, isEmpty);
     });
 
@@ -100,21 +110,29 @@ void main() {
     final pageError = StateError('page failed');
     final unreachable = isA<DriveUploadNotSaved>()
         .having((value) => value.reason, 'reason', DriveNotSavedReason.unreachable);
-    final cancelled = isA<DriveUploadNotSaved>()
-        .having((value) => value.reason, 'reason', DriveNotSavedReason.cancelled);
-    final timeout = isA<DriveUploadUnconfirmed>()
-        .having((value) => value.reason, 'reason', DriveUnconfirmedReason.timeout);
+    final stopped = isA<DriveUploadNotSaved>()
+        .having((value) => value.reason, 'reason', DriveNotSavedReason.stopped);
+    final unconfirmed = isA<DriveUploadUnconfirmed>()
+        .having((value) => value.dispatchedAt, 'dispatchedAt', sentAt);
     for (final (description, result, expected) in [
-      ('timeout before dispatch is unreachable', const DriveIntentTimedOut(dispatched: false), unreachable),
-      ('renderer loss before dispatch is unreachable', const DriveIntentRendererGone(dispatched: false), unreachable),
+      ('timeout before posting is unreachable', const DriveIntentUnsent(DriveIntentCut.timeout), unreachable),
+      ('renderer loss before posting is unreachable', const DriveIntentUnsent(DriveIntentCut.rendererGone), unreachable),
       (
         'page failure is unreachable and preserves the error',
         DriveIntentPageFailed(pageError),
         unreachable.having((value) => value.error, 'error', same(pageError)),
       ),
-      ('abort before dispatch is cancelled', const DriveIntentAborted(dispatched: false), cancelled),
-      ('timeout after dispatch is unconfirmed', const DriveIntentTimedOut(dispatched: true), timeout),
-      ('abort after dispatch is unconfirmed', const DriveIntentAborted(dispatched: true), timeout),
+      ('stop before posting is stopped', const DriveIntentUnsent(DriveIntentCut.stopped), stopped),
+      (
+        'timeout after posting is unconfirmed',
+        DriveIntentUnanswered(DriveIntentCut.timeout, sentAt),
+        unconfirmed.having((value) => value.reason, 'reason', DriveUnconfirmedReason.timeout),
+      ),
+      (
+        'stop after posting is unconfirmed',
+        DriveIntentUnanswered(DriveIntentCut.stopped, sentAt),
+        unconfirmed.having((value) => value.reason, 'reason', DriveUnconfirmedReason.stopped),
+      ),
     ]) {
       test(description, () async {
         final client = DriveIntentClient(
@@ -137,8 +155,8 @@ void main() {
 
       final unconfirmed = lost as DriveUploadUnconfirmed;
       expect(unconfirmed.reason, DriveUnconfirmedReason.rendererGone);
-      expect(unconfirmed.dispatchedAt, isNotNull);
-      expect(retry, isA<DriveUploadSaved>());
+      expect(unconfirmed.dispatchedAt, sentAt);
+      expect(retry, isA<DriveUploadSavedUnreferenced>());
       expect(hosts, hasLength(2));
     });
   });
@@ -193,6 +211,25 @@ void main() {
       expect(result.unansweredRefIds, hasLength(100));
       expect(result.fileIdByRefId.keys, [refs.last.id]);
     });
+
+    for (final cut in [
+      const DriveIntentUnsent(DriveIntentCut.stopped),
+      DriveIntentUnanswered(DriveIntentCut.stopped, sentAt),
+    ]) {
+      test('a ${cut.runtimeType} lookup leaves its reference unanswered', () async {
+        final client = DriveIntentClient(
+          creator: DriveIntentCreator(repository),
+          protocol: _FixedResultProtocol(router: router, result: cut),
+          hostFactory: FakeHost.new,
+        );
+        final reference = fakeReference();
+
+        final result = await client.lookup(fakeSession(), url, [reference]) as DriveLookupAnswered;
+
+        expect(result.fileIdByRefId, isEmpty);
+        expect(result.unansweredRefIds, {reference.id});
+      });
+    }
 
     test('a malformed or missing entry is unanswered', () async {
       answer = (id, _) => message('done', id: id, extra: {'document': {'files': {fakeReference('b1').id: null}}});
