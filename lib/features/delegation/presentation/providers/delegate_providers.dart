@@ -90,11 +90,9 @@ Duration? retryContactNameLookup(int retryCount, Object error) =>
 Future<String?> contactName(Ref ref, Session session, String emailAddress) async {
   final interactor = ref.watch(delegateAutoCompleteInteractorProvider(session));
   if (interactor == null) return null;
-  // TMail contact search finds nothing for a text containing '@', so it searches the local part and matches the address below.
+  // The email field is searched as one n-gram term of at most maxGram characters (29 by default), so a whole address
+  // longer than that finds nothing: it searches the local part and matches the address below.
   final localPart = emailAddress.split('@').first;
-  // The server searches n-grams of this length, so a shorter word always comes back empty.
-  final minInputLength = session.getMinInputLengthAutocomplete(session.accountId)?.value.toInt() ?? 0;
-  if (localPart.length < minInputLength) return null;
   final result = await interactor.execute(AutoCompletePattern(word: localPart, accountId: session.accountId));
   final contacts = result.fold<List<EmailAddress>>(
     (failure) {

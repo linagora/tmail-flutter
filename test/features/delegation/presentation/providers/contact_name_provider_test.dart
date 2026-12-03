@@ -83,14 +83,14 @@ void main() {
     expect(name, 'Bob Builder');
   });
 
-  test('should not query when the local part is shorter than the minimum input length of my account', () async {
+  test('should query a local part shorter than the minimum input length of my account', () async {
     session = _withMinInputLength(session, 3);
     build([EmailAddress('Al', 'al@domain.tld')]);
 
     final name = await container.read(contactNameProvider(session, 'al@domain.tld').future);
 
-    expect(name, isNull);
-    expect(repository.patterns, isEmpty);
+    expect(name, 'Al');
+    expect(repository.patterns.single.word, 'al');
   });
 
   test('should query a short local part when my account states no minimum input length', () async {
