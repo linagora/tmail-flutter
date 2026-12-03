@@ -63,6 +63,7 @@ One router receives every Drive intent message, on web and on mobile.
 
 ### Origin check
 
+- The intent href comes from the service whose `slug` is `drive`. The stack lists every app declaring the intent, sorted by slug.
 - Each route carries its own origin rule.
 - Web: the browser-stamped origin equals the origin of the intent href.
 - Mobile: the WebView message listener reports the sender's origin and whether it is the main frame.

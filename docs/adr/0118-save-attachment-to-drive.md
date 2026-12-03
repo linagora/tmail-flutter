@@ -76,7 +76,7 @@ Proposed
   capability, a known Workplace, and the experimental "Save to Drive" preference
   (off by default).
 - Show the preference in Settings > Preferences when the first two gates hold.
-- `services: []` means the requested intent is unsupported. Hide its action once it is known.
+- `services: []`, or no service with slug `drive`, means the requested intent is unsupported. Hide its action once it is known.
   Mail learns that UPLOAD is unsupported on the first Save press. That press shows
   "Save to Drive is not available" and hides the Save chip and Save all for that Workplace for the app session.
   An unsupported LOOKUP is handled in [ADR-0121](0121-drive-lookup-saved-state.md).
