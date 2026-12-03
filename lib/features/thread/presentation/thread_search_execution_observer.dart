@@ -83,8 +83,7 @@ class ThreadSearchExecutionObserver implements SearchExecutionObserver {
             : LoadingMoreStatus.completed;
     if (result.loadMore != LoadMoreState.idle) return;
     if (!result.canLoadMore) return;
-    if (!_controller._isAutoLoadMore) return;
-    _controller._performAutomaticallyLoadMoreEmails();
+    _controller._autoLoadMoreAfterLayout(stillApplies: () => _ownsSearchResults);
   }
 
   @override

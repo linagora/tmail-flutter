@@ -1,10 +1,11 @@
 # 91. Fix auto-load-more infinite loop on large-screen devices
 
 Date: 2026-05-22
+Updated: 2026-12-02
 
 ## Status
 
-Accepted
+Accepted. The web row estimate is replaced by the laid-out scroll extent, see the 2026-12-02 entry of `docs/decisions.md` (#5216).
 
 ## Context
 

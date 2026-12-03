@@ -25,6 +25,8 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:model/extensions/presentation_email_extension.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:labels/model/label.dart';
 import 'package:model/extensions/presentation_mailbox_extension.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:model/mailbox/select_mode.dart';
@@ -57,6 +59,7 @@ import 'package:tmail_ui_user/features/thread/domain/usecases/search_more_email_
 import 'package:tmail_ui_user/features/thread/presentation/extensions/handle_pull_to_refresh_list_email_extension.dart';
 import 'package:tmail_ui_user/features/thread/presentation/model/loading_more_status.dart';
 import 'package:tmail_ui_user/features/thread/presentation/thread_controller.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/model/presentation_label_mailbox.dart';
 import 'package:tmail_ui_user/features/thread/presentation/filters/mailbox_filter_builder.dart';
 import 'package:tmail_ui_user/main/bindings/network/binding_tag.dart';
 import 'package:tmail_ui_user/main/utils/toast_manager.dart';
@@ -638,6 +641,329 @@ void main() {
       });
     });
 
+    group('auto-load decided on the laid-out list', () {
+      final otherFolder = PresentationMailbox(MailboxId(Id('other-folder')));
+
+      tearDown(() => PlatformInfo.isTestingForWeb = false);
+
+      Future<void> mountRows(
+        WidgetTester tester,
+        ThreadController controller, {
+        required double rowHeight,
+      }) async {
+        await tester.pumpWidget(MaterialApp(
+          home: SizedBox(
+            height: 600,
+            child: Obx(() => ListView(
+              controller: controller.listEmailController,
+              children: [
+                for (final _ in displayedEmails) SizedBox(height: rowHeight),
+              ],
+            )),
+          ),
+        ));
+      }
+
+      void completeFirstPage(ThreadController controller, List<PresentationEmail> page) {
+        displayedEmails.assignAll(page);
+        controller.viewState.value = Right(GetAllEmailSuccess(emailList: page));
+        controller.onDone();
+      }
+
+      void answerPagesThenEnd(int pageCount) {
+        var call = 0;
+        answerLoadMore(() {
+          call++;
+          final hasPage = call <= pageCount;
+          return Stream.value(Right(LoadMoreEmailsSuccess(
+            hasPage ? makeEmails(pageSize, from: call * pageSize) : const [],
+            serverEmailCount: hasPage ? pageSize : 0,
+          )));
+        });
+      }
+
+      testWidgets('on web, loads more when short rows leave a tall screen unfilled',
+          (tester) async {
+        final controller = createController();
+        PlatformInfo.isTestingForWeb = true;
+        await mountRows(tester, controller, rowHeight: 10);
+        answerPagesThenEnd(0);
+
+        completeFirstPage(controller, makeEmails(pageSize));
+        await tester.pumpAndSettle();
+
+        verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
+      });
+
+      testWidgets('keeps loading short rows on a tall screen until the list scrolls',
+          (tester) async {
+        final controller = createController();
+        await mountRows(tester, controller, rowHeight: 10);
+        answerPagesThenEnd(5);
+
+        completeFirstPage(controller, makeEmails(pageSize));
+        await tester.pumpAndSettle();
+
+        expect(capturedLoadMoreRequests().length, 3);
+        expect(displayedEmails.length, 4 * pageSize);
+        expect(controller.listEmailController.position.maxScrollExtent, greaterThan(0));
+      });
+
+      testWidgets('on web, does not load more when the first page already scrolls, even if the row estimate fits',
+          (tester) async {
+        final controller = createController();
+        PlatformInfo.isTestingForWeb = true;
+        controller.browserInnerHeightReader = () => 1000;
+        await mountRows(tester, controller, rowHeight: 40);
+        answerPagesThenEnd(5);
+
+        completeFirstPage(controller, makeEmails(pageSize));
+        await tester.pumpAndSettle();
+
+        verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+      });
+
+      for (final (innerHeight, loadsMore) in [(1000, true), (600, false)]) {
+        testWidgets('on web, falls back to the row estimate when the list is not on screen '
+            '(browser height $innerHeight, loads more: $loadsMore)', (tester) async {
+          final controller = createController();
+          PlatformInfo.isTestingForWeb = true;
+          controller.browserInnerHeightReader = () => innerHeight;
+          await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+          answerPagesThenEnd(0);
+
+          completeFirstPage(controller, makeEmails(pageSize));
+          await tester.pumpAndSettle();
+
+          expect(controller.listEmailController.hasClients, isFalse);
+          if (loadsMore) {
+            verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
+          } else {
+            verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+          }
+        });
+      }
+
+      testWidgets('on web, does not load more from the row estimate when the browser height is unknown',
+          (tester) async {
+        final controller = createController();
+        PlatformInfo.isTestingForWeb = true;
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        answerPagesThenEnd(0);
+
+        completeFirstPage(controller, makeEmails(pageSize));
+        await tester.pumpAndSettle();
+
+        verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+      });
+
+      testWidgets('loads more after a failed first read when the list does not fill the screen',
+          (tester) async {
+        final controller = createController(listed: makeEmails(5));
+        await mountRows(tester, controller, rowHeight: 20);
+        answerPagesThenEnd(0);
+        controller.canLoadMore = true;
+
+        controller.viewState.value = Left(GetAllEmailFailure(Exception('network')));
+        controller.onDone();
+        await tester.pumpAndSettle();
+
+        verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
+      });
+
+      testWidgets('drops a check queued for a list that was reloaded before the frame',
+          (tester) async {
+        final controller = createController();
+        await mountRows(tester, controller, rowHeight: 10);
+        final pendingRead = StreamController<Either<Failure, Success>>();
+        addTearDown(pendingRead.close);
+        answerGetAll(() => pendingRead.stream);
+        answerPagesThenEnd(0);
+
+        controller.viewState.value = Left(GetAllEmailFailure(Exception('network')));
+        controller.onDone();
+        controller.getAllEmailAction();
+        await tester.pumpAndSettle();
+
+        verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+      });
+
+      for (final isWeb in [true, false]) {
+        testWidgets('${isWeb ? 'on web' : 'on mobile'}, decides on the rows of the opened folder, not the previous one',
+            (tester) async {
+          final controller = createController(listed: makeEmails(2 * pageSize, from: 500));
+          PlatformInfo.isTestingForWeb = isWeb;
+          await mountRows(tester, controller, rowHeight: 20);
+          await tester.pumpAndSettle();
+          answerPagesThenEnd(0);
+
+          completeFirstPage(controller, makeEmails(pageSize));
+          await tester.pumpAndSettle();
+
+          verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
+        });
+      }
+
+      testWidgets('drops the decision when another folder opens before the list is laid out',
+          (tester) async {
+        final controller = createController();
+        PlatformInfo.isTestingForWeb = true;
+        await mountRows(tester, controller, rowHeight: 10);
+        answerPagesThenEnd(5);
+
+        completeFirstPage(controller, makeEmails(pageSize));
+        selectedMailbox.value = otherFolder;
+        await tester.pumpAndSettle();
+
+        verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+      });
+
+      testWidgets('refills the list when a push refresh leaves it shorter than the screen',
+          (tester) async {
+        final listed = makeEmails(2 * pageSize);
+        final controller = createController();
+        answerRefresh(
+          listed.take(10).toList(),
+          changes: EmailChangeResponse(destroyed: [listed.last.id!]),
+        );
+        await mountRows(tester, controller, rowHeight: 20);
+        controller.onInit();
+        await tester.pump();
+        displayedEmails.assignAll(listed);
+        await tester.pumpAndSettle();
+        answerPagesThenEnd(0);
+
+        emailUIAction.value = RefreshChangeEmailAction(newState: jmap.State('new-state'));
+        await tester.pumpAndSettle();
+
+        expect(displayedEmails.length, 10);
+        verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
+      });
+
+      testWidgets('keeps load-more on when a push refresh lands after a failed read, before the list is laid out',
+          (tester) async {
+        final listed = makeEmails(2 * pageSize);
+        final controller = createController();
+        answerRefresh(listed, changes: EmailChangeResponse(destroyed: [EmailId(Id('gone'))]));
+        await mountRows(tester, controller, rowHeight: 40);
+        controller.onInit();
+        await tester.pump();
+        displayedEmails.assignAll(listed);
+        await tester.pumpAndSettle();
+        controller.canLoadMore = false;
+
+        controller.viewState.value = Left(GetAllEmailFailure(Exception('network')));
+        controller.onDone();
+        emailUIAction.value = RefreshChangeEmailAction(newState: jmap.State('new-state'));
+        await tester.pumpAndSettle();
+
+        expect(controller.canLoadMore, isTrue);
+      });
+
+      testWidgets('drops a check queued before a clean-cache refresh cleared the list',
+          (tester) async {
+        final controller = createController();
+        await mountRows(tester, controller, rowHeight: 10);
+        answerPagesThenEnd(0);
+        final pendingRead = StreamController<Either<Failure, Success>>();
+        addTearDown(pendingRead.close);
+        when(mockCleanAndGetEmailsInMailboxInteractor.execute(
+          any,
+          any,
+          limit: anyNamed('limit'),
+          sort: anyNamed('sort'),
+          emailFilter: anyNamed('emailFilter'),
+          propertiesCreated: anyNamed('propertiesCreated'),
+          propertiesUpdated: anyNamed('propertiesUpdated'),
+          getLatestChanges: anyNamed('getLatestChanges'),
+          useCache: anyNamed('useCache'),
+        )).thenAnswer((_) => pendingRead.stream);
+
+        completeFirstPage(controller, makeEmails(pageSize));
+        await controller.onCleanAndRefresh();
+        await tester.pumpAndSettle();
+
+        verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+      });
+
+      for (final (rowHeight, loadsMore) in [(10.0, true), (40.0, false)]) {
+        testWidgets('on web, ${loadsMore ? 'loads more when a browser resize leaves the list unfilled' : 'does not load more on a browser resize when the list scrolls'}',
+            (tester) async {
+          final controller = createController();
+          PlatformInfo.isTestingForWeb = true;
+          await mountRows(tester, controller, rowHeight: 40);
+          answerPagesThenEnd(0);
+          completeFirstPage(controller, makeEmails(pageSize));
+          await tester.pumpAndSettle();
+
+          await mountRows(tester, controller, rowHeight: rowHeight);
+          controller.handleBrowserResize();
+          await tester.pumpAndSettle();
+
+          if (loadsMore) {
+            verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
+          } else {
+            verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+          }
+        });
+      }
+
+      final specialFolders = {
+        'action required': PresentationMailbox.actionRequiredFolder,
+        'starred': PresentationMailbox.favoriteFolder,
+        'label': PresentationLabelMailbox(
+          MailboxId(Id('label-work')),
+          Label(id: Id('label-work'), displayName: 'Work'),
+        ),
+      };
+      for (final MapEntry(key: name, value: folder) in specialFolders.entries) {
+        for (final (rowHeight, loadsMore) in [(10.0, true), (40.0, false)]) {
+          testWidgets('on web, in the $name folder, ${loadsMore ? 'loads more when the first page leaves the screen unfilled' : 'does not load more when the first page already scrolls'}',
+              (tester) async {
+            final controller = createController(mailbox: folder);
+            PlatformInfo.isTestingForWeb = true;
+            await mountRows(tester, controller, rowHeight: rowHeight);
+            answerPagesThenEnd(0);
+
+            completeFirstPage(controller, makeEmails(pageSize));
+            await tester.pumpAndSettle();
+
+            if (loadsMore) {
+              verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
+            } else {
+              verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+            }
+          });
+        }
+      }
+
+      for (final (rowHeight, loadsMore) in [(10.0, true), (40.0, false)]) {
+        testWidgets('with FORCE_EMAIL_QUERY on, ${loadsMore ? 'loads more after a forced first query that leaves the screen unfilled' : 'does not load more after a forced first query that already scrolls'}',
+            (tester) async {
+          dotenv.testLoad(mergeWith: {'FORCE_EMAIL_QUERY': 'true'});
+          addTearDown(() => dotenv.testLoad());
+          final controller = createController();
+          await mountRows(tester, controller, rowHeight: rowHeight);
+          final page = makeEmails(pageSize);
+          answerGetAll(() => Stream.value(Right(GetAllEmailSuccess(emailList: page))));
+          answerPagesThenEnd(0);
+
+          PlatformInfo.isTestingForWeb = true;
+          controller.getAllEmailAction(forceEmailQuery: controller.forceEmailQuery);
+          // The web result path builds email URLs from Uri.base, which is a file URI in tests.
+          PlatformInfo.isTestingForWeb = false;
+          await tester.pumpAndSettle();
+
+          verifyGetAll(forceEmailQuery: true).called(1);
+          if (loadsMore) {
+            verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
+          } else {
+            verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+          }
+        });
+      }
+    });
+
     group('failures and errors', () {
       test('keeps the list and allows a retry after a failed page', () async {
         final listed = makeEmails(pageSize);
@@ -787,6 +1113,9 @@ void main() {
         await startAndList(controller, listed);
 
         await pushEmailStateChange();
+        WidgetsBinding.instance
+          ..handleBeginFrame(null)
+          ..handleDrawFrame();
 
         expect(controller.canLoadMore, isFalse);
         expect(controller.loadingMoreStatus.value, LoadingMoreStatus.idle);
