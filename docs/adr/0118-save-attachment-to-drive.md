@@ -102,7 +102,7 @@ Proposed
 
 ### UI
 
-- Reveal in order: chip save → saved state → Organize → Save all.
+- Reveal in order: chip save → Organize → Save all → saved state, once a Drive release ships LOOKUP.
 - The attachment chip has idle, checking, saving, and saved states.
   Checking shows while LOOKUP runs for that file and blocks Save.
   A saved file keeps the saved state until a later LOOKUP returns null for it,
