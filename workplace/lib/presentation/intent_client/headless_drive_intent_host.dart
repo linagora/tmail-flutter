@@ -23,6 +23,7 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
 
   final DriveIntentMessageRouter _router;
   HeadlessInAppWebView? _webView;
+  Future<void>? _running;
   DriveWebViewGuard? _guard;
 
   @override
@@ -72,7 +73,9 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
       onWebContentProcessDidTerminate: (_) => onRendererGone(),
     );
     _webView = webView;
-    await webView.run();
+    final running = webView.run();
+    _running = running;
+    await running;
   }
 
   void _addChannel(InAppWebViewController controller) {
@@ -114,7 +117,15 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
   @override
   Future<void> close() async {
     final webView = _webView;
+    final running = _running;
     _webView = null;
+    _running = null;
+    try {
+      // The plugin ignores dispose until run completes.
+      await running;
+    } catch (_) {
+      // A failed start already surfaced through open().
+    }
     try {
       await webView?.dispose();
     } catch (error) {
