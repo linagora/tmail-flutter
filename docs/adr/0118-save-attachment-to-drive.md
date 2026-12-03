@@ -35,10 +35,6 @@ Proposed
    checks it first ([ADR-0121](0121-drive-lookup-saved-state.md) freshness). Skip attachments found in Drive.
    If that LOOKUP gives no answer, the queue saves anyway.
    A file already in Drive becomes a numbered copy.
-   A Save press on a size-mismatched attachment runs a fresh LOOKUP for that file, skipping the store.
-   A `null` clears the mismatch and queues the file. A hit shows "The file in Drive has a different size.
-   Delete it in Drive, then save again." and opens See in Drive on that file. No answer keeps the mismatch
-   and shows "Could not confirm the save, check Drive before trying again".
 3. Mint a token with `UnauthenticatedBlobAccess/set` for the next blob.
    Build the download URL from the capability's `endpoint` template.
 4. Send one UPLOAD with `url`, `folderId: io.cozy.apps/mail`, `name`,
@@ -50,9 +46,9 @@ Proposed
    - Saved without a reference: no reference, and the sizes match.
      It counts as saved in this session. LOOKUP cannot find it later, and [ADR-0121](0121-drive-lookup-saved-state.md) keeps it saved.
      Report it and do not retry automatically.
-   - Not confirmed: a size mismatch, no reference with no attachment size,
+   - Not confirmed: no reference with no attachment size,
      a timeout, renderer loss, app resume, or leaving the conversation view after the data was sent.
-   - Not saved: UPLOAD `error` or `cancel` while the app stayed in the foreground,
+   - Not saved: a size mismatch, as in Mail React, UPLOAD `error` or `cancel` while the app stayed in the foreground,
      or a failure before the UPLOAD data was sent, including leaving the view before that.
      An `error` reported on resume is not confirmed.
 6. Organize sends MOVE with the IDs of the files saved in that queue run, with or
@@ -93,14 +89,13 @@ Proposed
 |---|---|
 | Blob token refused | Could not get the attachment, try again |
 | Token exchange or intent creation failed | Could not reach Drive, try again |
-| UPLOAD source failure or invalid reference | Could not save the attachment |
+| UPLOAD source failure, invalid reference or size mismatch | Could not save the attachment |
 | UPLOAD quota error (`413`) | Your Drive is full |
 | `/intents` still returns `403` after a new exchange | Drive access denied |
 | UPLOAD returns `services: []` | Save to Drive is not available |
 | Frame load failure, or a `ready` timeout or renderer loss before the data is sent | Could not reach Drive, try again |
 | Result timeout or renderer loss after the data is sent | Could not confirm the save, check Drive before trying again |
 | UPLOAD `done` with no matching reference and a matching size | Saved, but other devices will not show it as saved |
-| Stored size differs, and a fresh LOOKUP still finds the file | The file in Drive has a different size. Delete it in Drive, then save again |
 | Leaving the conversation view during a save | No message. The chips show the outcome when the email shows again |
 | MOVE launch failure | Could not open Organize, with Retry |
 | MOVE cancel | Close Organize |
@@ -193,8 +188,8 @@ an iOS Simulator and a real iPhone. Not proven yet:
   On resume, before a retry, or when the email shows again, a fresh LOOKUP for that file resolves it ([ADR-0121](0121-drive-lookup-saved-state.md)).
 - The stack creates the file before Drive writes its reference. A page cut between the
   two leaves a file that LOOKUP cannot find, and a retry makes a numbered copy.
-- A size mismatch is a known outcome, so no automatic fresh LOOKUP runs for it ([ADR-0121](0121-drive-lookup-saved-state.md) covers its stored state).
-  A Save press on it runs one, as the Flow states.
+- A size mismatch stores nothing and the chip returns to idle. The wrong file stays in Drive with its reference.
+  A retry while the email's LOOKUP answer is fresh saves a numbered copy. After that, LOOKUP finds the wrong file and shows it saved.
 - The linked token is never refreshed, per ADR-0108. On `403` from `/intents`,
   run one new exchange and retry creation once. This also covers a token
   that expires during a long queue. A second `403` stops the queue.

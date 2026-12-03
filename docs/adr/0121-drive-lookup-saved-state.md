@@ -51,7 +51,7 @@ Proposed
 ### Store
 
 - One app-level store, keyed `<accountId>:<emailId>` with the JMAP account that holds the email, owns the known save results for the app session:
-  saved, saved without a reference, found by LOOKUP, size mismatch, not confirmed.
+  saved, saved without a reference, found by LOOKUP, not confirmed.
 - Running LOOKUPs, saves and recovery timers belong to the conversation view ([ADR-0120](0120-save-all-to-drive.md)).
   Leaving it cancels them.
 - The LOOKUP runner, the save queue and the chip are its clients. The chip never calls LOOKUP.
@@ -65,17 +65,13 @@ Proposed
 
 - Three writers: a LOOKUP answer, a save outcome, and a recovery LOOKUP.
 - A LOOKUP answer never overwrites a file that is saving, or any save outcome written after that LOOKUP started,
-  a size mismatch and a not-confirmed outcome included.
+  a not-confirmed outcome included.
 - A save writes its outcome as soon as it ends.
 - A LOOKUP answer is fresh for 60 s from when it arrives, as in Mail React.
   A reopen or a Save press while it is fresh reads the store and runs no LOOKUP.
   After that both run LOOKUP again, so changes made by other clients show.
 - One LOOKUP runs per email at a time, shared by email open and Save presses.
   It ends when the conversation view leaves.
-- A size mismatch is a known outcome. The store keeps its file ID, and a LOOKUP hit on it leaves the attachment idle.
-  A LOOKUP `null` for it clears the mismatch and its file ID, so the attachment can be saved again.
-  A Save press on it runs a fresh LOOKUP for that file ([ADR-0118](0118-save-attachment-to-drive.md)).
-  LOOKUP returns no size, so after an app restart or an eviction that file shows as saved.
 - A file saved without a reference stays saved while its entry stays in the store.
   A LOOKUP `null` does not clear it. After an app restart or an eviction it shows idle.
 
