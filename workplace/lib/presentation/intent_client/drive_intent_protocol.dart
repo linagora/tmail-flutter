@@ -59,6 +59,10 @@ class _DriveIntentRun {
   Timer? _timer;
   bool _ready = false;
   bool _dispatched = false;
+  bool _posting = false;
+
+  // The data may have reached Drive while postData is still in flight.
+  bool get _maybeSent => _dispatched || _posting;
 
   WorkplaceIntent get _intent => _request.intent;
 
@@ -76,10 +80,10 @@ class _DriveIntentRun {
     }
     _timer = Timer(
       _protocol.readyTimeout,
-      () => _finish(const DriveIntentTimedOut(dispatched: false)),
+      () => _finish(DriveIntentTimedOut(dispatched: _maybeSent)),
     );
     unawaited(_request.cancel.whenCancelled.then(
-      (_) => _finish(DriveIntentAborted(dispatched: _dispatched)),
+      (_) => _finish(DriveIntentAborted(dispatched: _maybeSent)),
     ));
     unawaited(_open());
     return _completer.future;
@@ -96,7 +100,7 @@ class _DriveIntentRun {
       await _request.host.open(
         _intent.intentUrl,
         onPageLoadFailed: _onPageFailed,
-        onRendererGone: () => _finish(DriveIntentRendererGone(dispatched: _dispatched)),
+        onRendererGone: () => _finish(DriveIntentRendererGone(dispatched: _maybeSent)),
       );
     } catch (error) {
       _finish(DriveIntentPageFailed(error));
@@ -137,6 +141,9 @@ class _DriveIntentRun {
   }
 
   Future<void> _postData() async {
+    _posting = true;
+    // Stamped at post start: never later than the real send, so a recovery LOOKUP waits long enough.
+    _request.onDispatched?.call(_protocol.now());
     try {
       await _request.host.postData(
         _request.data,
@@ -149,7 +156,6 @@ class _DriveIntentRun {
     }
     if (_completer.isCompleted) return;
     _dispatched = true;
-    _request.onDispatched?.call(_protocol.now());
     _timer?.cancel();
     final timeout = _request.resultTimeout;
     _timer = timeout == null

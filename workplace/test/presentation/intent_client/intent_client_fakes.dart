@@ -59,6 +59,7 @@ class FakeHost implements DriveIntentHost {
   Object? postError;
   FutureOr<void> Function()? onOpen;
   void Function(Map<String, dynamic> data)? onPost;
+  Future<void>? postGate;
 
   @override
   DriveOriginValidator get originValidator => const WebDriveOriginValidator();
@@ -79,6 +80,7 @@ class FakeHost implements DriveIntentHost {
     if (postError != null) throw postError!;
     posted.add(data);
     onPost?.call(data);
+    await postGate;
   }
 
   @override

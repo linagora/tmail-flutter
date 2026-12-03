@@ -9,6 +9,7 @@ import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_creator.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_protocol.dart';
+import 'package:workplace/presentation/intent_client/drive_intent_result.dart';
 import 'package:workplace/presentation/router/drive_intent_message_router.dart';
 
 import 'intent_client_fakes.dart';
@@ -96,9 +97,38 @@ void main() {
       expect((outcome as DriveUploadNotSaved).reason, DriveNotSavedReason.cancelled);
     });
 
-    test('a lost renderer is unconfirmed with the dispatch time, on a new host next time', () async {
+    final pageError = StateError('page failed');
+    final unreachable = isA<DriveUploadNotSaved>()
+        .having((value) => value.reason, 'reason', DriveNotSavedReason.unreachable);
+    final cancelled = isA<DriveUploadNotSaved>()
+        .having((value) => value.reason, 'reason', DriveNotSavedReason.cancelled);
+    final timeout = isA<DriveUploadUnconfirmed>()
+        .having((value) => value.reason, 'reason', DriveUnconfirmedReason.timeout);
+    for (final (description, result, expected) in [
+      ('timeout before dispatch is unreachable', const DriveIntentTimedOut(dispatched: false), unreachable),
+      ('renderer loss before dispatch is unreachable', const DriveIntentRendererGone(dispatched: false), unreachable),
+      (
+        'page failure is unreachable and preserves the error',
+        DriveIntentPageFailed(pageError),
+        unreachable.having((value) => value.error, 'error', same(pageError)),
+      ),
+      ('abort before dispatch is cancelled', const DriveIntentAborted(dispatched: false), cancelled),
+      ('timeout after dispatch is unconfirmed', const DriveIntentTimedOut(dispatched: true), timeout),
+      ('abort after dispatch is unconfirmed', const DriveIntentAborted(dispatched: true), timeout),
+    ]) {
+      test(description, () async {
+        final client = DriveIntentClient(
+          creator: DriveIntentCreator(repository),
+          protocol: _FixedResultProtocol(router: router, result: result),
+          hostFactory: FakeHost.new,
+        );
+        expect(await client.upload(fakeSession(), url, fakeUploadRequest()), expected);
+      });
+    }
+
+    test('a lost renderer after dispatch is unconfirmed with the dispatch time, on a new host next time', () async {
       answer = (id, _) {
-        hosts.last.onRendererGone!();
+        Timer.run(hosts.last.onRendererGone!);
         return '{}';
       };
       final lost = await client.upload(fakeSession(), url, fakeUploadRequest());
@@ -177,4 +207,13 @@ void main() {
       expect(result.unansweredRefIds, {fakeReference('b2').id});
     });
   });
+}
+
+class _FixedResultProtocol extends DriveIntentProtocol {
+  final DriveIntentResult result;
+
+  _FixedResultProtocol({required super.router, required this.result});
+
+  @override
+  Future<DriveIntentResult> run(DriveIntentRunRequest request) async => result;
 }

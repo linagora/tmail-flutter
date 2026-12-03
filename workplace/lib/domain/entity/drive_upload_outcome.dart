@@ -16,7 +16,6 @@ enum DriveUnconfirmedReason {
   unverifiable,
   timeout,
   rendererGone,
-  pageLoadFailed,
   malformed,
 }
 

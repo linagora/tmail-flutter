@@ -85,9 +85,12 @@ class DriveIntentClient {
           error: DriveIntentErrorException(message: message, status: status),
         ),
       DriveIntentCancelledByDrive() => const DriveUploadNotSaved(DriveNotSavedReason.cancelled),
+      DriveIntentPageFailed(:final error) => DriveUploadNotSaved(DriveNotSavedReason.unreachable, error: error),
+      DriveIntentTimedOut(dispatched: false) ||
+      DriveIntentRendererGone(dispatched: false) => const DriveUploadNotSaved(DriveNotSavedReason.unreachable),
+      DriveIntentAborted(dispatched: false) => const DriveUploadNotSaved(DriveNotSavedReason.cancelled),
       DriveIntentTimedOut() || DriveIntentAborted() => unconfirmed(DriveUnconfirmedReason.timeout),
       DriveIntentRendererGone() => unconfirmed(DriveUnconfirmedReason.rendererGone),
-      DriveIntentPageFailed() => unconfirmed(DriveUnconfirmedReason.pageLoadFailed),
     };
   }
 

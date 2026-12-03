@@ -140,6 +140,25 @@ void main() {
     expectClean();
   });
 
+  for (final (description, interrupt, isExpected) in <(String, void Function(), bool Function(DriveIntentResult))>[
+    ('a cancel', () => cancel.cancel(), (r) => r is DriveIntentAborted && r.dispatched),
+    ('a lost renderer', () => host.onRendererGone!(), (r) => r is DriveIntentRendererGone && r.dispatched),
+  ]) {
+    test('$description while the data is being posted may have reached Drive', () async {
+      final gate = Completer<void>();
+      host.postGate = gate.future;
+      final future = run();
+      await pumpEventQueue();
+      send(router, message('ready'));
+      await pumpEventQueue();
+      interrupt();
+      expect(isExpected(await future), isTrue);
+      expect(dispatched, hasLength(1));
+      gate.complete();
+      expectClean();
+    });
+  }
+
   test('a duplicate intent id fails without leaving a route', () async {
     final first = run();
     await pumpEventQueue();
