@@ -52,3 +52,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Quentin Valmori, in linagora/cozy-twakemail#58.
 - Why: direct calls need Mail manifest grants on Drive files and references, which were refused.
 - Scope: Save to Drive (#4791), `docs/adr/0118-save-attachment-to-drive.md`.
+
+## 2026-12-02, [Architecture] Every Drive intent message goes through one shared router
+
+- Decision: one `DriveIntentMessageRouter` in the `workplace` module receives the messages of every Drive intent, on web and on mobile. Callers register a route per intent ID before the frame loads and remove it on any terminal outcome. Each route has its own origin rule. A message with no route is dropped. The picker registers a route and owns no `window` listener. Each route is bound to its own frame. Mobile WebViews accept only the Drive origin and are cleared on logout. Details in ADR-0119.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5233.
+- Why: the picker, UPLOAD, LOOKUP and MOVE can be open together, and each extra `window` listener hears the messages of the others.
+- Scope: `workplace` module, `docs/adr/0119-drive-intent-message-router.md`, amends ADR-0096.
