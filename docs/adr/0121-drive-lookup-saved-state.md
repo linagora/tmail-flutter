@@ -61,7 +61,8 @@ Proposed
 ### State model
 
 - Three writers: a LOOKUP answer, a save outcome, and a recovery LOOKUP.
-- A LOOKUP answer never overwrites a file that is saving, or that was saved after that LOOKUP started.
+- A LOOKUP answer never overwrites a file that is saving, or any save outcome written after that LOOKUP started,
+  a size mismatch and a not-confirmed outcome included.
 - A save writes its outcome as soon as it ends.
 - A LOOKUP answer is fresh for 60 s from when it arrives, as in Mail React.
   A reopen or a Save press while it is fresh reads the store and runs no LOOKUP.
