@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/d
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/drive_attachment_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/label_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/preferences_setting.dart';
+import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/save_to_drive_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/spam_report_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/text_formatting_menu_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/thread_detail_config.dart';
@@ -263,6 +264,25 @@ void main() {
         expect(result.delegationConfig.isEnabled, isTrue);
       },
     );
+  });
+
+  test('Save to Drive defaults off and round-trips both toggle values', () async {
+    final initial = await manager.loadPreferences();
+    expect(initial.saveToDriveConfig.isEnabled, isFalse);
+    expect(initial.configs.whereType<SaveToDriveConfig>(), isEmpty);
+
+    for (final isEnabled in [true, false]) {
+      final config = SaveToDriveConfig(isEnabled: isEnabled);
+      await manager.savePreferences(config);
+
+      expect(
+        sharedPreferences.getString(storageKey('SAVE_TO_DRIVE')),
+        jsonEncode({'isEnabled': isEnabled}),
+      );
+      final reloaded = await manager.loadPreferences();
+      expect(reloaded.configs.whereType<SaveToDriveConfig>().single, config);
+      expect(reloaded.saveToDriveConfig, config);
+    }
   });
 
   group('savePreferences', () {
