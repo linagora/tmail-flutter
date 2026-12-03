@@ -20,7 +20,7 @@ Amends [ADR-0096](0096-postmessage-handshake-for-drive-intent-webview.md) (web l
 - On mobile, each WebView has its own JS channel.
 - Today the picker modal adds its own `window` `message` listener in `initState`
   (`drive_intent_web_view_modal_web.dart`) and removes it in `dispose`.
-  ADR-0096 section 5's `DrivePickerWebStateMixin` does not exist in the code.
+  ADR-0096 section 3's `DrivePickerWebStateMixin` does not exist in the code.
 - [ADR-0118](0118-save-attachment-to-drive.md) adds intents that live outside the composer.
 
 ## Decision
