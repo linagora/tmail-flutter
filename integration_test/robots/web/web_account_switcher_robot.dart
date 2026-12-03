@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 
@@ -11,7 +12,7 @@ class WebAccountSwitcherRobot extends AccountSwitcherRobot {
       : super($, WebAccountSwitcherAssertionRobot($));
 
   @override
-  PatrolFinder get menu => $(const ValueKey(UiKeys.accountSwitcherMenu));
+  PatrolFinder get menu => $(LinagoraAccountSwitcher.menuKey);
 
   @override
   Future<void> openMenu() async {
