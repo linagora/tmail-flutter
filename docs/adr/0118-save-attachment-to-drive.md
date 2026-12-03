@@ -78,7 +78,7 @@ Proposed
 - Show the preference in Settings > Preferences when the first two gates hold.
 - `services: []` means the requested intent is unsupported. Hide its action once it is known.
   Mail learns that UPLOAD is unsupported on the first Save press. That press shows
-  "Save to Drive is not available" and hides the Save chip and Save all for the app session.
+  "Save to Drive is not available" and hides the Save chip and Save all for that Workplace for the app session.
   An unsupported LOOKUP is handled in [ADR-0121](0121-drive-lookup-saved-state.md).
 - Save all, the save queue and its stop rules are in [ADR-0120](0120-save-all-to-drive.md).
 - Organize includes only files saved in that queue run. Files that LOOKUP found are not included.
