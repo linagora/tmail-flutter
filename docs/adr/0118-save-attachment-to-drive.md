@@ -31,9 +31,8 @@ Proposed
    A found file enables "See in Drive" at `<Drive root>/#/file/<fileId>`.
    A `null` entry enables "Save to my Drive".
 2. A Save press adds its files to the email's save queue
-   ([ADR-0120](0120-save-all-to-drive.md)). The queue checks LOOKUP before saving
-   where LOOKUP is supported. Skip attachments found in Drive.
-   A LOOKUP already running for the email is reused.
+   ([ADR-0120](0120-save-all-to-drive.md)). Where LOOKUP is supported, the queue
+   checks it first ([ADR-0121](0121-drive-lookup-saved-state.md) freshness). Skip attachments found in Drive.
    If that LOOKUP gives no answer, the queue saves anyway.
    A file already in Drive becomes a numbered copy.
    A size-mismatched attachment is not added to the queue. That press shows

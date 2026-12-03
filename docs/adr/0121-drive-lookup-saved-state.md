@@ -40,7 +40,7 @@ Proposed
   A save sets that keyword on the email with `Email/set` after its UPLOAD ends saved.
   An app kill between the two, and an email saved before the keyword, show idle chips:
   a Save press finds the file through the pre-save LOOKUP and saves no copy.
-- Once per save queue run, before the first save, for all eligible attachments of the email.
+- Before the first save of a queue run, unless the email's answer is fresh (State model).
 - After an unknown save outcome: a fresh LOOKUP for that file, skipping the stored result.
   It starts 15 s after the UPLOAD dispatch (the stack's 10 s download deadline plus a margin).
   The chip shows checking until then.
@@ -63,8 +63,9 @@ Proposed
 - Three writers: a LOOKUP answer, a save outcome, and a recovery LOOKUP.
 - A LOOKUP answer never overwrites a file that is saving, or that was saved after that LOOKUP started.
 - A save writes its outcome as soon as it ends.
-- Reopening the email within 60 s reads the store and does not repeat LOOKUP. A later reopen runs LOOKUP again,
-  so changes made by other clients show.
+- A LOOKUP answer is fresh for 60 s from when it arrives, as in Mail React.
+  A reopen or a Save press while it is fresh reads the store and runs no LOOKUP.
+  After that both run LOOKUP again, so changes made by other clients show.
 - One LOOKUP runs per email at a time, shared by email open and Save presses.
   It ends when the conversation view leaves.
 - A size mismatch is a known outcome. The store keeps its file ID, and a LOOKUP hit on it leaves the attachment idle.

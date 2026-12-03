@@ -31,7 +31,9 @@ Proposed
 - A size-mismatched file is not queued. A Save press on it shows "Could not confirm the save,
   check Drive before trying again" and opens See in Drive, as ADR-0118 states.
 - Save the files one after another, one UPLOAD at a time, in one Workplace session per queue run.
-- Run the pre-save LOOKUP once per queue run, for all eligible attachments of the email. Reuse the store as ADR-0121 defines.
+- Before the first save of a run, use the email's stored LOOKUP answer while it is fresh, or the LOOKUP running for the email.
+  Otherwise run one LOOKUP for all eligible attachments of the email. Freshness is defined in ADR-0121.
+- A fresh stored `null` is not checked again. A file another device saved in those 60 s can become a numbered copy.
 - If that LOOKUP gives no answer, save anyway. A numbered copy is possible.
 
 ### Save all button
