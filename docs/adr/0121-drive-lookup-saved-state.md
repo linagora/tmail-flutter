@@ -31,7 +31,7 @@ Proposed
   A `null` entry enables "Save to my Drive".
 - A moved file is still found. A trashed file returns `null`.
 - A call takes 1 to 100 references. 101 fails the call. Mail splits longer lists into chunks of 100.
-- An invalid reference fails its entire chunk.
+- An invalid reference fails its entire chunk, so LOOKUP sends only eligible attachments ([ADR-0120](0120-save-all-to-drive.md)).
 - A full chunk took about 12 s on staging.
 
 ### When it runs

@@ -16,6 +16,7 @@ Proposed
 ## Context
 
 - A chip press saves one attachment. Save all saves every eligible attachment of an email.
+  An eligible attachment has a blob ID, so its reference is valid. LOOKUP and Save all use only eligible attachments.
 - Both start from the same email and write to the same Drive folder.
 - This ADR defines the queue they share, the button, the stop rules, the lifecycle and the feedback.
 
