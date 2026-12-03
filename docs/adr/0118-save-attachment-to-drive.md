@@ -47,9 +47,9 @@ Proposed
      It counts as saved in this session. LOOKUP cannot find it later, and [ADR-0121](0121-drive-lookup-saved-state.md) keeps it saved.
      Report it and do not retry automatically.
    - Not confirmed: no reference with no attachment size,
-     a timeout, renderer loss, app resume, or leaving the conversation view after the data was sent.
+     a timeout, renderer loss, app resume, a Stop press, or leaving the conversation view after the data was sent.
    - Not saved: a size mismatch, as in Mail React, UPLOAD `error` or `cancel` while the app stayed in the foreground,
-     or a failure before the UPLOAD data was sent, including leaving the view before that.
+     or a failure before the UPLOAD data was sent, including a Stop press or leaving the view before that.
      An `error` reported on resume is not confirmed.
 6. Organize sends MOVE with the IDs of the files saved in that queue run, with or
    without a reference, the Drive tab, the saved folder as the default,
