@@ -206,6 +206,8 @@ notifier = container.read(composerAutoSaveProvider('test-id').notifier);
 
 One exception is recorded by [ADR-0114](./0114-delegated-mailbox-access.md). `DelegationBindings` hands the container once to `RiverpodActiveAccountSource`, registered as `ActiveAccountSource`, `ActiveAccountWriter` and `ShownAccountLoadReporter`, the only GetX access to the shown account and to the account switch. Its readers are GetX controllers with no `WidgetRef`, and the dashboard must write each session synchronously before any of them runs, which a delegate mounted by a view cannot guarantee.
 
+A second exception is the Save to Drive preference option. `SaveToDrivePreferenceOption.isAvailable` reads `activeAccountProvider` and `workplaceFqdnProvider` from `appProviderContainer`, the same as `DriveAttachmentPreferenceOption`, because preference options are plain objects with no `WidgetRef`. The container is injectable for tests.
+
 ### Existing call sites to migrate
 
 | File | Operation | Migration target |

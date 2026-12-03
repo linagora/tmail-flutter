@@ -5730,6 +5730,30 @@ class AppLocalizations {
     );
   }
 
+  String get saveToDrive {
+    return Intl.message(
+      'Save to Drive',
+      name: 'saveToDrive',
+      desc: 'Title of the Save to Drive preference',
+    );
+  }
+
+  String get saveToDriveSettingExplanation {
+    return Intl.message(
+      'Save email attachments to your Twake Drive.',
+      name: 'saveToDriveSettingExplanation',
+      desc: 'Explanation of the Save to Drive preference',
+    );
+  }
+
+  String get saveToDriveToggleDescription {
+    return Intl.message(
+      'Enable Save to Drive',
+      name: 'saveToDriveToggleDescription',
+      desc: 'Label for the Save to Drive toggle',
+    );
+  }
+
   String get errorReporting {
     return Intl.message(
       'Error reporting',
