@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/delegation/domain/model/add_delegates_res
 import 'package:tmail_ui_user/features/delegation/domain/state/add_delegates_state.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/add_delegates_form.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
+import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
 import 'package:tmail_ui_user/main/utils/app_utils.dart';
 
 part 'add_delegates_notifier.g.dart';
@@ -49,7 +50,8 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
       return DelegateAddressRefusal.invalid;
     }
     // A username-only owner has no domain to compare, so the server decides.
-    if (ownUsername.contains('@') && _domainOf(username) != _domainOf(ownUsername)) {
+    final ownDomain = EmailUtils.getDomainByEmailAddress(ownUsername);
+    if (ownDomain.isNotEmpty && EmailUtils.getDomainByEmailAddress(username) != ownDomain) {
       return DelegateAddressRefusal.otherDomain;
     }
     if (_containsIgnoreCase(teamMailboxEmails, username)) return DelegateAddressRefusal.teamMailbox;
@@ -60,8 +62,6 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
     }
     return null;
   }
-
-  String _domainOf(String address) => address.substring(address.lastIndexOf('@') + 1);
 
   bool _containsIgnoreCase(Set<String> addresses, String username) =>
       addresses.any((address) => address.toLowerCase() == username);
@@ -75,6 +75,11 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
         .toList();
     if (kept.length == state.candidates.length) return;
     state = state.copyWith(candidates: kept, hasDroppedTeamMailboxes: true);
+  }
+
+  void _refuseLoadedTeamMailboxes(Session session) {
+    final teamMailboxEmails = ref.read(teamMailboxEmailsProvider(session)).value;
+    if (teamMailboxEmails != null) refuseTeamMailboxes(teamMailboxEmails);
   }
 
   void unpick(DelegateCandidate candidate) {
@@ -107,7 +112,11 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
       onFailure: (error, _) => wasRoutedAsUrgent = isUrgentException(error),
     ));
     final added = result;
-    if (ref.mounted) state = _formAfter(added);
+    if (ref.mounted) {
+      state = _formAfter(added);
+      // A list loaded during the request was skipped, so the chips kept for a retry are re-checked now.
+      if (added == null) _refuseLoadedTeamMailboxes(session);
+    }
     return added == null
         ? AddDelegatesFailed(wasRoutedAsUrgent: wasRoutedAsUrgent)
         : AddDelegatesSucceeded(added);

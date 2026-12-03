@@ -14,6 +14,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/model/add_delegat
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/add_delegates_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/my_delegates_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
+import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/add_delegates/delegate_address_field.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/delegation_dialog_frame.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -150,10 +151,11 @@ class AddDelegatesDialog extends ConsumerWidget {
       ..._delegateUsernames(ref),
       ..._teamMailboxEmails(ref),
     }.map((username) => username.toLowerCase()).toSet();
-    final ownDomain = ownUsername.contains('@') ? ownUsername.substring(ownUsername.lastIndexOf('@')) : null;
+    final ownDomain = EmailUtils.getDomainByEmailAddress(ownUsername);
     return contacts.where((contact) {
       final address = contact.emailAddress.toLowerCase();
-      return !excluded.contains(address) && (ownDomain == null || address.endsWith(ownDomain));
+      return !excluded.contains(address) &&
+          (ownDomain.isEmpty || EmailUtils.getDomainByEmailAddress(address) == ownDomain);
     }).toList();
   }
 

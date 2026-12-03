@@ -365,6 +365,30 @@ void main() {
           [DelegationFixtures.bobAddress, DelegationFixtures.carolAddress]);
     });
 
+    test('should drop a team mailbox chip kept after a failed request when the list loaded meanwhile', () async {
+      final teamMailboxLookup = Completer<Set<String>>();
+      container.dispose();
+      container = ProviderContainer(overrides: [
+        delegateRepositoryProvider.overrideWithValue(repository),
+        teamMailboxEmailsProvider.overrideWith((ref, _) => teamMailboxLookup.future),
+      ]);
+      container.listen(addDelegatesProvider, (_, __) {});
+      container.listen(teamMailboxEmailsProvider(session), (_, __) {});
+      pick(DelegationFixtures.bobAddress);
+      pick(DelegationFixtures.carolAddress);
+
+      final submit = notifier().submit(session);
+      await _untilRepositoryCalled();
+      teamMailboxLookup.complete({DelegationFixtures.bobAddress});
+      await container.read(teamMailboxEmailsProvider(session).future);
+      notifier().refuseTeamMailboxes({DelegationFixtures.bobAddress});
+      repository.pendingAdds.last.completeError(Exception('boom'));
+
+      expect(await submit, isA<AddDelegatesFailed>());
+      expect(form().candidates.map((candidate) => candidate.username), [DelegationFixtures.carolAddress]);
+      expect(form().hasDroppedTeamMailboxes, isTrue);
+    });
+
     test('should still return the result when the provider is disposed meanwhile', () async {
       final submit = notifier().submit(session);
       await _untilRepositoryCalled();
