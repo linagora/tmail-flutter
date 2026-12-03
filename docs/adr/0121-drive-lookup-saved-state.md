@@ -51,7 +51,7 @@ Proposed
 
 ### Store
 
-- One app-level store, keyed `<accountId>:<emailId>` with the JMAP account that holds the email, owns the known save results for the app session:
+- One app-level store, keyed `<accountId>:<emailId>` with the JMAP account that holds the email, owns the known save results until it drops the entry (below):
   saved, saved without a reference, found by LOOKUP, not confirmed.
 - Running LOOKUPs, saves and recovery timers belong to the conversation view ([ADR-0120](0120-save-all-to-drive.md)).
   Leaving it cancels them.

@@ -44,7 +44,7 @@ Proposed
      `attributes.size` equals `Attachment.size`. Without an attachment size,
      the reference alone decides.
    - Saved without a reference: no reference, and the sizes match.
-     It counts as saved in this session. LOOKUP cannot find it later, and [ADR-0121](0121-drive-lookup-saved-state.md) keeps it saved.
+     It counts as saved until [ADR-0121](0121-drive-lookup-saved-state.md) drops its store entry. LOOKUP cannot find it later.
      Report it and do not retry automatically.
    - Not confirmed: no reference with no attachment size,
      a timeout, renderer loss, app resume, a Stop press, or leaving the conversation view after the data was sent.
