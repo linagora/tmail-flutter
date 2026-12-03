@@ -115,9 +115,12 @@ class UnauthenticatedBlobAccessApi {
   }
 
   Future<ResponseObject> _execute(JmapRequest request) async {
+    final cancelToken = CancelToken();
     try {
-      return await request.execute().timeout(_callTimeout);
+      return await request.execute(cancelToken: cancelToken).timeout(_callTimeout);
     } on TimeoutException {
+      // Abort the POST: a late mint would rotate the URL a retry already holds.
+      cancelToken.cancel('blob access timeout');
       throw const BlobAccessTimeout();
     } on DioException catch (error) {
       // Only connectivity is a timeout; an HTTP failure keeps its type so the

@@ -115,7 +115,7 @@ void main() {
 
   test('requires the capability on the requested account', () async {
     await expectLater(
-      api.mint(_session(accountSupports: false), _accountId, [_blobId]),
+      api.mint(_session(accountCapability: null), _accountId, [_blobId]),
       throwsA(isA<BlobAccessNotSupported>()),
     );
     expect(client.requests, isEmpty);
@@ -175,7 +175,25 @@ void main() {
       expect(error, isNull);
       clock.elapse(const Duration(milliseconds: 1));
       expect(error, isA<BlobAccessTimeout>());
+      expect(client.cancelToken?.isCancelled, isTrue);
     });
+  });
+
+  test('does not cancel a request that answers in time', () async {
+    await api.mint(_session(), _accountId, [_blobId]);
+
+    expect(client.cancelToken?.isCancelled, isFalse);
+  });
+
+  test('prefers the account endpoint over the session-wide one', () async {
+    client.created = {'blob': {'token': _token}};
+    final results = await api.mint(
+      _session(accountCapability: {'endpoint': 'https://account.example.com/{accountId}/{blobId}?token={token}'}),
+      _accountId,
+      [_blobId],
+    );
+
+    expect((results[_blobId] as BlobAccessGranted).url.host, 'account.example.com');
   });
 
   test('keeps download URLs and tokens out of logs and toString', () async {

@@ -4,7 +4,7 @@ Session _session({
   String? endpoint = _endpoint,
   int? maxObjects,
   int? maxCalls,
-  bool accountSupports = true,
+  Map<String, dynamic>? accountCapability = const <String, dynamic>{},
 }) => Session.fromJson(
     {
       'capabilities': {
@@ -16,7 +16,7 @@ Session _session({
           'name': 'Delegated',
           'isPersonal': false,
           'isReadOnly': false,
-          'accountCapabilities': {if (accountSupports) _capability: <String, dynamic>{}},
+          'accountCapabilities': {if (accountCapability != null) _capability: accountCapability},
         },
       },
       'primaryAccounts': {'urn:ietf:params:jmap:mail': 'personal'},
@@ -41,12 +41,14 @@ class _FakeHttpClient implements HttpClient {
   String? methodError;
   Object? failure;
   Completer<Map<String, dynamic>>? pending;
+  CancelToken? cancelToken;
 
   @override
   dynamic noSuchMethod(Invocation invocation) {
     if (invocation.memberName != #post) return super.noSuchMethod(invocation);
     final request = invocation.namedArguments[#data] as Map<String, dynamic>;
     requests.add(request);
+    cancelToken = invocation.namedArguments[#cancelToken] as CancelToken?;
     return pending?.future ?? _respond(request);
   }
 
