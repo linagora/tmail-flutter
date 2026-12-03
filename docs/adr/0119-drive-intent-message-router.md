@@ -6,7 +6,7 @@ Date: 2026-12-02
 
 Proposed
 
-Amends [ADR-0096](0096-postmessage-handshake-for-drive-intent-webview.md) (web listener, message handler).
+Amends [ADR-0096](0096-postmessage-handshake-for-drive-intent-webview.md) (web listener, message handler, mobile message channel).
 
 ## Reference
 
@@ -35,7 +35,7 @@ One router receives every Drive intent message, on web and on mobile.
 - Tests build a router with a fake window source and inject it into the callers.
 - On web it is the only `message` listener for Drive intents. Other listeners, such as the rich-text editor's, are untouched.
 - The web listener attaches when the first route registers and detaches when the last route leaves.
-- On mobile, the `driveIntentMessage` JS handler of every WebView calls the router.
+- On mobile, the `driveIntentChannel` message listener of every WebView calls the router.
 - The router holds no intent state beyond its routes. Leaving the conversation view, account switch and logout cancel the callers, and the callers remove their routes.
 
 ### API
@@ -65,8 +65,9 @@ One router receives every Drive intent message, on web and on mobile.
 
 - Each route carries its own origin rule.
 - Web: the browser-stamped origin equals the origin of the intent href.
-- Mobile: the origin sent by the shim equals the origin of the intent href or the intent client.
-- A `data:` development page has the opaque origin `null` and sends `*`.
+- Mobile: the WebView message listener reports the sender's origin and whether it is the main frame.
+  The origin equals the origin of the intent href.
+- A `data:` development page has the opaque origin `null`.
 - A message with another origin is dropped and logged.
 
 ### Mobile WebView security
@@ -74,7 +75,9 @@ One router receives every Drive intent message, on web and on mobile.
 - In release builds an intent href must be `https`. Other builds also accept `http` for a local Drive stack and a `data:` development page.
   Any other href fails the intent before load.
 - A main-frame navigation off the intent origin is cancelled and fails the intent as a page load failure.
-- The message shim runs in the main frame only. A message is routed only while the main-frame URL is on the intent origin.
+- Pages send through a WebView message listener, not a JS handler. Only main-frame messages are routed.
+  Messages from frames inside the Drive page are dropped. A message is routed only while the main-frame URL is on the intent origin.
+- Android needs the WebView message listener feature. Without it the intent fails before load.
 - Before sending data, the host reads the main-frame URL and fails the intent if it left the intent origin.
   The UPLOAD blob URL is never sent to another origin.
 - Intent hrefs, blob URLs and `session_code` are never logged.
