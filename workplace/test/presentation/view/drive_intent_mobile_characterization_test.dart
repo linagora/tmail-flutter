@@ -102,6 +102,7 @@ void _pickerGroups() {
   _closeTests();
   _dismissModeTests();
   _originTests();
+  _navigationTests();
 }
 
 void _closeTests() {
@@ -139,6 +140,33 @@ void _originTests() {
     await tester.pump();
 
     expect(picker.controller.scripts, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
+
+void _navigationTests() {
+  testWidgets('a main-frame navigation off the intent origin closes the picker after ready', (tester) async {
+    final picker = await _openPicker(tester);
+    await picker.send('readyToUse');
+    await tester.pump();
+
+    final policy = await picker.navigate(Uri.parse('https://other.example/'));
+    await tester.pumpAndSettle();
+
+    expect(policy, NavigationActionPolicy.CANCEL);
+    expect(picker.outcomes, [_failure(isA<DriveIntentPageLoadException>())]);
+  });
+
+  testWidgets('a sub-frame navigation or one on the intent origin is allowed', (tester) async {
+    final picker = await _openPicker(tester);
+    await picker.send('readyToUse');
+
+    expect(
+      await picker.navigate(Uri.parse('https://other.example/'), isMainFrame: false),
+      NavigationActionPolicy.ALLOW,
+    );
+    expect(await picker.navigate(Uri.parse('$_origin/next')), NavigationActionPolicy.ALLOW);
+    expect(picker.outcomes, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }
@@ -215,6 +243,12 @@ class _Picker {
   Future<void> send(String action) => sendRaw('{"type":"intent-$_intentId:$action"}');
 
   Future<void> sendRaw(String raw) async => controller.handler([raw, _origin]);
+
+  Future<NavigationActionPolicy?> navigate(Uri url, {bool isMainFrame = true}) =>
+      params.shouldOverrideUrlLoading!(
+        webViewController,
+        NavigationAction(request: URLRequest(url: WebUri.uri(url)), isForMainFrame: isMainFrame),
+      );
 
   void httpFailure({required bool isMainFrame}) => params.onReceivedHttpError!(
         webViewController,

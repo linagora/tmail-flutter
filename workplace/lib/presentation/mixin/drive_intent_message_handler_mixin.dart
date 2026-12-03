@@ -159,6 +159,14 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
     _failWith('platform view failed to load page', error);
   }
 
+  /// The page left the intent origin: it can no longer finish the intent, in any phase.
+  void notifyLeftIntentOrigin() {
+    _failWith(
+      'navigation left the intent origin',
+      DriveIntentPageLoadException('navigation left the intent origin'),
+    );
+  }
+
   /// The page's renderer died: no further message can come, in any phase.
   void notifyRendererGone() {
     _failWith(

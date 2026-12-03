@@ -159,7 +159,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
             },
             shouldOverrideUrlLoading: (_, action) async {
               if (action.isForMainFrame && !(_guard?.isOnIntentOrigin(action.request.url) ?? false)) {
-                notifyPageLoadFailed(DriveIntentPageLoadException('navigation left the intent origin'));
+                notifyLeftIntentOrigin();
                 return NavigationActionPolicy.CANCEL;
               }
               return NavigationActionPolicy.ALLOW;
