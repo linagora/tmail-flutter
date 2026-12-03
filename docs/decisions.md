@@ -52,3 +52,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5233.
 - Why: the picker, UPLOAD, LOOKUP and MOVE can be open together, and each extra `window` listener hears the messages of the others.
 - Scope: `workplace` module, `docs/adr/0119-drive-intent-message-router.md`, amends ADR-0096.
+
+## 2026-12-02, [Product] Save all and the chip Save share one save queue per email
+
+- Decision: a chip Save and Save all add their files to one queue per email, saved one after another. The Save all button shows from 2 eligible attachments, hides when all are saved, and shows "n/m" while the queue runs. The queue continues after a file failure and stops on full Drive, `403` after one new exchange, or unsupported UPLOAD. It belongs to the conversation view (the thread, or the email when threads are off): leaving it stops the queue where it is, with no toast. A press on the busy button stops it with a toast. One toast per queue run, and Organize gets the files saved in that run. Details in ADR-0120.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5237.
+- Why: two flows on one email would run two UPLOADs at once and end in several toasts. A save cut on leave is resolved by LOOKUP when the email shows again.
+- Scope: Save to Drive (#4791), `docs/adr/0120-save-all-to-drive.md`.
