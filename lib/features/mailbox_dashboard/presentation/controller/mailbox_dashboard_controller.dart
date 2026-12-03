@@ -3289,7 +3289,7 @@ class MailboxDashBoardController extends ReloadableController
   bool onBackButtonInterceptor(bool stopDefaultButtonEvent, RouteInfo routeInfo) {
     log('MailboxDashBoardController::onBackButtonInterceptor:currentRoute: ${Get.currentRoute} | _isDialogViewOpen: $_isDialogViewOpen');
     if (_isDialogViewOpen) {
-      popBack();
+      popBackOrLetDialogHandleIt();
       _replaceBrowserHistory();
       return true;
     }
