@@ -27,6 +27,7 @@ import 'package:jmap_dart_client/jmap/core/capability/default_capability.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/core/state.dart';
+import 'package:jmap_dart_client/jmap/core/unsigned_int.dart';
 import 'package:jmap_dart_client/jmap/core/user_name.dart';
 import 'package:jmap_dart_client/jmap/identities/identity.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
@@ -1186,6 +1187,127 @@ void main() {
 
         expect(result, isA<EditIdentityRequest>());
         expect((result as EditIdentityRequest).identityId, identityId);
+      });
+
+      group('when the identity is opened with a sort order capable server', () {
+        final sortOrderSession = Session(
+          {},
+          {
+            accountId: Account(
+              AccountName('value'),
+              true,
+              true,
+              {
+                CapabilityIdentifier.jmapPublicAsset: DefaultCapability({}),
+                CapabilityIdentifier.jamesSortOrder: DefaultCapability({}),
+              }),
+          },
+          {}, UserName('value'), Uri(), Uri(), Uri(), Uri(), State('value'));
+
+        IdentityCreatorController openedController({
+          required int sortOrder,
+          bool? isDefault,
+        }) {
+          final controller = newController();
+          final identities = [
+            Identity(
+              id: identityId,
+              name: 'Test Identity',
+              email: ownEmailAddress,
+              sortOrder: UnsignedInt(sortOrder)),
+            Identity(
+              id: IdentityId(Id('identity-2')),
+              name: 'Other Identity',
+              email: ownEmailAddress,
+              sortOrder: UnsignedInt(sortOrder == 0 ? 100 : 0)),
+          ];
+          when(mockIdentityUtils.getSmallestOrderedIdentity(any))
+              .thenAnswer((invocation) => IdentityUtils()
+                  .getSmallestOrderedIdentity(invocation.positionalArguments.first));
+          when(mockGetAllIdentitiesInteractor.execute(
+            any,
+            any,
+            properties: anyNamed('properties'),
+          )).thenAnswer((_) => Stream.value(
+              Right(GetAllIdentitiesSuccess(identities, State('state')))));
+          controller.arguments = IdentityCreatorArguments(
+            accountId,
+            sortOrderSession,
+            ownEmailAddress,
+            identity: identities.first,
+            isDefault: isDefault,
+            actionType: IdentityActionType.edit,
+          );
+          controller.onReady();
+          return controller;
+        }
+
+        test(
+          'should not be default '
+          'when the restored draft had the default unchecked '
+          'and the server lists the identity as default',
+        () async {
+          final controller = openedController(sortOrder: 0, isDefault: false);
+          await pumpEventQueue();
+
+          expect(controller.isDefaultIdentity.value, isFalse);
+        });
+
+        test(
+          'should be default '
+          'when the restored draft had the default checked',
+        () async {
+          final controller = openedController(sortOrder: 100, isDefault: true);
+          await pumpEventQueue();
+
+          expect(controller.isDefaultIdentity.value, isTrue);
+        });
+
+        test(
+          'should follow the server and be default '
+          'when there is no restored selection and the server lists it as default',
+        () async {
+          final controller = openedController(sortOrder: 0);
+          await pumpEventQueue();
+
+          expect(controller.isDefaultIdentity.value, isTrue);
+        });
+
+        test(
+          'should follow the server and not be default '
+          'when there is no restored selection and the server does not list it as default',
+        () async {
+          final controller = openedController(sortOrder: 100);
+          await pumpEventQueue();
+
+          expect(controller.isDefaultIdentity.value, isFalse);
+        });
+
+        testWidgets(
+          'should build an edit request that is not default '
+          'when saving a restored draft with the default unchecked',
+        (tester) async {
+          final controller = openedController(sortOrder: 0, isDefault: false);
+          late BuildContext capturedContext;
+          await tester.pumpWidget(GetMaterialApp(
+            home: Scaffold(body: Builder(builder: (context) {
+              capturedContext = context;
+              return const SizedBox.shrink();
+            })),
+          ));
+          Object? result;
+          Get.to<Object?>(() => const SizedBox.shrink())
+              ?.then((value) => result = value);
+          await tester.pumpAndSettle();
+          await tester.runAsync(pumpEventQueue);
+
+          controller.createNewIdentity(capturedContext);
+          await tester.runAsync(pumpEventQueue);
+          await tester.pumpAndSettle();
+
+          expect(result, isA<EditIdentityRequest>());
+          expect((result as EditIdentityRequest).isDefaultIdentity, isFalse);
+        });
       });
     });
   });

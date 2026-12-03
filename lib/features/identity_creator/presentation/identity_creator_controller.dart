@@ -462,15 +462,10 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
         .getSmallestOrderedIdentity(identities)
         ?.map((identity) => identity.id!);
     
-    if (haveDefaultIdentities(identities, listDefaultIdentityIds) && 
-      listDefaultIdentityIds?.contains(identity?.id) == true
-    ) {
-      isDefaultIdentity.value = true;
-    } else if (arguments?.isDefault == true) {
-      isDefaultIdentity.value = true;
-    } else {
-      isDefaultIdentity.value = false;
-    }
+    // A selection restored from the cache wins over the server's default.
+    isDefaultIdentity.value = arguments?.isDefault ??
+      (haveDefaultIdentities(identities, listDefaultIdentityIds) &&
+        listDefaultIdentityIds?.contains(identity?.id) == true);
   }
 
   bool haveDefaultIdentities(
