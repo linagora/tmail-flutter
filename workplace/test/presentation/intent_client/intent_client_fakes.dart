@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:workplace/data/transport/workplace_access_session.dart';
+import 'package:workplace/domain/entity/drive_attachment_reference.dart';
+import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
@@ -18,6 +20,17 @@ WorkplaceIntent fakeIntent([String id = 'i1']) => WorkplaceIntent(
       intentId: id,
       intentUrl: Uri.parse('$driveOrigin/intents/$id'),
       client: 'https://mail.example.com',
+    );
+
+DriveAttachmentReference fakeReference([String blob = 'b1']) =>
+    DriveAttachmentReference(accountId: 'a', emailId: 'e', blobId: blob);
+
+DriveUploadRequest fakeUploadRequest({int? expectedSize = 10, String blob = 'b1'}) =>
+    DriveUploadRequest(
+      url: Uri.parse('https://jmap.example.com/dl?token=secret'),
+      name: 'a.pdf',
+      reference: fakeReference(blob),
+      expectedSize: expectedSize,
     );
 
 /// Router with no window listener: tests feed it with [send].
