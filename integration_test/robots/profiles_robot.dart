@@ -1,4 +1,5 @@
 import 'package:core/presentation/resources/image_paths.dart';
+import 'package:core/presentation/views/button/tmail_button_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -27,6 +28,38 @@ class ProfilesRobot extends CoreRobot {
           },
         )
         .$(InkWell)
+        .tap();
+  }
+
+  /// Whether the row of [identityName] shows the selected radio icon.
+  bool isIdentityDefault(String identityName, ImagePaths imagePaths) {
+    return $(IdentityListTileBuilder)
+        .which<IdentityListTileBuilder>(
+          (widget) => widget.identity.name == identityName,
+        )
+        .$(TMailButtonWidget)
+        .which<TMailButtonWidget>(
+          (widget) => widget.icon == imagePaths.icRadioSelected,
+        )
+        .exists;
+  }
+
+  void expectIdentityIsDefault(
+    String identityName,
+    ImagePaths imagePaths, {
+    bool isDefault = true,
+  }) {
+    expect(isIdentityDefault(identityName, imagePaths), isDefault);
+  }
+
+  /// Taps the Edit action of the row of [identityName].
+  Future<void> openEditIdentity(String identityName) async {
+    await $.scrollUntilVisible(finder: $(identityName));
+    await $(IdentityListTileBuilder)
+        .which<IdentityListTileBuilder>(
+          (widget) => widget.identity.name == identityName,
+        )
+        .$(AppLocalizations().edit)
         .tap();
   }
 

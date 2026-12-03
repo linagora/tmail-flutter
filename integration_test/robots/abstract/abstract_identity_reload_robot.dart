@@ -1,6 +1,9 @@
 abstract class AbstractIdentityReloadRobot {
   Future<void> enterName(String name);
 
+  /// Taps the "Set default" checkbox of the open identity creator.
+  Future<void> toggleSetDefault();
+
   /// Picks another address in the Email dropdown. Returns it, or null when the
   /// account has a single address.
   String? pickAlternativeEmail();
@@ -14,5 +17,7 @@ abstract class AbstractIdentityReloadRobot {
   Future<void> expectRestoredCreatorVisible();
   Future<void> expectRestoredName(String name);
   Future<void> expectRestoredEmail(String email);
+  Future<void> expectRestoredDefault(bool isDefault);
+  Future<void> saveIdentity();
   Future<void> discardRestoredDraft();
 }

@@ -6,6 +6,7 @@ import 'package:tmail_ui_user/features/identity_creator/presentation/identity_cr
 import 'package:tmail_ui_user/features/identity_creator/presentation/identity_creator_view.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/identities/identities_controller.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/manage_account_dashboard_controller.dart';
+import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:universal_html/html.dart' as html;
 
 import '../../base/core_robot.dart';
@@ -47,6 +48,12 @@ class WebIdentityReloadRobot extends CoreRobot
     _creator.updateNameIdentity(context, name);
     await $.pumpAndTrySettle();
     expect(_creator.inputNameIdentityController.text, name);
+  }
+
+  @override
+  Future<void> toggleSetDefault() async {
+    await $(AppLocalizations().setDefaultIdentity).tap();
+    await $.pumpAndTrySettle();
   }
 
   @override
@@ -119,6 +126,23 @@ class WebIdentityReloadRobot extends CoreRobot
           'The restored identity creator should select $email, '
           'got "$selectedEmail"',
     );
+  }
+
+  @override
+  Future<void> expectRestoredDefault(bool isDefault) async {
+    // The identities answer decides the checkbox, so wait until it was handled.
+    await waitForCondition(
+      () => _creator.listEmailAddressOfReplyTo.isNotEmpty,
+      timeout: TestTimeouts.long,
+      reason: 'The identity creator should have loaded the identities',
+    );
+    expect(_creator.isDefaultIdentity.value, isDefault);
+  }
+
+  @override
+  Future<void> saveIdentity() async {
+    await $(#save_identity_button).tap();
+    await expectCreatorClosed();
   }
 
   @override
