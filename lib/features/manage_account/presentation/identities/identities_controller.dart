@@ -76,6 +76,7 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
   final signatureViewState = Rx<Either<Failure, Success>>(Right(UIState.idle));
 
   dynamic newIdentityArguments;
+  GetIdentityCacheOnWebSuccess? _editDraftAwaitingIdentities;
   ScrollController? listIdentityScrollController;
 
   final _beforeReconnectManager = Get.find<BeforeReconnectManager>();
@@ -130,7 +131,7 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
     } else if (success is RemoveIdentityFromPublicAssetsSuccessState) {
       _deleteIdentityAction(success.identityId);
     } else if (success is GetIdentityCacheOnWebSuccess) {
-      _openIdentityEditorFromCache(success);
+      _handleGetIdentityCacheSuccess(success);
     } else {
       super.handleSuccessViewState(success);
     }
@@ -141,6 +142,7 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
     if (failure is GetAllIdentitiesFailure) {
       identitiesViewState.value = Left(failure);
       accountDashBoardController.updateOwnEmailAddressFromIdentities([]);
+      _openEditDraftAwaitingIdentities();
     } else if (failure is DeleteIdentityFailure) {
       _deleteIdentityFailure(failure);
     } else if (failure is RemoveIdentityFromPublicAssetsFailureState) {
@@ -191,13 +193,15 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
 
     final newListIdentities = listIdentities.where(_validateIdentity).toList();
 
-    if (newListIdentities.isEmpty) return;
+    if (newListIdentities.isNotEmpty) {
+      listAllIdentities.addAll(newListIdentities);
 
-    listAllIdentities.addAll(newListIdentities);
+      identitySelected.value = listAllIdentities.first;
 
-    identitySelected.value = listAllIdentities.first;
+      _transformSignature();
+    }
 
-    _transformSignature();
+    _openEditDraftAwaitingIdentities();
   }
 
   bool _validateIdentity(Identity identity) {
@@ -229,9 +233,7 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
         accountDashBoardController.ownEmailAddress.value,
       );
 
-      newIdentityArguments = PlatformInfo.isWeb
-        ? await DialogRouter().pushGeneralDialog(routeName: AppRoutes.identityCreator, arguments: arguments)
-        : await push(AppRoutes.identityCreator, arguments: arguments);
+      newIdentityArguments = await openIdentityCreator(arguments);
 
       if (newIdentityArguments is CreateNewIdentityRequest) {
         _createNewIdentityAction(session, accountId, newIdentityArguments);
@@ -239,6 +241,13 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
         editIdentityAction(session, accountId, newIdentityArguments);
       }
     }
+  }
+
+  @visibleForTesting
+  Future<dynamic> openIdentityCreator(IdentityCreatorArguments arguments) {
+    return PlatformInfo.isWeb
+      ? DialogRouter().pushGeneralDialog(routeName: AppRoutes.identityCreator, arguments: arguments)
+      : push(AppRoutes.identityCreator, arguments: arguments);
   }
 
   void _createNewIdentityAction(
@@ -254,7 +263,7 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
   }
 
   void _createNewIdentitySuccess(CreateNewIdentitySuccess success) {
-    _removeIdentityCache();
+    _clearSavedIdentityRequest();
 
     if (currentOverlayContext != null && currentContext != null) {
       appToast.showToastSuccessMessage(
@@ -271,7 +280,7 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
   }
 
   void _createNewDefaultIdentitySuccess(CreateNewDefaultIdentitySuccess success) {
-    _removeIdentityCache();
+    _clearSavedIdentityRequest();
 
     if (currentOverlayContext != null && currentContext != null) {
       appToast.showToastSuccessMessage(
@@ -381,9 +390,7 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
         identity: identity,
         actionType: IdentityActionType.edit);
 
-      newIdentityArguments = PlatformInfo.isWeb
-        ? await DialogRouter().pushGeneralDialog(routeName: AppRoutes.identityCreator, arguments: arguments)
-        : await push(AppRoutes.identityCreator, arguments: arguments);
+      newIdentityArguments = await openIdentityCreator(arguments);
 
       if (newIdentityArguments is CreateNewIdentityRequest) {
         _createNewIdentityAction(session, accountId, newIdentityArguments);
@@ -409,7 +416,7 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
     toastManager.showMessageSuccess(success);
 
     if (!success.isSetAsDefault) {
-      _removeIdentityCache();
+      _clearSavedIdentityRequest();
 
       _cleanUpPublicAssets(
         success.identityId,
@@ -464,6 +471,43 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
     _handleIdentityCache();
   }
 
+  void _handleGetIdentityCacheSuccess(GetIdentityCacheOnWebSuccess success) {
+    if (success.identityCache?.identityActionType != IdentityActionType.edit) {
+      _openIdentityEditorFromCache(success);
+    } else if (_isIdentitiesLoaded) {
+      _openEditDraftIfIdentityExists(success);
+    } else {
+      _editDraftAwaitingIdentities = success;
+    }
+  }
+
+  bool get _isIdentitiesLoaded => identitiesViewState.value
+    .fold((_) => false, (success) => success is GetAllIdentitiesSuccess);
+
+  void _openEditDraftAwaitingIdentities() {
+    final editDraft = _editDraftAwaitingIdentities;
+    if (editDraft == null) return;
+    _editDraftAwaitingIdentities = null;
+
+    if (_isIdentitiesLoaded) {
+      _openEditDraftIfIdentityExists(editDraft);
+    } else {
+      // The identities could not be checked: keep the draft as before.
+      _openIdentityEditorFromCache(editDraft);
+    }
+  }
+
+  // An edit draft of an identity deleted meanwhile could never be saved.
+  void _openEditDraftIfIdentityExists(GetIdentityCacheOnWebSuccess success) {
+    final identityId = success.identityCache?.identity?.id;
+    final isIdentityFound = listAllIdentities.any((identity) => identity.id == identityId);
+    if (identityId != null && isIdentityFound) {
+      _openIdentityEditorFromCache(success);
+    } else {
+      _removeIdentityCache();
+    }
+  }
+
   Future<void> _openIdentityEditorFromCache(GetIdentityCacheOnWebSuccess success) async {
     final identityCache = success.identityCache;
     final accountId = accountDashBoardController.accountId.value;
@@ -479,9 +523,7 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
       publicAssetsInIdentityArguments: identityCache.publicAssetsInIdentityArguments,
       actionType: identityCache.identityActionType);
 
-    newIdentityArguments = PlatformInfo.isWeb
-      ? await DialogRouter().pushGeneralDialog(routeName: AppRoutes.identityCreator, arguments: arguments)
-      : await push(AppRoutes.identityCreator, arguments: arguments);
+    newIdentityArguments = await openIdentityCreator(arguments);
 
     if (newIdentityArguments == null) {
       _removeIdentityCache();
@@ -510,6 +552,12 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
     consumeState(getIdentityCacheOnWebInteractor.execute(
       accountId.value!,
       session.username));
+  }
+
+  // Once saved, the request must not come back as a draft on a later re-login.
+  void _clearSavedIdentityRequest() {
+    newIdentityArguments = null;
+    _removeIdentityCache();
   }
 
   void _removeIdentityCache() {
@@ -562,6 +610,7 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
     CleanUpPublicAssetsInteractorBindings().close();
     RestoreIdentityCacheInteractorBindings().close();
     newIdentityArguments = null;
+    _editDraftAwaitingIdentities = null;
     _beforeReconnectManager.removeListener(onBeforeReconnect);
     if (PlatformInfo.isWeb) {
       listIdentityScrollController?.dispose();
