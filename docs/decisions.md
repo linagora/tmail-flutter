@@ -45,3 +45,31 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5227. Cache-only read agreed with the reviewers in linagora/tmail-flutter#5230.
 - Why: James answers the same "User … does not exist" for another domain and for an unknown local address, so only a client check can give the reason, and a toast behind the dialog barrier was easy to miss.
 - Scope: `add_delegates_notifier.dart`, `add_delegates_dialog.dart`, `delegate_providers.dart`, ADR-0115.
+
+## 2026-12-02, [Architecture] Mail saves attachments to Twake Drive through Drive intents
+
+- Decision: Mail saves, finds and organizes attachments in the user's Drive with the Drive UPLOAD, LOOKUP and MOVE intents, never with direct stack calls. Details in ADR-0118.
+- Decided by: Quentin Valmori, in linagora/cozy-twakemail#58.
+- Why: direct calls need Mail manifest grants on Drive files and references, which were refused.
+- Scope: Save to Drive (#4791), `docs/adr/0118-save-attachment-to-drive.md`.
+
+## 2026-12-02, [Architecture] Every Drive intent message goes through one shared router
+
+- Decision: one `DriveIntentMessageRouter` in the `workplace` module receives the messages of every Drive intent, on web and on mobile. Callers register a route per intent ID before the frame loads and remove it on any terminal outcome. Each route has its own origin rule. A message with no route is dropped. The picker registers a route and owns no `window` listener. Each route is bound to its own frame. Mobile WebViews accept only the Drive origin and are cleared on logout. Details in ADR-0119.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5233.
+- Why: the picker, UPLOAD, LOOKUP and MOVE can be open together, and each extra `window` listener hears the messages of the others.
+- Scope: `workplace` module, `docs/adr/0119-drive-intent-message-router.md`, amends ADR-0096.
+
+## 2026-12-02, [Product] Save all and the chip Save share one save queue per email
+
+- Decision: a chip Save and Save all add their files to one queue per email, saved one after another. The Save all button shows from 2 eligible attachments, hides when all are saved, and shows "n/m" while the queue runs. The queue continues after a file failure and stops on full Drive, `403` after one new exchange, or unsupported UPLOAD. It belongs to the conversation view (the thread, or the email when threads are off): leaving it stops the queue where it is, with no toast. Queues of one conversation view run one after another, in start order, so one UPLOAD runs per view. A press on the busy button stops it with a toast. A waiting queue ends with no toast when stopped, or when the running queue stops on full Drive, `403` or unsupported UPLOAD. One toast per queue run, and Organize gets the files saved in that run. Details in ADR-0120.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5237.
+- Why: two flows on one email would run two UPLOADs at once and end in several toasts. A save cut on leave is resolved by LOOKUP when the email shows again.
+- Scope: Save to Drive (#4791), `docs/adr/0120-save-all-to-drive.md`.
+
+## 2026-12-02, [Architecture] Drive LOOKUP is the only source of saved state, results held by one app-level store
+
+- Decision: Mail reads saved state with the Drive LOOKUP intent on opening an email with the `savedtodrive` keyword, which a save sets, before a save queue run and after an unknown save outcome. One app-level store per email owns the save results; running LOOKUPs and saves belong to the conversation view. A file saved without a reference stays saved until the store drops its entry. Details in ADR-0121.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5239.
+- Why: LOOKUP rules were spread over ADR-0118, and a reference-free save went back to idle on reopen.
+- Scope: Save to Drive (#4791), `docs/adr/0121-drive-lookup-saved-state.md`.
