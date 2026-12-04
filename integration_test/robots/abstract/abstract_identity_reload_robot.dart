@@ -1,4 +1,7 @@
 abstract class AbstractIdentityReloadRobot {
+  /// Waits until the identities answer has filled the open identity creator.
+  /// No draft is saved before.
+  Future<void> waitForFormLoaded();
   Future<void> enterName(String name);
 
   /// Taps the "Set default" checkbox of the open identity creator.

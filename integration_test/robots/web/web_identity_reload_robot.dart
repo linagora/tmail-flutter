@@ -148,13 +148,16 @@ class WebIdentityReloadRobot extends CoreRobot
   }
 
   @override
+  Future<void> waitForFormLoaded() => waitForCondition(
+    () => _creator.listEmailAddressOfReplyTo.isNotEmpty,
+    timeout: TestTimeouts.long,
+    reason: 'The identity creator should have loaded the identities',
+  );
+
+  @override
   Future<void> expectRestoredDefault(bool isDefault) async {
     // The identities answer decides the checkbox, so wait until it was handled.
-    await waitForCondition(
-      () => _creator.listEmailAddressOfReplyTo.isNotEmpty,
-      timeout: TestTimeouts.long,
-      reason: 'The identity creator should have loaded the identities',
-    );
+    await waitForFormLoaded();
     expect(
       _creator.isDefaultIdentity.value,
       isDefault,

@@ -19,6 +19,7 @@ class RestoreIdentityDraftAfterReloadScenario extends BaseTestScenario {
     await ProfilesRobot($).tapCreateNewIdentityButton();
     await expectViewVisible($(#save_identity_button));
     await $.pumpAndTrySettle();
+    await reloadRobot.waitForFormLoaded();
 
     await reloadRobot.enterName(identityName);
     final email =
