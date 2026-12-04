@@ -11,6 +11,9 @@ abstract class AbstractIdentityReloadRobot {
   void dispatchPageHide();
   Future<void> waitForDraftSaved();
   void expectDraftSaved();
+
+  /// Removes any identity draft left in the browser session.
+  void clearSavedDraft();
   Future<void> closeCreatorKeepingDraft();
   Future<void> expectCreatorClosed();
   void restoreFromCache();

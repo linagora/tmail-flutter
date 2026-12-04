@@ -1,22 +1,24 @@
 import 'package:core/presentation/resources/image_paths.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/model/account_menu_item.dart';
 
 import '../../../base/base_test_scenario.dart';
 import '../../../robots/abstract/abstract_identity_reload_robot.dart';
 import '../../../robots/profiles_robot.dart';
-import '../../../utils/test_timeouts.dart';
-import '../../../utils/wait_for_condition.dart';
 
 class RestoreEditedIdentityDraftAfterReloadScenario extends BaseTestScenario {
   const RestoreEditedIdentityDraftAfterReloadScenario(super.$, super.robots);
 
   @override
   Future<void> runTestLogic() async {
-    const defaultName = 'defaultidentity';
-    const otherName = 'otheridentity';
+    final suffix = DateTime.now().millisecondsSinceEpoch;
+    final defaultName = 'defaultidentity$suffix';
+    final otherName = 'otheridentity$suffix';
     final reloadRobot = robots.identityReloadRobot()!;
     final profilesRobot = ProfilesRobot($);
     final imagePaths = ImagePaths();
+
+    reloadRobot.clearSavedDraft();
 
     await robots.commonRobot().waitForMailboxReady();
     await robots.mailboxMenuRobot().openSetting();
@@ -32,11 +34,10 @@ class RestoreEditedIdentityDraftAfterReloadScenario extends BaseTestScenario {
     }
     await $.pumpAndTrySettle();
     await profilesRobot.selectIdentityAsDefault(defaultName, imagePaths);
-    await waitForCondition(
-      () => profilesRobot.isIdentityDefault(defaultName, imagePaths),
-      timeout: TestTimeouts.long,
-      reason: 'The selected identity should become the default',
-    );
+    // The radio icon follows the first row of the list, so only the sort order
+    // the server holds proves the default was applied before it is edited.
+    await profilesRobot.waitForSortOrder(defaultName, 0);
+    await profilesRobot.waitForSortOrder(otherName, 100);
 
     await profilesRobot.openEditIdentity(defaultName);
     await expectViewVisible($(#save_identity_button));
@@ -52,18 +53,15 @@ class RestoreEditedIdentityDraftAfterReloadScenario extends BaseTestScenario {
     await reloadRobot.expectRestoredDefault(false);
 
     await reloadRobot.saveIdentity();
-    await waitForCondition(
-      () =>
-          profilesRobot.hasIdentityRow(defaultName) &&
-          !profilesRobot.isIdentityDefault(defaultName, imagePaths),
-      timeout: TestTimeouts.long,
-      reason: 'The edited identity should no longer be the default',
+    await profilesRobot.waitForSortOrder(defaultName, 100);
+    expect(
+      profilesRobot.sortOrderOf(otherName),
+      100,
+      reason: 'No identity should hold the default sort order after saving',
     );
-    profilesRobot.expectIdentityIsDefault(
-      defaultName,
-      imagePaths,
-      isDefault: false,
-    );
+
+    await profilesRobot.deleteIdentity(defaultName);
+    await profilesRobot.deleteIdentity(otherName);
   }
 
   Future<void> _stepRestoreDraft(

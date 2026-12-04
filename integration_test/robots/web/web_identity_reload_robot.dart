@@ -47,7 +47,11 @@ class WebIdentityReloadRobot extends CoreRobot
     _creator.inputNameIdentityController.text = name;
     _creator.updateNameIdentity(context, name);
     await $.pumpAndTrySettle();
-    expect(_creator.inputNameIdentityController.text, name);
+    expect(
+      _creator.inputNameIdentityController.text,
+      name,
+      reason: 'The name field should hold "$name" after typing it',
+    );
   }
 
   @override
@@ -83,7 +87,14 @@ class WebIdentityReloadRobot extends CoreRobot
   );
 
   @override
-  void expectDraftSaved() => expect(_hasDraft, isTrue);
+  void expectDraftSaved() => expect(
+    _hasDraft,
+    isTrue,
+    reason: 'The identity draft should stay saved after closing the creator',
+  );
+
+  @override
+  void clearSavedDraft() => _removeDraft();
 
   @override
   Future<void> closeCreatorKeepingDraft() async {
@@ -95,7 +106,11 @@ class WebIdentityReloadRobot extends CoreRobot
   @override
   Future<void> expectCreatorClosed() async {
     await $.pumpAndTrySettle();
-    expect(find.byType(IdentityCreatorView), findsNothing);
+    expect(
+      find.byType(IdentityCreatorView),
+      findsNothing,
+      reason: 'The identity creator should be closed',
+    );
   }
 
   @override
@@ -114,7 +129,11 @@ class WebIdentityReloadRobot extends CoreRobot
       () => _creator.inputNameIdentityController.text == name,
       timeout: TestTimeouts.long,
     );
-    expect(_creator.inputNameIdentityController.text, name);
+    expect(
+      _creator.inputNameIdentityController.text,
+      name,
+      reason: 'The restored identity creator should hold the name "$name"',
+    );
   }
 
   @override
@@ -136,7 +155,13 @@ class WebIdentityReloadRobot extends CoreRobot
       timeout: TestTimeouts.long,
       reason: 'The identity creator should have loaded the identities',
     );
-    expect(_creator.isDefaultIdentity.value, isDefault);
+    expect(
+      _creator.isDefaultIdentity.value,
+      isDefault,
+      reason:
+          'The identity creator should show "Set default" '
+          '${isDefault ? 'checked' : 'unchecked'}',
+    );
   }
 
   @override

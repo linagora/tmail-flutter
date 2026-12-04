@@ -63,7 +63,37 @@ class ProfilesRobot extends CoreRobot {
       isTrue,
       reason: 'Identity "$identityName" should be listed',
     );
-    expect(isIdentityDefault(identityName, imagePaths), isDefault);
+    expect(
+      isIdentityDefault(identityName, imagePaths),
+      isDefault,
+      reason:
+          'Identity "$identityName" should '
+          '${isDefault ? '' : 'not '}show the selected radio icon',
+    );
+  }
+
+  /// The sort order the server holds for [identityName], as last loaded into
+  /// the list, or null when the identity is not listed.
+  ///
+  /// Unlike the selected radio icon, which marks whichever row comes first in
+  /// the list, this only changes once the server applied the change.
+  int? sortOrderOf(String identityName) {
+    return Get.find<IdentitiesController>()
+        .listAllIdentities
+        .firstWhereOrNull((identity) => identity.name == identityName)
+        ?.sortOrder
+        ?.value
+        .toInt();
+  }
+
+  Future<void> waitForSortOrder(String identityName, int sortOrder) {
+    return waitForCondition(
+      () => sortOrderOf(identityName) == sortOrder,
+      timeout: TestTimeouts.long,
+      reason:
+          'The server should hold sort order $sortOrder for "$identityName", '
+          'got ${sortOrderOf(identityName)}',
+    );
   }
 
   /// Taps the Edit action of the row of [identityName].
@@ -85,6 +115,12 @@ class ProfilesRobot extends CoreRobot {
   /// until the identity is gone from the list.
   Future<void> deleteIdentity(String name) async {
     final controller = Get.find<IdentitiesController>();
+    // The list is emptied while it reloads after a change.
+    await waitForCondition(
+      () => controller.listAllIdentities.any((item) => item.name == name),
+      timeout: TestTimeouts.long,
+      reason: 'The identity "$name" should be listed before deleting it',
+    );
     final identity = controller.listAllIdentities.firstWhere(
       (identity) => identity.name == name,
       orElse: () => throw StateError('No identity named "$name" to delete'),
