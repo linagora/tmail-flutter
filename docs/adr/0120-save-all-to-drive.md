@@ -31,7 +31,10 @@ Proposed
 - Skip a file that is saved, saving or queued, or has an invalid reference.
 - Queue a file that is checking. It waits for its LOOKUP: a found file is skipped, a `null` or no answer is saved.
 - Save the files one after another, one UPLOAD at a time, in one Workplace session per queue run.
-- One UPLOAD runs per conversation view. The queue of another email in the view waits until it ends, then runs. Each queue keeps its own n/m and toast.
+- One UPLOAD runs per conversation view. Queues of the view run one at a time, in the order they started:
+  the queue of another email waits until the running queue's run ends, then runs.
+  A waiting queue counts as running: its Save all is busy at "0/m", it takes new files, and a Stop press removes it.
+  Each queue keeps its own n/m and toast.
 - Before the first save of a run, use the email's stored LOOKUP answer while it is fresh, or the LOOKUP running for the email.
   Otherwise run one LOOKUP for all eligible attachments of the email. Freshness is defined in ADR-0121.
 - A fresh stored `null` is not checked again. A file another device saved in those 60 s can become a numbered copy.
@@ -97,7 +100,7 @@ Not proven yet:
 
 ## Consequences
 
-- A chip press during a running queue never starts a second flow, and one UPLOAD runs per conversation view.
+- A chip press during a running queue never starts a second flow. Queues of one conversation view run one after another, so one UPLOAD runs per view.
 - The per-file outcomes, errors and toast texts stay in ADR-0118. This ADR only fixes how files are grouped into runs.
 
 ## Sources
