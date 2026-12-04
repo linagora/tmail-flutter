@@ -27,10 +27,17 @@ void main() {
   AddDelegatesNotifier notifier() => container.read(addDelegatesProvider.notifier);
   AddDelegatesForm form() => container.read(addDelegatesProvider);
 
-  DelegateAddressRefusal? pick(String address, {Set<String> delegates = const {}}) => notifier().pick(
+  DelegateAddressRefusal? pick(
+    String address, {
+    String ownUsername = DelegationFixtures.aliceAddress,
+    Set<String> delegates = const {},
+    Set<String> teamMailboxes = const {},
+  }) =>
+      notifier().pick(
         EmailAddress(null, address),
-        ownUsername: DelegationFixtures.aliceAddress,
+        ownUsername: ownUsername,
         delegateUsernames: delegates,
+        teamMailboxEmails: teamMailboxes,
       );
 
   Future<AddDelegatesSubmission> submitWith(AddDelegatesResult Function() reply) async {
@@ -69,13 +76,14 @@ void main() {
         EmailAddress('Bob', DelegationFixtures.bobAddress),
         ownUsername: DelegationFixtures.aliceAddress,
         delegateUsernames: const {},
+        teamMailboxEmails: const {},
       );
 
       expect(form().candidates.single.emailAddress, EmailAddress('Bob', DelegationFixtures.bobAddress));
     });
 
-    test('should accept a localhost address', () {
-      expect(pick('bob@localhost'), isNull);
+    test('should accept a localhost address when I am on localhost', () {
+      expect(pick('bob@localhost', ownUsername: 'alice@localhost'), isNull);
     });
 
     test('should refuse an invalid address', () {
@@ -93,6 +101,7 @@ void main() {
         EmailAddress(null, DelegationFixtures.aliceAddress),
         ownUsername: DelegationFixtures.aliceAddress.toUpperCase(),
         delegateUsernames: const {},
+        teamMailboxEmails: const {},
       );
 
       expect(refusal, DelegateAddressRefusal.yourself);
@@ -110,6 +119,102 @@ void main() {
       pick(DelegationFixtures.bobAddress);
 
       expect(pick('BOB@domain.tld'), DelegateAddressRefusal.alreadyPicked);
+      expect(form().candidates, hasLength(1));
+    });
+
+    test('should refuse an address of another domain and keep it as the shown refusal', () {
+      expect(pick(' bob@other.tld '), DelegateAddressRefusal.otherDomain);
+
+      expect(form().candidates, isEmpty);
+      expect(form().refusal, (reason: DelegateAddressRefusal.otherDomain, address: 'bob@other.tld'));
+    });
+
+    test('should refuse an address of a subdomain of mine', () {
+      expect(pick('bob@sub.domain.tld'), DelegateAddressRefusal.otherDomain);
+    });
+
+    test('should accept my domain whatever its case', () {
+      expect(pick('bob@DOMAIN.TLD'), isNull);
+      expect(pick('carol@domain.tld', ownUsername: 'ALICE@DOMAIN.TLD'), isNull);
+    });
+
+    test('should accept an address of another domain when my username has none', () {
+      expect(pick('erin@other-domain.tld', ownUsername: 'alice'), isNull);
+
+      expect(form().candidates.single.username, 'erin@other-domain.tld');
+      expect(form().refusal, isNull);
+    });
+
+    test('should refuse a team mailbox whatever its case', () {
+      expect(
+        pick('Team@Domain.tld', teamMailboxes: {'team@domain.tld'}),
+        DelegateAddressRefusal.teamMailbox,
+      );
+      expect(form().candidates, isEmpty);
+    });
+
+    test('should drop the shown refusal once the typed text changes', () {
+      pick('bob@other.tld');
+
+      notifier().typeAddress('bob@');
+
+      expect(form().refusal, isNull);
+    });
+  });
+
+  group('refuseTeamMailboxes', () {
+    const teamAddress = 'team@domain.tld';
+
+    test('should drop every team mailbox chip whatever its case and flag them', () {
+      pick('Team@Domain.tld');
+      pick(DelegationFixtures.bobAddress);
+      pick('sales@domain.tld');
+
+      notifier().refuseTeamMailboxes({teamAddress, 'sales@domain.tld'});
+
+      expect(form().candidates.map((candidate) => candidate.username), [DelegationFixtures.bobAddress]);
+      expect(form().hasDroppedTeamMailboxes, isTrue);
+    });
+
+    test('should keep the refusal of the typed address when it drops a chip', () {
+      pick(teamAddress);
+      pick('erin@other.tld');
+
+      notifier().refuseTeamMailboxes({teamAddress});
+
+      expect(form().refusal, (reason: DelegateAddressRefusal.otherDomain, address: 'erin@other.tld'));
+      expect(form().hasDroppedTeamMailboxes, isTrue);
+    });
+
+    test('should keep the flag when a chip is removed and clear it when the address is edited', () {
+      pick(teamAddress);
+      pick(DelegationFixtures.bobAddress);
+      notifier().refuseTeamMailboxes({teamAddress});
+
+      notifier().unpick(form().candidates.single);
+      expect(form().hasDroppedTeamMailboxes, isTrue);
+
+      notifier().typeAddress('carol');
+      expect(form().hasDroppedTeamMailboxes, isFalse);
+    });
+
+    test('should keep the chips and the shown refusal when none is a team mailbox', () {
+      pick(DelegationFixtures.bobAddress);
+      pick('bob@other.tld');
+
+      notifier().refuseTeamMailboxes({teamAddress});
+
+      expect(form().candidates, hasLength(1));
+      expect(form().refusal?.reason, DelegateAddressRefusal.otherDomain);
+      expect(form().hasDroppedTeamMailboxes, isFalse);
+    });
+
+    test('should not drop a chip while submitting', () async {
+      pick(teamAddress);
+      unawaited(notifier().submit(session));
+
+      notifier().refuseTeamMailboxes({teamAddress});
+
       expect(form().candidates, hasLength(1));
     });
   });
@@ -258,6 +363,30 @@ void main() {
       expect(form().isSubmitting, isFalse);
       expect(form().candidates.map((candidate) => candidate.username),
           [DelegationFixtures.bobAddress, DelegationFixtures.carolAddress]);
+    });
+
+    test('should drop a team mailbox chip kept after a failed request when the list loaded meanwhile', () async {
+      final teamMailboxLookup = Completer<Set<String>>();
+      container.dispose();
+      container = ProviderContainer(overrides: [
+        delegateRepositoryProvider.overrideWithValue(repository),
+        teamMailboxEmailsProvider.overrideWith((ref, _) => teamMailboxLookup.future),
+      ]);
+      container.listen(addDelegatesProvider, (_, __) {});
+      container.listen(teamMailboxEmailsProvider(session), (_, __) {});
+      pick(DelegationFixtures.bobAddress);
+      pick(DelegationFixtures.carolAddress);
+
+      final submit = notifier().submit(session);
+      await _untilRepositoryCalled();
+      teamMailboxLookup.complete({DelegationFixtures.bobAddress});
+      await container.read(teamMailboxEmailsProvider(session).future);
+      notifier().refuseTeamMailboxes({DelegationFixtures.bobAddress});
+      repository.pendingAdds.last.completeError(Exception('boom'));
+
+      expect(await submit, isA<AddDelegatesFailed>());
+      expect(form().candidates.map((candidate) => candidate.username), [DelegationFixtures.carolAddress]);
+      expect(form().hasDroppedTeamMailboxes, isTrue);
     });
 
     test('should still return the result when the provider is disposed meanwhile', () async {

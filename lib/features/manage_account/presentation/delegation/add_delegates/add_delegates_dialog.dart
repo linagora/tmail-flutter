@@ -13,6 +13,8 @@ import 'package:tmail_ui_user/features/delegation/domain/model/add_delegates_res
 import 'package:tmail_ui_user/features/delegation/presentation/model/add_delegates_form.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/add_delegates_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/my_delegates_notifier.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
+import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/add_delegates/delegate_address_field.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/delegation_dialog_frame.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -49,6 +51,11 @@ class AddDelegatesDialog extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final form = ref.watch(addDelegatesProvider);
+    // Listened so the list loads once while the dialog is open, and refuses chips picked before it did.
+    ref.listen(teamMailboxEmailsProvider(session), (_, lookup) {
+      final teamMailboxEmails = lookup.value;
+      if (teamMailboxEmails != null) ref.read(addDelegatesProvider.notifier).refuseTeamMailboxes(teamMailboxEmails);
+    });
 
     return DelegationDialogFrame(
       key: const ValueKey(UiKeys.addDelegatesDialog),
@@ -66,6 +73,7 @@ class AddDelegatesDialog extends ConsumerWidget {
     AddDelegatesForm form,
   ) {
     final hasRejected = form.candidates.any((candidate) => candidate.isRejected);
+    final refusalMessage = _refusalMessage(l10n, form.refusal);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -80,15 +88,22 @@ class AddDelegatesDialog extends ConsumerWidget {
           // A chip picked while the request runs would never be sent.
           isEnabled: !form.isSubmitting,
         ),
-        if (hasRejected)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              l10n.someDelegatesCouldNotBeAdded,
-              style: ThemeUtils.textStyleBodyBody3(color: AppColor.redFF3347),
-            ),
-          ),
+        if (refusalMessage != null) _buildError(refusalMessage, key: UiKeys.addDelegatesRefusalMessage),
+        if (form.hasDroppedTeamMailboxes && form.refusal?.reason != DelegateAddressRefusal.teamMailbox)
+          _buildError(l10n.cannotDelegateToTeamMailbox, key: UiKeys.addDelegatesDroppedTeamMailboxesMessage),
+        if (hasRejected) _buildError(l10n.someDelegatesCouldNotBeAdded),
       ],
+    );
+  }
+
+  Widget _buildError(String message, {String? key}) {
+    return Padding(
+      key: key == null ? null : ValueKey(key),
+      padding: const EdgeInsets.only(top: 8),
+      child: Text(
+        message,
+        style: ThemeUtils.textStyleBodyBody3(color: AppColor.redFF3347),
+      ),
     );
   }
 
@@ -127,34 +142,47 @@ class AddDelegatesDialog extends ConsumerWidget {
   }
 
   Future<List<EmailAddress>> _loadAllowedSuggestions(WidgetRef ref, String query, {int? limit}) async {
-    final excluded = {
-      session.username.value,
-      ..._delegateUsernames(ref),
-    }.map((username) => username.toLowerCase()).toSet();
     final contacts = await loadSuggestions(query, limit: limit);
-    return contacts.where((contact) => !excluded.contains(contact.emailAddress.toLowerCase())).toList();
+    if (!ref.context.mounted) return const [];
+    // Read after the search, so a list loaded meanwhile counts.
+    final ownUsername = session.username.value.toLowerCase();
+    final excluded = {
+      ownUsername,
+      ..._delegateUsernames(ref),
+      ..._teamMailboxEmails(ref),
+    }.map((username) => username.toLowerCase()).toSet();
+    final ownDomain = EmailUtils.getDomainByEmailAddress(ownUsername);
+    return contacts.where((contact) {
+      final address = contact.emailAddress.toLowerCase();
+      return !excluded.contains(address) &&
+          (ownDomain.isEmpty || EmailUtils.getDomainByEmailAddress(address) == ownDomain);
+    }).toList();
   }
 
   /// Read at each use, so a list re-read while the dialog is open counts.
   Set<String> _delegateUsernames(WidgetRef ref) => ref.read(myDelegatesProvider.notifier).lastUsernames;
+
+  /// Empty while loading, so picks never wait on it. Chips picked meanwhile are re-checked once it loads.
+  Set<String> _teamMailboxEmails(WidgetRef ref) => ref.read(teamMailboxEmailsProvider(session)).value ?? const {};
 
   bool _pick(BuildContext context, WidgetRef ref, EmailAddress emailAddress) {
     final refusal = ref.read(addDelegatesProvider.notifier).pick(
           emailAddress,
           ownUsername: session.username.value,
           delegateUsernames: _delegateUsernames(ref),
+          teamMailboxEmails: _teamMailboxEmails(ref),
         );
-    final message = _refusalMessage(AppLocalizations.of(context), refusal, emailAddress);
-    if (message != null) ref.read(appToastProvider).showToastErrorMessage(context, message);
     return refusal == null || refusal == DelegateAddressRefusal.alreadyPicked;
   }
 
-  String? _refusalMessage(AppLocalizations l10n, DelegateAddressRefusal? refusal, EmailAddress emailAddress) {
-    return switch (refusal) {
+  String? _refusalMessage(AppLocalizations l10n, RefusedDelegateAddress? refusal) {
+    return switch (refusal?.reason) {
       null || DelegateAddressRefusal.alreadyPicked || DelegateAddressRefusal.submitting => null,
       DelegateAddressRefusal.invalid => l10n.invalidDelegateEmailAddress,
+      DelegateAddressRefusal.otherDomain => l10n.delegateNotInYourDomain,
+      DelegateAddressRefusal.teamMailbox => l10n.cannotDelegateToTeamMailbox,
       DelegateAddressRefusal.yourself => l10n.cannotDelegateToYourself,
-      DelegateAddressRefusal.alreadyDelegate => l10n.alreadyHasDelegateAccess(emailAddress.emailAddress.trim()),
+      DelegateAddressRefusal.alreadyDelegate => l10n.alreadyHasDelegateAccess(refusal!.address),
     };
   }
 

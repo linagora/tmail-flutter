@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/presentation/extensions/color_extension.dart';
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/state/failure.dart';
@@ -45,6 +47,7 @@ class _RecordingUrgentExceptionHandler implements UrgentExceptionHandler {
 void main() {
   final l10n = AppLocalizations();
   const openButtonLabel = 'open';
+  const teamAddress = 'team@domain.tld';
 
   late ProviderContainer container;
   late FakeDelegateRepository repository;
@@ -52,19 +55,32 @@ void main() {
   late List<AddDelegatesResult> addedResults;
   late List<String> suggestionQueries;
   late int failedAdds;
+  Completer<Set<String>>? teamMailboxLookup;
+  bool loadTeamMailboxesDuringSearch = false;
+  Completer<void>? pendingSearch;
 
   Future<List<EmailAddress>> loadSuggestions(String query, {int? limit}) async {
     suggestionQueries.add(query);
+    await pendingSearch?.future;
+    if (loadTeamMailboxesDuringSearch) {
+      teamMailboxLookup!.complete({teamAddress});
+      await Future<void>.delayed(Duration.zero);
+    }
     return [
       EmailAddress('Alice', DelegationFixtures.aliceAddress),
       EmailAddress('Bob', DelegationFixtures.bobAddress),
       EmailAddress('Carol', DelegationFixtures.carolAddress),
+      EmailAddress('Erin', 'erin@other-domain.tld'),
+      EmailAddress('Team', teamAddress),
     ].where((contact) => contact.email!.contains(query)).toList();
   }
 
   Delegate delegate(String username) => Delegate(id: Id(username.split('@').first), username: username);
 
   setUp(() {
+    teamMailboxLookup = null;
+    loadTeamMailboxesDuringSearch = false;
+    pendingSearch = null;
     repository = FakeDelegateRepository();
     appToast = RecordingAppToast();
     addedResults = [];
@@ -75,6 +91,7 @@ void main() {
     container = ProviderContainer(overrides: [
       delegateRepositoryProvider.overrideWithValue(repository),
       appToastProvider.overrideWithValue(appToast.toast),
+      teamMailboxEmailsProvider.overrideWith((ref, _) => teamMailboxLookup?.future ?? Future.value({teamAddress})),
     ]);
     // Stands in for the section, which keeps the list alive and shows the re-read one.
     container.listen(myDelegatesProvider, (_, __) {});
@@ -96,7 +113,7 @@ void main() {
     return tester.widget<ButtonStyleButton>(button.first).enabled;
   }
 
-  Future<void> openDialog(WidgetTester tester) async {
+  Future<void> openDialog(WidgetTester tester, {String? username}) async {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: GetMaterialApp(
@@ -112,7 +129,7 @@ void main() {
           body: Builder(
             builder: (_) => TextButton(
               onPressed: () => AddDelegatesDialog.show(AddDelegatesDialog(
-                session: DelegationFixtures.session(),
+                session: DelegationFixtures.session(username: username ?? DelegationFixtures.aliceAddress),
                 loadSuggestions: loadSuggestions,
                 onDelegatesAdded: addedResults.add,
                 onAddFailed: () => failedAdds++,
@@ -149,6 +166,16 @@ void main() {
     await tester.pumpAndSettle(const Duration(milliseconds: 200));
   }
 
+  Finder refusalMessage(String text) => find.descendant(
+        of: find.byKey(const ValueKey(UiKeys.addDelegatesRefusalMessage)),
+        matching: find.text(text),
+      );
+
+  Finder droppedTeamMailboxesMessage() => find.descendant(
+        of: find.byKey(const ValueKey(UiKeys.addDelegatesDroppedTeamMailboxesMessage)),
+        matching: find.text(l10n.cannotDelegateToTeamMailbox),
+      );
+
   Finder tappableSuggestion(String name) =>
       find.ancestor(of: find.text(name), matching: find.byType(InkWell));
 
@@ -163,24 +190,157 @@ void main() {
     expect(isEnabled(tester, UiKeys.addDelegatesSubmitButton), isTrue);
   });
 
-  testWidgets('should refuse my own address with a toast and keep the typed text', (tester) async {
+  testWidgets('should refuse my own address under the field and keep the typed text', (tester) async {
     await openDialog(tester);
 
     await typeAddress(tester, DelegationFixtures.aliceAddress);
 
-    expect(appToast.errorMessages, [l10n.cannotDelegateToYourself]);
+    expect(refusalMessage(l10n.cannotDelegateToYourself), findsOneWidget);
+    expect(appToast.errorMessages, isEmpty);
     expect(tester.widget<TextField>(addressInput()).controller!.text, DelegationFixtures.aliceAddress);
   });
 
-  testWidgets('should refuse an existing delegate with a toast', (tester) async {
+  testWidgets('should refuse an existing delegate under the field', (tester) async {
     await openDialog(tester);
 
     await typeAddress(tester, DelegationFixtures.carolAddress);
 
-    expect(appToast.errorMessages, [l10n.alreadyHasDelegateAccess(DelegationFixtures.carolAddress)]);
+    expect(refusalMessage(l10n.alreadyHasDelegateAccess(DelegationFixtures.carolAddress)), findsOneWidget);
   });
 
-  testWidgets('should not suggest my own address nor an existing delegate', (tester) async {
+  testWidgets('should accept an address of another domain when my username has none', (tester) async {
+    await openDialog(tester, username: 'alice');
+
+    await typeAddress(tester, 'erin@other-domain.tld');
+
+    expect(find.byKey(const ValueKey(UiKeys.addDelegatesRefusalMessage)), findsNothing);
+    expect(appToast.errorMessages, isEmpty);
+    expect(
+      find.descendant(of: find.byType(Chip), matching: find.text('erin@other-domain.tld')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('should suggest other domains when my username has none', (tester) async {
+    await openDialog(tester, username: 'alice');
+
+    await searchContacts(tester);
+
+    expect(find.text('Erin'), findsOneWidget);
+    expect(find.text('Bob'), findsOneWidget);
+    expect(find.text('Carol'), findsNothing);
+    expect(find.text('Team'), findsNothing);
+  });
+
+  testWidgets('should refuse an address of another domain under the field without a toast', (tester) async {
+    await openDialog(tester);
+
+    await typeAddress(tester, 'erin@other-domain.tld');
+
+    expect(refusalMessage(l10n.delegateNotInYourDomain), findsOneWidget);
+    expect(appToast.errorMessages, isEmpty);
+    expect(find.byType(Chip), findsNothing);
+    expect(tester.widget<TextField>(addressInput()).controller!.text, 'erin@other-domain.tld');
+  });
+
+  testWidgets('should refuse a team mailbox under the field', (tester) async {
+    await openDialog(tester);
+
+    await typeAddress(tester, teamAddress);
+
+    expect(refusalMessage(l10n.cannotDelegateToTeamMailbox), findsOneWidget);
+    expect(find.byType(Chip), findsNothing);
+  });
+
+  testWidgets('should clear the refusal once the address is edited', (tester) async {
+    await openDialog(tester);
+    await typeAddress(tester, 'erin@other-domain.tld');
+
+    await tester.enterText(addressInput(), 'erin@');
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey(UiKeys.addDelegatesRefusalMessage)), findsNothing);
+  });
+
+  testWidgets('should keep the refusal when a chip is removed', (tester) async {
+    await openDialog(tester);
+    await typeAddress(tester, DelegationFixtures.bobAddress);
+    await typeAddress(tester, teamAddress);
+
+    await tester.tap(find.descendant(of: find.byType(Chip), matching: find.byType(SvgPicture)).last);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Chip), findsNothing);
+    expect(refusalMessage(l10n.cannotDelegateToTeamMailbox), findsOneWidget);
+  });
+
+  testWidgets('should drop a team mailbox picked while the list loads and show the refusal once it loads', (tester) async {
+    teamMailboxLookup = Completer();
+    await openDialog(tester);
+
+    await typeAddress(tester, teamAddress);
+    await typeAddress(tester, DelegationFixtures.bobAddress);
+    expect(find.byType(Chip), findsNWidgets(2));
+
+    teamMailboxLookup!.complete({teamAddress});
+    await tester.pumpAndSettle();
+
+    expect(find.descendant(of: find.byType(Chip), matching: find.text(DelegationFixtures.bobAddress)), findsOneWidget);
+    expect(find.descendant(of: find.byType(Chip), matching: find.text(teamAddress)), findsNothing);
+    expect(droppedTeamMailboxesMessage(), findsOneWidget);
+  });
+
+  testWidgets('should keep the refusal of the typed address when the list loads and drops a chip', (tester) async {
+    teamMailboxLookup = Completer();
+    await openDialog(tester);
+
+    await typeAddress(tester, teamAddress);
+    await typeAddress(tester, 'erin@other.tld');
+
+    teamMailboxLookup!.complete({teamAddress});
+    await tester.pumpAndSettle();
+
+    expect(find.byType(Chip), findsNothing);
+    expect(refusalMessage(l10n.delegateNotInYourDomain), findsOneWidget);
+    expect(droppedTeamMailboxesMessage(), findsOneWidget);
+  });
+
+  testWidgets('should keep picking when the team mailbox list never loads', (tester) async {
+    teamMailboxLookup = Completer();
+    await openDialog(tester);
+
+    await typeAddress(tester, DelegationFixtures.bobAddress);
+
+    expect(find.byType(Chip), findsOneWidget);
+  });
+
+  testWidgets('should not suggest a team mailbox whose list loads during the contact search', (tester) async {
+    teamMailboxLookup = Completer();
+    await openDialog(tester);
+
+    loadTeamMailboxesDuringSearch = true;
+
+    await searchContacts(tester);
+
+    expect(find.text('Bob'), findsOneWidget);
+    expect(find.text('Team'), findsNothing);
+  });
+
+  testWidgets('should drop the suggestions of a search that ends after the dialog closed', (tester) async {
+    pendingSearch = Completer();
+    await openDialog(tester);
+    await searchContacts(tester);
+
+    await tester.tap(find.byKey(const ValueKey(UiKeys.addDelegatesCancelButton)));
+    await tester.pumpAndSettle();
+    pendingSearch!.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const ValueKey(UiKeys.addDelegatesDialog)), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('should suggest only my domain, without me, a delegate or a team mailbox', (tester) async {
     await openDialog(tester);
 
     await searchContacts(tester);
@@ -189,6 +349,8 @@ void main() {
     expect(find.text('Bob'), findsOneWidget);
     expect(find.text('Alice'), findsNothing);
     expect(find.text('Carol'), findsNothing);
+    expect(find.text('Erin'), findsNothing);
+    expect(find.text('Team'), findsNothing);
   });
 
   testWidgets('should show a typed address as a chip with an avatar', (tester) async {
@@ -294,7 +456,7 @@ void main() {
     expect(find.text('Bob'), findsNothing);
 
     await typeAddress(tester, DelegationFixtures.bobAddress);
-    expect(appToast.errorMessages, [l10n.alreadyHasDelegateAccess(DelegationFixtures.bobAddress)]);
+    expect(refusalMessage(l10n.alreadyHasDelegateAccess(DelegationFixtures.bobAddress)), findsOneWidget);
   });
 
   testWidgets('should show no success toast when every address is rejected', (tester) async {
@@ -473,7 +635,7 @@ void main() {
       ));
     });
 
-    testWidgets('should send nothing, keep the text and toast the reason when refused on Add', (tester) async {
+    testWidgets('should send nothing, keep the text and show the reason when refused on Add', (tester) async {
       await openDialog(tester);
       await typeAddress(tester, DelegationFixtures.bobAddress);
       await typeWithoutEnter(tester, DelegationFixtures.aliceAddress);
@@ -482,7 +644,7 @@ void main() {
 
       expect(repository.addCalls, isEmpty);
       expect(dialog(), findsOneWidget);
-      expect(appToast.errorMessages, [l10n.cannotDelegateToYourself]);
+      expect(refusalMessage(l10n.cannotDelegateToYourself), findsOneWidget);
       expect(tester.widget<TextField>(addressInput()).controller!.text, DelegationFixtures.aliceAddress);
       expect(find.byType(Chip), findsOneWidget);
     });

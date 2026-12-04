@@ -6527,6 +6527,20 @@ class AppLocalizations {
     );
   }
 
+  String get delegateNotInYourDomain {
+    return Intl.message(
+      'Not in your domain',
+      name: 'delegateNotInYourDomain',
+    );
+  }
+
+  String get cannotDelegateToTeamMailbox {
+    return Intl.message(
+      "You can't give access to a team mailbox",
+      name: 'cannotDelegateToTeamMailbox',
+    );
+  }
+
   String get invalidDelegateEmailAddress {
     return Intl.message(
       'Enter a valid email address',

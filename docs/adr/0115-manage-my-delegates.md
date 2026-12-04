@@ -1,7 +1,7 @@
 # 115. Delegation: manage who can use my mailbox
 
 Date: 2026-10-20
-Updated: 2026-11-25
+Updated: 2026-12-01
 
 ## Status
 
@@ -56,7 +56,7 @@ remove(delegate) → one request: Delegate/set destroy [id], then Delegate/get
 
 ### Add delegates
 
-- Contacts autocomplete with chips, several at once. My own address and current delegates are left out and refused when typed. Addresses that are not users of this server are not filtered out by the app: the server rejects them and their chip shows the error.
+- Contacts autocomplete with chips, several at once. A delegate is in my domain: suggestions list only my domain, and an address of another domain is refused when typed. My own address, current delegates and the team mailboxes I belong to are left out and refused when typed. Each refusal shows its reason under the field. Addresses that are not users of this server are not filtered out by the app: the server rejects them and their chip shows the error.
 - **Add** is enabled once one valid address is picked and sends them at once: there is no confirmation step.
 - The design adds a "Sender display" step ("Show sender in signature": "Sent by [Delegate]" or "Sent by [Delegate] on behalf of [Owner]"). `Delegate/get|set` has no field for it, so it waits for the backend (T-21).
 - One `Delegate/set` for all addresses. While it runs, **Add** is disabled and repeat taps are ignored, so a double tap sends one request. The dialog cannot be dismissed either (Cancel, Escape, Back).

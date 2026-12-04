@@ -42,6 +42,8 @@ class UiKeys {
   static const String myDelegatesAddButton = 'my_delegates_add_button';
   static const String addDelegatesDialog = 'add_delegates_dialog';
   static const String addDelegatesAddressField = 'add_delegates_address_field';
+  static const String addDelegatesRefusalMessage = 'add_delegates_refusal_message';
+  static const String addDelegatesDroppedTeamMailboxesMessage = 'add_delegates_dropped_team_mailboxes_message';
   static const String addDelegatesSubmitButton = 'add_delegates_submit_button';
   static const String addDelegatesCancelButton = 'add_delegates_cancel_button';
   static const String removeDelegateDialog = 'remove_delegate_dialog';

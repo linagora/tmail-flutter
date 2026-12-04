@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/delegation/domain/model/add_delegates_res
 import 'package:tmail_ui_user/features/delegation/domain/state/add_delegates_state.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/add_delegates_form.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
+import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
 import 'package:tmail_ui_user/main/utils/app_utils.dart';
 
 part 'add_delegates_notifier.g.dart';
@@ -24,23 +25,61 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
     EmailAddress emailAddress, {
     required String ownUsername,
     required Set<String> delegateUsernames,
+    required Set<String> teamMailboxEmails,
   }) {
+    final address = emailAddress.emailAddress.trim();
+    final refusal = _refusalOf(address.toLowerCase(), ownUsername.toLowerCase(), delegateUsernames, teamMailboxEmails);
+    if (refusal != null) {
+      state = state.copyWith(refusal: (reason: refusal, address: address));
+      return refusal;
+    }
+    final candidate = DelegateCandidate(EmailAddress(emailAddress.name, address));
+    state = state.copyWith(candidates: [...state.candidates, candidate], clearRefusal: true);
+    return null;
+  }
+
+  DelegateAddressRefusal? _refusalOf(
+    String username,
+    String ownUsername,
+    Set<String> delegateUsernames,
+    Set<String> teamMailboxEmails,
+  ) {
     // The request already holds its chips, so a chip picked now would never be sent.
     if (state.isSubmitting) return DelegateAddressRefusal.submitting;
-    final username = emailAddress.emailAddress.trim().toLowerCase();
     if (!GetUtils.isEmail(username) && !AppUtils.isEmailLocalhost(username)) {
       return DelegateAddressRefusal.invalid;
     }
-    if (username == ownUsername.toLowerCase()) return DelegateAddressRefusal.yourself;
-    if (delegateUsernames.any((delegate) => delegate.toLowerCase() == username)) {
-      return DelegateAddressRefusal.alreadyDelegate;
+    // A username-only owner has no domain to compare, so the server decides.
+    final ownDomain = EmailUtils.getDomainByEmailAddress(ownUsername);
+    if (ownDomain.isNotEmpty && EmailUtils.getDomainByEmailAddress(username) != ownDomain) {
+      return DelegateAddressRefusal.otherDomain;
     }
+    if (_containsIgnoreCase(teamMailboxEmails, username)) return DelegateAddressRefusal.teamMailbox;
+    if (username == ownUsername) return DelegateAddressRefusal.yourself;
+    if (_containsIgnoreCase(delegateUsernames, username)) return DelegateAddressRefusal.alreadyDelegate;
     if (state.candidates.any((candidate) => candidate.username.toLowerCase() == username)) {
       return DelegateAddressRefusal.alreadyPicked;
     }
-    final candidate = DelegateCandidate(EmailAddress(emailAddress.name, emailAddress.emailAddress.trim()));
-    state = state.copyWith(candidates: [...state.candidates, candidate]);
     return null;
+  }
+
+  bool _containsIgnoreCase(Set<String> addresses, String username) =>
+      addresses.any((address) => address.toLowerCase() == username);
+
+  /// Drops chips picked before the team mailbox list loaded that turn out to be team mailboxes.
+  void refuseTeamMailboxes(Set<String> teamMailboxEmails) {
+    // The request already holds its chips, so the server refuses them instead.
+    if (state.isSubmitting) return;
+    final kept = state.candidates
+        .where((candidate) => !_containsIgnoreCase(teamMailboxEmails, candidate.username.toLowerCase()))
+        .toList();
+    if (kept.length == state.candidates.length) return;
+    state = state.copyWith(candidates: kept, hasDroppedTeamMailboxes: true);
+  }
+
+  void _refuseLoadedTeamMailboxes(Session session) {
+    final teamMailboxEmails = ref.read(teamMailboxEmailsProvider(session)).value;
+    if (teamMailboxEmails != null) refuseTeamMailboxes(teamMailboxEmails);
   }
 
   void unpick(DelegateCandidate candidate) {
@@ -49,7 +88,7 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
   }
 
   void typeAddress(String text) {
-    if (text != state.pendingAddress) state = state.copyWith(pendingAddress: text);
+    if (text != state.pendingAddress) state = state.copyWith(pendingAddress: text, clearRefusal: true);
   }
 
   bool get _hasChipsToSend => state.candidates.isNotEmpty && state.canAdd;
@@ -59,7 +98,7 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
     if (state.isSubmitting || !_hasChipsToSend) return const AddDelegatesIgnored();
     final usernames = state.candidates.map((candidate) => candidate.username).toSet();
     final interactor = ref.read(addDelegatesInteractorProvider);
-    state = state.copyWith(isSubmitting: true);
+    state = state.copyWith(isSubmitting: true, clearRefusal: true);
 
     AddDelegatesResult? result;
     var wasRoutedAsUrgent = false;
@@ -73,7 +112,11 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
       onFailure: (error, _) => wasRoutedAsUrgent = isUrgentException(error),
     ));
     final added = result;
-    if (ref.mounted) state = _formAfter(added);
+    if (ref.mounted) {
+      state = _formAfter(added);
+      // A list loaded during the request was skipped, so the chips kept for a retry are re-checked now.
+      if (added == null) _refuseLoadedTeamMailboxes(session);
+    }
     return added == null
         ? AddDelegatesFailed(wasRoutedAsUrgent: wasRoutedAsUrgent)
         : AddDelegatesSucceeded(added);
