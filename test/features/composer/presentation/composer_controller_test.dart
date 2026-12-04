@@ -244,6 +244,9 @@ class MockMailboxDashBoardController extends Mock implements MailboxDashBoardCon
   @override
   Session? get sessionCurrent => currentSession;
 
+  @override
+  List<Identity>? serverIdentities;
+
   final RxString _ownEmailAddress =
       SessionFixtures.aliceSession.getOwnEmailAddressOrEmpty().obs;
 
@@ -2491,6 +2494,44 @@ void main() {
         await composerController?.setupListIdentities(arguments);
 
         expect(composerController?.listFromIdentities, [bobIdentity]);
+      });
+    });
+
+    group('identities of a draft of the shown mailbox:', () {
+      final serverDefaultIdentity = Identity(
+        id: IdentityId(Id('server-default-identity')),
+        name: 'Alice',
+        email: 'alice@domain.tld',
+        mayDelete: false,
+      );
+      final arguments = ComposerArguments(
+        emailActionType: EmailActionType.compose,
+        identities: [],
+        accountId: AccountFixtures.aliceAccountId,
+      );
+
+      setUp(() {
+        addTearDown(() => mockMailboxDashBoardController.serverIdentities = null);
+        composerController?.composerArguments.value = arguments;
+        composerController?.listFromIdentities.value = [];
+        when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).thenAnswer(
+          (_) => Stream.value(Right(GetAllIdentitiesSuccess([serverDefaultIdentity], null))),
+        );
+      });
+
+      test('SHOULD NOT load the identities again WHEN the dashboard loaded only server default identities', () async {
+        mockMailboxDashBoardController.serverIdentities = [serverDefaultIdentity];
+
+        await composerController?.setupListIdentities(arguments);
+
+        verifyNever(mockGetAllIdentitiesInteractor.execute(any, any));
+        expect(composerController?.listFromIdentities, isEmpty);
+      });
+
+      test('loads the identities WHEN the dashboard has not loaded them yet', () async {
+        await composerController?.setupListIdentities(arguments);
+
+        verify(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).called(1);
       });
     });
 

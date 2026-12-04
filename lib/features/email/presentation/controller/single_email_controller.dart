@@ -410,10 +410,14 @@ class SingleEmailController extends BaseController
       markAsEmailRead(currentEmail!, ReadActions.markAsRead, MarkReadAction.tap);
     }
 
-    if (mailboxDashBoardController.listIdentities.isEmpty) {
+    // The picker list is empty when every identity is a server default: fall back to the loaded answer.
+    final identities = mailboxDashBoardController.listIdentities.isNotEmpty
+        ? mailboxDashBoardController.listIdentities
+        : mailboxDashBoardController.serverIdentities;
+    if (identities == null || identities.isEmpty) {
       _getAllIdentities();
     } else {
-      _initializeSelectedIdentity(mailboxDashBoardController.listIdentities);
+      _initializeSelectedIdentity(identities);
     }
   }
 

@@ -11,11 +11,17 @@ extension SetupListIdentitiesExtension on ComposerController {
   Future<void> setupListIdentities(ComposerArguments arguments) async {
     final identities = arguments.identities ?? [];
     // The identities given by the dashboard are the shown mailbox's.
-    if (identities.isEmpty || isComposingOutsideShownAccount) {
+    final shownMailboxIdentities = mailboxDashBoardController.serverIdentities;
+    if (isComposingOutsideShownAccount) {
       await getAllIdentitiesAsSynchronize();
-    } else {
+    } else if (identities.isNotEmpty) {
       listFromIdentities.value = identities;
       fromIdentitiesAccountId = composerAccountId;
+    } else if (shownMailboxIdentities?.isNotEmpty == true) {
+      // Already loaded: the picker filter left none, a reload would not change that.
+      applyFromPickerIdentities(shownMailboxIdentities);
+    } else {
+      await getAllIdentitiesAsSynchronize();
     }
   }
 

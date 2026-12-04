@@ -712,6 +712,16 @@ void main() {
         loadOnlyServerDefaultOf(ActiveAccount.personal(DelegationFixtures.session()));
 
         expect(mailboxDashboardController.listIdentities, isEmpty);
+        expect(mailboxDashboardController.serverIdentities, [serverDefault],
+            reason: 'the email view and the composer reuse them instead of loading them again');
+      });
+
+      test('are forgotten WHEN reloading them fails', () {
+        loadOnlyServerDefaultOf(ActiveAccount.personal(DelegationFixtures.session()));
+
+        mailboxDashboardController.handleFailureViewState(GetAllIdentitiesFailure(Exception('offline')));
+
+        expect(mailboxDashboardController.serverIdentities, isNull);
       });
     });
 
