@@ -5,7 +5,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/delegation/domain/extensions/session_delegation_extension.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegation_enabled_provider.dart';
-import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
 
 part 'active_account_notifier.g.dart';
 
@@ -41,8 +40,7 @@ class ActiveAccountNotifier extends _$ActiveAccountNotifier {
     if (session == null) return false;
     if (accountId == session.accountId) return true;
     // Reads the rule, not delegationEnabledProvider, which watches this notifier.
-    return session.isDelegatedAccount(accountId) &&
-        isDelegationEnabled(session, ref.read(localSettingsProvider));
+    return session.isDelegatedAccount(accountId) && isDelegationEnabled(session);
   }
 
   bool select(AccountId accountId) {

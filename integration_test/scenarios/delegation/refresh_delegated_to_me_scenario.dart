@@ -22,7 +22,7 @@ class RefreshDelegatedToMeScenario extends BaseTestScenario
     );
     final delegationRobot = robots.settingsRobot().delegationRobot;
 
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
 
     await owner.removeAll();
     await _openDelegatedToMe();

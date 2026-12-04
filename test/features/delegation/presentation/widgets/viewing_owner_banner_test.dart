@@ -10,13 +10,10 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/account_switch_view_factory_provider.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/widgets/viewing_owner_banner.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/delegation_config.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/preferences_setting.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/localizations/localization_service.dart';
 import 'package:tmail_ui_user/main/providers/app_toast_provider.dart';
-import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import '../../../../fixtures/recording_app_toast.dart';
@@ -98,7 +95,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
 
     await tester.pumpWidget(_app(container));
     await tester.pump();
@@ -111,7 +107,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     container
         .read(activeAccountProvider.notifier)
         .select(DelegationFixtures.bobAccountId);
@@ -126,31 +121,10 @@ void main() {
     expect(find.byKey(ViewingOwnerBanner.dismissKey), findsOneWidget);
   });
 
-  testWidgets(
-      'hides when delegation is off even while a delegated mailbox is active',
-      (tester) async {
-    container
-        .read(activeAccountProvider.notifier)
-        .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
-    container
-        .read(activeAccountProvider.notifier)
-        .select(DelegationFixtures.bobAccountId);
-    container.read(localSettingsProvider.notifier).update(
-          PreferencesSetting([DelegationConfig(isEnabled: false)]),
-        );
-
-    await tester.pumpWidget(_app(container));
-    await tester.pump();
-
-    expect(find.byKey(ViewingOwnerBanner.bannerKey), findsNothing);
-  });
-
   testWidgets('dismiss calls switchTo(mine)', (tester) async {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     container
         .read(activeAccountProvider.notifier)
         .select(DelegationFixtures.bobAccountId);
@@ -168,7 +142,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     container
         .read(activeAccountProvider.notifier)
         .select(DelegationFixtures.bobAccountId);

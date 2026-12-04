@@ -1295,7 +1295,6 @@ void main() {
         ]);
         addTearDown(container.dispose);
         container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
-        DelegationFixtures.turnDelegationOn(container);
         container.read(activeAccountProvider.notifier).select(DelegationFixtures.bobAccountId);
         (mailboxDashboardController.activeAccountSource as FakeActiveAccountSource).show(
           DelegationFixtures.bobAccountId,

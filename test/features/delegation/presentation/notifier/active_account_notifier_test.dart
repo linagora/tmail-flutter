@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/features/delegation/domain/extensions/session_delegation_extension.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
-import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 
@@ -13,7 +12,6 @@ void main() {
 
   setUp(() {
     container = ProviderContainer();
-    DelegationFixtures.turnDelegationOn(container);
   });
   tearDown(() => container.dispose());
 
@@ -141,14 +139,6 @@ void main() {
       expect(notifierOf().canSelect(DelegationFixtures.aliceAccountId), isFalse);
     });
 
-    test('refuses a delegated account but accepts my own account while the Delegation preference is off', () {
-      container.invalidate(localSettingsProvider);
-      notifierOf().applySession(DelegationFixtures.session());
-
-      expect(notifierOf().canSelect(DelegationFixtures.bobAccountId), isFalse);
-      expect(notifierOf().canSelect(DelegationFixtures.aliceAccountId), isTrue);
-    });
-
     test('refuses a delegated account but accepts my own account when the server lacks the delegation capability', () {
       notifierOf().applySession(DelegationFixtures.sessionWithoutDelegationCapability());
 
@@ -156,21 +146,11 @@ void main() {
       expect(notifierOf().canSelect(DelegationFixtures.aliceAccountId), isTrue);
     });
 
-    test('accepts a delegated account again once the Delegation preference is turned back on', () {
-      container.invalidate(localSettingsProvider);
-      notifierOf().applySession(DelegationFixtures.session());
-      expect(notifierOf().canSelect(DelegationFixtures.bobAccountId), isFalse);
-
-      DelegationFixtures.turnDelegationOn(container);
-
-      expect(notifierOf().canSelect(DelegationFixtures.bobAccountId), isTrue);
-    });
   });
 
   group('select', () {
-    test('refuses a delegated account while the Delegation preference is off and keeps my own account', () {
-      container.invalidate(localSettingsProvider);
-      final session = DelegationFixtures.session();
+    test('refuses a delegated account when the server lacks the delegation capability and keeps my own account', () {
+      final session = DelegationFixtures.sessionWithoutDelegationCapability();
       notifierOf().applySession(session);
 
       expect(notifierOf().select(DelegationFixtures.bobAccountId), isFalse);

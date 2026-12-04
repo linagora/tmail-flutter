@@ -26,7 +26,6 @@ void main() {
   ActiveAccountNotifier startRecording() {
     final notifier = container.read(activeAccountProvider.notifier)
       ..applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     container.read(lastShownAccountRecorderProvider);
     return notifier;
   }

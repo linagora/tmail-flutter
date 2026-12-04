@@ -172,7 +172,6 @@ void main() {
     ]);
     addTearDown(container.dispose);
     container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     if (pickedBeforeFirstLoad != null) {
       container.read(activeAccountProvider.notifier).select(pickedBeforeFirstLoad);
       shownSource.show(pickedBeforeFirstLoad);

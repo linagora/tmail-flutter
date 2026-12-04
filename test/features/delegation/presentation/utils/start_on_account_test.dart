@@ -82,7 +82,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
 
     late BuildContext context;
     await tester.pumpWidget(UncontrolledProviderScope(

@@ -23,7 +23,6 @@ void main() {
 
   test('registers the source and its writer for the app lifetime, on the app provider container', () async {
     DelegationBindings().dependencies();
-    DelegationFixtures.turnDelegationOn(appProviderContainer);
 
     appProviderContainer.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
     appProviderContainer.read(activeAccountProvider.notifier).select(DelegationFixtures.bobAccountId);

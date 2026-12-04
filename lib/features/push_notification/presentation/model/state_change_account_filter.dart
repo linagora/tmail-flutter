@@ -3,11 +3,10 @@ import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/push/state_change.dart';
 import 'package:tmail_ui_user/features/delegation/domain/extensions/session_delegation_extension.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegation_enabled_provider.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/preferences_setting.dart';
 
 /// The delegated accounts of [session] whose pushes are kept, none while delegation is off.
-Set<AccountId> notifiedDelegatedAccountIds(Session? session, PreferencesSetting settings) =>
-    isDelegationEnabled(session, settings)
+Set<AccountId> notifiedDelegatedAccountIds(Session? session) =>
+    isDelegationEnabled(session)
         ? session!.delegatedAccounts.map((entry) => entry.key).toSet()
         : const {};
 
