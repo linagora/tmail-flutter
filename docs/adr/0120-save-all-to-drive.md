@@ -18,6 +18,7 @@ Proposed
 - A chip press saves one attachment. Save all saves every eligible attachment of an email.
   An eligible attachment has a blob ID and a reference Drive accepts: no `:` or `/` inside a part of `<accountId>:<emailId>:<blobId>`, 256 characters at most.
   LOOKUP and Save all use only eligible attachments.
+  The chip of an attachment that is not eligible shows no Save, like an attachment without a blob ID.
 - Both start from the same email and write to the same Drive folder.
 - This ADR defines the queue they share, the button, the stop rules, the lifecycle and the feedback.
 
@@ -28,7 +29,7 @@ Proposed
 - One save queue per email, keyed `<accountId>:<emailId>`.
 - A chip Save and Save all both add their files to it.
 - A running queue takes only the new files.
-- Skip a file that is saved, saving or queued, or has an invalid reference.
+- Skip a file that is saved, saving or queued.
 - Queue a file that is checking. It waits for its LOOKUP: a found file is skipped, a `null` or no answer is saved.
 - Save the files one after another, one UPLOAD at a time, in one Workplace session per queue run.
 - One UPLOAD runs per conversation view. Queues of the view run one at a time, in the order they started:
