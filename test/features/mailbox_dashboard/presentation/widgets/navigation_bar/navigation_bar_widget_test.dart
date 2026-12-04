@@ -14,10 +14,7 @@ import 'package:tmail_ui_user/main/localizations/localization_service.dart';
 void main() {
   testWidgets('aligns the search form with the supplied sidebar width',
       (tester) async {
-    await _pumpNavigationBar(
-      tester,
-      leadingWidth: ResponsiveUtils.sidebarMenuWidth,
-    );
+    await _pumpNavigationBar(tester, _navigationBar(leadingWidth: ResponsiveUtils.sidebarMenuWidth));
 
     expect(
       tester.getTopLeft(find.byKey(const Key('search-form'))).dx,
@@ -41,8 +38,7 @@ void main() {
         (tester) async {
       await _pumpNavigationBar(
         tester,
-        withSearchForm: withSearchForm,
-        profileMenu: const SizedBox(key: Key('profile-menu')),
+        _navigationBar(withSearchForm: withSearchForm, profileMenu: const SizedBox(key: Key('profile-menu'))),
       );
 
       expect(find.byKey(const Key('profile-menu')), findsOneWidget);
@@ -51,46 +47,61 @@ void main() {
 
     testWidgets('keeps the profile icon when no profile menu is supplied $layout a search form',
         (tester) async {
-      await _pumpNavigationBar(tester, withSearchForm: withSearchForm);
+      await _pumpNavigationBar(tester, _navigationBar(withSearchForm: withSearchForm));
 
       expect(find.byType(ProfileSettingIcon), findsOneWidget);
+    });
+
+    testWidgets('takes the profile icon initial from my name $layout a search form', (tester) async {
+      await _pumpNavigationBar(
+        tester,
+        _navigationBar(withSearchForm: withSearchForm, ownDisplayName: 'Sam Taylor'),
+      );
+
+      expect(find.descendant(of: find.byType(ProfileSettingIcon), matching: find.text('S')), findsOneWidget);
+      expect(find.text('U'), findsNothing);
     });
   }
 }
 
-Future<void> _pumpNavigationBar(
-  WidgetTester tester, {
+NavigationBarWidget _navigationBar({
   double? leadingWidth,
   bool withSearchForm = true,
   Widget? profileMenu,
-}) async {
-  const searchForm = SizedBox(key: Key('search-form'));
-  Get.put<ImagePaths>(ImagePaths());
-  addTearDown(Get.reset);
-  final dpi = tester.view.devicePixelRatio;
-  tester.view.physicalSize = Size(1440 * dpi, 800 * dpi);
-  addTearDown(tester.view.resetPhysicalSize);
-
-  final navigationBar = leadingWidth == null
+  String? ownDisplayName,
+}) {
+  final searchForm = withSearchForm ? const SizedBox(key: Key('search-form')) : null;
+  void onClick(ProfileSettingActionType _) {}
+  return leadingWidth == null
       ? NavigationBarWidget(
           imagePaths: ImagePaths(),
           accountId: null,
           ownEmailAddress: 'user@example.com',
-          searchForm: withSearchForm ? searchForm : null,
+          ownDisplayName: ownDisplayName,
+          searchForm: searchForm,
           settingActionTypes: const <ProfileSettingActionType>[],
-          onProfileSettingActionTypeClick: (_) {},
+          onProfileSettingActionTypeClick: onClick,
           profileMenu: profileMenu,
         )
       : NavigationBarWidget(
           imagePaths: ImagePaths(),
           accountId: null,
           ownEmailAddress: 'user@example.com',
-          searchForm: withSearchForm ? searchForm : null,
+          ownDisplayName: ownDisplayName,
+          searchForm: searchForm,
           settingActionTypes: const <ProfileSettingActionType>[],
-          onProfileSettingActionTypeClick: (_) {},
+          onProfileSettingActionTypeClick: onClick,
           profileMenu: profileMenu,
           leadingWidth: leadingWidth,
         );
+}
+
+Future<void> _pumpNavigationBar(WidgetTester tester, [NavigationBarWidget? navigationBar]) async {
+  Get.put<ImagePaths>(ImagePaths());
+  addTearDown(Get.reset);
+  final dpi = tester.view.devicePixelRatio;
+  tester.view.physicalSize = Size(1440 * dpi, 800 * dpi);
+  addTearDown(tester.view.resetPhysicalSize);
 
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: const [
@@ -102,7 +113,7 @@ Future<void> _pumpNavigationBar(
     supportedLocales: LocalizationService.supportedLocales,
     home: Portal(
       child: Scaffold(
-        body: navigationBar,
+        body: navigationBar ?? _navigationBar(),
       ),
     ),
   ));

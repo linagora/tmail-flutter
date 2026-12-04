@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_
 import 'package:tmail_ui_user/features/delegation/presentation/providers/account_switch_view_factory_provider.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/providers/app_toast_provider.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 
 /// Inputs for [showAccountSwitchFailureToast] (keeps the helper arity low).
 class AccountSwitchFailureToastArgs {
@@ -60,10 +61,12 @@ Future<void> switchShownAccountOrToastFailure({
   required AccountId targetAccountId,
 }) async {
   final returningToMine = targetAccountId == shown.personalAccountId;
-  final ownerDisplayName = returningToMine
+  final ownerAddress = returningToMine
       ? shown.session.getOwnEmailAddressOrEmpty()
-      : shown.session.accounts[targetAccountId]?.name.value ??
-          targetAccountId.id.value;
+      : shown.session.accounts[targetAccountId]?.name.value;
+  final ownerDisplayName = ownerAddress == null
+      ? targetAccountId.id.value
+      : loadedContactNameOrAddress(ProviderScope.containerOf(context, listen: false), shown.session, ownerAddress);
 
   final view = ref.read(accountSwitchViewFactoryProvider)(context);
   final result = await ref

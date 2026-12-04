@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 
 import '../base/core_robot.dart';
+import '../utils/test_timeouts.dart';
 import '../utils/wait_for_condition.dart';
 
 /// Account lookup and switch-state waits shared by the account switchers.
@@ -41,6 +42,8 @@ mixin AccountSwitchRobotMixin on CoreRobot {
         return active != null && active.ownerEmailAddress == ownerAddress;
       },
       reason: 'switched to $ownerAddress and idle',
+      // Longer than AccountSwitchNotifier.switchTimeout, so a slow switch ends in the app before the test gives up.
+      timeout: TestTimeouts.long,
     );
   }
 

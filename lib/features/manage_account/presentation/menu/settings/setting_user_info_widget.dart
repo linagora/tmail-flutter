@@ -1,5 +1,4 @@
 import 'package:core/presentation/extensions/color_extension.dart';
-import 'package:core/presentation/extensions/string_extension.dart';
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:core/presentation/views/dialog/confirm_dialog_button.dart';
@@ -8,6 +7,7 @@ import 'package:model/extensions/oidc_user_info_extension.dart';
 import 'package:model/oidc/response/oidc_user_info.dart';
 import 'package:tmail_ui_user/features/base/widget/user_avatar_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
 
 typedef OnOpenCommonSetting = void Function(OidcUserInfo oidcUserInfo);
 
@@ -39,7 +39,7 @@ class SettingUserInfoWidget extends StatelessWidget {
           Row(
             children: [
               UserAvatarBuilder(
-                username: ownEmailAddress.firstLetterToUpperCase,
+                username: avatarLetterInitials(ownEmailAddress, ownDisplayName),
                 size: 94,
                 textStyle: ThemeUtils.textStyleInter500().copyWith(
                   fontSize: 50,

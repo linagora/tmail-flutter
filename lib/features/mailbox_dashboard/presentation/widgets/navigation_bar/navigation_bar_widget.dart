@@ -24,6 +24,7 @@ class NavigationBarWidget extends StatelessWidget {
   final ImagePaths imagePaths;
   final AccountId? accountId;
   final String ownEmailAddress;
+  final String? ownDisplayName;
   final ContactSupportCapability? contactSupportCapability;
   final Widget? searchForm;
   final AppGridDashboardController? appGridController;
@@ -41,6 +42,7 @@ class NavigationBarWidget extends StatelessWidget {
     required this.imagePaths,
     required this.accountId,
     required this.ownEmailAddress,
+    this.ownDisplayName,
     required this.onProfileSettingActionTypeClick,
     this.contactSupportCapability,
     this.searchForm,
@@ -107,6 +109,7 @@ class NavigationBarWidget extends StatelessWidget {
                     ProfileSettingIcon(
                       key: const ValueKey(UiKeys.userAvatar),
                       ownEmailAddress: ownEmailAddress,
+                      ownDisplayName: ownDisplayName,
                       settingActionTypes: settingActionTypes,
                       onProfileSettingActionTypeClick:
                           onProfileSettingActionTypeClick,
@@ -141,6 +144,7 @@ class NavigationBarWidget extends StatelessWidget {
             profileMenu ??
                 ProfileSettingIcon(
                   ownEmailAddress: ownEmailAddress,
+                  ownDisplayName: ownDisplayName,
                   settingActionTypes: settingActionTypes,
                   onProfileSettingActionTypeClick:
                       onProfileSettingActionTypeClick,

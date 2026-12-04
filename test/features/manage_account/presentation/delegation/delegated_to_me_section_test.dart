@@ -6,6 +6,7 @@ import 'package:delegation/model/delegated_account.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
@@ -13,6 +14,7 @@ import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegated_account_providers.dart';
 import 'package:tmail_ui_user/features/home/domain/state/get_session_state.dart';
 import 'package:tmail_ui_user/features/home/domain/usecases/get_session_interactor.dart';
@@ -37,6 +39,15 @@ void main() {
   late Session reReadSession;
   late List<Session> reloadedSessions;
 
+  void useContainer({List<Override> extraOverrides = const []}) {
+    container = ProviderContainer(overrides: [
+      delegatedAccountRepositoryProvider.overrideWithValue(repository),
+      appToastProvider.overrideWithValue(appToast.toast),
+      ...extraOverrides,
+    ]);
+    container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session(listsCarol: false));
+  }
+
   setUp(() {
     repository = FakeDelegatedAccountRepository();
     // Lists only Bob, like the With me list most tests load.
@@ -47,11 +58,7 @@ void main() {
     Get.put<GetSessionInteractor>(getSessionInteractor);
     Get.put(ResponsiveUtils());
     Get.put(ImagePaths());
-    container = ProviderContainer(overrides: [
-      delegatedAccountRepositoryProvider.overrideWithValue(repository),
-      appToastProvider.overrideWithValue(appToast.toast),
-    ]);
-    container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session(listsCarol: false));
+    useContainer();
   });
 
   tearDown(() {
@@ -136,6 +143,30 @@ void main() {
     expect(find.text('1'), findsOneWidget);
     expect(find.text(l10n.mailboxesDelegatedToMe), findsNothing);
     expect(find.text(DelegationFixtures.bobAddress), findsOneWidget);
+  });
+
+  testWidgets('should show the owner contact name with the address below in the list and the remove confirmation', (tester) async {
+    container.dispose();
+    useContainer(extraOverrides: [
+      contactNameProvider(DelegationFixtures.session(listsCarol: false), DelegationFixtures.bobAddress)
+          .overrideWith((ref) async => 'Bob Builder'),
+    ]);
+    await pumpSection(tester);
+    await completeLoad(tester, [bobDelegation]);
+
+    final tile = tester.widget<LinagoraPersonTile>(find.byType(LinagoraPersonTile));
+    expect(tile.name, 'Bob Builder');
+    expect(tile.subtitle, DelegationFixtures.bobAddress);
+
+    await tester.tap(find.byKey(LinagoraPersonTile.actionKeyFor(bobDelegation.username)));
+    await tester.pumpAndSettle();
+
+    final confirmationTile = tester.widget<LinagoraPersonTile>(find.descendant(
+      of: find.byType(ConfirmationDialogBuilder),
+      matching: find.byType(LinagoraPersonTile),
+    ));
+    expect(confirmationTile.name, 'Bob Builder');
+    expect(confirmationTile.subtitle, DelegationFixtures.bobAddress);
   });
 
   testWidgets('should reload the list when retry is tapped after a failure', (tester) async {

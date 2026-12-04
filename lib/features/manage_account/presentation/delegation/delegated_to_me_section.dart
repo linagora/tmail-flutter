@@ -10,7 +10,7 @@ import 'package:tmail_ui_user/features/base/widget/circle_loading_widget.dart';
 import 'package:tmail_ui_user/features/base/mixin/message_dialog_action_manager.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/delegated_to_me_notifier.dart';
-import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/widgets/delegation_person_tile.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/providers/app_toast_provider.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
@@ -119,9 +119,9 @@ class _DelegatedToMeSectionState extends ConsumerState<DelegatedToMeSection> {
       key: const ValueKey(UiKeys.delegatedToMeList),
       children: [
         for (final delegatedAccount in delegatedAccounts)
-          LinagoraPersonTile(
-            name: delegatedAccount.username,
-            avatar: accountSwitcherAvatar(delegatedAccount.username, 40),
+          DelegationPersonTile(
+            session: widget.session,
+            emailAddress: delegatedAccount.username,
             action: LinagoraPersonTileAction(
               key: LinagoraPersonTile.actionKeyFor(delegatedAccount.username),
               tooltip: l10n.removeAccess,
@@ -146,9 +146,9 @@ class _DelegatedToMeSectionState extends ConsumerState<DelegatedToMeSection> {
         padding: const EdgeInsets.only(top: 16),
         child: LinagoraTileGroup(
           children: [
-            LinagoraPersonTile(
-              name: delegatedAccount.username,
-              avatar: accountSwitcherAvatar(delegatedAccount.username, 40),
+            DelegationPersonTile(
+              session: widget.session,
+              emailAddress: delegatedAccount.username,
             ),
           ],
         ),

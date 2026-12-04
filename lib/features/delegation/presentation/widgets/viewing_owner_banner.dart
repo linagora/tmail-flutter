@@ -10,6 +10,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/utils/account_swi
 import 'package:tmail_ui_user/features/delegation/presentation/utils/account_switcher_visibility.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 
 /// "Viewing [Owner] ✕" chip for the desktop thread action row (Reload / Select all / Filter).
 ///
@@ -40,7 +41,8 @@ class ViewingOwnerBanner extends ConsumerWidget {
 
     final l10n = AppLocalizations.of(context);
     final ownerEmail = activeAccount.ownerEmailAddress;
-    final label = l10n.viewingOwnerMailbox(ownerEmail);
+    final ownerName = ref.watch(contactNameProvider(activeAccount.session, ownerEmail)).value;
+    final label = l10n.viewingOwnerMailbox(ownerName ?? ownerEmail);
     final chipStyle = LinagoraDismissibleChipStyle.material().copyWith(
       height: 34,
       dismissTargetSize: 32,
@@ -65,7 +67,7 @@ class ViewingOwnerBanner extends ConsumerWidget {
               shown: activeAccount,
               targetAccountId: activeAccount.personalAccountId,
             ),
-            leading: accountSwitcherAvatar(ownerEmail, 20),
+            leading: accountSwitcherAvatar(ownerEmail, 20, name: ownerName),
           ),
         ),
       ),

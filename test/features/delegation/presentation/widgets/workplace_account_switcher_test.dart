@@ -20,6 +20,7 @@ import 'package:tmail_ui_user/main/providers/app_toast_provider.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import '../../../../fixtures/recording_app_toast.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 
 class _FakeSwitchView implements AccountSwitchView {
   @override
@@ -153,6 +154,28 @@ void main() {
       expect(find.text(l10n.delegatedToYou), findsOneWidget);
       expect(find.text(DelegationFixtures.bobAddress), findsWidgets);
       expect(find.text(DelegationFixtures.carolAddress), findsWidgets);
+    });
+
+    testWidgets('names the chip and its avatar after the owner contact name', (tester) async {
+      final session = DelegationFixtures.session();
+      container = ProviderContainer(overrides: [
+        accountSwitchProvider.overrideWith(() => switchNotifier),
+        accountSwitchViewFactoryProvider.overrideWithValue((_) => _FakeSwitchView()),
+        appToastProvider.overrideWithValue(appToast.toast),
+        contactNameProvider(session, DelegationFixtures.bobAddress).overrideWith((ref) async => 'Robert Stone'),
+      ]);
+      addTearDown(container.dispose);
+      DelegationFixtures.turnDelegationOn(container);
+      container.read(activeAccountProvider.notifier)
+        ..applySession(session)
+        ..select(DelegationFixtures.bobAccountId);
+
+      await pumpSwitcher(tester);
+      await tester.pump();
+
+      expect(find.text(l10n.viewingOwnerMailbox('Robert Stone')), findsOneWidget);
+      expect(find.text(l10n.viewingOwnerMailbox(DelegationFixtures.bobAddress)), findsNothing);
+      expect(find.text('R'), findsOneWidget);
     });
 
     testWidgets('chip label follows the shown delegated account',

@@ -1,5 +1,4 @@
 import 'package:core/presentation/extensions/color_extension.dart';
-import 'package:core/presentation/extensions/string_extension.dart';
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/app_toast.dart';
 import 'package:core/presentation/views/button/tmail_button_widget.dart';
@@ -11,9 +10,11 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/prof
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/widgets/profile_setting/profile_setting_menu_overlay.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/utils/app_utils.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
 
 class ProfileSettingIcon extends StatefulWidget {
   final String ownEmailAddress;
+  final String? ownDisplayName;
   final List<ProfileSettingActionType> settingActionTypes;
   final OnProfileSettingActionTypeClick onProfileSettingActionTypeClick;
   final bool isInsideCozy;
@@ -21,6 +22,7 @@ class ProfileSettingIcon extends StatefulWidget {
   const ProfileSettingIcon({
     super.key,
     required this.ownEmailAddress,
+    this.ownDisplayName,
     required this.settingActionTypes,
     required this.onProfileSettingActionTypeClick,
     this.isInsideCozy = false,
@@ -64,6 +66,7 @@ class _ProfileSettingIconState extends State<ProfileSettingIcon> {
             ),
             portalFollower: ProfileSettingMenuOverlay(
               ownEmailAddress: widget.ownEmailAddress,
+              ownDisplayName: widget.ownDisplayName,
               settingActionTypes: widget.settingActionTypes,
               imagePaths: _imagePaths,
               onCopyButtonAction: () => _onCopyProfileNameAction(
@@ -88,7 +91,7 @@ class _ProfileSettingIconState extends State<ProfileSettingIcon> {
                   margin: const EdgeInsetsDirectional.only(end: 16),
                 )
               : (AvatarBuilder()
-                ..text(widget.ownEmailAddress.firstCharacterToUpperCase)
+                ..text(avatarInitial(widget.ownEmailAddress, widget.ownDisplayName))
                 ..backgroundColor(Colors.white)
                 ..textColor(Colors.black)
                 ..context(context)

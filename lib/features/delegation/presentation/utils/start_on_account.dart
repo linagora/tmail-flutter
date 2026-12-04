@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/providers/account
 import 'package:tmail_ui_user/features/delegation/presentation/utils/account_switch_failure_toast.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/providers/app_toast_provider.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 
 /// Shows the account of a start (web URL, remembered mobile account) through a switch (ADR-0114 Start on a delegated account).
 /// Returns false when mine stays shown, after its toast.
@@ -51,6 +52,9 @@ void showAccountStartToast({
   showAccountSwitchFailureToast(context: context, appToast: appToast, args: args);
 }
 
-String _ownerDisplayName(ProviderContainer container, AccountId accountId) =>
-    container.read(activeAccountProvider)?.session.accounts[accountId]?.name.value ??
-    accountId.id.value;
+String _ownerDisplayName(ProviderContainer container, AccountId accountId) {
+  final session = container.read(activeAccountProvider)?.session;
+  final address = session?.accounts[accountId]?.name.value;
+  if (session == null || address == null) return accountId.id.value;
+  return loadedContactNameOrAddress(container, session, address);
+}

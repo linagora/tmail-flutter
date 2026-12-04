@@ -11,6 +11,8 @@ import 'package:tmail_ui_user/features/delegation/presentation/utils/account_swi
 import 'package:tmail_ui_user/features/delegation/presentation/utils/start_on_account.dart';
 import 'package:tmail_ui_user/main/providers/app_toast_provider.dart';
 import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
+import 'package:jmap_dart_client/jmap/core/session/session.dart';
 
 /// Shows the account of a tapped notification before its email opens (ADR-0114 Sync).
 /// [notificationAccountId] null means my own account. Returns false, after its toast, when the tap is dropped.
@@ -40,7 +42,7 @@ Future<bool> showNotificationAccount({
     appToast: container.read(appToastProvider),
     args: AccountSwitchFailureToastArgs(
       result: result,
-      ownerDisplayName: shown.session.accounts[targetAccountId]?.name.value ?? targetAccountId.id.value,
+      ownerDisplayName: _ownerDisplayName(container, shown.session, targetAccountId),
       returningToMine: returningToMine,
     ),
   );
@@ -56,4 +58,10 @@ Future<void> _savedSettingsLoaded(ProviderContainer container) async {
   });
   await loaded.future;
   subscription.close();
+}
+
+String _ownerDisplayName(ProviderContainer container, Session session, AccountId accountId) {
+  final address = session.accounts[accountId]?.name.value;
+  if (address == null) return accountId.id.value;
+  return loadedContactNameOrAddress(container, session, address);
 }

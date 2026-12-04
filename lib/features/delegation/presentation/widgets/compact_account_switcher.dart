@@ -7,6 +7,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegation_enabled_provider.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/utils/account_switch_failure_toast.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/utils/account_switcher_sections.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/utils/account_switcher_visibility.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
@@ -47,12 +48,15 @@ class CompactAccountSwitcher extends ConsumerWidget {
           avatar: accountSwitcherAvatar(
             shown.ownerEmailAddress,
             style.chipAvatarSize,
+            name: ref.watch(contactNameProvider(shown.session, shown.ownerEmailAddress)).value,
           ),
           sections: buildAccountSwitcherSections(
             session: shown.session,
             l10n: l10n,
-            avatarFor: (email) =>
-                accountSwitcherAvatar(email, style.tileStyle.avatarSize),
+            avatarFor: (email, name) =>
+                accountSwitcherAvatar(email, style.tileStyle.avatarSize, name: name),
+            contactNameFor: (email) =>
+                ref.watch(contactNameProvider(shown.session, email)).value,
           ),
           selectedId: shown.accountId,
           onSelected: (accountId) {

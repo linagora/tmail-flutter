@@ -1,17 +1,18 @@
 
 import 'package:core/presentation/extensions/color_extension.dart';
-import 'package:core/presentation/extensions/string_extension.dart';
 import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:tmail_ui_user/features/base/widget/material_text_button.dart';
 import 'package:tmail_ui_user/features/base/widget/user_avatar_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
 
 typedef OnSubtitleClick = void Function();
 
 class UserInformationWidget extends StatelessWidget {
 
   final String ownEmailAddress;
+  final String? ownDisplayName;
   final String? subtitle;
   final EdgeInsetsGeometry? titlePadding;
   final OnSubtitleClick? onSubtitleClick;
@@ -21,6 +22,7 @@ class UserInformationWidget extends StatelessWidget {
   const UserInformationWidget({
     Key? key,
     required this.ownEmailAddress,
+    this.ownDisplayName,
     this.subtitle,
     this.titlePadding,
     this.onSubtitleClick,
@@ -35,7 +37,7 @@ class UserInformationWidget extends StatelessWidget {
       decoration: BoxDecoration(border: border),
       child: Row(children: [
         UserAvatarBuilder(
-          username: ownEmailAddress.firstLetterToUpperCase,
+          username: avatarLetterInitials(ownEmailAddress, ownDisplayName),
           size: 51,
           textStyle: ThemeUtils.textStyleInter500().copyWith(
             fontSize: 25.5,
@@ -48,15 +50,7 @@ class UserInformationWidget extends StatelessWidget {
         Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SelectableText(
-              ownEmailAddress,
-              maxLines: 1,
-              style: ThemeUtils.defaultTextStyleInterFont.copyWith(
-                fontSize: 17,
-                color: AppColor.colorNameEmail,
-                fontWeight: FontWeight.w600
-              )
-            ),
+            ..._buildNameAndAddress(),
             if (subtitle != null)
               Padding(
                 padding: const EdgeInsetsDirectional.only(top: 10),
@@ -78,5 +72,41 @@ class UserInformationWidget extends StatelessWidget {
         const SizedBox(width: 16),
       ]),
     );
+  }
+
+  List<Widget> _buildNameAndAddress() {
+    final name = ownDisplayName?.trim() ?? '';
+    if (name.isEmpty) {
+      return [
+        SelectableText(
+          ownEmailAddress,
+          maxLines: 1,
+          style: ThemeUtils.defaultTextStyleInterFont.copyWith(
+            fontSize: 17,
+            color: AppColor.colorNameEmail,
+            fontWeight: FontWeight.w600
+          )
+        ),
+      ];
+    }
+    return [
+      Text(
+        name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: ThemeUtils.textStyleInter600().copyWith(
+          fontSize: 22,
+          height: 28 / 22,
+          color: AppColor.gray424244,
+        ),
+      ),
+      SelectableText(
+        ownEmailAddress,
+        maxLines: 1,
+        style: ThemeUtils.textStyleM3BodyMedium.copyWith(
+          color: AppColor.textSecondary.withValues(alpha: 0.48),
+        ),
+      ),
+    ];
   }
 }

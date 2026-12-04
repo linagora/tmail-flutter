@@ -6,37 +6,44 @@ import 'package:model/extensions/session_extension.dart';
 import 'package:tmail_ui_user/features/delegation/domain/extensions/session_delegation_extension.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
-typedef AccountSwitcherAvatarBuilder = Widget Function(String emailAddress);
+typedef AccountSwitcherAvatarBuilder = Widget Function(String emailAddress, String? contactName);
+typedef AccountSwitcherContactNameReader = String? Function(String emailAddress);
 
-/// Account menu sections from the session (address-only in v1).
+/// Account menu sections from the session. Each mailbox shows its owner's contact name
+/// with the address below, or the address alone when [contactNameFor] finds no name.
 List<LinagoraAccountSection<AccountId>> buildAccountSwitcherSections({
   required Session session,
   required AppLocalizations l10n,
   required AccountSwitcherAvatarBuilder avatarFor,
+  required AccountSwitcherContactNameReader contactNameFor,
 }) {
   final ownAddress = session.getOwnEmailAddressOrEmpty();
   return [
     LinagoraAccountSection(
       title: l10n.yourMailbox,
-      items: [
-        LinagoraAccountItem(
-          id: session.accountId,
-          name: ownAddress,
-          // v1 is address-only. Omit email to avoid a duplicate line.
-          avatar: avatarFor(ownAddress),
-        ),
-      ],
+      items: [_accountItem(session.accountId, ownAddress, avatarFor, contactNameFor)],
     ),
     LinagoraAccountSection(
       title: l10n.delegatedToYou,
       items: [
         for (final entry in session.delegatedAccounts)
-          LinagoraAccountItem(
-            id: entry.key,
-            name: entry.value.name.value,
-            avatar: avatarFor(entry.value.name.value),
-          ),
+          _accountItem(entry.key, entry.value.name.value, avatarFor, contactNameFor),
       ],
     ),
   ];
+}
+
+LinagoraAccountItem<AccountId> _accountItem(
+  AccountId accountId,
+  String ownerAddress,
+  AccountSwitcherAvatarBuilder avatarFor,
+  AccountSwitcherContactNameReader contactNameFor,
+) {
+  final contactName = contactNameFor(ownerAddress);
+  return LinagoraAccountItem(
+    id: accountId,
+    name: contactName ?? ownerAddress,
+    email: contactName == null ? null : ownerAddress,
+    avatar: avatarFor(ownerAddress, contactName),
+  );
 }

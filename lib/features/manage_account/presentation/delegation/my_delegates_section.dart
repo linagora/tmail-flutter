@@ -14,7 +14,7 @@ import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/composer/domain/state/get_autocomplete_state.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/my_delegates_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
-import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/widgets/delegation_person_tile.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/add_delegates/add_delegates_dialog.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/remove_delegate_dialog.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -108,9 +108,9 @@ class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
       key: const ValueKey(UiKeys.myDelegatesList),
       children: [
         for (final delegate in delegates)
-          LinagoraPersonTile(
-            name: delegate.username,
-            avatar: accountSwitcherAvatar(delegate.username, 40),
+          DelegationPersonTile(
+            session: widget.session,
+            emailAddress: delegate.username,
             action: LinagoraPersonTileAction(
               key: LinagoraPersonTile.actionKeyFor(delegate.username),
               tooltip: l10n.removeAccess,
@@ -164,7 +164,7 @@ class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
   }
 
   Future<List<EmailAddress>> _loadSuggestions(String query, {int? limit}) async {
-    final interactor = ref.read(delegateAutoCompleteInteractorProvider);
+    final interactor = ref.read(delegateAutoCompleteInteractorProvider(widget.session));
     if (interactor == null) return [];
     final result = await interactor.execute(AutoCompletePattern(
       word: query,

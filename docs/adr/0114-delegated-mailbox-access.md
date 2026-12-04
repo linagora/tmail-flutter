@@ -12,6 +12,7 @@ Updated: 2026-11-12
 Updated: 2026-11-16
 Updated: 2026-11-20
 Updated: 2026-11-25
+Updated: 2026-12-02
 
 ## Status
 
@@ -46,7 +47,7 @@ delegation on = session has urn:apache:james:params:jmap:delegation
 - One rule, one provider: `delegationEnabledProvider` exposes that conjunction. `ActiveAccountNotifier.canSelect` applies the same rule for a delegated target via `isDelegationEnabled` (not the provider, which would cycle because the provider watches the notifier); `mine` stays selectable. Start (T-14), notification taps, intents and the switcher entry points call `canSelect` / `switchTo` only — no second `if` of their own.
 - Delegation off or no delegated account: `active` = `mine` and there is no switcher, so the app works as today, apart from the cleanup of ended delegations and my aliases counting as "me". Turning the toggle off while a delegated mailbox is shown runs the normal switch back to `mine` (T-06). While a composer is open that switch is refused with a toast and the toggle stays on. Once stable, a later ticket turns the toggle on by default and removes it from the reveal.
 - One mailbox is shown at a time. A delegated mailbox is never merged into my folder tree. A web reload and a mobile app restart keep the shown account (see Start on a delegated account). A sign-in still lands on `mine`, as it lands on a plain `/dashboard` today.
-- An owner is shown by name and address when a name is known, otherwise by address only. The session gives only the address, so v1 shows the address.
+- An owner is shown by name and address when a name is known, otherwise by address only. The session gives only the address, so the name is that of the user's contact with exactly that address (decision 2026-12-01 in `docs/decisions.md`).
 
 ### One source for the shown account
 

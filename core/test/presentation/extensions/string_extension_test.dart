@@ -23,9 +23,30 @@ void main() {
       expect(two.firstLetterToUpperCase, equals('A'));
     });
 
+    test("from names whose words start with an accented, Cyrillic or CJK letter", () {
+      expect('Élodie Martin'.firstLetterToUpperCase, equals('ÉM'));
+      expect('Đặng Vũ'.firstLetterToUpperCase, equals('ĐV'));
+      expect('Иван Петров'.firstLetterToUpperCase, equals('ИП'));
+      expect('李 明'.firstLetterToUpperCase, equals('李明'));
+      expect('Ølga'.firstLetterToUpperCase, equals('ØL'));
+      expect('किरण'.firstLetterToUpperCase, equals('किर'));
+      expect('किरण राम'.firstLetterToUpperCase, equals('किरा'));
+    });
+
+    test("from Devanagari names without cutting a conjunct or a mark", () {
+      expect('क्षमा'.firstLetterToUpperCase, equals('क्षमा'));
+      expect('क्षमा राम'.firstLetterToUpperCase, equals('क्षरा'));
+      expect('श्री'.firstLetterToUpperCase, equals('श्री'));
+      expect('किं'.firstLetterToUpperCase, equals('किं'));
+    });
+
     test("from name with multiple words", () {
       const name = 'Grant big';
       expect(name.firstLetterToUpperCase, equals('GB'));
+    });
+
+    test("from one word with a single letter", () {
+      expect('a1'.firstLetterToUpperCase, equals('A'));
     });
 
     test("from name with one word", () {
@@ -90,6 +111,34 @@ void main() {
 
     test('should handle complex extensions', () {
       expect('archive.tar.gz'.fileExtension, equals('gz'));
+    });
+  });
+
+  group('firstCharacterToUpperCase', () {
+    test('should keep a character outside the BMP whole', () {
+      expect('𠮷田'.firstCharacterToUpperCase, equals('𠮷'));
+    });
+
+    test('should uppercase the first letter and return empty for an empty string', () {
+      expect('bob'.firstCharacterToUpperCase, equals('B'));
+      expect(''.firstCharacterToUpperCase, equals(''));
+    });
+
+    test('should keep a combining mark with its base letter', () {
+      expect('e\u0301lodie'.firstCharacterToUpperCase, equals('E\u0301'));
+    });
+  });
+
+  group('hasLetter', () {
+    test('should be true for a string holding a Unicode letter', () {
+      expect('12a'.hasLetter, isTrue);
+      expect('\u00E9'.hasLetter, isTrue);
+    });
+
+    test('should be false for digits, emoji or an empty string', () {
+      expect('12'.hasLetter, isFalse);
+      expect('\u{1F600}'.hasLetter, isFalse);
+      expect(''.hasLetter, isFalse);
     });
   });
 

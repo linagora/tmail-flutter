@@ -18,6 +18,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/shown_account_input_block_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/account_switch_view_factory_provider.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/utils/account_switch_failure_toast.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/widgets/standalone_account_avatar_menu.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/profile_setting/profile_setting_action_type.dart';
@@ -565,6 +566,47 @@ void main() {
       appToast.errorMessages,
       [AppLocalizations().closeComposerBeforeSwitchingAccounts],
     );
+  });
+
+  testWidgets('heads the account menu with the shown owner contact name and the address below',
+      (tester) async {
+    container.dispose();
+    container = ProviderContainer(overrides: [
+      accountSwitchProvider.overrideWith(() => switchNotifier),
+      accountSwitchViewFactoryProvider.overrideWithValue((_) => FakeAccountSwitchView()),
+      contactNameProvider(DelegationFixtures.session(), DelegationFixtures.aliceAddress)
+          .overrideWith((ref) async => 'Alice Archer'),
+    ]);
+    container
+        .read(activeAccountProvider.notifier)
+        .applySession(DelegationFixtures.session());
+    DelegationFixtures.turnDelegationOn(container);
+
+    await tester.pumpWidget(_app(container, child: _menu()));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
+    await tester.pumpAndSettle();
+
+    final header = tester.widget<LinagoraAccountMenuHeader>(find.byType(LinagoraAccountMenuHeader));
+    expect(header.name, 'Alice Archer');
+    expect(header.email, DelegationFixtures.aliceAddress);
+  });
+
+  testWidgets('heads the account menu with the shown owner address alone when no contact has it',
+      (tester) async {
+    container
+        .read(activeAccountProvider.notifier)
+        .applySession(DelegationFixtures.session());
+    DelegationFixtures.turnDelegationOn(container);
+
+    await tester.pumpWidget(_app(container, child: _menu()));
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
+    await tester.pumpAndSettle();
+
+    final header = tester.widget<LinagoraAccountMenuHeader>(find.byType(LinagoraAccountMenuHeader));
+    expect(header.name, DelegationFixtures.aliceAddress);
+    expect(header.email, isNull);
   });
 
   testWidgets('copying the shown address toasts through the app toast provider',

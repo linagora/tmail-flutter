@@ -37,6 +37,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/dash
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/notifier/search_view_state_notifier.dart';
 import 'package:tmail_ui_user/features/search/email/domain/notifier/search_filter_notifier.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 
 abstract class BaseMailboxView extends GetWidget<MailboxController>
     with AppLoaderMixin {
@@ -69,17 +70,20 @@ abstract class BaseMailboxView extends GetWidget<MailboxController>
             ? session.getContactSupportCapability(accountId)
             : null;
 
-        return MailboxAppBar(
+        // Read the Rx values here so this Obx tracks them, not the Consumer builder.
+        final openAppGridAction = linagoraApps.isNotEmpty
+          ? () => controller.openAppGrid(linagoraApps)
+          : null;
+        return Consumer(builder: (context, ref, _) => MailboxAppBar(
           imagePaths: controller.imagePaths,
           username: username,
+          contactName: session == null ? null : ref.watch(contactNameProvider(session, username)).value,
           openSettingsAction: canOpenSettings ? dashboardController.goToSettings : null,
-          openAppGridAction: linagoraApps.isNotEmpty
-            ? () => controller.openAppGrid(linagoraApps)
-            : null,
+          openAppGridAction: openAppGridAction,
           openContactSupportAction: contactSupportCapability?.isAvailable == true
             ? () => dashboardController.onGetHelpOrReportBug(contactSupportCapability!)
             : null,
-        );
+        ));
       });
     });
   }
