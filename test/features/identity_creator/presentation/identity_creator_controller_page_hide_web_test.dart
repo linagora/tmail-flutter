@@ -8,6 +8,7 @@ import 'package:core/presentation/utils/app_toast.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
 import 'package:core/utils/file_utils.dart';
 import 'package:core/utils/platform_info.dart';
+import 'package:dartz/dartz.dart' hide State;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/http/http_client.dart';
@@ -34,6 +35,7 @@ import 'package:tmail_ui_user/features/login/data/network/interceptors/authoriza
 import 'package:tmail_ui_user/features/login/domain/usecases/delete_authority_oidc_interactor.dart';
 import 'package:tmail_ui_user/features/login/domain/usecases/delete_credential_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/data/local/language_cache_manager.dart';
+import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_identities_state.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/log_out_oidc_interactor.dart';
 import 'package:tmail_ui_user/features/public_asset/domain/usecase/create_public_asset_interactor.dart';
 import 'package:tmail_ui_user/features/public_asset/domain/usecase/delete_public_assets_interactor.dart';
@@ -153,7 +155,7 @@ void main() {
     );
   }
 
-  IdentityCreatorController readyControllerWithPickedEmail() {
+  Future<IdentityCreatorController> readyControllerWithPickedEmail() async {
     PlatformInfo.isTestingForWeb = true;
     final controller = IdentityCreatorController(
       mockVerifyNameInteractor,
@@ -170,8 +172,12 @@ void main() {
       any,
       any,
       properties: anyNamed('properties'),
-    )).thenAnswer((_) => const Stream.empty());
+    )).thenAnswer(
+      // A draft is only saved once the identities answer has filled the form.
+      (_) => Stream.value(Right(GetAllIdentitiesSuccess(const [], null))),
+    );
     controller.onReady();
+    await pumpEventQueue();
     controller.emailOfIdentity.value = EmailAddress(null, pickedEmail);
     clearInteractions(mockSaveIdentityCacheOnWebInteractor);
     return controller;
@@ -182,7 +188,7 @@ void main() {
       'should save the draft '
       'when pagehide fires on the window',
     () async {
-      final controller = readyControllerWithPickedEmail();
+      final controller = await readyControllerWithPickedEmail();
       addTearDown(controller.onClose);
 
       web.window.dispatchEvent(
@@ -207,7 +213,7 @@ void main() {
       'should save the draft '
       'when pagehide enters the back/forward cache (persisted)',
     () async {
-      final controller = readyControllerWithPickedEmail();
+      final controller = await readyControllerWithPickedEmail();
       addTearDown(controller.onClose);
 
       dispatchTransition('pagehide', persisted: true);
@@ -227,7 +233,7 @@ void main() {
       'should remove the saved draft '
       'when pageshow restores the page from the back/forward cache (persisted)',
     () async {
-      final controller = readyControllerWithPickedEmail();
+      final controller = await readyControllerWithPickedEmail();
       addTearDown(controller.onClose);
 
       dispatchTransition('pageshow', persisted: true);
@@ -240,7 +246,7 @@ void main() {
       'should keep the saved draft '
       'when pageshow is not from the back/forward cache',
     () async {
-      final controller = readyControllerWithPickedEmail();
+      final controller = await readyControllerWithPickedEmail();
       addTearDown(controller.onClose);
 
       dispatchTransition('pageshow', persisted: false);
@@ -253,7 +259,7 @@ void main() {
       'should not save the draft '
       'when pagehide fires after onClose',
     () async {
-      final controller = readyControllerWithPickedEmail();
+      final controller = await readyControllerWithPickedEmail();
 
       controller.onClose();
       dispatchTransition('pagehide', persisted: false);
@@ -270,7 +276,7 @@ void main() {
       'should not remove the draft '
       'when pageshow fires after onClose',
     () async {
-      final controller = readyControllerWithPickedEmail();
+      final controller = await readyControllerWithPickedEmail();
 
       controller.onClose();
       dispatchTransition('pageshow', persisted: true);

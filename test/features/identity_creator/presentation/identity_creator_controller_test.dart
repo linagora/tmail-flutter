@@ -279,6 +279,19 @@ void main() {
     );
     String ownEmailAddress = 'user@example.com';
 
+    // A draft is only saved once the identities answer has filled the form.
+    void stubIdentitiesLoaded() {
+      when(
+        mockGetAllIdentitiesInteractor.execute(
+          any,
+          any,
+          properties: anyNamed('properties'),
+        ),
+      ).thenAnswer(
+        (_) => Stream.value(Right(GetAllIdentitiesSuccess(const [], null))),
+      );
+    }
+
     test('should call deletePublicAssetsInteractor.execute() '
         'when closeView() is called '
         'and user has picked at lease one image', () {
@@ -373,9 +386,11 @@ void main() {
       );
       when(mockVerifyNameInteractor.execute(any, any))
           .thenAnswer((_) => Right(VerifyNameViewState()));
+      stubIdentitiesLoaded();
 
       // act
       identityCreatorController.onReady();
+      await pumpEventQueue();
       expect(identityCreatorController.publicAssetController, isNotNull);
 
       final context = MockBuildContext();
@@ -399,6 +414,7 @@ void main() {
           identityCache: IdentityCache(
             identity: Identity(
               name: identityName,
+              email: ownEmailAddress,
               bcc: {},
               replyTo: {},
               htmlSignature: Signature(htmlContent),
@@ -430,9 +446,11 @@ void main() {
       );
       when(mockVerifyNameInteractor.execute(any, any))
           .thenAnswer((_) => Right(VerifyNameViewState()));
+      stubIdentitiesLoaded();
 
       // act
       identityCreatorController.onReady();
+      await pumpEventQueue();
       expect(identityCreatorController.publicAssetController, isNotNull);
 
       final context = MockBuildContext();
@@ -456,6 +474,7 @@ void main() {
           identityCache: IdentityCache(
             identity: Identity(
               name: identityName,
+              email: ownEmailAddress,
               bcc: {},
               replyTo: {},
               htmlSignature: Signature(htmlContent),
@@ -477,7 +496,7 @@ void main() {
     group('when the browser reloads the page', () {
       const pickedEmail = 'bob-guests@example.com';
 
-      IdentityCreatorController readyControllerWithPickedEmail() {
+      Future<IdentityCreatorController> readyControllerWithPickedEmail() async {
         PlatformInfo.isTestingForWeb = true;
         addTearDown(() => PlatformInfo.isTestingForWeb = false);
         final controller = IdentityCreatorController(
@@ -492,14 +511,9 @@ void main() {
           session,
           ownEmailAddress,
         );
-        when(
-          mockGetAllIdentitiesInteractor.execute(
-            any,
-            any,
-            properties: anyNamed('properties'),
-          ),
-        ).thenAnswer((_) => const Stream.empty());
+        stubIdentitiesLoaded();
         controller.onReady();
+        await pumpEventQueue();
         controller.emailOfIdentity.value = EmailAddress(null, pickedEmail);
         clearInteractions(mockSaveIdentityCacheOnWebInteractor);
         return controller;
@@ -515,7 +529,7 @@ void main() {
 
       test('should save the picked email '
           'when the page is hidden', () async {
-        final controller = readyControllerWithPickedEmail();
+        final controller = await readyControllerWithPickedEmail();
 
         await controller.onPageHideBrowserListener(Event('pagehide'));
 
@@ -524,7 +538,7 @@ void main() {
 
       test('should not save the draft '
           'when only beforeunload fires, so a cancelled "Leave site?" keeps no stale draft', () async {
-        final controller = readyControllerWithPickedEmail();
+        final controller = await readyControllerWithPickedEmail();
 
         await controller.onBeforeUnloadBrowserListener(Event('beforeunload'));
         await pumpEventQueue();
@@ -553,9 +567,11 @@ void main() {
       );
       when(mockVerifyNameInteractor.execute(any, any))
           .thenAnswer((_) => Right(VerifyNameViewState()));
+      stubIdentitiesLoaded();
 
       // act
       identityCreatorController.onReady();
+      await pumpEventQueue();
       final context = MockBuildContext();
       identityCreatorController.updateNameIdentity(context, identityName);
       identityCreatorController.updateContentHtmlEditor(htmlContent);
@@ -581,6 +597,7 @@ void main() {
           identityCache: IdentityCache(
             identity: Identity(
               name: identityName,
+              email: ownEmailAddress,
               bcc: {},
               replyTo: {EmailAddress(identityName, replyToEmail)},
               htmlSignature: Signature(htmlContent),
@@ -1059,7 +1076,9 @@ void main() {
       when(mockVerifyNameInteractor.execute(any, any))
           .thenAnswer((_) => Right(VerifyNameViewState()));
 
+      stubIdentitiesLoaded();
       controller.onReady();
+      await pumpEventQueue();
       controller.updateNameIdentity(MockBuildContext(), 'test');
       controller.updateContentHtmlEditor(
         '<p>Sig</p><img src="https://x/a.png" onerror="alert(1)">',
@@ -1107,13 +1126,7 @@ void main() {
           ),
           actionType: IdentityActionType.edit,
         );
-        when(
-          mockGetAllIdentitiesInteractor.execute(
-            any,
-            any,
-            properties: anyNamed('properties'),
-          ),
-        ).thenAnswer((_) => const Stream.empty());
+        stubIdentitiesLoaded();
         when(mockVerifyNameInteractor.execute(any, any))
             .thenAnswer((_) => Right(VerifyNameViewState()));
 
@@ -1179,13 +1192,7 @@ void main() {
           mockIdentityUtils,
         );
         addTearDown(controller.onClose);
-        when(
-          mockGetAllIdentitiesInteractor.execute(
-            any,
-            any,
-            properties: anyNamed('properties'),
-          ),
-        ).thenAnswer((_) => const Stream.empty());
+        stubIdentitiesLoaded();
         when(mockVerifyNameInteractor.execute(any, any))
             .thenAnswer((_) => Right(VerifyNameViewState()));
         return controller;
@@ -1418,10 +1425,10 @@ void main() {
         );
 
         test('should not cache the default choice '
-            'when the page is hidden before the identities load', () async {
+            'when the identities fail to load', () async {
           final controller = openedController(
             sortOrder: 0,
-            fetchStream: const Stream.empty(),
+            fetchResult: Left(GetAllIdentitiesFailure(Exception())),
           );
           await pumpEventQueue();
 
@@ -1431,11 +1438,11 @@ void main() {
         });
 
         test('should be default when restored from a draft '
-            'cached before the identities loaded and the server lists it '
-            'as default', () async {
+            'cached after the identities failed to load and the server lists '
+            'it as default', () async {
           final controller = openedController(
             sortOrder: 0,
-            fetchStream: const Stream.empty(),
+            fetchResult: Left(GetAllIdentitiesFailure(Exception())),
           );
           await pumpEventQueue();
           final cache = await cacheOnPageHide(controller);

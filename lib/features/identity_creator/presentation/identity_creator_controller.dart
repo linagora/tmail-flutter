@@ -95,6 +95,10 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
   final isDefaultIdentity = RxBool(false);
   // True once the value comes from a restored draft, the user or the server.
   bool _isDefaultIdentityKnown = false;
+  // Until the identities answer (or failure) fills the email, reply-to and
+  // bcc fields, a draft would store them as empty and a restored edit would
+  // then wipe them, so no draft is saved before.
+  bool _isFormLoaded = false;
   final isDefaultIdentitySupported = RxBool(false);
   final isCompressingInlineImage = RxBool(false);
   final draggableAppState = DraggableAppState.inActive.obs;
@@ -462,6 +466,7 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
           .firstWhereOrNull((emailAddress) => emailAddress.email == ownEmailAddress)
         ?? listEmailAddressDefault.firstOrNull;
     }
+    _isFormLoaded = true;
   }
 
   void _setUpDefaultIdentity(List<Identity>? identities) {
@@ -1036,6 +1041,8 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
   Future<void> onBeforeReconnect() => _saveIdentityCacheOnWebAction();
 
   Future<void> _saveIdentityCacheOnWebAction() async {
+    // The name and the signature are set in onReady, before this can run.
+    if (!_isFormLoaded) return;
     if (accountId != null && session?.username != null) {
       final cacheArguments = await _generateIdentityAndPublicAssetArguments(
         forCache: true);
