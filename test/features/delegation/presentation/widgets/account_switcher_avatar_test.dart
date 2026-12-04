@@ -40,6 +40,11 @@ void main() {
     test('keeps a combining accent on the first letter of the name', () {
       expect(avatarInitial('bob@example.com', 'e\u0301lodie'), 'E\u0301');
     });
+
+    test('takes the first letter of the address when the name has no letter', () {
+      expect(avatarInitial('bob@example.com', '\u{1F600}'), 'B');
+      expect(avatarInitial('bob@example.com', '123'), 'B');
+    });
   });
 
   group('avatarSourceText', () {
