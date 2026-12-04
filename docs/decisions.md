@@ -38,3 +38,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5188.
 - Why: the session is read only at sign in, so a grant or a revoke made while the app runs reached the With me list but not the switcher, which then offered a mailbox the server refuses or hid one just granted.
 - Scope: `delegated_to_me_notifier.dart`, `delegated_to_me_section.dart`.
+
+## 2026-12-03, [Architecture] On web, emails already loaded are kept per account and reopened without a new Email/get
+
+- Decision: on web, the emails fetched with their body values are kept in `emailLoadedCacheProvider`, up to 20, for the shown account only, and dropped on account switch, new dashboard and sign out. Reopening one runs the same transform as a first opening on the kept email instead of fetching it again. The cache holds the server HTML, not the HTML with inline images as base64. Mobile is unchanged. See ADR-0122.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5217.
+- Why: thread detail cleared the loaded bodies on close, so each reopening fetched the email again, and the kept HTML carried every inline image as base64.
+- Scope: `email_loaded_cache.dart`, `email_loaded_cache_provider.dart`, `get_email_content_interactor.dart`, `single_email_controller.dart`, `thread_detail_controller.dart`.
