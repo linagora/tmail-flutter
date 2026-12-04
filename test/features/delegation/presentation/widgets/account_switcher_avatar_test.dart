@@ -36,6 +36,10 @@ void main() {
     test('takes the first letter of the address when the name is blank', () {
       expect(avatarInitial('bob@example.com', '  '), 'B');
     });
+
+    test('keeps a combining accent on the first letter of the name', () {
+      expect(avatarInitial('bob@example.com', 'e\u0301lodie'), 'E\u0301');
+    });
   });
 
   group('avatarSourceText', () {
@@ -63,6 +67,10 @@ void main() {
 
     test('falls back to the address initials when the name has no letter', () {
       expect(avatarLetterInitials('bob@example.com', '\u{1F600} \u{1F680}'), 'BO');
+    });
+
+    test('falls back to the address initials when the name is digits only', () {
+      expect(avatarLetterInitials('bob@example.com', '123'), 'BO');
     });
   });
 

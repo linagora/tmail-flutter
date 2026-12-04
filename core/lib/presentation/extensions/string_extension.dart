@@ -53,7 +53,9 @@ extension StringExtension on String {
     }
   }
 
-  String get firstCharacterToUpperCase => isNotEmpty ? String.fromCharCode(runes.first).toUpperCase() : '';
+  String get firstCharacterToUpperCase => characters.take(1).toString().toUpperCase();
+
+  bool get hasLetter => _letter.hasMatch(this);
 
   String get fileExtension {
     int dotIndex = lastIndexOf('.');

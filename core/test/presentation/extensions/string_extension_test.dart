@@ -123,6 +123,23 @@ void main() {
       expect('bob'.firstCharacterToUpperCase, equals('B'));
       expect(''.firstCharacterToUpperCase, equals(''));
     });
+
+    test('should keep a combining mark with its base letter', () {
+      expect('e\u0301lodie'.firstCharacterToUpperCase, equals('E\u0301'));
+    });
+  });
+
+  group('hasLetter', () {
+    test('should be true for a string holding a Unicode letter', () {
+      expect('12a'.hasLetter, isTrue);
+      expect('\u00E9'.hasLetter, isTrue);
+    });
+
+    test('should be false for digits, emoji or an empty string', () {
+      expect('12'.hasLetter, isFalse);
+      expect('\u{1F600}'.hasLetter, isFalse);
+      expect(''.hasLetter, isFalse);
+    });
   });
 
   group("sanitizedBidiForDisplay", () {
