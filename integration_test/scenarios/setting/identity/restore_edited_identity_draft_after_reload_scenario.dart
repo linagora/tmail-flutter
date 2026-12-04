@@ -5,6 +5,7 @@ import 'package:tmail_ui_user/features/manage_account/presentation/model/account
 import '../../../base/base_test_scenario.dart';
 import '../../../robots/abstract/abstract_identity_reload_robot.dart';
 import '../../../robots/profiles_robot.dart';
+import '../../../utils/jmap/jmap_identity_provisioner.dart';
 
 class RestoreEditedIdentityDraftAfterReloadScenario extends BaseTestScenario {
   const RestoreEditedIdentityDraftAfterReloadScenario(super.$, super.robots);
@@ -17,6 +18,11 @@ class RestoreEditedIdentityDraftAfterReloadScenario extends BaseTestScenario {
     final reloadRobot = robots.identityReloadRobot()!;
     final profilesRobot = ProfilesRobot($);
     final imagePaths = ImagePaths();
+    // Registered first so a failure midway leaves no identity, nor a changed
+    // default, in the account shared by the other tests.
+    addTearDown(
+      () => JmapIdentityProvisioner().deleteByNames({defaultName, otherName}),
+    );
 
     reloadRobot.clearSavedDraft();
 
@@ -59,9 +65,6 @@ class RestoreEditedIdentityDraftAfterReloadScenario extends BaseTestScenario {
       100,
       reason: 'No identity should hold the default sort order after saving',
     );
-
-    await profilesRobot.deleteIdentity(defaultName);
-    await profilesRobot.deleteIdentity(otherName);
   }
 
   Future<void> _stepRestoreDraft(

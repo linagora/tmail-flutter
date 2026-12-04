@@ -113,6 +113,9 @@ class WebIdentityReloadRobot extends CoreRobot
     );
   }
 
+  /// On a real reload the app reads the draft through the same
+  /// `_handleIdentityCache` from `ever(accountId)`; `handleReloaded` is the
+  /// test's entry point to it.
   @override
   void restoreFromCache() {
     final session = Get.find<ManageAccountDashBoardController>().sessionCurrent;
@@ -128,6 +131,7 @@ class WebIdentityReloadRobot extends CoreRobot
     await waitForCondition(
       () => _creator.inputNameIdentityController.text == name,
       timeout: TestTimeouts.long,
+      reason: 'The restored identity creator should fill the name "$name"',
     );
     expect(
       _creator.inputNameIdentityController.text,
@@ -178,6 +182,9 @@ class WebIdentityReloadRobot extends CoreRobot
     final context = $.tester.element(find.byType(IdentityCreatorView));
     _creator.closeView(context);
     await expectCreatorClosed();
-    await waitForCondition(() => !_hasDraft);
+    await waitForCondition(
+      () => !_hasDraft,
+      reason: 'The identity draft should be removed after discarding it',
+    );
   }
 }
