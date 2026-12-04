@@ -18,7 +18,7 @@ Accepted
 - The provider watches the shown account id, so a switch of account, a new dashboard or a sign out rebuilds it empty. The replaced cache is cleared on dispose.
 - At most 20 emails. An email read again moves to the end, the oldest one is evicted first.
 - `SingleEmailController` passes the cached email, with the keywords and mailboxes of the list email, to `GetEmailContentInteractor.execute(loadedEmail:)`. Off mobile the interactor then skips `Email/get` and runs the same transform as for a fetched email, inline image downloads included.
-- A sent read receipt removes the email from the cache, so the next opening fetches the `$MDNSent` keyword. A cached `$MDNSent` is kept even when the list email does not have it yet, since only the server sets it.
+- A sent read receipt removes the email from the cache, so the next opening fetches the `$MDNSent` keyword. The cache remembers that receipt for the shown account, so a load started before it never caches a copy without `$MDNSent` nor asks for the receipt again. A cached `$MDNSent` is kept even when the list email does not have it yet, since only the server sets it.
 - Mobile is unchanged: it never fills the cache and keeps its stored opened emails.
 - `SingleEmailController` reads the provider with `ProviderScope.containerOf` on the navigator context, not the frozen `appProviderContainer` (ADR-0092). It gets no `BuildContext` of its own, and without a context the cache is skipped and the email is fetched as before.
 

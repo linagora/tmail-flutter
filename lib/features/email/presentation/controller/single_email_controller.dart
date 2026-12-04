@@ -613,9 +613,7 @@ class SingleEmailController extends BaseController
         _cacheLoadedEmail(success.emailCurrent);
       }
 
-      final isShowMessageReadReceipt = success.emailCurrent
-          ?.hasReadReceipt(mailboxDashBoardController.mapMailboxById) == true;
-      if (isShowMessageReadReceipt) {
+      if (_shouldAskReadReceipt(success.emailCurrent)) {
         _handleReadReceipt();
       }
 
@@ -649,6 +647,12 @@ class SingleEmailController extends BaseController
       },
       newMailboxIds: currentEmail?.mailboxIds,
     );
+  }
+
+  bool _shouldAskReadReceipt(Email? email) {
+    if (email?.hasReadReceipt(mailboxDashBoardController.mapMailboxById) != true) return false;
+    // A load started before the receipt was sent still lacks $MDNSent.
+    return _emailLoadedCache?.isStaleAfterReceipt(email!) != true;
   }
 
   void _cacheLoadedEmail(Email? email) {
@@ -1109,8 +1113,10 @@ class SingleEmailController extends BaseController
   void _sendReceiptToSenderSuccess(SendReceiptToSenderSuccess success) {
     log('SingleEmailController::_sendReceiptToSenderSuccess(): ${success.mdn.toString()}');
     final emailId = success.mdn.forEmailId;
-    // The server adds $MDNSent to the email, so the next opening must fetch it again.
-    if (emailId != null) _emailLoadedCache?.remove(emailId);
+    final shownAccountId = accountId;
+    if (emailId != null && shownAccountId != null) {
+      _emailLoadedCache?.markReceiptSent(shownAccountId, emailId);
+    }
     if (currentContext != null) {
       appToast.showToastSuccessMessage(
         currentOverlayContext!,
