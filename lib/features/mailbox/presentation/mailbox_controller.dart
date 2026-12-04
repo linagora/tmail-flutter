@@ -304,6 +304,10 @@ class MailboxController extends BaseMailboxController
           );
           mailboxDashBoardController.updateRefreshAllMailboxState(Left(RefreshAllMailboxFailure()));
           showRetryToast(failure);
+          // The email list loads only for a selected mailbox: open the cached one, if any, instead of a spinner.
+          if (mailboxDashBoardController.selectedMailbox.value == null) {
+            _selectSelectedMailboxDefault();
+          }
           _startOnceOnRememberedAccount(firstLoadFailed: true);
         }
       },

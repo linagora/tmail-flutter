@@ -697,6 +697,15 @@ class MailboxDashBoardController extends ReloadableController
   }
 
   @override
+  void onDataFailureViewState(Failure failure) {
+    // An urgent error (connection error) skips handleFailureViewState: leave the waiting view all the same.
+    if (failure is GetEmailByIdFailure && validateUrgentException(failure.exception)) {
+      _handleGetEmailByIdFailure(failure);
+    }
+    super.onDataFailureViewState(failure);
+  }
+
+  @override
   void handleUrgentExceptionOnMobile({Failure? failure, Exception? exception}) {
     SmartDialog.dismiss();
 
