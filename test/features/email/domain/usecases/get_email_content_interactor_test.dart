@@ -1,6 +1,7 @@
 import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/state/success.dart';
 import 'package:core/presentation/utils/html_transformer/transform_configuration.dart';
+import 'package:core/utils/platform_info.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_parser/http_parser.dart' show MediaType;
@@ -11,6 +12,8 @@ import 'package:jmap_dart_client/jmap/mail/email/email_body_value.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:tmail_ui_user/features/email/domain/repository/email_repository.dart';
+import 'package:model/extensions/email_extension.dart';
+import 'package:tmail_ui_user/features/email/domain/model/detailed_email.dart';
 import 'package:tmail_ui_user/features/email/domain/state/get_email_content_state.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/get_email_content_interactor.dart';
 
@@ -190,6 +193,57 @@ void main() {
       // inlineImages = referenced only (1 item)
       expect(success.inlineImages, hasLength(1));
       expect(success.inlineImages!.first.cid, equals(referencedCid));
+    });
+  });
+
+  group('GetEmailContentInteractor::loadedEmail::', () {
+    // The loaded email is reused on the server path, the one taken off mobile.
+    setUp(() => PlatformInfo.isTestingForWeb = true);
+    tearDown(() => PlatformInfo.isTestingForWeb = false);
+
+    test('transforms the loaded email without fetching it again', () async {
+      final inlinePart = makeInlineAttachment(blobIdValue: 'blob-logo', cid: 'logo');
+      final loadedEmail = makeEmail(attachments: {inlinePart}, htmlContent: '<img src="cid:logo">');
+      stubTransform();
+
+      final results = await interactor
+          .execute(session, accountId, emailId, baseDownloadUrl, transformConfig, loadedEmail: loadedEmail)
+          .toList();
+      final success = results.map((result) => result.fold((_) => null, (state) => state)).whereType<GetEmailContentSuccess>().single;
+
+      verifyNever(mockEmailRepository.getEmailContent(any, any, any, additionalProperties: anyNamed('additionalProperties')));
+      final captured = verify(mockEmailRepository.transformEmailContent(captureAny, captureAny, transformConfig)).captured;
+      expect(captured[0], loadedEmail.emailContentList);
+      expect((captured[1] as Map).keys, ['logo']);
+      expect(success.emailCurrent, loadedEmail);
+      expect(success.inlineImages!.single.cid, 'logo');
+    });
+
+    test('SHOULD NOT use the loaded email on mobile, which reads its stored opened email', () async {
+      PlatformInfo.isTestingForWeb = false;
+      when(mockEmailRepository.getStoredEmail(session, accountId, emailId)).thenAnswer((_) async => makeEmail());
+      when(mockEmailRepository.getStoredOpenedEmail(session, accountId, emailId)).thenAnswer((_) async => DetailedEmail(
+        emailId: emailId,
+        createdTime: DateTime.utc(2026),
+        htmlEmailContent: '<p>stored</p>',
+      ));
+
+      final results = await interactor
+          .execute(session, accountId, emailId, baseDownloadUrl, transformConfig, loadedEmail: makeEmail(htmlContent: '<p>loaded</p>'))
+          .toList();
+      final success = results.map((result) => result.fold((_) => null, (state) => state)).whereType<GetEmailContentFromCacheSuccess>().single;
+
+      expect(success.htmlEmailContent, '<p>stored</p>');
+      verifyNever(mockEmailRepository.transformEmailContent(any, any, any));
+    });
+
+    test('fetches the email when none was loaded', () async {
+      when(mockEmailRepository.getEmailContent(session, accountId, emailId)).thenAnswer((_) async => makeEmail());
+      stubTransform();
+
+      await runAndGetSuccess();
+
+      verify(mockEmailRepository.getEmailContent(session, accountId, emailId)).called(1);
     });
   });
 }

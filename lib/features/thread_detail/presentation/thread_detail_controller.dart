@@ -98,7 +98,6 @@ class ThreadDetailController extends BaseController
 
   late final EmailActionReactor emailActionReactor;
   final additionalProperties = ThreadConstants.propertiesThreadDetailAdditional;
-  final cachedEmailLoaded = <EmailId, EmailLoaded>{};
   late final _threadGetDebouncer = Debouncer<({ThreadId? threadId, bool isSentMailbox})?>(
     const Duration(milliseconds: 500),
     initialValue: null,
@@ -244,7 +243,6 @@ class ThreadDetailController extends BaseController
     scrollController = null;
     currentExpandedEmailId.value = null;
     currentEmailLoaded.value = null;
-    cachedEmailLoaded.clear();
     _threadGetDebouncer.value = null;
     isDisplayAllAttachments = false;
   }

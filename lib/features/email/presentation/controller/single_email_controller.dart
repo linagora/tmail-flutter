@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/core.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
@@ -71,6 +72,8 @@ import 'package:tmail_ui_user/features/email/presentation/extensions/update_atte
 import 'package:tmail_ui_user/features/email/presentation/model/blob_calendar_event.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/composer_arguments.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/email_loaded.dart';
+import 'package:tmail_ui_user/features/email/presentation/model/email_loaded_cache.dart';
+import 'package:tmail_ui_user/features/email/presentation/providers/email_loaded_cache_provider.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/email_unsubscribe.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/eml_previewer.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_action_reactor/email_action_reactor.dart';
@@ -98,7 +101,6 @@ import 'package:tmail_ui_user/features/thread_detail/presentation/extension/clos
 import 'package:tmail_ui_user/features/thread_detail/presentation/extension/focus_thread_detail_expanded_email.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/extension/mark_collapsed_email_unread_success.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/extension/on_thread_page_changed.dart';
-import 'package:tmail_ui_user/features/thread_detail/presentation/extension/update_cached_list_email_loaded.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/thread_detail_controller.dart';
 import 'package:tmail_ui_user/main/error/capability_validator.dart';
 import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
@@ -489,17 +491,6 @@ class SingleEmailController extends BaseController
   }
 
   void _getEmailContentAction(EmailId emailId) {
-    if (_currentEmailId != null && _threadDetailController?.cachedEmailLoaded[_currentEmailId] != null) {
-      final emailLoaded = _threadDetailController!.cachedEmailLoaded[_currentEmailId]!;
-      consumeState(Stream.value(Right(GetEmailContentFromThreadCacheSuccess(
-        htmlEmailContent: emailLoaded.htmlContent,
-        emailCurrent: emailLoaded.emailCurrent,
-        attachments: emailLoaded.attachments,
-        inlineImages: emailLoaded.inlineImages,
-      ))));
-      return;
-    }
-
     if (session != null && accountId != null) {
       try {
         final baseDownloadUrl = session!.getDownloadUrl(jmapUrl: dynamicUrlInterceptors.jmapUrl);
@@ -511,7 +502,8 @@ class SingleEmailController extends BaseController
           accountId!,
           emailId,
           baseDownloadUrl,
-          transformConfiguration
+          transformConfiguration,
+          loadedEmail: _getCachedEmail(emailId),
         ));
       } catch (e) {
         logWarning('SingleEmailController::_getEmailContentAction(): $e');
@@ -617,11 +609,8 @@ class SingleEmailController extends BaseController
           accountId,
           detailedEmail
         );
-      } else if (currentEmail?.id != null && currentEmailLoaded.value != null) {
-        _threadDetailController?.cacheEmailLoaded(
-          currentEmail!.id!,
-          currentEmailLoaded.value!,
-        );
+      } else {
+        _cacheLoadedEmail(success.emailCurrent);
       }
 
       final isShowMessageReadReceipt = success.emailCurrent
@@ -639,6 +628,34 @@ class SingleEmailController extends BaseController
     if ((_threadDetailController?.emailIdsPresentation.keys.length ?? 0) > 1 == true) {
       _jumpScrollViewToTopOfEmail();
     }
+  }
+
+  EmailLoadedCache? get _emailLoadedCache {
+    final context = currentContext;
+    if (context == null) return null;
+    return ProviderScope.containerOf(context, listen: false).read(emailLoadedCacheProvider);
+  }
+
+  Email? _getCachedEmail(EmailId emailId) {
+    final cachedEmail = _emailLoadedCache?.get(accountId!, emailId);
+    if (cachedEmail == null) return null;
+    final listKeywords = currentEmail?.keywords;
+    // Keywords and mailboxes can change after caching, the list keeps them in sync.
+    return cachedEmail.updatedEmail(
+      newKeywords: listKeywords == null ? null : {
+        ...listKeywords,
+        // Only the server sets it and the list may not have received it yet, so dropping it would ask for a second receipt.
+        if (cachedEmail.hasMdnSent) KeyWordIdentifier.mdnSent: true,
+      },
+      newMailboxIds: currentEmail?.mailboxIds,
+    );
+  }
+
+  void _cacheLoadedEmail(Email? email) {
+    final shownAccountId = accountId;
+    final emailId = email?.id;
+    if (shownAccountId == null || emailId == null) return;
+    _emailLoadedCache?.put(shownAccountId, emailId, email!);
   }
 
   void _jumpScrollViewToTopOfEmail() {
@@ -1091,6 +1108,9 @@ class SingleEmailController extends BaseController
 
   void _sendReceiptToSenderSuccess(SendReceiptToSenderSuccess success) {
     log('SingleEmailController::_sendReceiptToSenderSuccess(): ${success.mdn.toString()}');
+    final emailId = success.mdn.forEmailId;
+    // The server adds $MDNSent to the email, so the next opening must fetch it again.
+    if (emailId != null) _emailLoadedCache?.remove(emailId);
     if (currentContext != null) {
       appToast.showToastSuccessMessage(
         currentOverlayContext!,
