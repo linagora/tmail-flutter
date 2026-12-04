@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/state/success.dart';
-import 'package:dartz/dartz.dart' show Either, Left;
+import 'package:dartz/dartz.dart' show Either, Left, Right;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +10,7 @@ import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:mockito/mockito.dart';
+import 'package:model/email/presentation_email.dart';
 import 'package:model/notification/notification_payload.dart';
 import 'package:rxdart/subjects.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/action/download_ui_action.dart';
@@ -80,5 +81,23 @@ void main() {
     await tester.pump();
 
     expect(mailboxDashboardController.dashboardRoute.value, DashboardRoutes.thread);
+  }, variant: ios);
+
+  testWidgets('keeps a newer notification email open when an older Email/get fails late', (tester) async {
+    await tapNotificationFromBackground(tester);
+    final newerFetch = StreamController<Either<Failure, Success>>();
+    addTearDown(newerFetch.close);
+    when(getEmailByIdInteractor.execute(any, any, any, properties: anyNamed('properties')))
+        .thenAnswer((_) => newerFetch.stream);
+    iosNotificationManager.setPendingCurrentEmailId(NotificationPayload(emailId: EmailId(Id('e-2'))));
+    await tester.pump();
+    newerFetch.add(Right(GetEmailByIdSuccess(PresentationEmail(id: EmailId(Id('e-2'))))));
+    await tester.pump();
+    expect(mailboxDashboardController.dashboardRoute.value, DashboardRoutes.threadDetailed);
+
+    fetch.add(Left(GetEmailByIdFailure(const ConnectionError())));
+    await tester.pump();
+
+    expect(mailboxDashboardController.dashboardRoute.value, DashboardRoutes.threadDetailed);
   }, variant: ios);
 }

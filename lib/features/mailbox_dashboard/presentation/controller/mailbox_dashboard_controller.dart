@@ -699,7 +699,8 @@ class MailboxDashBoardController extends ReloadableController
   @override
   void handleUrgentExceptionOnMobile({Failure? failure, Exception? exception}) {
     SmartDialog.dismiss();
-
+    // An urgent error skips handleFailureViewState: leave the notification waiting view all the same.
+    if (failure is GetEmailByIdFailure) _handleGetEmailByIdFailure(failure);
     if (failure is SendEmailFailure && exception is NoNetworkError) {
       storeSendingEmailInCaseOfSendingFailureInMobile(failure);
     } else {
@@ -2621,7 +2622,8 @@ class MailboxDashBoardController extends ReloadableController
   }
 
   void _handleGetEmailByIdFailure(GetEmailByIdFailure failure) {
-    dispatchRoute(DashboardRoutes.thread);
+    // Leave only the waiting view: a newer notification email may already be open.
+    if (dashboardRoute.value == DashboardRoutes.waiting) dispatchRoute(DashboardRoutes.thread);
   }
 
   void popAllRouteIfHave() {
