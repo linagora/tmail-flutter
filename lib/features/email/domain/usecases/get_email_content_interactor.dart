@@ -22,13 +22,14 @@ class GetEmailContentInteractor {
 
   GetEmailContentInteractor(this.emailRepository);
 
+  /// Off mobile, a [loadedEmail] fetched earlier with its body values is transformed instead of fetching it again.
   Stream<Either<Failure, Success>> execute(
     Session session,
     AccountId accountId,
     EmailId emailId,
     String baseDownloadUrl,
     TransformConfiguration transformConfiguration,
-    {Properties? additionalProperties}
+    {Properties? additionalProperties, Email? loadedEmail}
   ) async* {
     try {
       yield Right<Failure, Success>(GetEmailContentLoading());
@@ -48,7 +49,8 @@ class GetEmailContentInteractor {
           emailId,
           baseDownloadUrl,
           transformConfiguration,
-          additionalProperties: additionalProperties);
+          additionalProperties: additionalProperties,
+          loadedEmail: loadedEmail);
       }
     } catch (e) {
       log('GetEmailContentInteractor::execute(): exception = $e');
@@ -60,7 +62,8 @@ class GetEmailContentInteractor {
           emailId,
           baseDownloadUrl,
           transformConfiguration,
-          additionalProperties: additionalProperties
+          additionalProperties: additionalProperties,
+          loadedEmail: loadedEmail,
         ),
       ));
     }
@@ -72,10 +75,10 @@ class GetEmailContentInteractor {
     EmailId emailId,
     String baseDownloadUrl,
     TransformConfiguration transformConfiguration,
-    {Properties? additionalProperties}
+    {Properties? additionalProperties, Email? loadedEmail}
   ) async* {
     try {
-      final email = await emailRepository.getEmailContent(
+      final email = loadedEmail ?? await emailRepository.getEmailContent(
         session,
         accountId,
         emailId,
@@ -119,7 +122,8 @@ class GetEmailContentInteractor {
           emailId,
           baseDownloadUrl,
           transformConfiguration,
-          additionalProperties: additionalProperties
+          additionalProperties: additionalProperties,
+          loadedEmail: loadedEmail,
         ),
       ));
     }
