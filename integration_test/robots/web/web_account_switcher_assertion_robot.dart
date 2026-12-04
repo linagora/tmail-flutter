@@ -4,6 +4,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
+import '../../utils/wait_for_condition.dart';
 import '../account_switcher_assertion_robot.dart';
 
 /// Web stand-alone avatar menu and its Viewing banner.
@@ -25,9 +26,23 @@ class WebAccountSwitcherAssertionRobot extends AccountSwitcherAssertionRobot {
     );
   }
 
+  /// The session lists the owner a frame before the avatar rebuilds into the switcher, and a tap in between opens the plain menu.
+  @override
+  Future<void> expectOffers(String ownerAddress) async {
+    await super.expectOffers(ownerAddress);
+    await waitForCondition(
+      () => find.byKey(const ValueKey(UiKeys.userAvatar)).evaluate().any(
+            (element) => element.widget is LinagoraAccountSwitcher,
+          ),
+      reason: 'avatar rebuilt into the account switcher',
+    );
+  }
+
   @override
   Future<void> expectViewing(String ownerAddress) async {
     final label = AppLocalizations().viewingOwnerMailbox(ownerAddress);
+    // The banner shows as soon as the account is selected, but stays behind the input blocker until the switch loads.
+    await waitSwitchIdleOn(ownerAddress);
     await $(const ValueKey(UiKeys.viewingOwnerBanner)).waitUntilVisible();
     await $(label).waitUntilVisible();
   }
