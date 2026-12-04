@@ -33,7 +33,10 @@ import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_header_value.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email_header.dart';
 import 'package:model/email/attachment.dart';
+import 'package:model/email/email_property.dart';
+import 'package:model/extensions/email_extension.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:tmail_ui_user/features/caching/caching_manager.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/bridge/active_account_source.dart';
@@ -918,6 +921,65 @@ void main() {
 
       expect(loadedEmailPassed(), isNull);
       expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+    });
+
+    group('a load that ends after a read receipt was sent for its email', () {
+      final emailAskingReceipt = Email(
+        id: emailId,
+        keywords: {},
+        headers: {EmailHeader(EmailProperty.headerMdnKey, 'sender@example.com')},
+      );
+      late StreamController<Either<Failure, Success>> pendingLoad;
+
+      Finder receiptDialogTitle(WidgetTester tester) => find.text(
+        AppLocalizations.of(tester.element(find.byType(SizedBox).first)).titleReadReceiptRequestNotificationMessage);
+
+      setUp(() {
+        pendingLoad = StreamController<Either<Failure, Success>>();
+        addTearDown(pendingLoad.close);
+        when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(listEmail));
+        when(getEmailContentInteractor.execute(any, any, any, any, any, loadedEmail: anyNamed('loadedEmail')))
+          .thenAnswer((_) => pendingLoad.stream);
+      });
+
+      Future<void> endLoad(WidgetTester tester, Email email) async {
+        pendingLoad.add(Right(GetEmailContentSuccess(htmlEmailContent: '<p>body</p>', emailCurrent: email)));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      void sendReceipt() => singleEmailController.handleSuccessViewState(SendReceiptToSenderSuccess(MDN(
+        forEmailId: emailId,
+        disposition: Disposition(ActionMode.manual, SendingMode.manually, DispositionType.displayed),
+      )));
+
+      testWidgets('asks for the receipt when none was sent', (tester) async {
+        await openEmail(tester);
+
+        await endLoad(tester, emailAskingReceipt);
+
+        expect(receiptDialogTitle(tester), findsOneWidget);
+      });
+
+      testWidgets('SHOULD NOT cache the copy without \$MDNSent nor ask for the receipt again', (tester) async {
+        await openEmail(tester);
+        sendReceipt();
+
+        await endLoad(tester, emailAskingReceipt);
+
+        expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+        expect(receiptDialogTitle(tester), findsNothing);
+      });
+
+      testWidgets('caches the copy the server marked with \$MDNSent', (tester) async {
+        final emailWithMdnSent = emailAskingReceipt.updatedEmail(newKeywords: {KeyWordIdentifier.mdnSent: true});
+        await openEmail(tester);
+        sendReceipt();
+
+        await endLoad(tester, emailWithMdnSent);
+
+        expect(emailLoadedCache().get(testAccountId, emailId), emailWithMdnSent);
+      });
     });
   });
 
