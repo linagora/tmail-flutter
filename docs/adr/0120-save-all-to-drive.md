@@ -34,7 +34,8 @@ Proposed
 - Save the files one after another, one UPLOAD at a time, in one Workplace session per queue run.
 - One UPLOAD runs per conversation view. Queues of the view run one at a time, in the order they started:
   the queue of another email waits until the running queue's run ends, then runs.
-  A waiting queue counts as running: its Save all is busy at "0/m", it takes new files, and a Stop press removes it.
+  A waiting queue counts as running: its Save all is busy at "0/m" and it takes new files.
+  A Stop press removes it: its files return to idle and no toast shows, since nothing started.
   Each queue keeps its own n/m and toast.
 - Before the first save of a run, use the email's stored LOOKUP answer while it is fresh, or the LOOKUP running for the email.
   Otherwise run one LOOKUP for all eligible attachments of the email. Freshness is defined in ADR-0121.
@@ -57,6 +58,7 @@ Proposed
 - Continue after a failure of one file.
 - Stop on full Drive (`413`), on `403` after one new linked-token exchange, and on unsupported UPLOAD.
 - A stop returns the remaining queued files to idle. They count as not saved.
+- Such a stop also ends the waiting queues of the view: their files return to idle, and only the running queue's toast shows.
 - The linked token is never refreshed. The one new exchange also covers a token that expires during a long run.
 
 ### Lifecycle
@@ -65,7 +67,7 @@ Proposed
 - Collapsing an email inside the thread does not stop its queue.
 - Leaving the view stops every queue in it where it is: the file in flight is cut,
   the queued files return to idle. No toast shows.
-- A press on the busy Save all button stops that queue the same way and shows its toast.
+- A press on the busy Save all button of the running queue stops it the same way and shows its toast.
 - Reopening the email reads saved files from the store of ADR-0121.
   A cut file shows checking until its fresh LOOKUP (ADR-0121).
 - LOOKUPs for other emails of the thread can run beside the UPLOAD in flight.
@@ -87,7 +89,7 @@ Proposed
   - Stopped by full Drive, `403` or unsupported UPLOAD: the counts and the stop cause.
     Files the stop returned to idle count as not saved.
   - Stopped by the user: the counts only. Files the stop returned to idle count as not saved.
-  - Nothing started, every file skipped: no toast.
+  - Nothing started (every file skipped, or a waiting queue ended): no toast.
 - Files added to a running queue join that run's toast.
 - Organize gets the files saved in that run, with or without a reference. Files that LOOKUP found are not included.
 
