@@ -75,16 +75,16 @@ void main() {
     container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: GetMaterialApp(
+      child: const GetMaterialApp(
         locale: LocalizationService.defaultLocale,
         supportedLocales: LocalizationService.supportedLocales,
-        localizationsDelegates: const [
+        localizationsDelegates: [
           AppLocalizationsDelegate(),
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: const SizedBox(),
+        home: SizedBox(),
       ),
     ));
     addTearDown(() => Get.routing.current = '');
