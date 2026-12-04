@@ -30,7 +30,7 @@ class SearchLeftOpenOnForcedSignOutScenario extends BaseTestScenario
       ProvisioningEmail(toEmail: _email, subject: _searchedSubject, content: _searchedSubject),
     ]);
     await $.waitUntilVisible($(_otherSubject));
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
 
     await threadRobot.tapOnSearchField();
     await searchRobot.enterKeyword('searched');

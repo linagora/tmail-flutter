@@ -9,10 +9,7 @@ import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/delegates/delegated_notification_baseline_provider_listener_delegate.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/riverpod_widgets/mailbox_dashboard_provider_listener_widget.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/delegation_config.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/preferences_setting.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/notifier/fcm_bindings_registration_notifier.dart';
-import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 
@@ -55,29 +52,20 @@ void main() {
     await tester.pump();
   }
 
-  Future<void> setDelegation(WidgetTester tester, ProviderContainer container, bool isEnabled) async {
-    container
-        .read(localSettingsProvider.notifier)
-        .update(PreferencesSetting([DelegationConfig(isEnabled: isEnabled)]));
-    await tester.pump();
-  }
-
   final bobAndCarol = {
     DelegationFixtures.bobAccountId: DelegationFixtures.bobAddress,
     DelegationFixtures.carolAccountId: DelegationFixtures.carolAddress,
   };
 
-  testWidgets('stores the delegated owners once delegation is turned on', (tester) async {
+  testWidgets('stores the delegated owners once the session is applied', (tester) async {
     final container = await pumpDelegate(tester);
     await show(tester, container, DelegationFixtures.session());
-    await setDelegation(tester, container, true);
 
     expect(stored.last, bobAndCarol);
   }, variant: mobile);
 
   testWidgets('SHOULD NOT store again when a re-read lists the same accounts', (tester) async {
     final container = await pumpDelegate(tester);
-    await setDelegation(tester, container, true);
     await show(tester, container, DelegationFixtures.session());
     final storedCount = stored.length;
 
@@ -88,7 +76,6 @@ void main() {
 
   testWidgets('stores the new list when an account is no longer listed', (tester) async {
     final container = await pumpDelegate(tester);
-    await setDelegation(tester, container, true);
     await show(tester, container, DelegationFixtures.session());
 
     await show(tester, container, DelegationFixtures.session(listsCarol: false));
@@ -96,12 +83,11 @@ void main() {
     expect(stored.last, {DelegationFixtures.bobAccountId: DelegationFixtures.bobAddress});
   }, variant: mobile);
 
-  testWidgets('stores an empty list when delegation is turned off', (tester) async {
+  testWidgets('stores an empty list when the session drops the delegation capability', (tester) async {
     final container = await pumpDelegate(tester);
-    await setDelegation(tester, container, true);
     await show(tester, container, DelegationFixtures.session());
 
-    await setDelegation(tester, container, false);
+    await show(tester, container, DelegationFixtures.sessionWithoutDelegationCapability());
 
     expect(stored.last, isEmpty);
   }, variant: mobile);
@@ -115,9 +101,8 @@ void main() {
       return true;
     });
     await show(tester, container, DelegationFixtures.session());
-    await setDelegation(tester, container, true);
 
-    await setDelegation(tester, container, false);
+    await show(tester, container, DelegationFixtures.sessionWithoutDelegationCapability());
     firstStore.complete();
     await tester.pump();
 
@@ -131,9 +116,8 @@ void main() {
       return true;
     });
     await show(tester, container, DelegationFixtures.session());
-    await setDelegation(tester, container, true);
 
-    await setDelegation(tester, container, false);
+    await show(tester, container, DelegationFixtures.sessionWithoutDelegationCapability());
 
     expect(stored, [<AccountId, String>{}]);
   }, variant: mobile);
@@ -147,7 +131,6 @@ void main() {
         return bound;
       },
     );
-    await setDelegation(tester, container, true);
     await show(tester, container, DelegationFixtures.session());
     expect(stored, isEmpty);
 
@@ -169,7 +152,6 @@ void main() {
       stored.add(ownerNames);
       return true;
     });
-    await setDelegation(tester, container, true);
     await show(tester, container, DelegationFixtures.session());
 
     await show(tester, container, DelegationFixtures.session(state: 'state-2'));
@@ -187,7 +169,6 @@ void main() {
       stored.add(ownerNames);
       return true;
     });
-    await setDelegation(tester, container, true);
     await show(tester, container, DelegationFixtures.session());
 
     await show(tester, container, DelegationFixtures.session(state: 'state-2'));
@@ -197,7 +178,6 @@ void main() {
 
   testWidgets('stores the same accounts again when the FCM interactors are bound later', (tester) async {
     final container = await pumpDelegate(tester);
-    await setDelegation(tester, container, true);
     await show(tester, container, DelegationFixtures.session());
 
     container.read(fcmBindingsRegistrationProvider.notifier).registered();
@@ -208,7 +188,6 @@ void main() {
 
   testWidgets('SHOULD NOT store anything outside mobile', (tester) async {
     final container = await pumpDelegate(tester);
-    await setDelegation(tester, container, true);
     await show(tester, container, DelegationFixtures.session());
 
     expect(stored, isEmpty);

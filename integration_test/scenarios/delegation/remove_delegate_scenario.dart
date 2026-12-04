@@ -20,7 +20,7 @@ class RemoveDelegateScenario extends BaseTestScenario
     final settingsRobot = robots.settingsRobot();
     final delegationRobot = settingsRobot.delegationRobot;
 
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
 
     await robots.mailboxMenuRobot().openSetting();
     await settingsRobot.openSettingsDetail(AccountMenuItem.delegation);

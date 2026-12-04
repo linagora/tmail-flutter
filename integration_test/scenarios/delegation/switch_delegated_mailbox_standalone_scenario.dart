@@ -10,7 +10,7 @@ class SwitchDelegatedMailboxStandaloneScenario extends BaseTestScenario
   Future<void> runTestLogic() async {
     final switcher = accountSwitcher;
 
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
 
     await switcher.openMenu();
     await switcher.assertion.expectMenuShowsDelegated(

@@ -39,7 +39,6 @@ void main() {
 
   void showBob() {
     showMine();
-    DelegationFixtures.turnDelegationOn(container);
     container.read(activeAccountProvider.notifier).select(DelegationFixtures.bobAccountId);
   }
 

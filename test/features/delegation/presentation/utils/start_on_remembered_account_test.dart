@@ -102,7 +102,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     if (chosenBeforeStart != null) container.read(activeAccountProvider.notifier).select(chosenBeforeStart);
 
     late BuildContext context;

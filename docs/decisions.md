@@ -73,3 +73,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5239.
 - Why: LOOKUP rules were spread over ADR-0118, and a reference-free save went back to idle on reopen.
 - Scope: Save to Drive (#4791), `docs/adr/0121-drive-lookup-saved-state.md`.
+
+## 2026-12-04, [Product] Delegation depends only on the server capability, with no Preferences toggle
+
+- Decision: delegation is on whenever the session has the delegation capability. The Delegation row is no longer listed in Settings › Preferences, and a stored Delegation value is ignored.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5023 (T-20).
+- Why: the 7-tap reveal kept delegation hidden from users, and a per-device toggle added a second switch on top of the server one without a real need.
+- Scope: `delegation_enabled_provider.dart`, `preferences_bindings.dart`, ADR-0114. `DelegationConfig`, `DelegationPreferenceOption` and the experimental reveal plumbing stay, unused, for a later cleanup.

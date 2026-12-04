@@ -17,7 +17,7 @@ class SwitchDelegatedMailboxWorkplaceScenario extends BaseTestScenario
   Future<void> runTestLogic() async {
     final switcher = workplaceSwitcher;
 
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
 
     await switcher.assertion.expectViewing(
       DelegationWorkplaceScenarioMixin.ownAddress,
