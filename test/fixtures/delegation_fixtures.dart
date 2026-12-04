@@ -1,5 +1,4 @@
 import 'package:delegation/utils/delegation_constants.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/account/account.dart';
 import 'package:jmap_dart_client/jmap/core/capability/capability_identifier.dart';
@@ -8,9 +7,6 @@ import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/core/state.dart';
 import 'package:jmap_dart_client/jmap/core/user_name.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/delegation_config.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/preferences_setting.dart';
-import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
 
 import 'account_fixtures.dart';
 
@@ -101,11 +97,6 @@ class DelegationFixtures {
       base.state,
     );
   }
-
-  /// Turns the local "Delegation" preference on in [container].
-  static void turnDelegationOn(ProviderContainer container) => container
-      .read(localSettingsProvider.notifier)
-      .update(PreferencesSetting([DelegationConfig(isEnabled: true)]));
 
   static Map<AccountId, Account> _accounts({
     required bool listsBob,

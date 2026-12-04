@@ -75,7 +75,6 @@ void main() {
     addTearDown(container.dispose);
     view = _SlowSwitchView();
     container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
   });
 
   Future<void> startSwitchToBob() {
@@ -132,7 +131,6 @@ void main() {
     ]);
     addTearDown(named.dispose);
     named.read(activeAccountProvider.notifier).applySession(session);
-    DelegationFixtures.turnDelegationOn(named);
     final keepName = named.listen(contactNameProvider(session, DelegationFixtures.bobAddress), (_, _) {});
     addTearDown(keepName.close);
     await tester.pumpWidget(_hostApp(named));

@@ -19,7 +19,7 @@ class ShowMyDelegatesScenario extends BaseTestScenario
     await provisioner.add(delegateAddresses.toSet());
     final settingsRobot = robots.settingsRobot();
 
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
 
     await robots.mailboxMenuRobot().openSetting();
     await settingsRobot.openSettingsDetail(AccountMenuItem.delegation);

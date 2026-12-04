@@ -26,8 +26,11 @@ class HideMyAccountOffersWhileDelegatedStandaloneScenario extends BaseTestScenar
       isEnabled: true,
       fromDate: UTCDate(DateTime.now().subtract(const Duration(days: 1))),
     ));
-    // Settings reads my vacation and hands it back to the mailbox on close.
-    await enableDelegationAndReturnToMailbox();
+    // The mailbox loaded my vacation before provisioning: Settings reloads it and hands it back on close.
+    await mailboxMenuRobot.openSetting();
+    await offers.expectMyVacationBannerShown();
+    await robots.settingsRobot().closeSettings();
+    await robots.commonRobot().waitForMailboxReady();
     await offers.expectMyVacationBannerShown();
     await mailboxMenuRobot.navigation.openFolder(trash);
     await offers.expectRecoverDeletedMessagesOffered();

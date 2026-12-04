@@ -33,7 +33,6 @@ void main() {
     );
     addTearDown(container.dispose);
     container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
   });
 
   Future<void> selectBobFromTheSwitcher(WidgetTester tester) async {

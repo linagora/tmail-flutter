@@ -12,7 +12,7 @@ class WebUrlNamesShownDelegatedAccountScenario extends BaseTestScenario
   Future<void> runTestLogic() async {
     final switcher = accountSwitcher;
 
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
     await switcher.assertion.expectUrlNamesNoAccount();
 
     await switcher.selectByAddress(DelegationStandaloneScenarioMixin.ownerAddress);

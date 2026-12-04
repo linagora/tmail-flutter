@@ -6,11 +6,9 @@ import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/delegates/dashboard_provider_listener_delegate.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/preferences_setting.dart';
 import 'package:tmail_ui_user/features/push_notification/domain/usecases/store_delegated_notification_baselines_interactor.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/notifier/fcm_bindings_registration_notifier.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/model/state_change_account_filter.dart';
-import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 
 typedef StoreDelegatedNotificationBaselines = Future<bool> Function(Session session, Map<AccountId, String> ownerNames);
@@ -28,15 +26,9 @@ class DelegatedNotificationBaselineProviderListenerDelegate implements Dashboard
   @override
   void setup(WidgetRef ref, BuildContext Function() contextOf) {
     if (!PlatformInfo.isMobile) return;
-    void store() {
-      // A cold start applies the session before the saved settings load, and the defaults would stop every delegated mailbox.
-      if (!ref.read(localSettingsLoadedProvider)) return;
-      _storeIfChanged(ref.read(activeAccountProvider)?.session, ref.read(localSettingsProvider));
-    }
+    void store() => _storeIfChanged(ref.read(activeAccountProvider)?.session);
     _subscriptions
       ..add(ref.listenManual(activeAccountProvider.select((account) => account?.session), (_, __) => store()))
-      ..add(ref.listenManual(localSettingsProvider, (_, __) => store()))
-      ..add(ref.listenManual(localSettingsLoadedProvider, (_, __) => store()))
       ..add(ref.listenManual(fcmBindingsRegistrationProvider, (_, __) {
         // A store queued before the binding existed may not have reset the key yet.
         _storedFor = null;
@@ -54,9 +46,9 @@ class DelegatedNotificationBaselineProviderListenerDelegate implements Dashboard
   }
 
   /// A session re-read on resume keeps the cursors the pushes already moved.
-  void _storeIfChanged(Session? session, PreferencesSetting settings) {
+  void _storeIfChanged(Session? session) {
     if (session == null) return;
-    final accountIds = notifiedDelegatedAccountIds(session, settings);
+    final accountIds = notifiedDelegatedAccountIds(session);
     final key = (accountIds.map((id) => id.id.value).toList()..sort()).join(',');
     if (key == _storedFor) return;
     _storedFor = key;

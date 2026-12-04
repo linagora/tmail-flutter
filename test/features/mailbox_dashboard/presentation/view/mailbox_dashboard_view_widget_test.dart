@@ -1063,7 +1063,6 @@ void main() {
         await tester.pump();
         final container = ProviderScope.containerOf(tester.element(find.byType(ThreadView)));
         container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
-        DelegationFixtures.turnDelegationOn(container);
         await tester.pump();
         return container;
       }

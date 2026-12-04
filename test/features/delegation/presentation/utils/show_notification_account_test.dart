@@ -12,6 +12,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/utils/show_notifi
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/providers/app_toast_provider.dart';
+import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import '../../../../fixtures/recording_app_toast.dart';
@@ -79,7 +80,7 @@ void main() {
       ],
     );
     addTearDown(container.dispose);
-    DelegationFixtures.turnDelegationOn(container);
+    container.read(localSettingsProvider.notifier).markLoaded();
     if (showsAccount) {
       container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
     }
