@@ -438,12 +438,7 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
     listEmailAddressDefault.value = listEmailAddressDefault.toSet().toList();
 
     if (identity?.replyTo?.isNotEmpty == true) {
-      replyToOfIdentity.value = listEmailAddressOfReplyTo
-        .firstWhereOrNull((emailAddress) => emailAddress.email == identity!.replyTo!.first.email);
-
-      if (replyToOfIdentity.value == null && identity!.replyTo!.first == noneEmailAddress) {
-        replyToOfIdentity.value = noneEmailAddress;
-      }
+      replyToOfIdentity.value = _findOrAddReplyToOfIdentity(identity!.replyTo!.first);
     } else if (actionType.value == IdentityActionType.edit) {
       replyToOfIdentity.value = noneEmailAddress;
     } else {
@@ -467,6 +462,20 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
         ?? listEmailAddressDefault.firstOrNull;
     }
     _isFormLoaded = true;
+  }
+
+  EmailAddress? _findOrAddReplyToOfIdentity(EmailAddress replyTo) {
+    final knownReplyTo = listEmailAddressOfReplyTo
+      .firstWhereOrNull((emailAddress) => emailAddress.email == replyTo.email);
+    if (knownReplyTo != null) return knownReplyTo;
+    if (replyTo == noneEmailAddress) return noneEmailAddress;
+    if (replyTo.email?.isNotEmpty != true) return null;
+
+    // A Reply-To outside the account's addresses is kept selectable, else
+    // saving the identity would silently clear it.
+    final externalReplyTo = EmailAddress(null, replyTo.email);
+    listEmailAddressOfReplyTo.add(externalReplyTo);
+    return externalReplyTo;
   }
 
   void _setUpDefaultIdentity(List<Identity>? identities) {

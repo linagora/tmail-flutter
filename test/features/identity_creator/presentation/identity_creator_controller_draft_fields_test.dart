@@ -178,6 +178,7 @@ void main() {
   IdentityCreatorController openForEdit({
     required Stream<Either<Failure, Success>> fetch,
     IdentityCache? draft,
+    Identity? identity,
   }) {
     final controller = IdentityCreatorController(
       mockVerifyNameInteractor,
@@ -197,7 +198,7 @@ void main() {
       accountId,
       session,
       ownEmailAddress,
-      identity: draft?.identity ?? editedIdentity,
+      identity: draft?.identity ?? identity ?? editedIdentity,
       isDefault: draft?.isDefault,
       publicAssetsInIdentityArguments: draft?.publicAssetsInIdentityArguments,
       actionType: IdentityActionType.edit,
@@ -366,5 +367,85 @@ void main() {
       expect(request.replyTo, isEmpty);
       expect(request.bcc, isEmpty);
     });
+  });
+
+  group('when an identity with a reply-to outside the account is edited', () {
+    const externalReplyToEmail = 'someone@other.org';
+    final externalReplyTo = EmailAddress(null, externalReplyToEmail);
+    final identityWithExternalReplyTo = Identity(
+      id: identityId,
+      name: 'Test Identity',
+      email: ownEmailAddress,
+      replyTo: {EmailAddress('Someone', externalReplyToEmail)},
+      htmlSignature: Signature(signature),
+      sortOrder: UnsignedInt(0),
+    );
+    final savedReplyTo = {EmailAddress('Test Identity', externalReplyToEmail)};
+
+    IdentityCreatorController openWithExternalReplyTo(
+      Stream<Either<Failure, Success>> fetch,
+    ) => openForEdit(fetch: fetch, identity: identityWithExternalReplyTo);
+
+    testWidgets('should select and keep it on save', (tester) async {
+      final controller = openWithExternalReplyTo(Stream.value(listing));
+      await tester.runAsync(pumpEventQueue);
+
+      final request = (await saveRequest(tester, controller)).identityRequest;
+
+      expect(controller.replyToOfIdentity.value, externalReplyTo);
+      expect(controller.listEmailAddressOfReplyTo, contains(externalReplyTo));
+      expect(request.replyTo, savedReplyTo);
+    });
+
+    testWidgets('should select and keep it on save '
+        'when the identities fail to load', (tester) async {
+      final controller = openWithExternalReplyTo(
+        Stream.value(Left(GetAllIdentitiesFailure(Exception()))),
+      );
+      await tester.runAsync(pumpEventQueue);
+
+      final request = (await saveRequest(tester, controller)).identityRequest;
+
+      expect(controller.replyToOfIdentity.value, externalReplyTo);
+      expect(request.replyTo, savedReplyTo);
+    });
+
+    testWidgets('should keep it on save '
+        'when an unchanged draft is restored', (tester) async {
+      final original = openWithExternalReplyTo(Stream.value(listing));
+      final draft = (await tester.runAsync(() async {
+        await pumpEventQueue();
+        return draftOnPageHide(original);
+      }))!;
+      final restored = openForEdit(fetch: Stream.value(listing), draft: draft);
+      await tester.runAsync(pumpEventQueue);
+
+      final request = (await saveRequest(tester, restored)).identityRequest;
+
+      expect(restored.replyToOfIdentity.value, externalReplyTo);
+      expect(request.replyTo, savedReplyTo);
+    });
+
+    testWidgets('should send no reply-to '
+        'when the user selects None', (tester) async {
+      final controller = openWithExternalReplyTo(Stream.value(listing));
+      await tester.runAsync(pumpEventQueue);
+      controller.replyToOfIdentity.value = controller.noneEmailAddress;
+
+      final request = (await saveRequest(tester, controller)).identityRequest;
+
+      expect(request.replyTo, isEmpty);
+    });
+  });
+
+  test('should select the account address and add no entry '
+      'when the reply-to is one of the account addresses', () async {
+    final controller = openForEdit(fetch: Stream.value(listing));
+    await pumpEventQueue();
+
+    final matches = controller.listEmailAddressOfReplyTo
+        .where((address) => address.email == replyToEmail);
+    expect(matches, hasLength(1));
+    expect(controller.replyToOfIdentity.value, same(matches.single));
   });
 }
