@@ -357,6 +357,7 @@ class MailboxDashBoardController extends ReloadableController
   final emailsInCurrentMailbox = <PresentationEmail>[].obs;
   PresentationMailbox? outboxMailbox;
   List<Identity>? _identities;
+  List<Identity>? _serverIdentities;
   jmap.State? _currentEmailState;
   ScrollController? listSearchFilterScrollController;
   StreamSubscription? _pendingSharedFileInfoSubscription;
@@ -457,6 +458,7 @@ class MailboxDashBoardController extends ReloadableController
   /// Labels reload on session setup and on a switch's loadAccount or catchUpAccount, not here.
   void _onShownAccountChanged(AccountId shownAccountId) {
     _identities = null;
+    _serverIdentities = null;
     _getAllIdentities(shownAccountId);
     cleanupRecentSearch();
     if (PlatformInfo.isWeb) {
@@ -3480,6 +3482,7 @@ class MailboxDashBoardController extends ReloadableController
   void _handleGetAllIdentitiesSuccess(GetAllIdentitiesSuccess success) {
     log('MailboxDashBoardController::_handleGetAllIdentitiesSuccess: IDENTITIES_SIZE = ${_identities?.length}');
     final listIdentities = success.identities ?? [];
+    _serverIdentities = listIdentities;
     _identities = listIdentities.forComposerFromPicker(
       keepServerDefaults: shownAccountCapabilities.offersServerDefaultIdentities,
     );
@@ -3492,12 +3495,16 @@ class MailboxDashBoardController extends ReloadableController
 
   void _handleGetAllIdentitiesFailure() {
     _identities = null;
+    _serverIdentities = null;
     if (activeAccountId == accountId.value) {
       updateOwnEmailAddressFromIdentities([]);
     }
   }
 
   List<Identity> get listIdentities => _identities ?? [];
+
+  /// Identities of the shown mailbox as the server returned them, server defaults included. Null until loaded.
+  List<Identity>? get serverIdentities => _serverIdentities;
 
   /// A username that is not an email has no session address.
   @override
@@ -3625,6 +3632,7 @@ class MailboxDashBoardController extends ReloadableController
     ApplicationManager().releaseUserAgent();
     BackButtonInterceptor.removeByName(AppRoutes.dashboard);
     _identities = null;
+    _serverIdentities = null;
     outboxMailbox = null;
     sessionCurrent = null;
     mapMailboxById = {};

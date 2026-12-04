@@ -18,6 +18,7 @@ import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/core/state.dart';
 import 'package:jmap_dart_client/jmap/core/user_name.dart';
+import 'package:jmap_dart_client/jmap/identities/identity.dart';
 import 'package:jmap_dart_client/jmap/mail/calendar/calendar_event.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
@@ -713,6 +714,56 @@ void main() {
         singleEmailController.emailLoadedViewState.value.fold((failure) => failure, (success) => success),
         isA<GetEmailContentLoading>(),
       );
+    });
+  });
+
+  group('identities of the opened email:', () {
+    final serverDefaultIdentity = Identity(
+      id: IdentityId(Id('server-default-identity')),
+      email: 'owner@example.com',
+      mayDelete: false,
+    );
+
+    setUp(() {
+      addTearDown(() {
+        when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(null));
+        when(mailboxDashboardController.serverIdentities).thenReturn(null);
+        reset(getAllIdentitiesInteractor);
+        reset(getEmailContentInteractor);
+      });
+      when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(PresentationEmail(
+        id: EmailId(Id('opened-email-id')),
+        keywords: {KeyWordIdentifier.emailSeen: true},
+      )));
+      when(mailboxDashboardController.emailUIAction).thenReturn(Rxn(null));
+      when(mailboxDashboardController.viewState).thenReturn(Rx(Right(UIState.idle)));
+      when(mailboxDashboardController.sessionCurrent).thenReturn(testSession);
+      when(mailboxDashboardController.mapMailboxById).thenReturn({});
+      when(mailboxDashboardController.downloadController).thenReturn(downloadController);
+      when(downloadController.downloadUIAction).thenAnswer((_) => Rxn(DownloadUIAction.idle));
+      when(mailboxDashboardController.listIdentities).thenReturn([]);
+      reset(getAllIdentitiesInteractor);
+      when(getEmailContentInteractor.execute(any, any, any, any, any)).thenAnswer((_) => const Stream.empty());
+      when(getAllIdentitiesInteractor.execute(any, any)).thenAnswer((_) => const Stream.empty());
+    });
+
+    testWidgets('SHOULD NOT load the identities again WHEN the dashboard loaded only server default identities',
+        (tester) async {
+      when(mailboxDashboardController.serverIdentities).thenReturn([serverDefaultIdentity]);
+
+      singleEmailController.onInit();
+      await tester.pumpWidget(const SizedBox());
+
+      verifyNever(getAllIdentitiesInteractor.execute(any, any));
+    });
+
+    testWidgets('loads the identities WHEN the dashboard has not loaded them yet', (tester) async {
+      when(mailboxDashboardController.serverIdentities).thenReturn(null);
+
+      singleEmailController.onInit();
+      await tester.pumpWidget(const SizedBox());
+
+      verify(getAllIdentitiesInteractor.execute(any, any)).called(1);
     });
   });
 
