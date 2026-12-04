@@ -93,6 +93,8 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
   final bccOfIdentity = Rxn<EmailAddress>();
   final actionType = IdentityActionType.create.obs;
   final isDefaultIdentity = RxBool(false);
+  // True once the value comes from a restored draft, the user or the server.
+  bool _isDefaultIdentityKnown = false;
   final isDefaultIdentitySupported = RxBool(false);
   final isCompressingInlineImage = RxBool(false);
   final draggableAppState = DraggableAppState.inActive.obs;
@@ -198,6 +200,7 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
       final restoredIsDefault = arguments!.isDefault;
       if (restoredIsDefault != null) {
         isDefaultIdentity.value = restoredIsDefault;
+        _isDefaultIdentityKnown = true;
       }
       if (actionType.value == IdentityActionType.create
         && arguments!.publicAssetsInIdentityArguments == null
@@ -462,14 +465,15 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
   }
 
   void _setUpDefaultIdentity(List<Identity>? identities) {
+    // A restored or user-made choice is never overwritten by the server's.
+    if (_isDefaultIdentityKnown) return;
+
     final listDefaultIdentityIds = _identityUtils
         .getSmallestOrderedIdentity(identities)
         ?.map((identity) => identity.id!);
-    
-    // A selection restored from the cache wins over the server's default.
-    isDefaultIdentity.value = arguments?.isDefault ??
-      (haveDefaultIdentities(identities, listDefaultIdentityIds) &&
-        listDefaultIdentityIds?.contains(identity?.id) == true);
+    isDefaultIdentity.value = haveDefaultIdentities(identities, listDefaultIdentityIds) &&
+      listDefaultIdentityIds?.contains(identity?.id) == true;
+    _isDefaultIdentityKnown = true;
   }
 
   bool haveDefaultIdentities(
@@ -596,6 +600,7 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
   }
 
   void onCheckboxChanged() {
+    _isDefaultIdentityKnown = true;
     isDefaultIdentity.value = !isDefaultIdentity.value;
   }
 
@@ -1037,7 +1042,7 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
       final identityCache = IdentityCache(
         identity: cacheArguments.identity,
         identityActionType: actionType.value,
-        isDefault: isDefaultIdentity.value,
+        isDefault: _isDefaultIdentityKnown ? isDefaultIdentity.value : null,
         publicAssetsInIdentityArguments: cacheArguments.publicAssetsInIdentityArguments);
 
       consumeState(_saveIdentityCacheOnWebInteractor.execute(

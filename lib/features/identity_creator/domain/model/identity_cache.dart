@@ -6,7 +6,7 @@ import 'package:tmail_ui_user/features/public_asset/domain/model/public_assets_i
 class IdentityCache with EquatableMixin {
   final Identity? identity;
   final IdentityActionType identityActionType;
-  final bool isDefault;
+  final bool? isDefault;
   final PublicAssetsInIdentityArguments? publicAssetsInIdentityArguments;
 
   IdentityCache({

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io' as io;
 import 'dart:typed_data';
@@ -403,7 +404,7 @@ void main() {
               htmlSignature: Signature(htmlContent),
             ),
             identityActionType: IdentityActionType.create,
-            isDefault: false,
+            isDefault: null,
             publicAssetsInIdentityArguments: PublicAssetsInIdentityArguments(
               htmlSignature: htmlContent,
               preExistingPublicAssetIds: [],
@@ -460,7 +461,7 @@ void main() {
               htmlSignature: Signature(htmlContent),
             ),
             identityActionType: IdentityActionType.create,
-            isDefault: false,
+            isDefault: null,
             publicAssetsInIdentityArguments: PublicAssetsInIdentityArguments(
               htmlSignature: htmlContent,
               preExistingPublicAssetIds: [],
@@ -585,7 +586,7 @@ void main() {
               htmlSignature: Signature(htmlContent),
             ),
             identityActionType: IdentityActionType.create,
-            isDefault: false,
+            isDefault: null,
             publicAssetsInIdentityArguments: PublicAssetsInIdentityArguments(
               htmlSignature: htmlContent,
               preExistingPublicAssetIds: [],
@@ -1336,6 +1337,7 @@ void main() {
           required int sortOrder,
           bool? isDefault,
           Either<Failure, Success>? fetchResult,
+          Stream<Either<Failure, Success>>? fetchStream,
         }) {
           final controller = newController();
           final identities = [
@@ -1364,10 +1366,12 @@ void main() {
               properties: anyNamed('properties'),
             ),
           ).thenAnswer(
-            (_) => Stream.value(
-              fetchResult ??
-                  Right(GetAllIdentitiesSuccess(identities, State('state'))),
-            ),
+            (_) =>
+                fetchStream ??
+                Stream.value(
+                  fetchResult ??
+                      Right(GetAllIdentitiesSuccess(identities, State('state'))),
+                ),
           );
           controller.arguments = IdentityCreatorArguments(
             accountId,
@@ -1380,6 +1384,138 @@ void main() {
           controller.onReady();
           return controller;
         }
+
+        Future<IdentityCache> cacheOnPageHide(
+          IdentityCreatorController controller,
+        ) async {
+          clearInteractions(mockSaveIdentityCacheOnWebInteractor);
+          await controller.onPageHideBrowserListener(Event('pagehide'));
+          return verify(
+                mockSaveIdentityCacheOnWebInteractor.execute(
+                  any,
+                  any,
+                  identityCache: captureAnyNamed('identityCache'),
+                ),
+              ).captured.single
+              as IdentityCache;
+        }
+
+        Right<Failure, Success> listing(int sortOrder) => Right(
+          GetAllIdentitiesSuccess([
+            Identity(
+              id: identityId,
+              name: 'Test Identity',
+              email: ownEmailAddress,
+              sortOrder: UnsignedInt(sortOrder),
+            ),
+            Identity(
+              id: IdentityId(Id('identity-2')),
+              name: 'Other Identity',
+              email: ownEmailAddress,
+              sortOrder: UnsignedInt(sortOrder == 0 ? 100 : 0),
+            ),
+          ], State('state')),
+        );
+
+        test('should not cache the default choice '
+            'when the page is hidden before the identities load', () async {
+          final controller = openedController(
+            sortOrder: 0,
+            fetchStream: const Stream.empty(),
+          );
+          await pumpEventQueue();
+
+          final cache = await cacheOnPageHide(controller);
+
+          expect(cache.isDefault, isNull);
+        });
+
+        test('should be default when restored from a draft '
+            'cached before the identities loaded and the server lists it '
+            'as default', () async {
+          final controller = openedController(
+            sortOrder: 0,
+            fetchStream: const Stream.empty(),
+          );
+          await pumpEventQueue();
+          final cache = await cacheOnPageHide(controller);
+
+          final restored = openedController(
+            sortOrder: 0,
+            isDefault: cache.isDefault,
+          );
+          await pumpEventQueue();
+
+          expect(restored.isDefaultIdentity.value, isTrue);
+        });
+
+        for (final (sortOrder, expected) in [(0, true), (100, false)]) {
+          test('should cache the loaded default choice ($expected) '
+              'when the page is hidden after the identities load', () async {
+            final controller = openedController(sortOrder: sortOrder);
+            await pumpEventQueue();
+
+            final cache = await cacheOnPageHide(controller);
+
+            expect(cache.isDefault, expected);
+          });
+        }
+
+        test('should keep the default the user ticked '
+            'when the identities load after a restored unchecked draft '
+            'and the server does not list it as default', () async {
+          final fetch = StreamController<Either<Failure, Success>>();
+          addTearDown(fetch.close);
+          final controller = openedController(
+            sortOrder: 100,
+            isDefault: false,
+            fetchStream: fetch.stream,
+          );
+          await pumpEventQueue();
+
+          controller.onCheckboxChanged();
+          fetch.add(listing(100));
+          await pumpEventQueue();
+
+          expect(controller.isDefaultIdentity.value, isTrue);
+        });
+
+        test('should keep the default unticked by the user '
+            'when the identities load after a restored checked draft '
+            'and the server lists it as default', () async {
+          final fetch = StreamController<Either<Failure, Success>>();
+          addTearDown(fetch.close);
+          final controller = openedController(
+            sortOrder: 0,
+            isDefault: true,
+            fetchStream: fetch.stream,
+          );
+          await pumpEventQueue();
+
+          controller.onCheckboxChanged();
+          fetch.add(listing(0));
+          await pumpEventQueue();
+
+          expect(controller.isDefaultIdentity.value, isFalse);
+        });
+
+        test('should keep the default the user ticked '
+            'when the identities load and there is no restored choice '
+            'and the server does not list it as default', () async {
+          final fetch = StreamController<Either<Failure, Success>>();
+          addTearDown(fetch.close);
+          final controller = openedController(
+            sortOrder: 100,
+            fetchStream: fetch.stream,
+          );
+          await pumpEventQueue();
+
+          controller.onCheckboxChanged();
+          fetch.add(listing(100));
+          await pumpEventQueue();
+
+          expect(controller.isDefaultIdentity.value, isTrue);
+        });
 
         test('should not be default '
             'when the restored draft had the default unchecked '
