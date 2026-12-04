@@ -21,8 +21,7 @@ import 'package:flutter/material.dart' hide State;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:html_editor_enhanced/html_editor.dart'
-    show HtmlEditorController;
+import 'package:html_editor_enhanced/html_editor.dart' show HtmlEditorController;
 import 'package:jmap_dart_client/http/http_client.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/account/account.dart';
@@ -169,8 +168,7 @@ void main() {
   late MockGetAllIdentitiesInteractor mockGetAllIdentitiesInteractor;
   late MockIdentityUtils mockIdentityUtils;
   late MockDeletePublicAssetsInteractor deletePublicAssetsInteractor;
-  late MockSaveIdentityCacheOnWebInteractor
-  mockSaveIdentityCacheOnWebInteractor;
+  late MockSaveIdentityCacheOnWebInteractor mockSaveIdentityCacheOnWebInteractor;
 
   late MockCachingManager mockCachingManager;
   late MockLanguageCacheManager mockLanguageCacheManager;
@@ -225,8 +223,7 @@ void main() {
     mockGetAllIdentitiesInteractor = MockGetAllIdentitiesInteractor();
     mockIdentityUtils = MockIdentityUtils();
     deletePublicAssetsInteractor = MockDeletePublicAssetsInteractor();
-    mockSaveIdentityCacheOnWebInteractor =
-        MockSaveIdentityCacheOnWebInteractor();
+    mockSaveIdentityCacheOnWebInteractor = MockSaveIdentityCacheOnWebInteractor();
 
     Get.put<DioClient>(MockDioClient(), tag: BindingTag.isolateTag);
     Get.put<FileUtils>(MockFileUtils());
@@ -235,16 +232,10 @@ void main() {
     Get.put<DownloadClient>(MockDownloadClient());
     Get.put<HtmlAnalyzer>(MockHtmlAnalyzer());
     Get.put<HttpClient>(MockHttpClient());
-    Get.put<DeletePublicAssetsInteractor>(
-      deletePublicAssetsInteractor,
-      tag: BindingTag.publicAssetBindingsTag,
-    );
+    Get.put<DeletePublicAssetsInteractor>(deletePublicAssetsInteractor, tag: BindingTag.publicAssetBindingsTag);
     Get.put<UploadAttachmentInteractor>(MockUploadAttachmentInteractor());
     Get.put<CreatePublicAssetInteractor>(MockCreatePublicAssetInteractor());
-    Get.put<HtmlDataSourceImpl>(
-      MockHtmlDataSourceImpl(),
-      tag: BindingTag.publicAssetBindingsTag,
-    );
+    Get.put<HtmlDataSourceImpl>(MockHtmlDataSourceImpl(), tag: BindingTag.publicAssetBindingsTag);
     Get.put<BeforeReconnectManager>(MockBeforeReconnectManager());
 
     Get.testMode = true;
@@ -253,8 +244,7 @@ void main() {
       mockVerifyNameInteractor,
       mockGetAllIdentitiesInteractor,
       mockSaveIdentityCacheOnWebInteractor,
-      mockIdentityUtils,
-    );
+      mockIdentityUtils);
   });
 
   tearDown(() {
@@ -263,20 +253,15 @@ void main() {
 
   group("IdentityCreatorController test:", () {
     final accountId = AccountId(Id('value'));
-    final account = Account(AccountName('value'), true, true, {
-      CapabilityIdentifier.jmapPublicAsset: DefaultCapability({}),
-    });
+    final account = Account(
+      AccountName('value'),
+      true,
+      true,
+      {CapabilityIdentifier.jmapPublicAsset: DefaultCapability({})});
     final session = Session(
       {},
       {accountId: account},
-      {},
-      UserName('value'),
-      Uri(),
-      Uri(),
-      Uri(),
-      Uri(),
-      State('value'),
-    );
+      {}, UserName('value'), Uri(), Uri(), Uri(), Uri(), State('value'));
     String ownEmailAddress = 'user@example.com';
 
     // A draft is only saved once the identities answer has filled the form.
@@ -292,25 +277,22 @@ void main() {
       );
     }
 
-    test('should call deletePublicAssetsInteractor.execute() '
-        'when closeView() is called '
-        'and user has picked at lease one image', () {
+    test(
+      'should call deletePublicAssetsInteractor.execute() '
+      'when closeView() is called '
+      'and user has picked at lease one image',
+    () {
       // arrange
       final accountId = AccountId(Id('value'));
-      final account = Account(AccountName('value'), true, true, {
-        CapabilityIdentifier.jmapPublicAsset: DefaultCapability({}),
-      });
+      final account = Account(
+        AccountName('value'),
+        true,
+        true,
+        {CapabilityIdentifier.jmapPublicAsset: DefaultCapability({})});
       final session = Session(
-        {},
+        {}, 
         {accountId: account},
-        {},
-        UserName('value'),
-        Uri(),
-        Uri(),
-        Uri(),
-        Uri(),
-        State('value'),
-      );
+        {}, UserName('value'), Uri(), Uri(), Uri(), Uri(), State('value'));
       identityCreatorController.arguments = IdentityCreatorArguments(
         accountId,
         session,
@@ -320,9 +302,8 @@ void main() {
       // act
       identityCreatorController.onReady();
       expect(identityCreatorController.publicAssetController, isNotNull);
-      identityCreatorController.publicAssetController?.newlyPickedPublicAssetIds
-          .add(Id('value'));
-
+      identityCreatorController.publicAssetController?.newlyPickedPublicAssetIds.add(Id('value'));
+      
       final context = MockBuildContext();
       final buildOwner = MockBuildOwner();
       final focusManager = MockFocusManager();
@@ -330,20 +311,20 @@ void main() {
       when(buildOwner.focusManager).thenReturn(focusManager);
       when(focusManager.rootScope).thenReturn(FocusScopeNode());
       identityCreatorController.closeView(context);
-
+      
       // assert
-      verify(
-        deletePublicAssetsInteractor.execute(
-          session,
-          accountId,
-          publicAssetIds: anyNamed('publicAssetIds'),
-        ),
-      ).called(1);
+      verify(deletePublicAssetsInteractor.execute(
+        session,
+        accountId,
+        publicAssetIds: anyNamed('publicAssetIds'),
+      )).called(1);
     });
 
-    test('should not call deletePublicAssetsInteractor.execute() '
-        'when closeView() is called '
-        'and user has not picked any image', () {
+    test(
+      'should not call deletePublicAssetsInteractor.execute() '
+      'when closeView() is called '
+      'and user has not picked any image',
+    () {
       // arrange
       identityCreatorController.arguments = IdentityCreatorArguments(
         accountId,
@@ -354,7 +335,7 @@ void main() {
       // act
       identityCreatorController.onReady();
       expect(identityCreatorController.publicAssetController, isNotNull);
-
+      
       final context = MockBuildContext();
       final buildOwner = MockBuildOwner();
       final focusManager = MockFocusManager();
@@ -362,19 +343,19 @@ void main() {
       when(buildOwner.focusManager).thenReturn(focusManager);
       when(focusManager.rootScope).thenReturn(FocusScopeNode());
       identityCreatorController.closeView(context);
-
+      
       // assert
-      verifyNever(
-        deletePublicAssetsInteractor.execute(
-          session,
-          accountId,
-          publicAssetIds: anyNamed('publicAssetIds'),
-        ),
-      );
+      verifyNever(deletePublicAssetsInteractor.execute(
+        session,
+        accountId,
+        publicAssetIds: anyNamed('publicAssetIds'),
+      ));
     });
 
-    test('should call saveIdentityCacheOnWebInteractor.execute() '
-        'when the page is hidden on reload', () async {
+    test(
+      'should call saveIdentityCacheOnWebInteractor.execute() '
+      'when the page is hidden on reload',
+    () async {
       // arrange
       PlatformInfo.isTestingForWeb = true;
       const htmlContent = '<p>test</p>';
@@ -384,8 +365,7 @@ void main() {
         session,
         ownEmailAddress,
       );
-      when(mockVerifyNameInteractor.execute(any, any))
-          .thenAnswer((_) => Right(VerifyNameViewState()));
+      when(mockVerifyNameInteractor.execute(any, any)).thenAnswer((_) => Right(VerifyNameViewState()));
       stubIdentitiesLoaded();
 
       // act
@@ -398,43 +378,41 @@ void main() {
       identityCreatorController.updateContentHtmlEditor(htmlContent);
 
       identityCreatorController.onPageHideBrowserListener(Event('pagehide'));
-      await untilCalled(
-        mockSaveIdentityCacheOnWebInteractor.execute(
-          any,
-          any,
-          identityCache: anyNamed('identityCache'),
-        ),
-      );
+      await untilCalled(mockSaveIdentityCacheOnWebInteractor.execute(
+        any,
+        any,
+        identityCache: anyNamed('identityCache'),
+      ));
 
       // assert
-      verify(
-        mockSaveIdentityCacheOnWebInteractor.execute(
-          accountId,
-          session.username,
-          identityCache: IdentityCache(
-            identity: Identity(
-              name: identityName,
-              email: ownEmailAddress,
-              bcc: {},
-              replyTo: {},
-              htmlSignature: Signature(htmlContent),
-            ),
-            identityActionType: IdentityActionType.create,
-            isDefault: null,
-            publicAssetsInIdentityArguments: PublicAssetsInIdentityArguments(
-              htmlSignature: htmlContent,
-              preExistingPublicAssetIds: [],
-              newlyPickedPublicAssetIds: [],
-            ),
+      verify(mockSaveIdentityCacheOnWebInteractor.execute(
+        accountId,
+        session.username,
+        identityCache: IdentityCache(
+          identity: Identity(
+            name: identityName,
+            email: ownEmailAddress,
+            bcc: {},
+            replyTo: {},
+            htmlSignature: Signature(htmlContent)
           ),
+          identityActionType: IdentityActionType.create,
+          isDefault: null,
+          publicAssetsInIdentityArguments: PublicAssetsInIdentityArguments(
+            htmlSignature: htmlContent,
+            preExistingPublicAssetIds: [],
+            newlyPickedPublicAssetIds: []
+          )
         ),
-      ).called(1);
+      )).called(1);
 
       PlatformInfo.isTestingForWeb = false;
     });
 
-    test('should call saveIdentityCacheOnWebInteractor.execute() '
-        'when session expires', () async {
+    test(
+      'should call saveIdentityCacheOnWebInteractor.execute() '
+      'when session expires',
+    () async {
       // arrange
       PlatformInfo.isTestingForWeb = true;
       const htmlContent = '<p>test</p>';
@@ -444,8 +422,7 @@ void main() {
         session,
         ownEmailAddress,
       );
-      when(mockVerifyNameInteractor.execute(any, any))
-          .thenAnswer((_) => Right(VerifyNameViewState()));
+      when(mockVerifyNameInteractor.execute(any, any)).thenAnswer((_) => Right(VerifyNameViewState()));
       stubIdentitiesLoaded();
 
       // act
@@ -458,37 +435,33 @@ void main() {
       identityCreatorController.updateContentHtmlEditor(htmlContent);
 
       identityCreatorController.onBeforeReconnect();
-      await untilCalled(
-        mockSaveIdentityCacheOnWebInteractor.execute(
-          any,
-          any,
-          identityCache: anyNamed('identityCache'),
-        ),
-      );
+      await untilCalled(mockSaveIdentityCacheOnWebInteractor.execute(
+        any,
+        any,
+        identityCache: anyNamed('identityCache'),
+      ));
 
       // assert
-      verify(
-        mockSaveIdentityCacheOnWebInteractor.execute(
-          accountId,
-          session.username,
-          identityCache: IdentityCache(
-            identity: Identity(
-              name: identityName,
-              email: ownEmailAddress,
-              bcc: {},
-              replyTo: {},
-              htmlSignature: Signature(htmlContent),
-            ),
-            identityActionType: IdentityActionType.create,
-            isDefault: null,
-            publicAssetsInIdentityArguments: PublicAssetsInIdentityArguments(
-              htmlSignature: htmlContent,
-              preExistingPublicAssetIds: [],
-              newlyPickedPublicAssetIds: [],
-            ),
+      verify(mockSaveIdentityCacheOnWebInteractor.execute(
+        accountId,
+        session.username,
+        identityCache: IdentityCache(
+          identity: Identity(
+            name: identityName,
+            email: ownEmailAddress,
+            bcc: {},
+            replyTo: {},
+            htmlSignature: Signature(htmlContent)
           ),
+          identityActionType: IdentityActionType.create,
+          isDefault: null,
+          publicAssetsInIdentityArguments: PublicAssetsInIdentityArguments(
+            htmlSignature: htmlContent,
+            preExistingPublicAssetIds: [],
+            newlyPickedPublicAssetIds: []
+          )
         ),
-      ).called(1);
+      )).called(1);
 
       PlatformInfo.isTestingForWeb = false;
     });
@@ -553,8 +526,10 @@ void main() {
       });
     });
 
-    test('should save replyTo with identity display name '
-        'when screen is reloaded and replyTo is selected', () async {
+    test(
+      'should save replyTo with identity display name '
+      'when screen is reloaded and replyTo is selected',
+    () async {
       // arrange
       PlatformInfo.isTestingForWeb = true;
       const htmlContent = '<p>test</p>';
@@ -565,8 +540,7 @@ void main() {
         session,
         ownEmailAddress,
       );
-      when(mockVerifyNameInteractor.execute(any, any))
-          .thenAnswer((_) => Right(VerifyNameViewState()));
+      when(mockVerifyNameInteractor.execute(any, any)).thenAnswer((_) => Right(VerifyNameViewState()));
       stubIdentitiesLoaded();
 
       // act
@@ -575,49 +549,44 @@ void main() {
       final context = MockBuildContext();
       identityCreatorController.updateNameIdentity(context, identityName);
       identityCreatorController.updateContentHtmlEditor(htmlContent);
-      identityCreatorController.replyToOfIdentity.value = EmailAddress(
-        null,
-        replyToEmail,
-      );
+      identityCreatorController.replyToOfIdentity.value = EmailAddress(null, replyToEmail);
 
       identityCreatorController.onPageHideBrowserListener(Event('pagehide'));
-      await untilCalled(
-        mockSaveIdentityCacheOnWebInteractor.execute(
-          any,
-          any,
-          identityCache: anyNamed('identityCache'),
-        ),
-      );
+      await untilCalled(mockSaveIdentityCacheOnWebInteractor.execute(
+        any,
+        any,
+        identityCache: anyNamed('identityCache'),
+      ));
 
       // assert
-      verify(
-        mockSaveIdentityCacheOnWebInteractor.execute(
-          accountId,
-          session.username,
-          identityCache: IdentityCache(
-            identity: Identity(
-              name: identityName,
-              email: ownEmailAddress,
-              bcc: {},
-              replyTo: {EmailAddress(identityName, replyToEmail)},
-              htmlSignature: Signature(htmlContent),
-            ),
-            identityActionType: IdentityActionType.create,
-            isDefault: null,
-            publicAssetsInIdentityArguments: PublicAssetsInIdentityArguments(
-              htmlSignature: htmlContent,
-              preExistingPublicAssetIds: [],
-              newlyPickedPublicAssetIds: [],
-            ),
+      verify(mockSaveIdentityCacheOnWebInteractor.execute(
+        accountId,
+        session.username,
+        identityCache: IdentityCache(
+          identity: Identity(
+            name: identityName,
+            email: ownEmailAddress,
+            bcc: {},
+            replyTo: {EmailAddress(identityName, replyToEmail)},
+            htmlSignature: Signature(htmlContent)
           ),
+          identityActionType: IdentityActionType.create,
+          isDefault: null,
+          publicAssetsInIdentityArguments: PublicAssetsInIdentityArguments(
+            htmlSignature: htmlContent,
+            preExistingPublicAssetIds: [],
+            newlyPickedPublicAssetIds: []
+          )
         ),
-      ).called(1);
+      )).called(1);
 
       PlatformInfo.isTestingForWeb = false;
     });
 
-    test('should pre-select replyTo by email '
-        'when stored replyTo has a display name that differs from the dropdown item name', () async {
+    test(
+      'should pre-select replyTo by email '
+      'when stored replyTo has a display name that differs from the dropdown item name',
+    () async {
       // arrange
       const replyToEmail = 'bob@example.com';
       const displayName = 'Bob Smith';
@@ -642,26 +611,21 @@ void main() {
         actionType: IdentityActionType.edit,
       );
 
-      when(
-        mockGetAllIdentitiesInteractor.execute(
-          any,
-          any,
-          properties: anyNamed('properties'),
-        ),
-      ).thenAnswer(
-        (_) => Stream.value(
-          Right(
-            GetAllIdentitiesSuccess([
-              Identity(
-                id: identityId,
-                name: 'Test Identity',
-                email: replyToEmail,
-                mayDelete: true,
-              ),
-            ], null),
+      when(mockGetAllIdentitiesInteractor.execute(
+        any,
+        any,
+        properties: anyNamed('properties'),
+      )).thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess(
+        [
+          Identity(
+            id: identityId,
+            name: 'Test Identity',
+            email: replyToEmail,
+            mayDelete: true,
           ),
-        ),
-      );
+        ],
+        null,
+      ))));
 
       // act
       identityCreatorController.onReady();
@@ -677,102 +641,7 @@ void main() {
     test(
       'should pre-select the owner email address '
       'when creating a new identity and the owner address is not the first one',
-      () async {
-        // arrange
-        identityCreatorController.listEmailAddressDefault.clear();
-        identityCreatorController.listEmailAddressOfReplyTo.clear();
-        identityCreatorController.emailOfIdentity.value = null;
-
-        identityCreatorController.arguments = IdentityCreatorArguments(
-          accountId,
-          session,
-          ownEmailAddress,
-        );
-
-        when(
-          mockGetAllIdentitiesInteractor.execute(
-            any,
-            any,
-            properties: anyNamed('properties'),
-          ),
-        ).thenAnswer(
-          (_) => Stream.value(
-            Right(
-              GetAllIdentitiesSuccess([
-                Identity(
-                  id: IdentityId(Id('alias')),
-                  email: 'alias@example.com',
-                ),
-                Identity(id: IdentityId(Id('owner')), email: ownEmailAddress),
-              ], null),
-            ),
-          ),
-        );
-
-        // act
-        identityCreatorController.onReady();
-        await pumpEventQueue();
-
-        // assert
-        expect(
-          identityCreatorController.emailOfIdentity.value?.email,
-          equals(ownEmailAddress),
-        );
-      },
-    );
-
-    test(
-      'should pre-select the first email address '
-      'when creating a new identity and the owner address is empty',
-      () async {
-        // arrange
-        identityCreatorController.listEmailAddressDefault.clear();
-        identityCreatorController.listEmailAddressOfReplyTo.clear();
-        identityCreatorController.emailOfIdentity.value = null;
-
-        identityCreatorController.arguments = IdentityCreatorArguments(
-          accountId,
-          session,
-          '',
-        );
-
-        when(
-          mockGetAllIdentitiesInteractor.execute(
-            any,
-            any,
-            properties: anyNamed('properties'),
-          ),
-        ).thenAnswer(
-          (_) => Stream.value(
-            Right(
-              GetAllIdentitiesSuccess([
-                Identity(
-                  id: IdentityId(Id('alias')),
-                  email: 'alias@example.com',
-                ),
-                Identity(
-                  id: IdentityId(Id('other')),
-                  email: 'other@example.com',
-                ),
-              ], null),
-            ),
-          ),
-        );
-
-        // act
-        identityCreatorController.onReady();
-        await pumpEventQueue();
-
-        // assert
-        expect(
-          identityCreatorController.emailOfIdentity.value?.email,
-          equals('alias@example.com'),
-        );
-      },
-    );
-
-    test('should pre-select the owner email address '
-        'when creating a new identity and the owner address is not in the identities list', () async {
+    () async {
       // arrange
       identityCreatorController.listEmailAddressDefault.clear();
       identityCreatorController.listEmailAddressOfReplyTo.clear();
@@ -784,22 +653,93 @@ void main() {
         ownEmailAddress,
       );
 
-      when(
-        mockGetAllIdentitiesInteractor.execute(
-          any,
-          any,
-          properties: anyNamed('properties'),
-        ),
-      ).thenAnswer(
-        (_) => Stream.value(
-          Right(
-            GetAllIdentitiesSuccess([
-              Identity(id: IdentityId(Id('alias')), email: 'alias@example.com'),
-              Identity(id: IdentityId(Id('other')), email: 'other@example.com'),
-            ], null),
-          ),
-        ),
+      when(mockGetAllIdentitiesInteractor.execute(
+        any,
+        any,
+        properties: anyNamed('properties'),
+      )).thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess(
+        [
+          Identity(id: IdentityId(Id('alias')), email: 'alias@example.com'),
+          Identity(id: IdentityId(Id('owner')), email: ownEmailAddress),
+        ],
+        null,
+      ))));
+
+      // act
+      identityCreatorController.onReady();
+      await pumpEventQueue();
+
+      // assert
+      expect(
+        identityCreatorController.emailOfIdentity.value?.email,
+        equals(ownEmailAddress),
       );
+    });
+
+    test(
+      'should pre-select the first email address '
+      'when creating a new identity and the owner address is empty',
+    () async {
+      // arrange
+      identityCreatorController.listEmailAddressDefault.clear();
+      identityCreatorController.listEmailAddressOfReplyTo.clear();
+      identityCreatorController.emailOfIdentity.value = null;
+
+      identityCreatorController.arguments = IdentityCreatorArguments(
+        accountId,
+        session,
+        '',
+      );
+
+      when(mockGetAllIdentitiesInteractor.execute(
+        any,
+        any,
+        properties: anyNamed('properties'),
+      )).thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess(
+        [
+          Identity(id: IdentityId(Id('alias')), email: 'alias@example.com'),
+          Identity(id: IdentityId(Id('other')), email: 'other@example.com'),
+        ],
+        null,
+      ))));
+
+      // act
+      identityCreatorController.onReady();
+      await pumpEventQueue();
+
+      // assert
+      expect(
+        identityCreatorController.emailOfIdentity.value?.email,
+        equals('alias@example.com'),
+      );
+    });
+
+    test(
+      'should pre-select the owner email address '
+      'when creating a new identity and the owner address is not in the identities list',
+    () async {
+      // arrange
+      identityCreatorController.listEmailAddressDefault.clear();
+      identityCreatorController.listEmailAddressOfReplyTo.clear();
+      identityCreatorController.emailOfIdentity.value = null;
+
+      identityCreatorController.arguments = IdentityCreatorArguments(
+        accountId,
+        session,
+        ownEmailAddress,
+      );
+
+      when(mockGetAllIdentitiesInteractor.execute(
+        any,
+        any,
+        properties: anyNamed('properties'),
+      )).thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess(
+        [
+          Identity(id: IdentityId(Id('alias')), email: 'alias@example.com'),
+          Identity(id: IdentityId(Id('other')), email: 'other@example.com'),
+        ],
+        null,
+      ))));
 
       // act
       identityCreatorController.onReady();
@@ -815,80 +755,66 @@ void main() {
     test(
       'should keep the identity email address '
       'when editing an identity whose address is not the owner one',
-      () async {
-        // arrange
-        const aliasEmail = 'alias@example.com';
-        final aliasIdentityId = IdentityId(Id('alias'));
+    () async {
+      // arrange
+      const aliasEmail = 'alias@example.com';
+      final aliasIdentityId = IdentityId(Id('alias'));
 
-        identityCreatorController.listEmailAddressDefault.clear();
-        identityCreatorController.listEmailAddressOfReplyTo.clear();
-        identityCreatorController.emailOfIdentity.value = null;
+      identityCreatorController.listEmailAddressDefault.clear();
+      identityCreatorController.listEmailAddressOfReplyTo.clear();
+      identityCreatorController.emailOfIdentity.value = null;
 
-        identityCreatorController.arguments = IdentityCreatorArguments(
-          accountId,
-          session,
-          ownEmailAddress,
-          identity: Identity(id: aliasIdentityId, email: aliasEmail),
-          actionType: IdentityActionType.edit,
-        );
-
-        when(
-          mockGetAllIdentitiesInteractor.execute(
-            any,
-            any,
-            properties: anyNamed('properties'),
-          ),
-        ).thenAnswer(
-          (_) => Stream.value(
-            Right(
-              GetAllIdentitiesSuccess([
-                Identity(id: IdentityId(Id('owner')), email: ownEmailAddress),
-                Identity(id: aliasIdentityId, email: aliasEmail),
-              ], null),
-            ),
-          ),
-        );
-
-        // act
-        identityCreatorController.onReady();
-        await pumpEventQueue();
-
-        // assert
-        expect(
-          identityCreatorController.emailOfIdentity.value?.email,
-          equals(aliasEmail),
-        );
-      },
-    );
-
-    testWidgets('should show cannotSelectThisImage toast '
-        'when pickImage() gets a file whose size is unavailable', (
-      tester,
-    ) async {
-      FilePickerPlatform.instance = _SingleFilePickerPlatform(
-        _NoSizePlatformFile(),
+      identityCreatorController.arguments = IdentityCreatorArguments(
+        accountId,
+        session,
+        ownEmailAddress,
+        identity: Identity(id: aliasIdentityId, email: aliasEmail),
+        actionType: IdentityActionType.edit,
       );
+
+      when(mockGetAllIdentitiesInteractor.execute(
+        any,
+        any,
+        properties: anyNamed('properties'),
+      )).thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess(
+        [
+          Identity(id: IdentityId(Id('owner')), email: ownEmailAddress),
+          Identity(id: aliasIdentityId, email: aliasEmail),
+        ],
+        null,
+      ))));
+
+      // act
+      identityCreatorController.onReady();
+      await pumpEventQueue();
+
+      // assert
+      expect(
+        identityCreatorController.emailOfIdentity.value?.email,
+        equals(aliasEmail),
+      );
+    });
+
+    testWidgets(
+      'should show cannotSelectThisImage toast '
+      'when pickImage() gets a file whose size is unavailable',
+    (tester) async {
+      FilePickerPlatform.instance = _SingleFilePickerPlatform(_NoSizePlatformFile());
       clearInteractions(mockAppToast);
       late BuildContext capturedContext;
-      await tester.pumpWidget(
-        GetMaterialApp(
-          localizationsDelegates: const [
-            AppLocalizationsDelegate(),
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: LocalizationService.supportedLocales,
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                capturedContext = context;
-                return const SizedBox.shrink();
-              },
-            ),
-          ),
-        ),
-      );
+      await tester.pumpWidget(GetMaterialApp(
+        localizationsDelegates: const [
+          AppLocalizationsDelegate(),
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        supportedLocales: LocalizationService.supportedLocales,
+        home: Scaffold(body: Builder(builder: (context) {
+          capturedContext = context;
+          return const SizedBox.shrink();
+        })),
+      ));
       await tester.pumpAndSettle();
 
       identityCreatorController.pickImage(capturedContext);
@@ -897,38 +823,33 @@ void main() {
       verify(mockAppToast.showToastErrorMessage(any, any)).called(1);
     });
 
-    testWidgets('should show canNotUploadFileToSignature toast '
-        'when a non-image file is dropped on the signature', (tester) async {
+    testWidgets(
+      'should show canNotUploadFileToSignature toast '
+      'when a non-image file is dropped on the signature',
+    (tester) async {
       String? message;
       when(mockAppToast.showToastErrorMessage(any, any)).thenAnswer(
         (invocation) => message = invocation.positionalArguments[1] as String,
       );
       final dropDir = io.Directory.systemTemp.createTempSync('identity-drop');
       addTearDown(() => dropDir.deleteSync(recursive: true));
-      final note = io.File('${dropDir.path}/note.txt')
-        ..writeAsStringSync('hello drop');
+      final note = io.File('${dropDir.path}/note.txt')..writeAsStringSync('hello drop');
 
       await tester.runAsync(() async {
         late BuildContext capturedContext;
-        await tester.pumpWidget(
-          GetMaterialApp(
-            localizationsDelegates: const [
-              AppLocalizationsDelegate(),
-              GlobalMaterialLocalizations.delegate,
-              GlobalWidgetsLocalizations.delegate,
-              GlobalCupertinoLocalizations.delegate,
-            ],
-            supportedLocales: LocalizationService.supportedLocales,
-            home: Scaffold(
-              body: Builder(
-                builder: (context) {
-                  capturedContext = context;
-                  return const SizedBox.shrink();
-                },
-              ),
-            ),
-          ),
-        );
+        await tester.pumpWidget(GetMaterialApp(
+          localizationsDelegates: const [
+            AppLocalizationsDelegate(),
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: LocalizationService.supportedLocales,
+          home: Scaffold(body: Builder(builder: (context) {
+            capturedContext = context;
+            return const SizedBox.shrink();
+          })),
+        ));
         await tester.pump();
 
         identityCreatorController.onLocalFileDropZoneListener(
@@ -950,8 +871,10 @@ void main() {
       expect(message, 'Can not upload this file to signature');
     });
 
-    test('should sanitize a stored signature '
-        'before the editor renders it', () async {
+    test(
+      'should sanitize a stored signature '
+      'before the editor renders it',
+    () async {
       identityCreatorController.arguments = IdentityCreatorArguments(
         accountId,
         session,
@@ -960,66 +883,57 @@ void main() {
           id: IdentityId(Id('identity-1')),
           name: 'Test Identity',
           email: ownEmailAddress,
-          htmlSignature: Signature(
-            '<p>Sig</p><img src="https://x/a.png" onerror="alert(1)">',
-          ),
+          htmlSignature: Signature('<p>Sig</p><img src="https://x/a.png" onerror="alert(1)">'),
           mayDelete: true,
         ),
         actionType: IdentityActionType.edit,
       );
-      when(
-        mockGetAllIdentitiesInteractor.execute(
-          any,
-          any,
-          properties: anyNamed('properties'),
-        ),
-      ).thenAnswer((_) => const Stream.empty());
+      when(mockGetAllIdentitiesInteractor.execute(
+        any,
+        any,
+        properties: anyNamed('properties'),
+      )).thenAnswer((_) => const Stream.empty());
 
       identityCreatorController.onReady();
       await pumpEventQueue();
 
       expect(identityCreatorController.contentHtmlEditor, contains('Sig'));
-      expect(
-        identityCreatorController.contentHtmlEditor,
-        isNot(contains('onerror')),
-      );
+      expect(identityCreatorController.contentHtmlEditor, isNot(contains('onerror')));
     });
 
     test(
       'should expose a sanitized stored signature as the editor initial text '
       'before onReady runs',
-      () async {
-        // The web editor reads contentHtmlEditor as its initialText during the
-        // first build, which happens before onReady sanitizes the stored copy.
-        final controller = IdentityCreatorController(
-          mockVerifyNameInteractor,
-          mockGetAllIdentitiesInteractor,
-          mockSaveIdentityCacheOnWebInteractor,
-          mockIdentityUtils,
-        );
-        controller.arguments = IdentityCreatorArguments(
-          accountId,
-          session,
-          ownEmailAddress,
-          identity: Identity(
-            id: IdentityId(Id('identity-1')),
-            name: 'Test Identity',
-            email: ownEmailAddress,
-            htmlSignature: Signature(
-              '<p>Sig</p><img src="https://x/a.png" onerror="alert(1)">',
-            ),
-            mayDelete: true,
-          ),
-          actionType: IdentityActionType.edit,
-        );
+    () async {
+      // The web editor reads contentHtmlEditor as its initialText during the
+      // first build, which happens before onReady sanitizes the stored copy.
+      final controller = IdentityCreatorController(
+        mockVerifyNameInteractor,
+        mockGetAllIdentitiesInteractor,
+        mockSaveIdentityCacheOnWebInteractor,
+        mockIdentityUtils);
+      controller.arguments = IdentityCreatorArguments(
+        accountId,
+        session,
+        ownEmailAddress,
+        identity: Identity(
+          id: IdentityId(Id('identity-1')),
+          name: 'Test Identity',
+          email: ownEmailAddress,
+          htmlSignature: Signature('<p>Sig</p><img src="https://x/a.png" onerror="alert(1)">'),
+          mayDelete: true,
+        ),
+        actionType: IdentityActionType.edit,
+      );
 
-        expect(controller.contentHtmlEditor, contains('Sig'));
-        expect(controller.contentHtmlEditor, isNot(contains('onerror')));
-      },
-    );
+      expect(controller.contentHtmlEditor, contains('Sig'));
+      expect(controller.contentHtmlEditor, isNot(contains('onerror')));
+    });
 
-    test('should set the sanitized stored signature '
-        'in the web editor', () async {
+    test(
+      'should set the sanitized stored signature '
+      'in the web editor',
+    () async {
       PlatformInfo.isTestingForWeb = true;
       final webEditorController = _RecordingHtmlEditorController();
       identityCreatorController.richTextWebController =
@@ -1036,20 +950,16 @@ void main() {
           id: IdentityId(Id('identity-1')),
           name: 'Test Identity',
           email: ownEmailAddress,
-          htmlSignature: Signature(
-            '<p>Sig</p><img src="https://x/a.png" onerror="alert(1)">',
-          ),
+          htmlSignature: Signature('<p>Sig</p><img src="https://x/a.png" onerror="alert(1)">'),
           mayDelete: true,
         ),
         actionType: IdentityActionType.edit,
       );
-      when(
-        mockGetAllIdentitiesInteractor.execute(
-          any,
-          any,
-          properties: anyNamed('properties'),
-        ),
-      ).thenAnswer((_) => const Stream.empty());
+      when(mockGetAllIdentitiesInteractor.execute(
+        any,
+        any,
+        properties: anyNamed('properties'),
+      )).thenAnswer((_) => const Stream.empty());
 
       identityCreatorController.onReady();
       await pumpEventQueue();
@@ -1057,26 +967,26 @@ void main() {
       expect(webEditorController.text, '<p>Sig</p><img src="https://x/a.png">');
     });
 
-    test('should sanitize the signature '
-        'before saving it', () async {
+    test(
+      'should sanitize the signature '
+      'before saving it',
+    () async {
       PlatformInfo.isTestingForWeb = true;
       addTearDown(() => PlatformInfo.isTestingForWeb = false);
       final controller = IdentityCreatorController(
         mockVerifyNameInteractor,
         mockGetAllIdentitiesInteractor,
         mockSaveIdentityCacheOnWebInteractor,
-        mockIdentityUtils,
-      );
+        mockIdentityUtils);
       addTearDown(controller.onClose);
       controller.arguments = IdentityCreatorArguments(
         accountId,
         session,
         ownEmailAddress,
       );
-      when(mockVerifyNameInteractor.execute(any, any))
-          .thenAnswer((_) => Right(VerifyNameViewState()));
-
+      when(mockVerifyNameInteractor.execute(any, any)).thenAnswer((_) => Right(VerifyNameViewState()));
       stubIdentitiesLoaded();
+
       controller.onReady();
       await pumpEventQueue();
       controller.updateNameIdentity(MockBuildContext(), 'test');
@@ -1084,23 +994,17 @@ void main() {
         '<p>Sig</p><img src="https://x/a.png" onerror="alert(1)">',
       );
       controller.onPageHideBrowserListener(Event('pagehide'));
-      await untilCalled(
-        mockSaveIdentityCacheOnWebInteractor.execute(
-          any,
-          any,
-          identityCache: anyNamed('identityCache'),
-        ),
-      );
+      await untilCalled(mockSaveIdentityCacheOnWebInteractor.execute(
+        any,
+        any,
+        identityCache: anyNamed('identityCache'),
+      ));
 
-      final cache =
-          verify(
-                mockSaveIdentityCacheOnWebInteractor.execute(
-                  any,
-                  any,
-                  identityCache: captureAnyNamed('identityCache'),
-                ),
-              ).captured.single
-              as IdentityCache;
+      final cache = verify(mockSaveIdentityCacheOnWebInteractor.execute(
+        any,
+        any,
+        identityCache: captureAnyNamed('identityCache'),
+      )).captured.single as IdentityCache;
       final saved = cache.identity?.htmlSignature?.value ?? '';
       expect(saved, contains('Sig'));
       expect(saved, isNot(contains('onerror')));
@@ -1134,45 +1038,36 @@ void main() {
         await pumpEventQueue();
         edit();
         identityCreatorController.onPageHideBrowserListener(Event('pagehide'));
-        await untilCalled(
-          mockSaveIdentityCacheOnWebInteractor.execute(
-            any,
-            any,
-            identityCache: anyNamed('identityCache'),
-          ),
-        );
+        await untilCalled(mockSaveIdentityCacheOnWebInteractor.execute(
+          any,
+          any,
+          identityCache: anyNamed('identityCache'),
+        ));
 
-        final cache =
-            verify(
-                  mockSaveIdentityCacheOnWebInteractor.execute(
-                    any,
-                    any,
-                    identityCache: captureAnyNamed('identityCache'),
-                  ),
-                ).captured.single
-                as IdentityCache;
+        final cache = verify(mockSaveIdentityCacheOnWebInteractor.execute(
+          any,
+          any,
+          identityCache: captureAnyNamed('identityCache'),
+        )).captured.single as IdentityCache;
         return cache.identity?.htmlSignature?.value ?? '';
       }
 
-      test('should keep the stored signature as is '
-          'when only the name changed', () async {
-        final saved = await saveAfter(
-          () => identityCreatorController.updateNameIdentity(
-            MockBuildContext(),
-            'Renamed',
-          ),
-        );
+      test(
+        'should keep the stored signature as is '
+        'when only the name changed',
+      () async {
+        final saved = await saveAfter(() => identityCreatorController
+            .updateNameIdentity(MockBuildContext(), 'Renamed'));
 
         expect(saved, storedSignature);
       });
 
-      test('should sanitize the signature '
-          'when the user changed it', () async {
-        final saved = await saveAfter(
-          () => identityCreatorController.updateContentHtmlEditor(
-            '<p>New</p><img src="https://x/a.png" onerror="alert(1)">',
-          ),
-        );
+      test(
+        'should sanitize the signature '
+        'when the user changed it',
+      () async {
+        final saved = await saveAfter(() => identityCreatorController
+            .updateContentHtmlEditor('<p>New</p><img src="https://x/a.png" onerror="alert(1)">'));
 
         expect(saved, contains('New'));
         expect(saved, isNot(contains('onerror')));
@@ -1648,8 +1543,7 @@ void main() {
   });
 }
 
-class _RecordingHtmlEditorController extends Fake
-    implements HtmlEditorController {
+class _RecordingHtmlEditorController extends Fake implements HtmlEditorController {
   String? text;
 
   @override
