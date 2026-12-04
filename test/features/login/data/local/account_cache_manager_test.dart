@@ -352,5 +352,79 @@ void main() {
       expect(current.id, 'same-hash');
       expect(current.isSelected, true);
     });
+
+    test('WHEN a stored basic-auth account has the SAME id and an accountId \n'
+        'AND the same user signs in again with basic auth (no accountId yet) \n'
+        'THEN the new account replaces it and stays selected', () async {
+      final previousSession = AccountCache(
+        'basic@domain.com',
+        'basic',
+        isSelected: true,
+        accountId:
+          'bbbb894262fbc5c2e278644f9517aaf25e8246ae08b34da40b48f30ec0b94db0',
+        apiUrl: 'https://jmap.domain.com/jmap',
+        userName: 'basic@domain.com',
+      );
+      final basicRelogin = PersonalAccount(
+        'basic@domain.com',
+        AuthenticationType.basic,
+        isSelected: true,
+      );
+      await accountCacheClient.insertItem(previousSession.id, previousSession);
+
+      // act
+      await accountCacheManager.setCurrentAccount(basicRelogin);
+
+      // assert
+      final allAccounts = await accountCacheClient.getAll();
+      expect(allAccounts.length, 1);
+      final current = await accountCacheManager.getCurrentAccount();
+      expect(current.id, 'basic@domain.com');
+      expect(current.isSelected, true);
+      expect(current.accountId, isNull);
+    });
+
+    test('WHEN the same basic-auth user signs in again \n'
+        'AND the cache also holds another user account \n'
+        'THEN the other account is kept unselected', () async {
+      final previousSession = AccountCache(
+        'basic@domain.com',
+        'basic',
+        isSelected: true,
+        accountId:
+          'bbbb894262fbc5c2e278644f9517aaf25e8246ae08b34da40b48f30ec0b94db0',
+        apiUrl: 'https://jmap.domain.com/jmap',
+        userName: 'basic@domain.com',
+      );
+      final otherUser = AccountCache(
+        'other-hash',
+        'oidc',
+        isSelected: false,
+        accountId:
+          'cccc894262fbc5c2e278644f9517aaf25e8246ae08b34da40b48f30ec0b94db0',
+        apiUrl: 'https://jmap.domain.com/oidc/jmap',
+        userName: 'other@domain.com',
+      );
+      await accountCacheClient.insertMultipleItem({
+        previousSession.id: previousSession,
+        otherUser.id: otherUser,
+      });
+
+      // act
+      await accountCacheManager.setCurrentAccount(PersonalAccount(
+        'basic@domain.com',
+        AuthenticationType.basic,
+        isSelected: true,
+      ));
+
+      // assert
+      final allAccounts = await accountCacheClient.getAll();
+      expect(allAccounts.length, 2);
+      expect(allAccounts.where((account) => account.isSelected).length, 1);
+      final current = await accountCacheManager.getCurrentAccount();
+      expect(current.id, 'basic@domain.com');
+      final keptOther = await accountCacheClient.getItem('other-hash');
+      expect(keptOther?.isSelected, false);
+    });
   });
 }

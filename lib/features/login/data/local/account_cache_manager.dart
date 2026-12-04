@@ -37,11 +37,14 @@ class AccountCacheManager extends CacheManagerInteraction {
 
     if (allAccounts.isNotEmpty) {
       // Keep the OTHER accounts, unselected & de-duplicated, minus the stale
-      // version of the account we just wrote (same accountId, different hash id).
+      // version of the account we just wrote (same id, or same accountId with a
+      // different hash id), so it cannot overwrite the new row.
       final otherAccounts = allAccounts
         .unselected()
         .removeDuplicated()
-        .whereNot((account) => account.accountId == newAccountCache.accountId)
+        .whereNot((account) =>
+          account.id == newAccountCache.id ||
+          account.accountId == newAccountCache.accountId)
         .toList();
       if (otherAccounts.isNotEmpty) {
         await _accountCacheClient.updateMultipleItem(otherAccounts.toMap());
