@@ -1,5 +1,4 @@
 import 'package:core/presentation/extensions/color_extension.dart';
-import 'package:core/presentation/extensions/string_extension.dart';
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:core/presentation/views/dialog/confirm_dialog_button.dart';
@@ -40,7 +39,7 @@ class SettingUserInfoWidget extends StatelessWidget {
           Row(
             children: [
               UserAvatarBuilder(
-                username: avatarSourceText(ownEmailAddress, ownDisplayName).firstLetterToUpperCase,
+                username: avatarLetterInitials(ownEmailAddress, ownDisplayName),
                 size: 94,
                 textStyle: ThemeUtils.textStyleInter500().copyWith(
                   fontSize: 50,

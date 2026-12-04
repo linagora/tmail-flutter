@@ -1,4 +1,3 @@
-import 'package:core/presentation/extensions/string_extension.dart';
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
@@ -56,7 +55,7 @@ class MailboxAppBar extends StatelessWidget {
           if (openSettingsAction != null)
             UserAvatarBuilder(
               key: const ValueKey(UiKeys.userAvatar),
-              username: avatarSourceText(username, contactName).firstLetterToUpperCase,
+              username: avatarLetterInitials(username, contactName),
               padding: const EdgeInsetsDirectional.only(start: 4),
               onTapAction: openSettingsAction,
             ),

@@ -27,3 +27,9 @@ String avatarSourceText(String emailAddress, String? name) {
   final trimmedName = name?.trim() ?? '';
   return trimmedName.isNotEmpty ? trimmedName : emailAddress;
 }
+
+/// Up to two letter initials of [name], else of [emailAddress] when the name has no letter (e.g. emoji only).
+String avatarLetterInitials(String emailAddress, String? name) {
+  final nameInitials = avatarSourceText(emailAddress, name).firstLetterToUpperCase;
+  return nameInitials.isNotEmpty ? nameInitials : emailAddress.firstLetterToUpperCase;
+}

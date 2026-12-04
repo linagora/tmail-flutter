@@ -52,6 +52,20 @@ void main() {
     });
   });
 
+  group('avatarLetterInitials', () {
+    test('gives the initials of the contact name', () {
+      expect(avatarLetterInitials('bob@example.com', 'Alex Morgan'), 'AM');
+    });
+
+    test('gives the address initials without a name', () {
+      expect(avatarLetterInitials('bob@example.com', null), 'BO');
+    });
+
+    test('falls back to the address initials when the name has no letter', () {
+      expect(avatarLetterInitials('bob@example.com', '\u{1F600} \u{1F680}'), 'BO');
+    });
+  });
+
   testWidgets('shows the initial of the contact name', (tester) async {
     await tester.pumpWidget(
       MaterialApp(home: Scaffold(body: accountSwitcherAvatar('bob@example.com', 40, name: 'Alex Morgan'))),

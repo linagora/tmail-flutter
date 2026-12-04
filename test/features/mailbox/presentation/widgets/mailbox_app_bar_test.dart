@@ -32,4 +32,10 @@ void main() {
 
     expect(find.text('US'), findsOneWidget);
   });
+
+  testWidgets('takes the avatar initials from my address when my contact name has no letter', (tester) async {
+    await pumpAppBar(tester, contactName: '\u{1F600} \u{1F680}');
+
+    expect(find.text('US'), findsOneWidget);
+  });
 }
