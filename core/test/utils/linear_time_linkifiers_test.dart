@@ -64,8 +64,8 @@ void main() {
       test('on seeded random inputs', () {
         const atoms = [
           'a', 'Z', '1', '.', '@', '-', '_', '%', '+', ':', '/', '#', '?', '=',
-          '&', '"', "'", '<', '>', ' ', '\n', 'www.', 'http://', 'https://',
-          'mailto:', 'MAILTO:', 'x@y.zz', 'b.com', '.cc', 'é', '~', '`',
+          '&', "'", '<', '>', ' ', '\n', 'www.', 'http://', 'https://',
+          'mailto:', 'MAILTO:', 'x@y.zz', 'b.com', '.cc', 'é', '~',
         ];
         final random = Random(5097);
         for (var i = 0; i < 20000; i++) {
@@ -74,6 +74,21 @@ void main() {
             List.generate(length, (_) => atoms[random.nextInt(atoms.length)]).join(),
           );
         }
+      });
+    });
+
+    test('SHOULD stop a loose URL at a double quote or backtick', () {
+      const cases = {
+        'Open "https://example.com/docs" now': 'https://example.com/docs',
+        'Open "https://example.com"? now': 'https://example.com',
+        'Open "https://example.com": now': 'https://example.com',
+        'See `example.com/x` now': 'https://example.com/x',
+      };
+      cases.forEach((text, href) {
+        final url = linkify(text, options: autolinkOptions, linkifiers: linearTimeLinkifiers)
+            .whereType<UrlElement>()
+            .single;
+        expect(url.url, href, reason: text);
       });
     });
 

@@ -62,11 +62,11 @@ void main() {
     );
 
     test(
-      'SHOULD escape quotes in URL href and link text',
+      'SHOULD end the link at a double quote and escape the quotes after it',
       () {
         expect(
           filter.process('aa.aa#"style="x"'),
-          equals('<a href="https://aa.aa#&quot;style=&quot;x&quot;" target="_blank" rel="noreferrer" style="white-space: nowrap; word-break: keep-all;">aa.aa#&quot;style=&quot;x&quot;</a>'),
+          equals('<a href="https://aa.aa#" target="_blank" rel="noreferrer" style="white-space: nowrap; word-break: keep-all;">aa.aa#</a>&quot;style=&quot;x&quot;'),
         );
       },
     );
