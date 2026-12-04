@@ -11,18 +11,20 @@ import '../model/drive_origin_validator.dart';
 import '../model/drive_web_view_guard.dart';
 import '../router/drive_intent_message_router.dart';
 import 'drive_intent_host.dart';
+import 'live_drive_web_views.dart';
 
 DriveIntentHost createBackgroundDriveIntentHost({
   required DriveIntentMessageRouter router,
 }) =>
     HeadlessDriveIntentHost(router);
 
-/// Mobile host: a headless WebView whose JS channel feeds the router. Cookies
-/// persist between intents and are cleared on logout.
+/// Mobile host: a headless WebView whose message listener feeds the router.
+/// Cookies persist between intents; logout closes it, then clears them.
 class HeadlessDriveIntentHost implements DriveIntentHost {
   HeadlessDriveIntentHost(this._router);
 
   final DriveIntentMessageRouter _router;
+  late final Future<void> Function() _closer = close;
   HeadlessInAppWebView? _webView;
   Future<void>? _running;
   DriveWebViewGuard? _guard;
@@ -73,6 +75,7 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
       onWebContentProcessDidTerminate: (_) => onRendererGone(),
     );
     _webView = webView;
+    LiveDriveWebViews.add(_closer);
     final running = webView.run();
     _running = running;
     await running;
@@ -127,6 +130,7 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
 
   @override
   Future<void> close() async {
+    LiveDriveWebViews.remove(_closer);
     final webView = _webView;
     final running = _running;
     _webView = null;
