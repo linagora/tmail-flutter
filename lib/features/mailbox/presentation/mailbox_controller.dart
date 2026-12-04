@@ -298,17 +298,7 @@ class MailboxController extends BaseMailboxController
     viewState.value.fold(
       (failure) {
         if (failure is GetAllMailboxFailure) {
-          updateMailboxTree(
-            mailboxCollection: updateMailboxCollection(currentMailboxCollection),
-            isRefreshTrigger: false,
-          );
-          mailboxDashBoardController.updateRefreshAllMailboxState(Left(RefreshAllMailboxFailure()));
-          showRetryToast(failure);
-          // The email list loads only for a selected mailbox: open the cached one, if any, instead of a spinner.
-          if (mailboxDashBoardController.selectedMailbox.value == null) {
-            _selectSelectedMailboxDefault();
-          }
-          _startOnceOnRememberedAccount(firstLoadFailed: true);
+          _handleGetAllMailboxFailure(failure);
         }
       },
       (success) {
@@ -322,6 +312,18 @@ class MailboxController extends BaseMailboxController
           }
         }
       });
+  }
+
+  void _handleGetAllMailboxFailure(GetAllMailboxFailure failure) {
+    updateMailboxTree(
+      mailboxCollection: updateMailboxCollection(currentMailboxCollection),
+      isRefreshTrigger: false,
+    );
+    mailboxDashBoardController.updateRefreshAllMailboxState(Left(RefreshAllMailboxFailure()));
+    showRetryToast(failure);
+    // The email list loads only for a selected mailbox: open the cached one, if any, instead of a spinner.
+    if (mailboxDashBoardController.selectedMailbox.value == null) _selectSelectedMailboxDefault();
+    _startOnceOnRememberedAccount(firstLoadFailed: true);
   }
 
   void _registerObxStreamListener() {
