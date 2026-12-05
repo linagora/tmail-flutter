@@ -9,8 +9,8 @@ import 'package:core/utils/platform_info.dart';
 import 'package:filesize/filesize.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:model/email/attachment.dart';
+import 'package:model/email/presentation_email.dart';
 import 'package:model/extensions/list_attachment_extension.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_item_widget.dart';
@@ -36,7 +36,7 @@ class EmailAttachmentsWidget extends StatelessWidget {
   final bool isDisplayAllAttachments;
   final OnTapActionCallback? onTapDownloadAllButton;
   final String? singleEmailControllerTag;
-  final EmailId? emailId;
+  final PresentationEmail? email;
 
   const EmailAttachmentsWidget({
     super.key,
@@ -53,7 +53,7 @@ class EmailAttachmentsWidget extends StatelessWidget {
     this.isDisplayAllAttachments = false,
     this.onTapDownloadAllButton,
     this.singleEmailControllerTag,
-    this.emailId,
+    this.email,
   });
 
   @override
@@ -265,8 +265,8 @@ class EmailAttachmentsWidget extends StatelessWidget {
       viewAttachmentAction: viewAttachmentAction,
       singleEmailControllerTag: singleEmailControllerTag,
     );
-    final id = emailId;
-    if (id == null) return item;
+    final shownEmail = email;
+    if (shownEmail == null) return item;
 
     return Consumer(
       builder: (context, ref, _) {
@@ -280,7 +280,7 @@ class EmailAttachmentsWidget extends StatelessWidget {
             width: chipWidth,
             child: SaveToDriveAttachmentChip(
               attachment: attachment,
-              emailId: id,
+              email: shownEmail,
               imagePaths: imagePaths,
               downloadAttachmentAction: downloadAttachmentAction,
               viewAttachmentAction: viewAttachmentAction,

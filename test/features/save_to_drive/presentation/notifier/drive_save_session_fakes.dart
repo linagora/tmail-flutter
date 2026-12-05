@@ -4,9 +4,12 @@ import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox_rights.dart';
 import 'package:model/email/attachment.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/save_to_drive/data/datasource_impl/blob_access_datasource_impl.dart';
+import 'package:tmail_ui_user/features/save_to_drive/data/network/saved_to_drive_keyword_api.dart';
 import 'package:tmail_ui_user/features/save_to_drive/data/network/unauthenticated_blob_access_api.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
@@ -21,13 +24,36 @@ import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
 
-SaveToDriveTarget makeSaveTarget(ActiveAccount account, String blobId) =>
+SaveToDriveTarget makeSaveTarget(
+  ActiveAccount account,
+  String blobId, {
+  Map<KeyWordIdentifier, bool>? keywords,
+  MailboxRights? mailboxRights,
+}) =>
     SaveToDriveTarget(
       session: account.session,
       accountId: account.accountId,
       emailId: EmailId(Id('email-1')),
       attachment: Attachment(blobId: Id(blobId), name: '$blobId.pdf'),
+      keywords: keywords,
+      mailboxRights: mailboxRights,
     );
+
+class FakeSavedToDriveKeywordApi extends Fake implements SavedToDriveKeywordApi {
+  final markedEmailIds = <EmailId>[];
+  Object? error;
+
+  @override
+  Future<void> markSavedToDrive(
+    Session session,
+    AccountId accountId,
+    EmailId emailId,
+  ) async {
+    markedEmailIds.add(emailId);
+    final failure = error;
+    if (failure != null) throw failure;
+  }
+}
 
 class FakeDriveIntentClient extends Fake implements DriveIntentClient {
   final outcomes = <String, Future<DriveUploadOutcome>>{};
