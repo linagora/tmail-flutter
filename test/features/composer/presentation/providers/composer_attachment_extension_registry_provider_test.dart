@@ -33,6 +33,7 @@ import 'package:tmail_ui_user/features/login/domain/extensions/oidc_configuratio
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
 import 'package:tmail_ui_user/main/providers/workplace/drive_attachment_uri_value_notifier_provider.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_oidc_token.dart';
 import 'package:tmail_ui_user/main/utils/ios_sharing_manager.dart';
 import 'package:tmail_ui_user/main/utils/toast_manager.dart';
 import 'package:workplace/presentation/extension/workplace_composer_attachment_extension.dart';
@@ -87,27 +88,27 @@ void main() {
     Get.reset();
   });
 
-  group('oidcTokenGetter::', () {
+  group('currentWorkplaceOidcToken::', () {
     test('returns the current OIDC id token of the interceptor', () {
       when(interceptor.currentOidcIdToken).thenReturn('id-token-1');
 
-      expect(readExtension().oidcTokenGetter(), equals('id-token-1'));
+      expect(currentWorkplaceOidcToken(), equals('id-token-1'));
     });
 
     test('returns null when no interceptor is registered', () {
       Get.delete<AuthorizationInterceptors>();
 
-      expect(readExtension().oidcTokenGetter(), isNull);
+      expect(currentWorkplaceOidcToken(), isNull);
     });
   });
 
-  group('oidcRefreshTrigger::', () {
+  group('refreshWorkplaceOidcToken::', () {
     test('returns the refreshed id token on success', () async {
       when(interceptor.requestTokenRefresh()).thenAnswer(
         (_) async => TokenOIDC('access', TokenId('id-token-2'), 'refresh'),
       );
 
-      final token = await readExtension().oidcRefreshTrigger();
+      final token = await refreshWorkplaceOidcToken();
 
       expect(token, equals('id-token-2'));
       verifyNever(interceptor.clear());
@@ -121,7 +122,7 @@ void main() {
       when(interceptor.requestTokenRefresh()).thenThrow(rejection);
 
       await expectLater(
-        readExtension().oidcRefreshTrigger(),
+        refreshWorkplaceOidcToken(),
         throwsA(same(rejection)),
       );
 
@@ -133,7 +134,7 @@ void main() {
       when(interceptor.requestTokenRefresh()).thenThrow(transientError);
 
       await expectLater(
-        readExtension().oidcRefreshTrigger(),
+        refreshWorkplaceOidcToken(),
         throwsA(same(transientError)),
       );
 
@@ -144,7 +145,7 @@ void main() {
     test('returns null without logout when no interceptor is registered', () async {
       Get.delete<AuthorizationInterceptors>();
 
-      final token = await readExtension().oidcRefreshTrigger();
+      final token = await refreshWorkplaceOidcToken();
 
       expect(token, isNull);
       verifyNever(dashboard.handleRefreshTokenFailedException());
@@ -219,8 +220,7 @@ void main() {
         )),
       );
       Object? workplaceError;
-      final workplaceRefresh = readExtension()
-          .oidcRefreshTrigger()
+      final workplaceRefresh = refreshWorkplaceOidcToken()
           .then<String?>((_) => null, onError: (Object e) {
             workplaceError = e;
             return null;
@@ -257,7 +257,7 @@ void main() {
         throwsA(isA<DioException>().having((e) => e.error, 'error', same(transient))),
       );
       final workplaceRefresh = expectLater(
-        readExtension().oidcRefreshTrigger(),
+        refreshWorkplaceOidcToken(),
         throwsA(same(transient)),
       );
       await pumpEventQueue();
