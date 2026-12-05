@@ -72,7 +72,7 @@ void main() {
     );
 
     test(
-      'SHOULD keep a single quote and angle bracket inside the link',
+      'SHOULD keep a single quote and angle bracket as text after the link',
       () {
         const input = 'aa.aa#style="x"=\'<';
         final body = html_parser.parse(filter.process(input)).body!;
