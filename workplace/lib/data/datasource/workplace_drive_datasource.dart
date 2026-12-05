@@ -14,4 +14,7 @@ abstract class WorkplaceDriveDataSource {
     required WorkplaceRequestContext context,
     required String fileId,
   });
+
+  /// Whether this stack names app hosts flat (`user-drive.host`) or nested.
+  Future<bool> hasFlatSubdomains(WorkplaceRequestContext context);
 }
