@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:get/get.dart';
 
@@ -20,6 +22,17 @@ Future<dynamic> pushAndPopAll(String routeName, {dynamic arguments}) async {
 
 void popBack({dynamic result, bool closeOverlays = false}) {
   Get.back(closeOverlays: closeOverlays, result: result);
+}
+
+// Flutter showDialog routes may be open without a GetX overlay flag.
+bool get isPopupRouteOpen => Get.routing.route is PopupRoute;
+
+void popBackOrLetDialogHandleIt() {
+  if (isPopupRouteOpen && Get.routing.route?.popDisposition == RoutePopDisposition.doNotPop) {
+    unawaited(Get.key.currentState?.maybePop());
+  } else {
+    popBack();
+  }
 }
 
 bool canBack(BuildContext context) {

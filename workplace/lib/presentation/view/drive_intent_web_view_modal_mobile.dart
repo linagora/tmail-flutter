@@ -1,9 +1,11 @@
 import 'dart:collection';
 import 'dart:convert';
 
+import '../mixin/drive_intent_message_channel.dart';
 import '../mixin/drive_intent_message_handler_mixin.dart';
 import '../mixin/drive_intent_shims.dart';
 import '../model/drive_intent_image_assets.dart';
+import '../model/drive_intent_modal_dismiss.dart';
 import '../model/drive_origin_validator.dart';
 import '../model/drive_web_view_guard.dart';
 import 'drive_intent_fake_page.dart';
@@ -14,18 +16,35 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:workplace/data/model/workplace_intent_request.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
+import 'package:workplace/presentation/intent_client/live_drive_web_views.dart';
 
 class DriveIntentWebViewModal extends StatefulWidget {
   final DriveIntentLoader intentLoader;
-  final WorkplaceFilePickerConfigRequest filePickerConfig;
+  final WorkplaceFilePickerConfigRequest? filePickerConfig;
+  final Map<String, dynamic>? intentData;
+  final DriveMoveResultParser? parseMoveResult;
+  final DriveIntentModalDismiss dismiss;
+  final Size wideSize;
   final DriveIntentImageAssets imageAssets;
 
   const DriveIntentWebViewModal({
     super.key,
     required this.intentLoader,
-    required this.filePickerConfig,
+    required WorkplaceFilePickerConfigRequest this.filePickerConfig,
     required this.imageAssets,
-  });
+    this.dismiss = DriveIntentModalDismiss.barrierOrBack,
+    this.wideSize = const Size(800, 677),
+  }) : intentData = null, parseMoveResult = null;
+
+  const DriveIntentWebViewModal.move({
+    super.key,
+    required this.intentLoader,
+    required Map<String, dynamic> this.intentData,
+    required DriveMoveResultParser this.parseMoveResult,
+    required this.imageAssets,
+    this.dismiss = DriveIntentModalDismiss.barrierOrBack,
+    this.wideSize = const Size(800, 677),
+  }) : filePickerConfig = null;
 
   @override
   State<DriveIntentWebViewModal> createState() =>
@@ -38,17 +57,39 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
   DriveWebViewGuard? _guard;
 
   @override
-  DriveOriginValidator get originValidator => const MobileDriveOriginValidator();
+  DriveMoveResultParser? get parseMoveResult => widget.parseMoveResult;
+
+  bool get canDismiss => widget.dismiss == DriveIntentModalDismiss.barrierOrBack && !crossHidden;
+
+  @override
+  DriveOriginValidator get originValidator => isMove
+      ? const WebDriveOriginValidator()
+      : const MobileDriveOriginValidator();
+
+  // Logout closes a visible MOVE like a headless view, before it wipes Drive's cookies.
+  Future<void> _closeForLogout() async {
+    if (mounted) cancel();
+  }
 
   @override
   void initState() {
     super.initState();
+    if (isMove) LiveDriveWebViews.add(_closeForLogout);
     startLoading(widget.intentLoader);
+  }
+
+  @override
+  void dispose() {
+    LiveDriveWebViews.remove(_closeForLogout);
+    super.dispose();
   }
 
   @override
   Future<void> loadIntent(WorkplaceIntent intent) {
     _guard = DriveWebViewGuard(intent.intentUrl);
+    if (isMove && !_guard!.isAllowedIntentUrl) {
+      throw DriveIntentPageLoadException('intent href rejected');
+    }
     if (intent.intentUrl.scheme == 'data') {
       return _webViewController!.loadData(
         data: DriveIntentFakePage.buildHtml(intent.intentId),
@@ -86,6 +127,36 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
     );
   }
 
+  Future<void> _onWebViewCreated(InAppWebViewController controller) async {
+    _webViewController = controller;
+    try {
+      if (isMove) {
+        await DriveIntentMessageChannel.attach(controller, (raw, origin) async {
+          if (await _isOnIntentOrigin()) onMessage(raw: raw, origin: origin);
+        });
+      } else {
+        controller.addJavaScriptHandler(
+          handlerName: DriveIntentShims.handlerName,
+          callback: (args) => onMessage(
+            raw: args[0] as String,
+            origin: args.length > 1 ? args[1] as String? : null,
+          ),
+        );
+      }
+      if (mounted) notifyPlatformViewReady();
+    } catch (error) {
+      notifyPlatformViewFailed(DriveIntentPageLoadException('message listener failed: $error'));
+    }
+  }
+
+  Future<bool> _isOnIntentOrigin() async {
+    try {
+      return _guard?.isOnIntentOrigin(await _webViewController?.getUrl()) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // Off-origin main-frame pages must never receive the picker config.
   Future<NavigationActionPolicy> _handleNavigation(
     InAppWebViewController controller,
@@ -107,67 +178,70 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: true,
-      left: false,
-      right: false,
-      bottom: false,
-      child: DriveIntentWebViewModalShell(
-        insetPadding: EdgeInsets.zero,
-        constraints: const BoxConstraints.expand(),
-        shape: const RoundedRectangleBorder(),
-        closeIconPath: widget.imageAssets.closeIcon,
-        onClose: cancel,
-        onBarrierTap: () {
-          if (!showSkeleton) cancel();
-        },
-        loadingWidget: showSkeleton
-            ? (closeButton) => DriveIntentSkeletonLoader.list(
-                imageAssets: widget.imageAssets,
-                closeButton: closeButton,
-              )
-            : null,
-        child: InAppWebView(
-          key: const ValueKey('drive-intent-webview'),
-          initialSettings: InAppWebViewSettings(useShouldOverrideUrlLoading: true),
-          initialUserScripts: UnmodifiableListView([
-            UserScript(
-              source: DriveIntentShims.parentPostMessageShim,
-              injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-            ),
-          ]),
-          onWebViewCreated: (controller) {
-            _webViewController = controller;
-            controller.addJavaScriptHandler(
-              handlerName: DriveIntentShims.handlerName,
-              callback: (args) => onMessage(
-                raw: args[0] as String,
-                origin: args.length > 1 ? args[1] as String? : null,
-              ),
-            );
-            notifyPlatformViewReady();
+    final webView = InAppWebView(
+      key: const ValueKey('drive-intent-webview'),
+      initialSettings: InAppWebViewSettings(
+        useOnRenderProcessGone: true,
+        useShouldOverrideUrlLoading: true,
+      ),
+      initialUserScripts: UnmodifiableListView([
+        UserScript(
+          source: isMove
+              ? DriveIntentShims.channelPostMessageShim
+              : DriveIntentShims.parentPostMessageShim,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+        ),
+      ]),
+      onWebViewCreated: _onWebViewCreated,
+      shouldOverrideUrlLoading: _handleNavigation,
+      onReceivedError: _handleLoadError,
+      onReceivedHttpError: _handleHttpError,
+      onRenderProcessGone: (_, __) => _rendererGone(),
+      onWebContentProcessDidTerminate: (_) => _rendererGone(),
+    );
+    return PopScope(
+      canPop: canDismiss,
+      child: SafeArea(
+        top: true,
+        left: false,
+        right: false,
+        bottom: false,
+        child: DriveIntentWebViewModalShell(
+          insetPadding: EdgeInsets.zero,
+          constraints: const BoxConstraints.expand(),
+          shape: const RoundedRectangleBorder(),
+          closeIconPath: widget.imageAssets.closeIcon,
+          onClose: cancel,
+          onBarrierTap: () {
+            if (!showSkeleton && canDismiss) cancel();
           },
-          shouldOverrideUrlLoading: _handleNavigation,
-          onReceivedError: _handleLoadError,
-          onReceivedHttpError: _handleHttpError,
+          loadingWidget: showSkeleton
+              ? (closeButton) => DriveIntentSkeletonLoader.list(
+                  imageAssets: widget.imageAssets,
+                  closeButton: crossHidden ? null : closeButton,
+                )
+              : null,
+          child: withMoveCloseButton(webView, widget.imageAssets.closeIcon),
         ),
       ),
     );
   }
+
+  void _rendererGone() =>
+      notifyPlatformViewFailed(DriveIntentPageLoadException('renderer terminated'));
 
   @override
   Future<void> sendAck() async {
     if (!isValidDriveClient(intentClient)) {
       throw WorkplaceNoIntentClientException();
     }
-    final pageUrl = await _webViewController?.getUrl();
-    if (!(_guard?.isOnIntentOrigin(pageUrl) ?? false)) {
+    if (!await _isOnIntentOrigin()) {
       throw DriveIntentPageLoadException('Page left the Drive origin');
     }
     // Embedded unquoted: JSON object syntax is valid JS object-literal syntax,
     // so `event.data` in the page ends up a real object, not a JSON string —
     // Drive's getFilePickerConfig never calls JSON.parse on it.
-    final payload = jsonEncode(widget.filePickerConfig.toJson());
+    final payload = jsonEncode(widget.intentData ?? widget.filePickerConfig!.toJson());
     await _webViewController?.evaluateJavascript(source: '''
       window.dispatchEvent(new MessageEvent('message', {
         data: $payload,

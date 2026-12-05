@@ -9,6 +9,7 @@ abstract final class WorkplaceIntentDataBuilder {
         WorkplacePickIntentConfig() => WorkplaceAction.pick,
         WorkplaceUploadIntentConfig() => WorkplaceAction.upload,
         WorkplaceLookupIntentConfig() => WorkplaceAction.lookup,
+        WorkplaceMoveIntentConfig() => WorkplaceAction.move,
       };
 
   static Map<String, dynamic> dataOf(WorkplaceIntentConfig config) =>
@@ -16,6 +17,7 @@ abstract final class WorkplaceIntentDataBuilder {
         WorkplacePickIntentConfig() => _pickData(config),
         WorkplaceUploadIntentConfig() => _uploadData(config),
         WorkplaceLookupIntentConfig() => _lookupData(config),
+        WorkplaceMoveIntentConfig() => _moveData(config),
       };
 
   static Map<String, dynamic> _uploadData(WorkplaceUploadIntentConfig config) => {
@@ -27,6 +29,15 @@ abstract final class WorkplaceIntentDataBuilder {
 
   static Map<String, dynamic> _lookupData(WorkplaceLookupIntentConfig config) => {
         'references': [for (final ref in config.references) ref.toJson()],
+      };
+
+  static Map<String, dynamic> _moveData(WorkplaceMoveIntentConfig config) => {
+        'fileIds': config.fileIds,
+        'tabs': const ['drive'],
+        if (config.defaultDirId != null) 'defaultDirId': config.defaultDirId,
+        if (config.confirmLabel != null) 'confirmLabel': config.confirmLabel,
+        if (config.theme != null)
+          'theme': WorkplaceThemeConfigRequest.fromEntity(config.theme!).toJson(),
       };
 
   static Map<String, dynamic> _pickData(WorkplacePickIntentConfig config) =>

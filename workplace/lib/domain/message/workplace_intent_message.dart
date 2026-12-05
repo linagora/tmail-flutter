@@ -15,6 +15,8 @@ WorkplaceIntentMessage parseWorkplaceIntentMessage(String intentId, String raw) 
   return switch (type) {
     _ when type == 'intent-$intentId:ready' => const WorkplaceIntentReadyMessage(),
     _ when type == 'intent-$intentId:readyToUse' => const WorkplaceIntentReadyToUseMessage(),
+    _ when type == 'intent-$intentId:hideCross' => const WorkplaceIntentHideCrossMessage(),
+    _ when type == 'intent-$intentId:showCross' => const WorkplaceIntentShowCrossMessage(),
     _ when type == 'intent-$intentId:done' => WorkplaceIntentDoneMessage.fromJson(map),
     _ when type == 'intent-$intentId:error' => WorkplaceIntentErrorMessage.fromJson(map['error']),
     _ when type == 'intent-$intentId:cancel' => const WorkplaceIntentCancelMessage(),
@@ -35,6 +37,14 @@ final class WorkplaceIntentReadyMessage extends WorkplaceIntentMessage {
 
 final class WorkplaceIntentReadyToUseMessage extends WorkplaceIntentMessage {
   const WorkplaceIntentReadyToUseMessage();
+}
+
+final class WorkplaceIntentHideCrossMessage extends WorkplaceIntentMessage {
+  const WorkplaceIntentHideCrossMessage();
+}
+
+final class WorkplaceIntentShowCrossMessage extends WorkplaceIntentMessage {
+  const WorkplaceIntentShowCrossMessage();
 }
 
 final class WorkplaceIntentErrorMessage extends WorkplaceIntentMessage {

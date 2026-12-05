@@ -9,21 +9,38 @@ import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/presentation/mixin/drive_intent_message_handler_mixin.dart';
 import 'package:workplace/presentation/mixin/web_window_message_mixin.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
+import 'package:workplace/presentation/model/drive_intent_modal_dismiss.dart';
 import 'package:workplace/presentation/model/drive_origin_validator.dart';
 import 'package:workplace/presentation/view/drive_intent_skeleton_loader.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal_shell.dart';
 
 class DriveIntentWebViewModal extends StatefulWidget {
   final DriveIntentLoader intentLoader;
-  final WorkplaceFilePickerConfigRequest filePickerConfig;
+  final WorkplaceFilePickerConfigRequest? filePickerConfig;
+  final Map<String, dynamic>? intentData;
+  final DriveMoveResultParser? parseMoveResult;
+  final DriveIntentModalDismiss dismiss;
+  final Size wideSize;
   final DriveIntentImageAssets imageAssets;
 
   const DriveIntentWebViewModal({
     super.key,
     required this.intentLoader,
-    required this.filePickerConfig,
+    required WorkplaceFilePickerConfigRequest this.filePickerConfig,
     required this.imageAssets,
-  });
+    this.dismiss = DriveIntentModalDismiss.barrierOrBack,
+    this.wideSize = const Size(800, 677),
+  }) : intentData = null, parseMoveResult = null;
+
+  const DriveIntentWebViewModal.move({
+    super.key,
+    required this.intentLoader,
+    required Map<String, dynamic> this.intentData,
+    required DriveMoveResultParser this.parseMoveResult,
+    required this.imageAssets,
+    this.dismiss = DriveIntentModalDismiss.barrierOrBack,
+    this.wideSize = const Size(800, 677),
+  }) : filePickerConfig = null;
 
   @override
   State<DriveIntentWebViewModal> createState() =>
@@ -33,6 +50,11 @@ class DriveIntentWebViewModal extends StatefulWidget {
 class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
     with DriveIntentMessageHandlerMixin, WebWindowMessageMixin<DriveIntentWebViewModal> {
   html.IFrameElement? _iframeElement;
+
+  @override
+  DriveMoveResultParser? get parseMoveResult => widget.parseMoveResult;
+
+  bool get canDismiss => widget.dismiss == DriveIntentModalDismiss.barrierOrBack && !crossHidden;
 
   @override
   DriveOriginValidator get originValidator => const WebDriveOriginValidator();
@@ -100,7 +122,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
           ? const EdgeInsets.all(24)
           : EdgeInsets.zero,
       constraints: isWideScreen
-          ? const BoxConstraints(maxWidth: 800, maxHeight: 677)
+          ? BoxConstraints(maxWidth: widget.wideSize.width, maxHeight: widget.wideSize.height)
           : const BoxConstraints.expand(),
       shape: isWideScreen
           ? const RoundedRectangleBorder(
@@ -111,7 +133,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
       closeIconPath: widget.imageAssets.closeIcon,
       onClose: cancel,
       onBarrierTap: () {
-        if (!showSkeleton) cancel();
+        if (!showSkeleton && canDismiss) cancel();
       },
       loadingWidget: showSkeleton
           ? (closeButton) => _loadingWidget(
@@ -119,31 +141,37 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
               closeButton: closeButton,
             )
           : null,
-      child: HtmlIframeWidget(
-        key: const ValueKey('drive-intent-webview'),
-        borderRadius: 6,
-        onIframeCreated: (iframe) {
-          final viewRecreated = _iframeElement != null &&
-              !identical(_iframeElement, iframe);
-          _iframeElement = iframe;
-          notifyPlatformViewReady(viewRecreated: viewRecreated);
-        },
+      child: withMoveCloseButton(
+        HtmlIframeWidget(
+          key: const ValueKey('drive-intent-webview'),
+          borderRadius: 6,
+          onIframeCreated: (iframe) {
+            final viewRecreated = _iframeElement != null &&
+                !identical(_iframeElement, iframe);
+            _iframeElement = iframe;
+            notifyPlatformViewReady(viewRecreated: viewRecreated);
+          },
+        ),
+        widget.imageAssets.closeIcon,
       ),
     );
     // Keep the iframe ancestry stable across resize (#4738).
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: PointerInterceptor(child: const SizedBox.expand()),
-        ),
-        SafeArea(
-          top: !isWideScreen,
-          left: false,
-          right: false,
-          bottom: false,
-          child: shell,
-        ),
-      ],
+    return PopScope(
+      canPop: canDismiss,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: PointerInterceptor(child: const SizedBox.expand()),
+          ),
+          SafeArea(
+            top: !isWideScreen,
+            left: false,
+            right: false,
+            bottom: false,
+            child: shell,
+          ),
+        ],
+      ),
     );
   }
 
@@ -153,6 +181,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
     final targetOrigin = intentOrigin == 'null' ? '*' : intentOrigin;
     // dart:html's postMessage structured-clones the Map into a real JS
     // object, which is what Drive's getFilePickerConfig expects.
-    _iframeElement?.contentWindow?.postMessage(widget.filePickerConfig.toJson(), targetOrigin);
+    final data = widget.intentData ?? widget.filePickerConfig!.toJson();
+    _iframeElement?.contentWindow?.postMessage(data, targetOrigin);
   }
 }
