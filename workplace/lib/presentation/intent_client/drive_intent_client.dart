@@ -1,5 +1,7 @@
 import '../../data/model/workplace_intent_data_builder.dart';
 import '../../data/transport/workplace_access_session.dart';
+import '../../domain/entity/drive_attachment_reference.dart';
+import '../../domain/entity/drive_lookup_answer.dart';
 import '../../domain/entity/drive_upload_outcome.dart';
 import '../../domain/entity/drive_upload_request.dart';
 import '../../domain/entity/workplace_intent.dart';
@@ -10,12 +12,12 @@ import 'drive_intent_creator.dart';
 import 'drive_intent_host.dart';
 import 'drive_intent_protocol.dart';
 import 'drive_intent_result.dart';
+import 'drive_lookup_parser.dart';
 import 'drive_upload_classifier.dart';
 
 typedef DriveIntentHostFactory = DriveIntentHost Function();
 
-/// Runs UPLOAD against Drive in a hidden page, one new host per
-/// intent so a dead renderer never poisons the next call.
+/// Runs UPLOAD and LOOKUP against Drive on a fresh hidden page per intent.
 class DriveIntentClient {
   DriveIntentClient({
     required this._creator,
@@ -24,6 +26,8 @@ class DriveIntentClient {
   });
 
   static const uploadResultTimeout = Duration(seconds: 60);
+  static const lookupChunkTimeout = Duration(seconds: 30);
+  static const lookupChunkSize = 100;
 
   final DriveIntentCreator _creator;
   final DriveIntentProtocol _protocol;
@@ -88,5 +92,96 @@ class DriveIntentClient {
         DriveIntentCut.stopped => DriveUnconfirmedReason.stopped,
         // The data was posted, so the page failing says nothing about Drive's work.
         DriveIntentCut.pageFailed => DriveUnconfirmedReason.unverifiable,
+      };
+
+  /// Asks Drive which [references] already have a saved file.
+  Future<DriveLookupAnswer> lookup(
+    WorkplaceAccessSession session,
+    Uri platformUrl,
+    List<DriveAttachmentReference> references, {
+    DriveIntentCancelSignal? cancel,
+  }) async {
+    if (references.isEmpty) return const DriveLookupAnswered({}, {});
+    if (references.any((reference) => !reference.isValid)) {
+      return DriveLookupAnswered(const {}, {
+        for (final reference in references) reference.id: DriveLookupGap.rejected,
+      });
+    }
+    final unique = {for (final reference in references) reference.id: reference}.values.toList();
+    final fileIdByRefId = <String, String?>{};
+    final unanswered = <String, DriveLookupGap>{};
+    try {
+      for (var start = 0; start < unique.length; start += lookupChunkSize) {
+        final chunk = unique.skip(start).take(lookupChunkSize).toList();
+        final (files, gap) = await _lookupChunk(session, platformUrl, chunk, cancel);
+        _collectChunk(chunk, files, gap, fileIdByRefId, unanswered);
+      }
+    } on WorkplaceIntentUnsupportedException {
+      return const DriveLookupUnsupported();
+    }
+    return DriveLookupAnswered(fileIdByRefId, unanswered);
+  }
+
+  void _collectChunk(
+    List<DriveAttachmentReference> chunk,
+    Map<String, String?> files,
+    DriveLookupGap gap,
+    Map<String, String?> fileIdByRefId,
+    Map<String, DriveLookupGap> unanswered,
+  ) {
+    for (final reference in chunk) {
+      final id = reference.id;
+      if (files.containsKey(id)) {
+        fileIdByRefId[id] = files[id];
+      } else {
+        unanswered[id] = gap;
+      }
+    }
+  }
+
+  Future<(Map<String, String?>, DriveLookupGap)> _lookupChunk(
+    WorkplaceAccessSession session,
+    Uri platformUrl,
+    List<DriveAttachmentReference> chunk,
+    DriveIntentCancelSignal? cancel,
+  ) async {
+    const noFiles = <String, String?>{};
+    if (cancel?.isCancelled ?? false) return const (noFiles, DriveLookupGap.stopped);
+    final config = WorkplaceLookupIntentConfig(chunk);
+    final WorkplaceIntent intent;
+    try {
+      intent = await _creator.create(session, platformUrl, config);
+    } on WorkplaceIntentUnsupportedException {
+      rethrow;
+    } catch (_) {
+      return const (noFiles, DriveLookupGap.failed);
+    }
+    final result = await _protocol.run(DriveIntentRunRequest(
+      intent: intent,
+      data: WorkplaceIntentDataBuilder.dataOf(config),
+      host: _hostFactory(),
+      resultTimeout: lookupChunkTimeout,
+      cancel: cancel ?? DriveIntentCancelSignal(),
+    ));
+    return switch (result) {
+      DriveIntentDone(:final document) => (_lookupFiles(document), DriveLookupGap.failed),
+      DriveIntentUnsent(:final cut) || DriveIntentUnanswered(:final cut) => (noFiles, _lookupGap(cut)),
+      DriveIntentErrored() || DriveIntentPageFailed() || DriveIntentCancelledByDrive() =>
+        const (noFiles, DriveLookupGap.failed),
+    };
+  }
+
+  Map<String, String?> _lookupFiles(Object? document) {
+    try {
+      return parseLookupFiles(document);
+    } on FormatException {
+      return const {};
+    }
+  }
+
+  DriveLookupGap _lookupGap(DriveIntentCut cut) => switch (cut) {
+        DriveIntentCut.timeout => DriveLookupGap.timeout,
+        DriveIntentCut.rendererGone || DriveIntentCut.pageFailed => DriveLookupGap.failed,
+        DriveIntentCut.stopped => DriveLookupGap.stopped,
       };
 }
