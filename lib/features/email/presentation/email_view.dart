@@ -591,6 +591,7 @@ class EmailView extends GetWidget<SingleEmailController> {
               : null,
           responsiveUtils: controller.responsiveUtils,
           attachments: controller.attachments,
+          emailId: controller.currentEmail?.id,
           imagePaths: controller.imagePaths,
           isDisplayAllAttachments: controller.isDisplayAllAttachments.value,
           onDragStarted: controller
