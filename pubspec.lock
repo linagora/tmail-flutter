@@ -1489,8 +1489,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: master
-      resolved-ref: eb29e0ff7c2b4d4cc9f9f4dbf9b7293bfe992f46
+      ref: "feature/TF-5247-attachment-drive-chip"
+      resolved-ref: "0135220fcde738ba3b6dd69d961ac331cc2387d9"
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
     version: "0.4.4"
