@@ -1,5 +1,5 @@
 {
-  "@@last_modified": "2026-12-05T19:04:22.402216",
+  "@@last_modified": "2026-12-05T19:04:29.537939",
   "initializing_data": "Initializing data...",
   "@initializing_data": {
     "type": "text",
@@ -6253,6 +6253,12 @@
   },
   "savedToTwakeDrive": "Saved to Twake Drive",
   "@savedToTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "seeInDrive": "See in Drive",
+  "@seeInDrive": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

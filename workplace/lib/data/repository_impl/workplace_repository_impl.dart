@@ -42,4 +42,8 @@ class WorkplaceRepositoryImpl implements WorkplaceRepository {
     required WorkplaceRequestContext context,
     required String fileId,
   }) => _driveDataSource.createShareLink(context: context, fileId: fileId);
+
+  @override
+  Future<bool> hasFlatSubdomains(WorkplaceRequestContext context) =>
+      _driveDataSource.hasFlatSubdomains(context);
 }

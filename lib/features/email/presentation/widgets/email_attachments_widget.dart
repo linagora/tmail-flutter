@@ -17,6 +17,7 @@ import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_ite
 import 'package:tmail_ui_user/features/email/presentation/widgets/attachments_info.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/draggable_attachment_item_widget.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_lookup_on_open.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/save_to_drive_attachment_chip.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -97,13 +98,15 @@ class EmailAttachmentsWidget extends StatelessWidget {
             attachmentHeader,
             Padding(
               padding: const EdgeInsetsDirectional.only(top: 4),
-              child: Column(
-                children: displayedAttachments.map((attachment) {
-                  return _buildDriveAwareAttachment(
-                    attachment,
-                    margin: const EdgeInsets.only(top: EmailUtils.attachmentItemSpacing),
-                  );
-                }).toList(),
+              child: _withDriveLookup(
+                Column(
+                  children: displayedAttachments.map((attachment) {
+                    return _buildDriveAwareAttachment(
+                      attachment,
+                      margin: const EdgeInsets.only(top: EmailUtils.attachmentItemSpacing),
+                    );
+                  }).toList(),
+                ),
               ),
             ),
             const SizedBox(height: EmailUtils.attachmentItemSpacing),
@@ -179,7 +182,7 @@ class EmailAttachmentsWidget extends StatelessWidget {
                         ? 0
                         : attachmentRecord.hiddenItemsCount;
 
-                    return Wrap(
+                    return _withDriveLookup(Wrap(
                       spacing: EmailUtils.attachmentItemSpacing,
                       runSpacing: isDisplayAllAttachments
                           ? EmailUtils.attachmentItemSpacing
@@ -241,7 +244,7 @@ class EmailAttachmentsWidget extends StatelessWidget {
                             ),
                           ),
                       ],
-                    );
+                    ));
                   }
               ),
             ),
@@ -249,6 +252,12 @@ class EmailAttachmentsWidget extends StatelessWidget {
         ),
       );
     }
+  }
+
+  Widget _withDriveLookup(Widget child) {
+    final shownEmail = email;
+    if (shownEmail == null) return child;
+    return DriveLookupOnOpen(email: shownEmail, attachments: attachments, child: child);
   }
 
   Widget _buildDriveAwareAttachment(
@@ -270,7 +279,7 @@ class EmailAttachmentsWidget extends StatelessWidget {
 
     return Consumer(
       builder: (context, ref, _) {
-        final showsDriveChip = ref.watch(saveToDriveAvailabilityProvider).canSave &&
+        final showsDriveChip = ref.watch(saveToDriveAvailabilityProvider).showsDriveUi &&
             DriveSaveScope.maybeOf(context) != null;
         if (!showsDriveChip) return item;
 

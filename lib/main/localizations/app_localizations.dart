@@ -6642,6 +6642,13 @@ class AppLocalizations {
     );
   }
 
+  String get seeInDrive {
+    return Intl.message(
+      'See in Drive',
+      name: 'seeInDrive',
+    );
+  }
+
   String get couldNotGetTheAttachment {
     return Intl.message(
       'Could not get the attachment, try again',

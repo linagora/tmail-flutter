@@ -11,7 +11,9 @@ import 'package:tmail_ui_user/features/email/presentation/extensions/attachment_
 import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_item_widget.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/actions/open_file_in_drive.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_chip_state_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
@@ -66,24 +68,33 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
     final account = availability.account;
     final emailId = email.id;
     final blobId = attachment.blobId?.value;
-    final canSave = scopeKey != null &&
+    final showsDrive = scopeKey != null &&
         account != null &&
         blobId != null &&
         emailId != null &&
-        availability.canSave &&
+        availability.showsDriveUi &&
         isEligible(attachment) &&
         DriveAttachmentReference(
           accountId: account.accountId.id.value,
           emailId: emailId.id.value,
           blobId: blobId,
         ).isValid;
-    final driveState = canSave
+    final canSave = showsDrive && availability.canSave;
+    final emailKey = showsDrive
+        ? SaveToDriveTarget.emailKeyOf(account.accountId, emailId)
+        : null;
+    final driveState = showsDrive
         ? ref.watch(saveToDriveChipStateProvider(
             scopeKey,
-            SaveToDriveTarget.emailKeyOf(account.accountId, emailId),
+            emailKey!,
             blobId,
           ))
         : LinagoraAttachmentDriveState.idle;
+    final fileId = availability.canLookup && driveState == LinagoraAttachmentDriveState.saved
+        ? ref.watch(saveToDriveResultsProvider.select(
+            (results) => results[emailKey]?.blobs[blobId]?.fileId,
+          ))
+        : null;
 
     return LinagoraAttachmentChip(
       data: LinagoraAttachmentChipData(
@@ -120,6 +131,10 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
                   keywords: email.keywords,
                 ),
               )
+          : null,
+      openInDriveLabel: fileId != null ? l.seeInDrive : null,
+      onOpenInDrive: fileId != null
+          ? () => openFileInDrive(ref, availability.platformUrl!, fileId)
           : null,
     );
   }
