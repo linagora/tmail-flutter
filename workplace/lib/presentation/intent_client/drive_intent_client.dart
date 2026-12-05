@@ -1,9 +1,11 @@
 import 'package:core/utils/app_logger.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../data/model/workplace_intent_data_builder.dart';
 import '../../data/transport/workplace_access_session.dart';
 import '../../domain/entity/drive_attachment_reference.dart';
 import '../../domain/entity/drive_lookup_answer.dart';
+import '../../domain/entity/drive_move_outcome.dart';
 import '../../domain/entity/drive_upload_outcome.dart';
 import '../../domain/entity/drive_upload_request.dart';
 import '../../domain/entity/workplace_intent.dart';
@@ -15,11 +17,12 @@ import 'drive_intent_host.dart';
 import 'drive_intent_protocol.dart';
 import 'drive_intent_result.dart';
 import 'drive_lookup_parser.dart';
+import 'drive_move_launcher.dart';
 import 'drive_upload_classifier.dart';
 
 typedef DriveIntentHostFactory = DriveIntentHost Function();
 
-/// Runs UPLOAD and LOOKUP against Drive on a fresh hidden page per intent.
+/// Runs hidden Drive intents and opens a visible folder picker for MOVE.
 class DriveIntentClient {
   DriveIntentClient({
     required this._creator,
@@ -34,6 +37,17 @@ class DriveIntentClient {
   final DriveIntentCreator _creator;
   final DriveIntentProtocol _protocol;
   final DriveIntentHostFactory _hostFactory;
+
+  Future<DriveMoveOutcome> move(
+    BuildContext context,
+    WorkplaceAccessSession session,
+    Uri platformUrl,
+    WorkplaceMoveIntentConfig config,
+  ) => launchDriveMove(
+    context,
+    intentLoader: () => _creator.create(session, platformUrl, config),
+    config: config,
+  );
 
   Future<DriveUploadOutcome> upload(
     WorkplaceAccessSession session,

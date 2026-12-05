@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:core/presentation/views/button/tmail_button_widget.dart';
 import 'package:core/utils/app_logger.dart';
 import 'package:flutter/material.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
+import 'package:workplace/domain/entity/drive_move_outcome.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/domain/message/workplace_intent_message.dart';
@@ -13,7 +16,9 @@ enum _Phase { waiting, loadingPage, interactive, closed }
 /// Lazy so the modal starts the request only after its error handling is live.
 typedef DriveIntentLoader = Future<WorkplaceIntent> Function();
 
-/// Shared loading/messaging lifecycle for the mobile and web Drive picker modals.
+typedef DriveMoveResultParser = DriveMoveOutcome Function(Object? document);
+
+/// Shared lifecycle for the mobile and web Drive modals.
 mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
   late String _intentId;
   String _intentOrigin = 'null';
@@ -23,6 +28,14 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
   _Phase _phase = _Phase.waiting;
   WorkplaceIntent? _resolvedIntent;
   bool _platformViewReady = false;
+  bool _crossHidden = false;
+
+  bool get crossHidden => _crossHidden;
+
+  @protected
+  DriveMoveResultParser? get parseMoveResult => null;
+
+  bool get isMove => parseMoveResult != null;
 
   bool get showSkeleton =>
       _phase == _Phase.waiting || _phase == _Phase.loadingPage;
@@ -68,7 +81,7 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
       exception: error,
       stackTrace: stackTrace,
     );
-    _finish(DrivePickOutcomeFailed(error));
+    _finish(isMove ? DriveMoveFailed(error) : DrivePickOutcomeFailed(error));
   }
 
   void _restartReadyTimeout() {
@@ -121,15 +134,23 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
   /// returned future and are funneled instead of becoming uncaught errors.
   Future<void> loadIntent(WorkplaceIntent intent);
 
-  /// Fails fast on a main-frame page load failure instead of waiting for
-  /// [readyTimeout]. Only honored while the Drive page is loading: earlier
-  /// errors cannot be ours, later ones belong to the page's error protocol.
+  bool get _canReportPageLoadFailure => switch (_phase) {
+        _Phase.loadingPage => true,
+        _Phase.interactive => isMove,
+        _ => false,
+      };
+
+  /// Separates page load failures from Drive's own intent error messages.
   void notifyPageLoadFailed(Object error) {
-    if (_phase != _Phase.loadingPage) {
+    if (!_canReportPageLoadFailure) {
       log('driveIntent: ignored page load failure in phase $_phase: $error');
       return;
     }
     _failWith('platform view failed to load page', error);
+  }
+
+  void notifyPlatformViewFailed(Object error) {
+    _failWith('platform view is unavailable', error);
   }
 
   void _handleReadyTimeout() {
@@ -147,7 +168,7 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
 
   void onMessage({required String raw, required String? origin}) {
     if (!_acceptsMessages) return;
-    if (!_isValidOrigin(origin)) {
+    if (!acceptsOrigin(origin)) {
       log('driveIntent: dropped message from unexpected origin: $origin');
       return;
     }
@@ -158,12 +179,17 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
       log('driveIntent: failed to parse message: $raw');
       return;
     }
-    // A PICK `done` carries a list; the message keeps any payload for UPLOAD.
-    if (msg is WorkplaceIntentDoneMessage && msg.document != null && msg.document is! List) {
+    if (_hasMalformedPickResult(msg)) {
       log('driveIntent: failed to parse message: $raw');
       return;
     }
     unawaited(_dispatchWorkplaceMessage(msg));
+  }
+
+  bool _hasMalformedPickResult(WorkplaceIntentMessage message) {
+    if (isMove || message is! WorkplaceIntentDoneMessage) return false;
+    final document = message.document;
+    return document != null && document is! List;
   }
 
   Future<void> _dispatchWorkplaceMessage(WorkplaceIntentMessage msg) async {
@@ -174,7 +200,8 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
     }
   }
 
-  bool _isValidOrigin(String? origin) => originValidator.isValid(
+  @protected
+  bool acceptsOrigin(String? origin) => originValidator.isValid(
         origin,
         intentOrigin: _intentOrigin,
         intentClient: _intentClient,
@@ -195,16 +222,32 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
         _readyTimeoutTimer?.cancel();
         _setPhase(_Phase.interactive);
         break;
+      case WorkplaceIntentHideCrossMessage():
+        _setCrossHidden(true);
+        break;
+      case WorkplaceIntentShowCrossMessage():
+        _setCrossHidden(false);
+        break;
       case WorkplaceIntentDoneMessage():
+        final parse = parseMoveResult;
+        if (parse != null) {
+          _finish(parse(msg.document));
+          break;
+        }
         log('driveIntent: done received, docs: ${msg.documents.map((d) => '{id:${d.id}, name:${d.name}, size:${d.size}, mimeType:${d.mimeType}').join(', ')}');
         _finish(DrivePickOutcomePicked(msg.documents));
         break;
-      case WorkplaceIntentErrorMessage():
-        _failWith('drive page reported error', DriveIntentErrorException());
+      case WorkplaceIntentErrorMessage(:final message, :final status):
+        _failWith(
+          'drive page reported error',
+          isMove
+              ? DriveIntentErrorException(message: message, status: status)
+              : DriveIntentErrorException(),
+        );
         break;
       case WorkplaceIntentCancelMessage():
         log('driveIntent: cancel received, closing modal');
-        _finish(const DrivePickOutcomeCancelled());
+        cancel();
         break;
       case WorkplaceIntentUnknownMessage():
         log('driveIntent: unknown message type ${msg.type}, discarded');
@@ -212,7 +255,41 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
     }
   }
 
-  void cancel() => _finish(const DrivePickOutcomeCancelled());
+  void _setCrossHidden(bool hidden) {
+    if (mounted && _phase != _Phase.closed && hidden != _crossHidden) {
+      setState(() => _crossHidden = hidden);
+    }
+  }
+
+  void cancel() => _finish(
+    isMove ? const DriveMoveCancelled() : const DrivePickOutcomeCancelled(),
+  );
+
+  Widget withMoveCloseButton(Widget child, String icon) {
+    if (!isMove) return child;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        if (!showSkeleton && !crossHidden)
+          PositionedDirectional(
+            top: 12,
+            end: 17,
+            child: PointerInterceptor(
+              child: TMailButtonWidget.fromIcon(
+                icon: icon,
+                width: 40,
+                height: 40,
+                iconSize: 24,
+                padding: const EdgeInsets.all(8),
+                tooltipMessage: MaterialLocalizations.of(context).closeButtonTooltip,
+                onTapActionCallback: cancel,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 
   @override
   void dispose() {
@@ -220,7 +297,7 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
     super.dispose();
   }
 
-  void _finish(DrivePickOutcome outcome) {
+  void _finish(Object outcome) {
     if (_phase == _Phase.closed) return;
     _setPhase(_Phase.closed);
     _readyTimeoutTimer?.cancel();
@@ -235,14 +312,21 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
       logError('driveIntent: onCleanup failed', exception: e, stackTrace: s);
     }
     try {
-      onFinished(outcome);
+      if (outcome is DrivePickOutcome) onFinished(outcome);
     } catch (e, s) {
       logError('driveIntent: onFinished failed', exception: e, stackTrace: s);
     }
     // Guarded like the hooks above: _finish runs from Timer/unawaited paths, so
     // a throwing pop must not escape as an uncaught async error.
     try {
-      if (mounted) Navigator.of(context).pop(outcome);
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      final route = ModalRoute.of(context);
+      if (route == null || route.isCurrent) {
+        navigator.pop(outcome);
+      } else if (route.isActive) {
+        navigator.removeRoute(route, outcome);
+      }
     } catch (e, s) {
       logError('driveIntent: pop failed', exception: e, stackTrace: s);
     }

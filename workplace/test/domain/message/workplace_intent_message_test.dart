@@ -143,6 +143,17 @@ void main() {
       });
     });
 
+    test('parses hideCross and showCross for the current intent', () {
+      expect(
+        WorkplaceIntentMessage.parse(intentId, encode({'type': 'intent-$intentId:hideCross'})),
+        isA<WorkplaceIntentHideCrossMessage>(),
+      );
+      expect(
+        WorkplaceIntentMessage.parse(intentId, encode({'type': 'intent-$intentId:showCross'})),
+        isA<WorkplaceIntentShowCrossMessage>(),
+      );
+    });
+
     group('unknown type', () {
       test('unrecognised type string returns WorkplaceIntentUnknownMessage', () {
         final raw = encode({'type': 'some-other-event'});
