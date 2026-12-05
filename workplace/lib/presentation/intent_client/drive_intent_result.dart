@@ -1,0 +1,45 @@
+/// How one background Drive intent ended.
+sealed class DriveIntentResult {
+  const DriveIntentResult();
+}
+
+final class DriveIntentDone extends DriveIntentResult {
+  final Object? document;
+  final DateTime sentAt;
+
+  const DriveIntentDone(this.document, this.sentAt);
+}
+
+final class DriveIntentErrored extends DriveIntentResult {
+  final String? message;
+  final int? status;
+
+  const DriveIntentErrored({this.message, this.status});
+}
+
+final class DriveIntentCancelledByDrive extends DriveIntentResult {
+  const DriveIntentCancelledByDrive();
+}
+
+final class DriveIntentPageFailed extends DriveIntentResult {
+  final Object error;
+
+  const DriveIntentPageFailed(this.error);
+}
+
+enum DriveIntentCut { timeout, rendererGone, stopped }
+
+/// Cut before the data could reach Drive: nothing happened.
+final class DriveIntentUnsent extends DriveIntentResult {
+  final DriveIntentCut cut;
+
+  const DriveIntentUnsent(this.cut);
+}
+
+/// Cut after the data was posted at [sentAt]: Drive may have acted.
+final class DriveIntentUnanswered extends DriveIntentResult {
+  final DriveIntentCut cut;
+  final DateTime sentAt;
+
+  const DriveIntentUnanswered(this.cut, this.sentAt);
+}
