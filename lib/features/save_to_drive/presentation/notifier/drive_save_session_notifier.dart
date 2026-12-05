@@ -13,6 +13,7 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_res
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_url_mint.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_one_end.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_failure_cause.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
@@ -56,7 +57,8 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     final blobId = target.attachment.blobId;
     if (blobId == null || state.containsKey(target.blobKey)) return;
     final results = ref.read(saveToDriveResultsProvider.notifier);
-    if (results.resultOf(target.emailKey, blobId.value) != null) return;
+    if (results.resultOf(target.emailKey, blobId.value)?.showsSaved == true) return;
+    final generation = results.generation;
     final EmailRepository emailRepository;
     try {
       emailRepository = ref.read(savedToDriveKeywordRepositoryProvider);
@@ -67,7 +69,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     }
     state = {...state, target.blobKey: BlobActivity.queued};
     final support = ref.read(saveToDriveSupportProvider.notifier);
-    _tail = _tail.then((_) => _run(target, results, support, emailRepository));
+    _tail = _tail.then((_) => _run(target, results, support, emailRepository, generation));
   }
 
   /// Never throws, so one failed save cannot stop the saves queued behind it.
@@ -76,6 +78,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     SaveToDriveResultsNotifier results,
     SaveToDriveSupportNotifier support,
     EmailRepository emailRepository,
+    int generation,
   ) async {
     if (!ref.mounted || _stop.isCancelled) return;
     try {
@@ -84,8 +87,8 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       final outcome = end.outcome;
       // Results outlive the view: a save that finished while leaving is kept.
       if (end.marksUnsupported) support.markUnsupported(WorkplaceAction.upload);
+      if (outcome != null) _writeOutcome(results, target, outcome, generation);
       if (outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced) {
-        _writeSaved(results, target, outcome!);
         _markEmailSaved(emailRepository, target);
       }
       if (!ref.mounted) return;
@@ -140,21 +143,28 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
         type != ErrorMethodResponse.serverUnavailable;
   }
 
-  void _writeSaved(
+  void _writeOutcome(
     SaveToDriveResultsNotifier results,
     SaveToDriveTarget target,
     DriveUploadOutcome outcome,
+    int generation,
   ) {
     final now = DateTime.now();
     final result = switch (outcome) {
       DriveUploadSaved(:final file) => BlobSavedResult(file, now),
       DriveUploadSavedUnreferenced(:final file) => BlobSavedUnreferencedResult(file, now),
+      DriveUploadNotSaved(reason: DriveNotSavedReason.sizeMismatch) => BlobSizeMismatchResult(now),
+      DriveUploadUnconfirmed(:final dispatchedAt) =>
+        BlobNotConfirmedResult(now, dispatchedAt: dispatchedAt),
       _ => null,
     };
     if (result == null) return;
-    results.writeSaved(
-      target.accountId,
-      target.emailKey,
+    results.writeSaveOutcome(
+      EmailResultsScope(
+        accountId: target.accountId,
+        emailKey: target.emailKey,
+        generation: generation,
+      ),
       target.attachment.blobId!.value,
       result,
     );

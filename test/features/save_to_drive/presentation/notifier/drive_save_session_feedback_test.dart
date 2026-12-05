@@ -75,15 +75,15 @@ class _FailingExchangeRunner extends Fake implements WorkplaceAccessModeRunner {
 
 void main() {
   final account = ActiveAccount.personal(DelegationFixtures.session());
-  final sessionProvider = driveSaveSessionProvider(
-    DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1'),
-  );
+  final scopeKey = DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1');
+  final sessionProvider = driveSaveSessionProvider(scopeKey);
   final first = makeSaveTarget(account, 'blob-1');
 
   late _RecordingToast toast;
   late FakeDriveIntentClient client;
   late FakeUnauthenticatedBlobAccessApi blobAccess;
   late ProviderSubscription<Object?> view;
+  ProviderContainer? openContainer;
 
   setUp(() {
     toast = _RecordingToast();
@@ -127,7 +127,18 @@ void main() {
     );
     container.read(activeAccountProvider.notifier).applySession(account.session);
     view = container.listen(sessionProvider, (_, _) {});
+    openContainer = container;
     return container;
+  }
+
+  // Disposed inside the test so the results store's eviction timer does not outlive it.
+  void savingTest(String name, Future<void> Function(WidgetTester tester) body) {
+    testWidgets(name, (tester) async {
+      await body(tester);
+      openContainer?.dispose();
+      openContainer = null;
+      await tester.pump();
+    });
   }
 
   Future<void> flush(WidgetTester tester) async {
@@ -136,7 +147,7 @@ void main() {
     }
   }
 
-  testWidgets('a saved file ends with the saved toast', (tester) async {
+  savingTest('a saved file ends with the saved toast', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     client.outcomes['blob-1'] =
@@ -148,7 +159,7 @@ void main() {
     expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
   });
 
-  testWidgets('a size mismatch ends with the upload failure toast', (tester) async {
+  savingTest('a size mismatch ends with the upload failure toast', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     client.outcomes['blob-1'] =
@@ -160,7 +171,7 @@ void main() {
     expect(toast.messages, ['error:${l.couldNotSaveTheAttachment}']);
   });
 
-  testWidgets('a failed token exchange says Drive could not be reached', (tester) async {
+  savingTest('a failed token exchange says Drive could not be reached', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer(runner: _FailingExchangeRunner());
 
@@ -170,7 +181,7 @@ void main() {
     expect(toast.messages, ['error:${l.couldNotReachDrive}']);
   });
 
-  testWidgets('an unsupported upload hides Save for the session', (tester) async {
+  savingTest('an unsupported upload hides Save for the session', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     client.outcomes['blob-1'] =
@@ -183,7 +194,7 @@ void main() {
     expect(toast.messages, ['error:${l.saveToDriveNotAvailable}']);
   });
 
-  testWidgets('leaving the view during a save shows no toast', (tester) async {
+  savingTest('leaving the view during a save shows no toast', (tester) async {
     await pumpApp(tester);
     final container = makeContainer();
     final upload = Completer<DriveUploadOutcome>();
@@ -199,7 +210,7 @@ void main() {
     expect(toast.messages, isEmpty);
   });
 
-  testWidgets('a blob already saved is not uploaded again', (tester) async {
+  savingTest('a blob already saved is not uploaded again', (tester) async {
     await pumpApp(tester);
     final container = makeContainer();
     client.outcomes['blob-1'] =
@@ -215,7 +226,7 @@ void main() {
     expect(blobAccess.mintedBlobIds, hasLength(1));
   });
 
-  testWidgets('a save that ends saved after the view is left shows no toast', (tester) async {
+  savingTest('a save that ends saved after the view is left shows no toast', (tester) async {
     await pumpApp(tester);
     final container = makeContainer();
     final upload = Completer<DriveUploadOutcome>();
@@ -232,7 +243,7 @@ void main() {
     expect(toast.messages, isEmpty);
   });
 
-  testWidgets('leaving the view while the URL is minted starts no upload', (tester) async {
+  savingTest('leaving the view while the URL is minted starts no upload', (tester) async {
     await pumpApp(tester);
     final gate = Completer<void>();
     blobAccess = _GatedBlobAccessApi(gate.future);
@@ -250,7 +261,7 @@ void main() {
     expect(client.requests, isEmpty);
   });
 
-  testWidgets('an upload with no answer asks to check Drive', (tester) async {
+  savingTest('an upload with no answer asks to check Drive', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     client.outcomes['blob-1'] =
@@ -262,7 +273,7 @@ void main() {
     expect(toast.messages, ['error:${l.couldNotConfirmTheSave}']);
   });
 
-  testWidgets('a blob URL mint that times out says the attachment could not be got', (tester) async {
+  savingTest('a blob URL mint that times out says the attachment could not be got', (tester) async {
     final l = await pumpApp(tester);
     blobAccess.error = const BlobAccessTimeout();
     final container = makeContainer();
@@ -274,7 +285,7 @@ void main() {
     expect(toast.messages, ['error:${l.couldNotGetTheAttachment}']);
   });
 
-  testWidgets('an upload that throws says Drive could not be reached', (tester) async {
+  savingTest('an upload that throws says Drive could not be reached', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     final upload = Completer<DriveUploadOutcome>();
@@ -288,7 +299,7 @@ void main() {
     expect(toast.messages, ['error:${l.couldNotReachDrive}']);
   });
 
-  testWidgets('a refused intent says Drive access was denied', (tester) async {
+  savingTest('a refused intent says Drive access was denied', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     client.outcomes['blob-1'] =
@@ -300,7 +311,7 @@ void main() {
     expect(toast.messages, ['error:${l.driveAccessDenied}']);
   });
 
-  testWidgets('two saves end with one toast each, in tap order', (tester) async {
+  savingTest('two saves end with one toast each, in tap order', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     final firstUpload = Completer<DriveUploadOutcome>();
