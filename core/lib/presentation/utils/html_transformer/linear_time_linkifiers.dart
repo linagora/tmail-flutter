@@ -43,7 +43,8 @@ class LinearTimeEmailLinkifier extends Linkifier {
   }
 }
 
-/// Same output as [UrlLinkifier], in linear time.
+/// Same output as [UrlLinkifier], in linear time, except that a loose URL
+/// path never contains `"` or `` ` `` (RFC 3986 bans them).
 ///
 /// The package re-anchors and copies the remaining text after every match,
 /// which is quadratic in the number of links. Here a single `allMatches`
@@ -55,7 +56,7 @@ class LinearTimeUrlLinkifier extends Linkifier {
     dotAll: true,
   );
   static final _looseUrlRegex = RegExp(
-    r'''(https?:\/\/)?(www\.)?[-a-zA-Z0-9@:%._\+~#=]{2,256}\.[a-z]{2,4}\b([-a-zA-Z0-9@:%_\+.~#?&//="'`]*)''',
+    r'''(https?:\/\/)?(www\.)?[-a-zA-Z0-9@:%._\+~#=]{2,256}\.[a-z]{2,4}\b([-a-zA-Z0-9@:%_\+.~#?&//=']*)''',
     caseSensitive: false,
     dotAll: true,
   );
