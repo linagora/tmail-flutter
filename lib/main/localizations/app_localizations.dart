@@ -6705,6 +6705,30 @@ class AppLocalizations {
     );
   }
 
+  String saveRunSaved(int count) {
+    return Intl.message(
+      '$count saved',
+      name: 'saveRunSaved',
+      args: [count],
+    );
+  }
+
+  String saveRunNotSaved(int count) {
+    return Intl.message(
+      '$count not saved',
+      name: 'saveRunNotSaved',
+      args: [count],
+    );
+  }
+
+  String saveRunNotConfirmed(int count) {
+    return Intl.message(
+      '$count not confirmed',
+      name: 'saveRunNotConfirmed',
+      args: [count],
+    );
+  }
+
   String get savingToTwakeDrive {
     return Intl.message(
       'Saving to Twake Drive',

@@ -345,7 +345,7 @@ void main() {
     expect(toast.messages, ['error:${l.driveAccessDenied}']);
   });
 
-  savingTest('two saves end with one toast each, in tap order', (tester) async {
+  savingTest('two saves of one email end with one run toast', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     final firstUpload = Completer<DriveUploadOutcome>();
@@ -361,7 +361,11 @@ void main() {
     firstUpload.complete(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
     await flush(tester);
 
-    expect(toast.messages, ['error:${l.couldNotSaveTheAttachment}']);
+    expect(toast.messages, isEmpty);
+    expect(
+      find.text('${l.saveRunSaved(1)}, ${l.saveRunNotSaved(1)}. ${l.couldNotSaveTheAttachment}'),
+      findsOneWidget,
+    );
     expect(pillOf(l), findsOneWidget);
     expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-2']?.showsSaved, isTrue);
   });
@@ -410,11 +414,12 @@ void main() {
     final session = container.read(sessionProvider.notifier);
 
     session.saveOne(first);
-    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    session.saveOne(makeSaveTarget(account, 'blob-2', emailId: 'email-2'));
     await flush(tester);
     firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
     await flush(tester);
 
+    // The first email's toast has no pill; the last one organizes both.
     expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
     expect(pillOf(l), findsOneWidget);
     await tapPill(tester, l);
@@ -430,7 +435,7 @@ void main() {
     final session = container.read(sessionProvider.notifier);
 
     session.saveOne(first);
-    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    session.saveOne(makeSaveTarget(account, 'blob-2', emailId: 'email-2'));
     await flush(tester);
     firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
     await flush(tester);
