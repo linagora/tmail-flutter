@@ -111,6 +111,15 @@ void main() {
     );
 
     test(
+      'SHOULD keep an entity-like ampersand in the URL href',
+      () {
+        const url = 'https://example.com/?a&lt/b';
+        final link = html_parser.parse(filter.process('See $url now')).body!.querySelector('a')!;
+        expect(link.attributes['href'], equals(url));
+      },
+    );
+
+    test(
       'SHOULD return empty string for empty input',
       () {
         expect(filter.process(''), equals(''));
