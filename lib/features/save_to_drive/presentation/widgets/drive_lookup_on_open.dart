@@ -35,7 +35,7 @@ class _DriveLookupOnOpenState extends ConsumerState<DriveLookupOnOpen> {
     final availability = ref.watch(saveToDriveAvailabilityProvider);
     final account = availability.account;
     final emailId = widget.email.id;
-    if (scopeKey != null && account != null && emailId != null && availability.canLookup) {
+    if (scopeKey != null && account != null && emailId != null && availability.gatesHold) {
       final target = DriveLookupTarget(
         session: account.session,
         accountId: account.accountId,

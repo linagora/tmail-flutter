@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:core/utils/app_logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:jmap_dart_client/jmap/account_id.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
@@ -32,23 +35,98 @@ class DriveLookupSession extends _$DriveLookupSession {
   final _targets = <String, DriveLookupTarget>{};
   final _running = <String, Future<void>>{};
   final _keywordRequested = <String>{};
+  final _timers = <String, Timer>{};
+  final _recoveries = <String, Completer<void>>{};
+
+  /// The stack's 10 s download deadline plus a margin (ADR-0121).
+  static const recoveryDelay = Duration(seconds: 15);
 
   @override
   Set<String> build(DriveSaveScopeKey key) {
     _stop = DriveIntentCancelSignal();
-    ref.onDispose(_stop.cancel);
+    ref.onDispose(_disposeWork);
     _targets.clear();
     _running.clear();
+    _timers.clear();
+    _recoveries.clear();
     return const {};
+  }
+
+  void _disposeWork() {
+    _stop.cancel();
+    for (final timer in _timers.values) {
+      timer.cancel();
+    }
+    for (final done in _recoveries.values) {
+      if (!done.isCompleted) done.complete();
+    }
   }
 
   void register(DriveLookupTarget target) => _targets[target.emailKey] = target;
 
-  /// Runs a LOOKUP for an email that has the `savedtodrive` keyword.
+  /// Runs a LOOKUP for an email that has the `savedtodrive` keyword, and
+  /// recovers files whose save was left unknown (a save cut by leaving the view).
   void onOpen(DriveLookupTarget target) {
     register(target);
+    final results = ref.read(saveToDriveResultsProvider.notifier);
+    for (final blobId in target.blobIds) {
+      final result = results.resultOf(target.emailKey, blobId.value);
+      if (result is BlobNotConfirmedResult) {
+        scheduleRecovery(target.accountId, target.emailKey, blobId.value, result.dispatchedAt);
+      }
+    }
     if (target.hasKeyword && target.blobIds.isNotEmpty) {
       unawaited(ensure(target.emailKey));
+    }
+  }
+
+  /// Completes when the recovery of [blobKey] ends; null when none is pending.
+  Future<void>? recoveryOf(String blobKey) => _recoveries[blobKey]?.future;
+
+  /// A fresh LOOKUP for one file, no earlier than [recoveryDelay] after [dispatchedAt].
+  /// No answer returns the file to idle.
+  void scheduleRecovery(
+    AccountId accountId,
+    String emailKey,
+    String blobId,
+    DateTime? dispatchedAt,
+  ) {
+    final blobKey = '$emailKey/$blobId';
+    if (!ref.mounted || _timers.containsKey(blobKey) || _recoveries.containsKey(blobKey)) return;
+    final results = ref.read(saveToDriveResultsProvider.notifier);
+    final scope = EmailResultsScope(
+      accountId: accountId,
+      emailKey: emailKey,
+      generation: results.generation,
+    );
+    final wait = (dispatchedAt ?? DateTime.now()).add(recoveryDelay).difference(DateTime.now());
+    final done = _recoveries[blobKey] = Completer<void>();
+    final stop = _stop;
+    _timers[blobKey] = Timer(
+      wait.isNegative ? Duration.zero : wait,
+      () => _recover(scope, blobId, results, done, stop),
+    );
+  }
+
+  Future<void> _recover(
+    EmailResultsScope scope,
+    String blobId,
+    SaveToDriveResultsNotifier results,
+    Completer<void> done,
+    DriveIntentCancelSignal stop,
+  ) async {
+    final blobKey = '${scope.emailKey}/$blobId';
+    _timers.remove(blobKey);
+    try {
+      // A LOOKUP that started before the unknown outcome cannot answer for it.
+      await _running[scope.emailKey];
+      await ensure(scope.emailKey, force: true);
+      if (ref.mounted && identical(stop, _stop)) results.dropNotConfirmed(scope, blobId);
+    } catch (error, stack) {
+      logError('DriveLookupSession::recover: failed', exception: error, stackTrace: stack);
+    } finally {
+      if (identical(_recoveries[blobKey], done)) _recoveries.remove(blobKey);
+      if (!done.isCompleted) done.complete();
     }
   }
 
@@ -151,8 +229,9 @@ class DriveLookupSession extends _$DriveLookupSession {
         answeredAt: DateTime.now(),
         complete: complete,
         savingBlobIds: {
-          for (final blobKey in ref.read(driveSaveSessionProvider(key)).keys)
-            if (blobKey.startsWith(prefix)) blobKey.substring(prefix.length),
+          for (final activity in ref.read(driveSaveSessionProvider(key)).entries)
+            if (activity.value == BlobActivity.saving && activity.key.startsWith(prefix))
+              activity.key.substring(prefix.length),
         },
       ),
     );

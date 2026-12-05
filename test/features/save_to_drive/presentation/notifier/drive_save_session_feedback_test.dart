@@ -13,6 +13,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_a
 import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_access_exceptions.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
@@ -127,6 +128,8 @@ void main() {
     );
     container.read(activeAccountProvider.notifier).applySession(account.session);
     view = container.listen(sessionProvider, (_, _) {});
+    // Held open so its autodispose timer does not outlive the widget test.
+    container.listen(driveLookupSessionProvider(scopeKey), (_, _) {});
     openContainer = container;
     return container;
   }
