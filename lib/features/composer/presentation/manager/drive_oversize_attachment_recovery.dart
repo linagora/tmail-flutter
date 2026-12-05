@@ -24,11 +24,12 @@ import 'package:tmail_ui_user/main/providers/workplace/drive_oversize_uploader_p
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:tmail_ui_user/main/utils/toast_manager.dart';
 import 'package:uuid/uuid.dart';
+import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/entity/drive_shared_file.dart';
 import 'package:workplace/domain/entity/workplace_request_context.dart';
 import 'package:workplace/domain/entity/workplace_upload_file_spec.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
-import 'package:workplace/domain/usecase/drive_oversize_upload_call.dart';
+import 'package:workplace/domain/usecase/workplace_closure_call.dart';
 import 'package:workplace/presentation/model/drive_pick_state.dart';
 
 class DriveOversizeAttachmentRecovery implements AttachmentUploadRecovery {
@@ -36,10 +37,9 @@ class DriveOversizeAttachmentRecovery implements AttachmentUploadRecovery {
   final InsertHtmlCallback _insertHtml;
 
   DriveOversizeAttachmentRecovery({
-    required BuildContext context,
-    required InsertHtmlCallback insertHtml,
-  })  : _context = context,
-        _insertHtml = insertHtml;
+    required this._context,
+    required this._insertHtml,
+  });
 
   @override
   Future<bool> recover(
@@ -158,7 +158,7 @@ class DriveOversizeAttachmentRecovery implements AttachmentUploadRecovery {
     try {
       await uploader.runner.run(
         platformUrl,
-        DriveOversizeUploadCall((accessMode) => _uploadAll(
+        WorkplaceClosureCall<List<Uri>>(BridgePolicy.never, (accessMode) => _uploadAll(
               context: WorkplaceRequestContext(platformUrl: platformUrl, accessMode: accessMode),
               uploader: uploader,
               notifier: notifier,

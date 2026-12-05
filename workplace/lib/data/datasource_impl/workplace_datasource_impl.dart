@@ -6,6 +6,7 @@ import 'package:workplace/data/model/workplace_exchange_token_response.dart';
 import '../model/workplace_exchange_token_request.dart';
 import '../datasource/workplace_datasource.dart';
 import '../model/workplace_enums.dart';
+import '../model/workplace_intent_data_builder.dart';
 import '../model/workplace_intent_request.dart';
 import '../model/workplace_intent_response.dart';
 import '../workplace_dio.dart';
@@ -73,22 +74,16 @@ class WorkplaceDataSourceImpl implements WorkplaceDataSource {
 
   Map<String, dynamic> _buildIntentRequest(WorkplaceIntentConfig config) =>
       WorkplaceIntentRequest(
-    data: WorkplaceIntentDataRequest(
-      type: WorkplaceDataRequestType.intents,
-      attributes: WorkplaceIntentAttributesRequest(
-        action: WorkplaceAction.pick,
-        type: WorkplaceDocType.files,
-        permissions: [WorkplacePermission.get],
-        data: WorkplaceFilePickerConfigRequest(
-          sharingLink: WorkplaceActionConfigRequest.fromEntity(config.addAsLink),
-          downloadLink: config.addAsAttachment == null
-              ? null
-              : WorkplaceActionConfigRequest.fromEntity(config.addAsAttachment!),
-          theme: WorkplaceThemeConfigRequest.fromEntity(config.theme),
+        data: WorkplaceIntentDataRequest(
+          type: WorkplaceDataRequestType.intents,
+          attributes: WorkplaceIntentAttributesRequest(
+            action: WorkplaceIntentDataBuilder.actionOf(config),
+            type: WorkplaceDocType.files,
+            permissions: [WorkplacePermission.get],
+            data: WorkplaceIntentDataBuilder.dataOf(config),
+          ),
         ),
-      ),
-    ),
-  ).toJson();
+      ).toJson();
 
   @override
   Future<String> exchangeToken(Uri platformUrl, String oidcIdToken) async {
