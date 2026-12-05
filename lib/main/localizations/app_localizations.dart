@@ -6634,4 +6634,81 @@ class AppLocalizations {
       args: [delegate],
     );
   }
+
+  String get savedToTwakeDrive {
+    return Intl.message(
+      'Saved to Twake Drive',
+      name: 'savedToTwakeDrive',
+    );
+  }
+
+  String get couldNotGetTheAttachment {
+    return Intl.message(
+      'Could not get the attachment, try again',
+      name: 'couldNotGetTheAttachment',
+    );
+  }
+
+  String get couldNotReachDrive {
+    return Intl.message(
+      'Could not reach Drive, try again',
+      name: 'couldNotReachDrive',
+    );
+  }
+
+  String get couldNotSaveTheAttachment {
+    return Intl.message(
+      'Could not save the attachment',
+      name: 'couldNotSaveTheAttachment',
+    );
+  }
+
+  String get yourDriveIsFull {
+    return Intl.message(
+      'Your Drive is full',
+      name: 'yourDriveIsFull',
+    );
+  }
+
+  String get driveAccessDenied {
+    return Intl.message(
+      'Drive access denied',
+      name: 'driveAccessDenied',
+    );
+  }
+
+  String get saveToDriveNotAvailable {
+    return Intl.message(
+      'Save to Drive is not available',
+      name: 'saveToDriveNotAvailable',
+    );
+  }
+
+  String get couldNotConfirmTheSave {
+    return Intl.message(
+      'Could not confirm the save, check Drive before trying again',
+      name: 'couldNotConfirmTheSave',
+    );
+  }
+
+  String get savedButOtherDevicesWillNotShowIt {
+    return Intl.message(
+      'Saved, but other devices will not show it as saved',
+      name: 'savedButOtherDevicesWillNotShowIt',
+    );
+  }
+
+  String get savingToTwakeDrive {
+    return Intl.message(
+      'Saving to Twake Drive',
+      name: 'savingToTwakeDrive',
+    );
+  }
+
+  String get checkingTwakeDrive {
+    return Intl.message(
+      'Checking Twake Drive',
+      name: 'checkingTwakeDrive',
+    );
+  }
 }
