@@ -19,6 +19,9 @@ enum DriveUnconfirmedReason {
   rendererGone,
   malformed,
   stopped,
+
+  /// Drive reported an error after the app left the foreground during the UPLOAD.
+  backgrounded,
 }
 
 sealed class DriveUploadOutcome {

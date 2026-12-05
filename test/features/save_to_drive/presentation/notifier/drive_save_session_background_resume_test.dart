@@ -1,0 +1,236 @@
+import 'dart:async';
+
+import 'package:core/presentation/resources/image_paths.dart';
+import 'package:core/presentation/utils/app_toast.dart';
+import 'package:core/presentation/utils/responsive_utils.dart';
+import 'package:core/presentation/views/toast/tmail_toast.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_progress_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/foreground_gate_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
+import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
+import 'package:workplace/domain/entity/drive_lookup_answer.dart';
+import 'package:workplace/domain/entity/drive_stored_file.dart';
+import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+
+import '../../../../fixtures/delegation_fixtures.dart';
+import 'drive_save_session_fakes.dart';
+
+void main() {
+  final account = ActiveAccount.personal(DelegationFixtures.session());
+  final key = DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1');
+  final sessionProvider = driveSaveSessionProvider(key);
+  final lookupProvider = driveLookupSessionProvider(key);
+  final progressProvider = driveSaveProgressProvider(key);
+  final first = makeSaveTarget(account, 'a');
+  final second = makeSaveTarget(account, 'b');
+  const saved = DriveUploadSaved(DriveStoredFile(fileId: 'file'));
+  final l = AppLocalizations();
+
+  late ProviderContainer container;
+  late FakeDriveIntentClient client;
+  late DriveSaveSession session;
+  late DriveLookupSession lookup;
+  late Completer<void> foreground;
+  late bool backgrounded;
+  late int gateCalls;
+
+  setUp(() {
+    client = FakeDriveIntentClient();
+    foreground = Completer<void>.sync();
+    backgrounded = false;
+    gateCalls = 0;
+    container = ProviderContainer.test(overrides: [
+      driveIntentClientProvider.overrideWithValue(client),
+      workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+      blobAccessOverride(FakeUnauthenticatedBlobAccessApi()),
+      savedToDriveKeywordRepositoryProvider.overrideWithValue(FakeKeywordEmailRepository()),
+      saveToDriveAvailabilityProvider.overrideWithValue(SaveToDriveAvailability(
+        account: account, platformUrl: Uri.https('drive.example.com'), unsupported: const {},
+      )),
+      backgroundWatcherProvider.overrideWithValue(() => (
+        wasBackgrounded: () => backgrounded,
+        stop: () {},
+      )),
+      foregroundGateProvider.overrideWithValue((_) {
+        gateCalls++;
+        return foreground.future;
+      }),
+    ]);
+    container.read(activeAccountProvider.notifier).applySession(account.session);
+    container.read(saveToDriveResultsProvider.notifier).show(first.emailKey);
+    container.listen(sessionProvider, (_, _) {});
+    container.listen(lookupProvider, (_, _) {});
+    session = container.read(sessionProvider.notifier);
+    lookup = container.read(lookupProvider.notifier);
+  });
+
+  BlobDriveResult? firstResult() => container.read(saveToDriveResultsProvider.notifier)
+      .resultOf(first.emailKey, 'a');
+
+  // Disposed inside the test so the results store's eviction timer does not outlive it.
+  void savingTest(String name, Future<void> Function(WidgetTester tester) body) {
+    testWidgets(name, (tester) async {
+      await body(tester);
+      container.dispose();
+      await tester.pump(const Duration(seconds: 9)); // a toast's own timer
+    });
+  }
+
+  Future<void> host(WidgetTester tester) async {
+    Get.put(AppToast());
+    Get.put(ImagePaths());
+    Get.put(ResponsiveUtils());
+    addTearDown(() async {
+      await ToastView.dismiss();
+      Get.reset();
+    });
+    // Get.overlayContext sits above every overlay entry, so a toast needs this outer Overlay.
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Overlay(initialEntries: [
+        OverlayEntry(
+          builder: (_) => GetMaterialApp(
+            localizationsDelegates: const [AppLocalizationsDelegate()],
+            builder: FlutterSmartDialog.init(),
+            home: const SizedBox.shrink(),
+          ),
+        ),
+      ]),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  for (final reason in [DriveNotSavedReason.uploadError, DriveNotSavedReason.cancelled]) {
+    savingTest('${reason.name} after backgrounding is not confirmed', (tester) async {
+      await host(tester);
+      final firstUpload = Completer<DriveUploadOutcome>();
+      client.outcomes['a'] = firstUpload.future;
+      client.outcomes['b'] = Future.value(saved);
+      session.save([first, second]);
+      await tester.pump(Duration.zero);
+      expect(client.uploadedBlobIds, ['a']);
+
+      backgrounded = true;
+      firstUpload.complete(DriveUploadNotSaved(reason));
+      await tester.pump(Duration.zero);
+
+      expect(firstResult(), isA<BlobNotConfirmedResult>()
+          .having((result) => result.dispatchedAt, 'dispatchedAt', isNotNull));
+      expect(lookup.recoveryOf(first.blobKey), isNotNull);
+      expect(gateCalls, 1);
+      expect(client.uploadedBlobIds, ['a']);
+
+      foreground.complete();
+      await tester.pumpAndSettle();
+      expect(client.uploadedBlobIds, ['a', 'b']);
+      expect(find.text(
+        '${l.saveRunSaved(1)}, ${l.saveRunNotConfirmed(1)}. ${l.couldNotConfirmTheSave}',
+      ), findsOneWidget);
+      container.dispose();
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
+
+  savingTest('quota exceeded after backgrounding is a definitive Drive-full stop', (tester) async {
+    await host(tester);
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['a'] = firstUpload.future;
+    session.save([first, second]);
+    await tester.pump(Duration.zero);
+    expect(client.uploadedBlobIds, ['a']);
+
+    backgrounded = true;
+    firstUpload.complete(const DriveUploadNotSaved(DriveNotSavedReason.quotaExceeded));
+    await tester.pumpAndSettle();
+
+    expect(firstResult(), isNull);
+    expect(lookup.recoveryOf(first.blobKey), isNull);
+    expect(gateCalls, 0);
+    expect(client.uploadedBlobIds, ['a']);
+    expect(container.read(sessionProvider), isEmpty);
+    expect(container.read(progressProvider), isEmpty);
+    expect(find.text('${l.saveRunNotSaved(2)}. ${l.yourDriveIsFull}'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  savingTest('an upload error in the foreground counts as not saved', (tester) async {
+    await host(tester);
+    client.outcomes['a'] = Future.value(const DriveUploadNotSaved(DriveNotSavedReason.uploadError));
+    client.outcomes['b'] = Future.value(saved);
+    session.save([first, second]);
+    await tester.pumpAndSettle();
+
+    expect(firstResult(), isNull);
+    expect(lookup.recoveryOf(first.blobKey), isNull);
+    expect(gateCalls, 0);
+    expect(client.uploadedBlobIds, ['a', 'b']);
+    expect(find.text(
+      '${l.saveRunSaved(1)}, ${l.saveRunNotSaved(1)}. ${l.couldNotSaveTheAttachment}',
+    ), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  test('a recovery LOOKUP hit restores the file while the queue waits for foreground', () {
+    fakeAsync((time) {
+      lookup.register(DriveLookupTarget(
+        session: account.session,
+        accountId: account.accountId,
+        emailId: first.emailId,
+        blobIds: [first.attachment.blobId!],
+      ));
+      final recoveryAnswer = Completer<DriveLookupAnswer>();
+      client.lookupAnswers.addAll([
+        Future.value(const DriveLookupAnswered({}, {})),
+        recoveryAnswer.future,
+      ]);
+      client.outcomes['a'] = Future.value(DriveUploadUnconfirmed(
+        DriveUnconfirmedReason.timeout, dispatchedAt: DateTime.now(),
+      ));
+      client.outcomes['b'] = Future.value(saved);
+
+      session.save([first, second]);
+      time.flushMicrotasks();
+      expect(gateCalls, 1);
+      expect(firstResult(), isA<BlobNotConfirmedResult>());
+      expect(container.read(sessionProvider), {second.blobKey: BlobActivity.queued});
+      expect(container.read(progressProvider), {
+        first.emailKey: const SaveQueueProgress(done: 1, total: 2),
+      });
+
+      time.elapse(DriveLookupSession.recoveryDelay);
+      expect(client.lookedUp, hasLength(2));
+      recoveryAnswer.complete(DriveLookupAnswered({'${first.emailKey}:a': 'recovered-file'}, const {}));
+      time.flushMicrotasks();
+
+      expect(lookup.recoveryOf(first.blobKey), isNull);
+      expect(firstResult(), isA<BlobFoundResult>()
+          .having((result) => result.showsSaved, 'showsSaved', isTrue)
+          .having((result) => result.fileId, 'fileId', 'recovered-file'));
+      expect(foreground.isCompleted, isFalse);
+      expect(client.uploadedBlobIds, ['a']);
+
+      foreground.complete();
+      time.flushMicrotasks();
+      expect(client.uploadedBlobIds, ['a', 'b']);
+    });
+  });
+}
