@@ -15,6 +15,7 @@ class AttachmentsInfo extends StatelessWidget {
     required this.numberOfAttachments,
     required this.totalSizeInfo,
     required this.responsiveUtils,
+    required this.saveAllButton,
     this.displayShowAll = false,
     this.onTapShowAllAttachmentFile,
     this.onTapDownloadAllButton,
@@ -24,6 +25,7 @@ class AttachmentsInfo extends StatelessWidget {
   final int numberOfAttachments;
   final String totalSizeInfo;
   final ResponsiveUtils responsiveUtils;
+  final Widget saveAllButton;
   final bool displayShowAll;
   final VoidCallback? onTapShowAllAttachmentFile;
   final VoidCallback? onTapDownloadAllButton;
@@ -66,6 +68,10 @@ class AttachmentsInfo extends StatelessWidget {
             padding: const EdgeInsetsDirectional.only(start: 8, end: 3),
             child: titleHeaderAttachment,
           ),
+        ),
+        Padding(
+          padding: const EdgeInsetsDirectional.only(end: 4),
+          child: saveAllButton,
         ),
         if (onTapDownloadAllButton != null)
           TMailButtonWidget(

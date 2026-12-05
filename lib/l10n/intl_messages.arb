@@ -6351,6 +6351,18 @@
       "count": {}
     }
   },
+  "saveAllToDrive": "Save all to Drive",
+  "@saveAllToDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "stopSaving": "Stop saving",
+  "@stopSaving": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "savingToTwakeDrive": "Saving to Twake Drive",
   "@savingToTwakeDrive": {
     "type": "text",

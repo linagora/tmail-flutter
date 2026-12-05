@@ -19,6 +19,7 @@ import 'package:tmail_ui_user/features/email/presentation/widgets/draggable_atta
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_lookup_on_open.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/save_all_to_drive_button.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/save_to_drive_attachment_chip.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
@@ -59,11 +60,19 @@ class EmailAttachmentsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final email = this.email;
     final attachmentHeader = AttachmentsInfo(
       imagePaths: imagePaths,
       numberOfAttachments: attachments.length,
       totalSizeInfo: filesize(attachments.totalSize, 1),
       responsiveUtils: responsiveUtils,
+      saveAllButton: email != null
+          ? SaveAllToDriveButton(
+              email: email,
+              attachments: attachments,
+              imagePaths: imagePaths,
+            )
+          : const SizedBox.shrink(),
       onTapShowAllAttachmentFile: onTapShowAllAttachmentFile,
       onTapDownloadAllButton: showDownloadAllAttachmentsButton
           ? onTapDownloadAllButton
