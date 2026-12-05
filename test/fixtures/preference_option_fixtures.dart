@@ -38,6 +38,7 @@ class FakeUpdateServerSettingInteractor implements UpdateServerSettingInteractor
 
 PreferencesContext preferencesContext({
   Session? session,
+  AccountId? accountId,
   TMailServerSettingOptions? serverOptions,
   PreferencesSetting? localSettings,
   bool isAIScribeAvailable = false,
@@ -46,7 +47,7 @@ PreferencesContext preferencesContext({
 }) =>
     (
       session: session,
-      accountId: null,
+      accountId: accountId,
       serverOptions: serverOptions,
       localSettings: localSettings ?? PreferencesSetting([]),
       isAIScribeAvailable: isAIScribeAvailable,
