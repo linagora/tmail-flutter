@@ -19,13 +19,16 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_re
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox_rights.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
@@ -51,12 +54,14 @@ void main() {
   late ProviderContainer container;
   late FakeDriveIntentClient client;
   late FakeUnauthenticatedBlobAccessApi blobAccess;
+  late FakeSavedToDriveKeywordApi keywordApi;
   late DriveSaveSession session;
   late ProviderSubscription<Map<String, BlobActivity>> subscription;
 
   setUp(() {
     client = FakeDriveIntentClient();
     blobAccess = FakeUnauthenticatedBlobAccessApi();
+    keywordApi = FakeSavedToDriveKeywordApi();
     container = ProviderContainer.test(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
@@ -64,6 +69,7 @@ void main() {
           FakeWorkplaceAccessModeRunner(),
         ),
         blobAccessOverride(blobAccess),
+        savedToDriveKeywordApiProvider.overrideWithValue(keywordApi),
         saveToDriveAvailabilityProvider.overrideWithValue(
           SaveToDriveAvailability(
             account: account,
@@ -319,6 +325,61 @@ void main() {
         isA<MintBlobUrlFailure>().having((f) => f.exception, 'exception', isA<BadCredentialsException>()),
       ]);
       expect(client.uploadedBlobIds, isEmpty);
+    });
+}
+
+  group('savedtodrive keyword', () {
+    test('is set once after a save', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+      client.outcomes['blob-2'] = Future.value(saved);
+
+      session.saveOne(first);
+      session.saveOne(second);
+      await flushSaveQueue();
+      await flushSaveQueue();
+
+      expect(keywordApi.markedEmailIds, [first.emailId]);
+    });
+
+    test('is not set when the email already has it', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+
+      session.saveOne(makeSaveTarget(account, 'blob-1', keywords: {savedToDriveKeyword: true}));
+      await flushSaveQueue();
+
+      expect(keywordApi.markedEmailIds, isEmpty);
+    });
+
+    test('is not set when the mailbox keywords are read-only', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+      final rights = MailboxRights(true, true, true, true, false, true, true, true, true);
+
+      session.saveOne(makeSaveTarget(account, 'blob-1', mailboxRights: rights));
+      await flushSaveQueue();
+
+      expect(keywordApi.markedEmailIds, isEmpty);
+    });
+
+    test('is not set after a failed save', () async {
+      client.outcomes['blob-1'] = Future.value(
+        const DriveUploadNotSaved(DriveNotSavedReason.uploadError),
+      );
+
+      session.saveOne(first);
+      await flushSaveQueue();
+
+      expect(keywordApi.markedEmailIds, isEmpty);
+    });
+
+    test('a failed write keeps the save result', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+      keywordApi.error = StateError('rejected');
+
+      session.saveOne(first);
+      await flushSaveQueue();
+
+      expect(keywordApi.markedEmailIds, [first.emailId]);
+      expect(resultOf(first), isA<BlobSavedResult>());
     });
   });
 }
