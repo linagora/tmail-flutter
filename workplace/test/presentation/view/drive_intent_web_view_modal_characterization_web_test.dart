@@ -5,15 +5,20 @@ import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
+import 'package:core/presentation/views/button/tmail_button_widget.dart';
+import 'package:core/presentation/views/html_viewer/html_iframe_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:universal_html/html.dart' as html;
 import 'package:web/web.dart' as web;
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/data/model/workplace_intent_request.dart';
+import 'package:workplace/domain/entity/drive_move_outcome.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
 import 'package:workplace/presentation/model/drive_pick_outcome.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
+import 'package:workplace/presentation/view/drive_intent_web_view_modal_shell.dart';
 
 const _intentId = 'browser-pick';
 const _icon = 'packages/linagora_design_flutter/assets/images/calendar_today.svg';
@@ -22,6 +27,72 @@ const _icon = 'packages/linagora_design_flutter/assets/images/calendar_today.svg
 external void _defineProperty(JSObject object, JSString name, JSObject descriptor);
 
 void main() {
+  _moveDismissalTests();
+  _pickerListenerTests();
+}
+
+void _moveDismissalTests() {
+  testWidgets('MOVE hides Close, Back, and the backdrop until showCross', (tester) async {
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigator,
+      home: const Scaffold(),
+    ));
+    final modal = navigator.currentState!.push<DriveMoveOutcome>(
+      MaterialPageRoute(
+        builder: (_) => DriveIntentWebViewModal.move(
+          intentLoader: () async => WorkplaceIntent(
+            intentId: _intentId,
+            intentUrl: Uri.dataFromString('', mimeType: 'text/html'),
+          ),
+          intentData: const {'fileIds': ['one']},
+          parseMoveResult: (_) => const DriveMoveDone([]),
+          imageAssets: const DriveIntentImageAssets(driveLogo: _icon, closeIcon: _icon, searchIcon: _icon),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final iframe = html.IFrameElement();
+    html.document.body!.append(iframe);
+    addTearDown(iframe.remove);
+    tester.widget<HtmlIframeWidget>(find.byType(HtmlIframeWidget)).onIframeCreated!(iframe);
+    await tester.pump();
+
+    void send(String action) {
+      final source = ((iframe as JSObject) as web.HTMLIFrameElement).contentWindow!;
+      web.window.dispatchEvent(web.MessageEvent('message', web.MessageEventInit(
+        data: jsonEncode({'type': 'intent-$_intentId:$action'}).toJS,
+        origin: 'null',
+        source: source,
+      )));
+    }
+
+    final close = find.byType(TMailButtonWidget);
+    final shell = find.byType(DriveIntentWebViewModalShell);
+    send('readyToUse');
+    await tester.pump();
+    expect(close, findsOneWidget);
+
+    send('hideCross');
+    await tester.pump();
+    expect(close, findsNothing);
+    tester.widget<DriveIntentWebViewModalShell>(shell).onBarrierTap!();
+    await navigator.currentState!.maybePop();
+    await tester.pumpAndSettle();
+    expect(shell, findsOneWidget);
+
+    send('showCross');
+    await tester.pump();
+    expect(close, findsOneWidget);
+    expect(ModalRoute.of(tester.element(shell))?.popDisposition, RoutePopDisposition.pop);
+    tester.widget<DriveIntentWebViewModalShell>(shell).onBarrierTap!();
+    await tester.pumpAndSettle();
+    expect(await modal, isA<DriveMoveCancelled>());
+  });
+}
+
+void _pickerListenerTests() {
   testWidgets('the picker listens at its first ready and detaches when popped externally', (tester) async {
     final picker = _BrowserPicker();
     await picker.open(tester);

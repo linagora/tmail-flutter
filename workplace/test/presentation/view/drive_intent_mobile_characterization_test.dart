@@ -13,9 +13,11 @@ import 'package:workplace/data/model/workplace_intent_request.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
+import 'package:workplace/presentation/model/drive_intent_modal_dismiss.dart';
 import 'package:workplace/presentation/model/drive_pick_outcome.dart';
 import 'package:workplace/presentation/view/drive_intent_skeleton_loader.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
+import 'package:workplace/presentation/view/drive_intent_web_view_modal_shell.dart';
 
 const _origin = 'https://drive.example.com';
 const _intentId = 'pick-1';
@@ -24,9 +26,32 @@ const _icon = 'packages/linagora_design_flutter/assets/images/calendar_today.svg
 
 void main() {
   group('closing', _closingTests);
+  group('dismissal', _dismissalTests);
   group('handshake and pick', _handshakeTests);
   group('message filtering', _messageFilterTests);
   group('page loading', _pageLoadTests);
+}
+
+void _dismissalTests() {
+  for (final dismiss in DriveIntentModalDismiss.values) {
+    testWidgets('the picker barrier follows the ${dismiss.name} dismiss mode', (tester) async {
+      final picker = await _openPicker(tester, dismiss: dismiss);
+      picker.send('readyToUse');
+      await tester.pump();
+      final shell = tester.widget<DriveIntentWebViewModalShell>(
+        find.byType(DriveIntentWebViewModalShell),
+      );
+
+      shell.onBarrierTap!();
+      await tester.pumpAndSettle();
+      if (dismiss == DriveIntentModalDismiss.closeButtonOnly) {
+        expect(picker.outcomes, isEmpty);
+        shell.onClose();
+        await tester.pumpAndSettle();
+      }
+      expect(picker.outcomes, [isA<DrivePickOutcomeCancelled>()]);
+    });
+  }
 }
 
 void _closingTests() {
@@ -272,13 +297,18 @@ void _pageLoadTests() {
 Matcher _failure(Matcher error) =>
     isA<DrivePickOutcomeFailed>().having((outcome) => outcome.error, 'error', error);
 
-Future<_Picker> _openPicker(WidgetTester tester, {bool settle = true, WorkplaceIntent? intent}) async {
+Future<_Picker> _openPicker(
+  WidgetTester tester, {
+  bool settle = true,
+  WorkplaceIntent? intent,
+  DriveIntentModalDismiss dismiss = DriveIntentModalDismiss.barrierOrBack,
+}) async {
   final previousPlatform = InAppWebViewPlatform.instance;
   InAppWebViewPlatform.instance = _StubWebViewPlatform();
   if (previousPlatform != null) {
     addTearDown(() => InAppWebViewPlatform.instance = previousPlatform);
   }
-  final picker = _Picker(intent: intent);
+  final picker = _Picker(intent: intent, dismiss: dismiss);
   final navigator = picker.navigator;
   await tester.pumpWidget(MaterialApp(
     navigatorKey: navigator,
@@ -296,16 +326,18 @@ Future<_Picker> _openPicker(WidgetTester tester, {bool settle = true, WorkplaceI
 }
 
 class _Picker {
-  _Picker({WorkplaceIntent? intent})
+  _Picker({WorkplaceIntent? intent, this.dismiss = DriveIntentModalDismiss.barrierOrBack})
       : intent = intent ?? WorkplaceIntent(intentId: _intentId, intentUrl: _url, client: _origin);
 
   final WorkplaceIntent intent;
+  final DriveIntentModalDismiss dismiss;
   final controller = _StubController();
   final outcomes = <DrivePickOutcome?>[];
   final navigator = GlobalKey<NavigatorState>();
   late final webViewController = InAppWebViewController.fromPlatform(platform: controller);
   late final PlatformInAppWebViewWidgetCreationParams params;
   Widget get modal => DriveIntentWebViewModal(
+        dismiss: dismiss,
         intentLoader: () async => intent,
         filePickerConfig: const WorkplaceFilePickerConfigRequest(
           sharingLink: WorkplaceActionConfigRequest(),
