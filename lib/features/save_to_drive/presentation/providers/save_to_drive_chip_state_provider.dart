@@ -1,5 +1,6 @@
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
@@ -20,10 +21,9 @@ LinagoraAttachmentDriveState saveToDriveChipState(
   final activity = ref.watch(driveSaveSessionProvider(key));
   if (activity.containsKey('$emailKey/$blobId')) return LinagoraAttachmentDriveState.saving;
   final results = ref.watch(saveToDriveResultsProvider);
-  if (results[emailKey]?.blobs[blobId]?.showsSaved == true) {
-    return LinagoraAttachmentDriveState.saved;
-  }
-  return ref.watch(driveLookupSessionProvider(key)).contains(emailKey)
-      ? LinagoraAttachmentDriveState.checking
-      : LinagoraAttachmentDriveState.idle;
+  final result = results[emailKey]?.blobs[blobId];
+  if (result?.showsSaved == true) return LinagoraAttachmentDriveState.saved;
+  final checking = result is BlobNotConfirmedResult ||
+      ref.watch(driveLookupSessionProvider(key)).contains(emailKey);
+  return checking ? LinagoraAttachmentDriveState.checking : LinagoraAttachmentDriveState.idle;
 }

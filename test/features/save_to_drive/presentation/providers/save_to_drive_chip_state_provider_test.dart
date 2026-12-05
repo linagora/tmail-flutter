@@ -7,10 +7,13 @@ import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_chip_state_provider.dart';
@@ -72,5 +75,21 @@ void main() {
     await Future<void>.delayed(Duration.zero);
 
     expect(container.read(chipState), LinagoraAttachmentDriveState.idle);
+  });
+
+  test('is checking while a save outcome is unknown', () {
+    final results = container.read(saveToDriveResultsProvider.notifier);
+    results.writeSaveOutcome(
+      EmailResultsScope(
+        accountId: account.accountId,
+        emailKey: emailKey,
+        generation: results.generation,
+      ),
+      'blob-1',
+      BlobNotConfirmedResult(DateTime.now()),
+    );
+    container.listen(chipState, (_, _) {});
+
+    expect(container.read(chipState), LinagoraAttachmentDriveState.checking);
   });
 }

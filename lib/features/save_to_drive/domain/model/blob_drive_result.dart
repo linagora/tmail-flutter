@@ -1,4 +1,5 @@
 import 'package:workplace/domain/entity/drive_stored_file.dart';
+import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 
 /// What the app knows about an attachment after a save or a LOOKUP.
 sealed class BlobDriveResult {
@@ -56,3 +57,13 @@ final class BlobNotConfirmedResult extends BlobDriveResult {
 
   const BlobNotConfirmedResult(super.at, {this.dispatchedAt});
 }
+
+/// The result an upload outcome leaves in the store; null when it leaves none.
+BlobDriveResult? blobResultOf(DriveUploadOutcome outcome, DateTime at) => switch (outcome) {
+      DriveUploadSaved(:final file) => BlobSavedResult(file, at),
+      DriveUploadSavedUnreferenced(:final file) => BlobSavedUnreferencedResult(file, at),
+      DriveUploadNotSaved(reason: DriveNotSavedReason.sizeMismatch) => BlobSizeMismatchResult(at),
+      DriveUploadUnconfirmed(:final dispatchedAt) =>
+        BlobNotConfirmedResult(at, dispatchedAt: dispatchedAt),
+      _ => null,
+    };
