@@ -8,6 +8,7 @@ import 'package:workplace/data/datasource_impl/workplace_datasource_impl.dart';
 import 'package:workplace/data/workplace_dio.dart';
 import 'package:workplace/domain/entity/workplace_action_config.dart';
 import 'package:workplace/domain/entity/workplace_access_mode.dart';
+import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/entity/workplace_theme.dart';
 
@@ -82,7 +83,7 @@ void main() {
         'type': 'files',
         'permissions': ['GET'],
         'services': [
-          {'href': href},
+          {'slug': 'drive', 'href': href},
         ],
       },
     },
@@ -101,7 +102,7 @@ void main() {
 
     test('Should parse JSON string input', () {
       const jsonString =
-          '{"data":{"id":"intent-str","attributes":{"action":"PICK","type":"files","permissions":["GET"],"services":[{"href":"https://drive.example.com/str"}]}}}';
+          '{"data":{"id":"intent-str","attributes":{"action":"PICK","type":"files","permissions":["GET"],"services":[{"slug":"drive","href":"https://drive.example.com/str"}]}}}';
 
       final result = datasource.parseIntentResponse(
         jsonString,
@@ -112,7 +113,7 @@ void main() {
       expect(result.intentUrl.host, equals('drive.example.com'));
     });
 
-    test('Should throw StateError when services list is empty', () {
+    test('Should throw WorkplaceIntentUnsupportedException when services list is empty', () {
       final data = {
         'data': {
           'id': 'intent-1',
@@ -127,7 +128,7 @@ void main() {
 
       expect(
         () => datasource.parseIntentResponse(data, requireHttps: false),
-        throwsA(isA<StateError>()),
+        throwsA(isA<WorkplaceIntentUnsupportedException>()),
       );
     });
 
@@ -185,7 +186,7 @@ void main() {
             'type': 'files',
             'permissions': ['GET'],
             'services': [
-              {'href': 'https://drive.example.com/pick'},
+              {'slug': 'drive', 'href': 'https://drive.example.com/pick'},
             ],
             'client': 'client-abc',
           },
@@ -206,7 +207,7 @@ void main() {
       expect(result.client, isNull);
     });
 
-    test('Should use first service href when multiple services are present', () {
+    test('Should use the drive service href when several apps are listed', () {
       final data = {
         'data': {
           'id': 'intent-multi',
@@ -215,8 +216,8 @@ void main() {
             'type': 'files',
             'permissions': ['GET'],
             'services': [
-              {'href': 'https://drive.example.com/first'},
-              {'href': 'https://drive.example.com/second'},
+              {'slug': 'aaa', 'href': 'https://a.example/x'},
+              {'slug': 'drive', 'href': 'https://drive.example.com/second'},
             ],
           },
         },
@@ -224,7 +225,43 @@ void main() {
 
       final result = datasource.parseIntentResponse(data, requireHttps: false);
 
-      expect(result.intentUrl, equals(Uri.parse('https://drive.example.com/first')));
+      expect(result.intentUrl, equals(Uri.parse('https://drive.example.com/second')));
+    });
+
+    test('Should throw WorkplaceIntentUnsupportedException when no service is drive', () {
+      final data = {
+        'data': {
+          'id': 'intent-other',
+          'attributes': {
+            'action': 'PICK',
+            'type': 'files',
+            'permissions': ['GET'],
+            'services': [
+              {'slug': 'other', 'href': 'https://other.example/x'},
+            ],
+          },
+        },
+      };
+
+      expect(
+        () => datasource.parseIntentResponse(data, requireHttps: false),
+        throwsA(isA<WorkplaceIntentUnsupportedException>()),
+      );
+    });
+
+    test('Should not put the href or its session_code in the HTTPS error', () {
+      final data = buildResponse(id: 'intent-http', href: 'http://d.example/?session_code=SECRET');
+
+      expect(
+        () => datasource.parseIntentResponse(data, requireHttps: true),
+        throwsA(
+          isA<ArgumentError>().having(
+            (error) => error.message.toString(),
+            'message',
+            isNot(contains('SECRET')),
+          ),
+        ),
+      );
     });
   });
 
@@ -239,7 +276,7 @@ void main() {
           'type': 'files',
           'permissions': ['GET'],
           'services': [
-            {'href': 'https://drive.example.com/pick'},
+            {'slug': 'drive', 'href': 'https://drive.example.com/pick'},
           ],
         },
       },
