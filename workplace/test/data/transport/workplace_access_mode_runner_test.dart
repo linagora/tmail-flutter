@@ -30,6 +30,9 @@ class _FakeWorkplaceRepository implements WorkplaceRepository {
   _FakeWorkplaceRepository(this._tokenQueue, {this.onCall});
 
   @override
+  Future<bool> hasFlatSubdomains(WorkplaceRequestContext context) async => false;
+
+  @override
   Future<String> exchangeToken(Uri platformUrl, String oidcIdToken) async {
     final index = exchangeCallCount++;
     exchangedIdTokens.add(oidcIdToken);

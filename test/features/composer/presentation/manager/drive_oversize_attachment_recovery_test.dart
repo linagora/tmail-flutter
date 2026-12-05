@@ -123,6 +123,9 @@ class _FakeWorkplaceRepository implements WorkplaceRepository {
   /// While set, an upload stays in flight until it completes.
   Completer<void>? holdUpload;
 
+  @override
+  Future<bool> hasFlatSubdomains(WorkplaceRequestContext context) async => false;
+
   /// While set, the token exchange stays in flight until it completes.
   Completer<void>? holdExchange;
 

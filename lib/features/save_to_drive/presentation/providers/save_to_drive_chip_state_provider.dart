@@ -1,6 +1,7 @@
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_email_shown_provider.dart';
@@ -19,7 +20,10 @@ LinagoraAttachmentDriveState saveToDriveChipState(
   final activity = ref.watch(driveSaveSessionProvider(key));
   if (activity.containsKey('$emailKey/$blobId')) return LinagoraAttachmentDriveState.saving;
   final results = ref.watch(saveToDriveResultsProvider);
-  return results[emailKey]?.blobs[blobId]?.showsSaved == true
-      ? LinagoraAttachmentDriveState.saved
+  if (results[emailKey]?.blobs[blobId]?.showsSaved == true) {
+    return LinagoraAttachmentDriveState.saved;
+  }
+  return ref.watch(driveLookupSessionProvider(key)).contains(emailKey)
+      ? LinagoraAttachmentDriveState.checking
       : LinagoraAttachmentDriveState.idle;
 }
