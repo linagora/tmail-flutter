@@ -1,0 +1,235 @@
+import 'package:core/presentation/utils/app_toast.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_in_run.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/actions/drive_organizer.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
+import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
+import 'package:workplace/domain/entity/drive_move_outcome.dart';
+import 'package:workplace/domain/entity/drive_stored_file.dart';
+import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+import 'package:workplace/domain/entity/workplace_intent_config.dart';
+import 'package:workplace/domain/entity/workplace_theme.dart';
+import 'package:workplace/data/transport/workplace_access_session.dart';
+import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
+
+import '../../../../fixtures/delegation_fixtures.dart';
+import '../notifier/drive_save_session_fakes.dart';
+
+class _MoveClient extends Fake implements DriveIntentClient {
+  final outcomes = <DriveMoveOutcome>[];
+  final configs = <WorkplaceMoveIntentConfig>[];
+
+  @override
+  Future<DriveMoveOutcome> move(
+    BuildContext context,
+    WorkplaceAccessSession session,
+    Uri platformUrl,
+    WorkplaceMoveIntentConfig config,
+  ) async {
+    configs.add(config);
+    return outcomes.removeAt(0);
+  }
+}
+
+class _Toasts extends Fake implements AppToast {
+  final successes = <String>[];
+  final errors = <({String message, String? actionName, Function? onActionClick})>[];
+
+  @override
+  void showToastSuccessMessage(
+    BuildContext context,
+    String message, {
+    Color? leadingSVGIconColor,
+    String? leadingSVGIcon,
+    Duration? duration,
+  }) => successes.add(message);
+
+  @override
+  void showToastMessage(
+    BuildContext context,
+    String message, {
+    String? actionName,
+    Function? onActionClick,
+    Widget? actionIcon,
+    Widget? leadingIcon,
+    String? leadingSVGIcon,
+    Color? leadingSVGIconColor,
+    double? maxWidth,
+    bool infinityToast = false,
+    Color? backgroundColor,
+    Color? textColor,
+    Color? textActionColor,
+    TextStyle? textStyle,
+    EdgeInsets? padding,
+    TextAlign? textAlign,
+    Duration? duration,
+  }) => errors.add((message: message, actionName: actionName, onActionClick: onActionClick));
+}
+
+void main() {
+  final account = ActiveAccount.personal(DelegationFixtures.session());
+  const first = DriveStoredFile(fileId: 'f1', dirId: 'saved-dir');
+  const second = DriveStoredFile(fileId: 'f2', dirId: 'saved-dir');
+  const movedFirst = DriveStoredFile(fileId: 'f1', dirId: 'new-dir', path: '/Docs/Mail/a.pdf');
+
+  late ProviderContainer container;
+  late _MoveClient client;
+  late _Toasts toasts;
+  late List<SavedInRun> saved;
+  late BuildContext context;
+
+  SaveToDriveResultsNotifier results() => container.read(saveToDriveResultsProvider.notifier);
+
+  Future<void> pumpHost(WidgetTester tester, {Brightness brightness = Brightness.light}) async {
+    await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(brightness: brightness),
+          localizationsDelegates: const [AppLocalizationsDelegate()],
+          home: Builder(builder: (c) {
+            context = c;
+            return const SizedBox.shrink();
+          }),
+        ),
+      );
+    await tester.pumpAndSettle();
+  }
+
+  DriveOrganizer organizer() => DriveOrganizer(
+        client: client,
+        runner: FakeWorkplaceAccessModeRunner(),
+        results: results(),
+        platformUrl: Uri.https('drive.example.com'),
+      );
+
+  setUp(() {
+    client = _MoveClient();
+    toasts = _Toasts();
+    Get.put<AppToast>(toasts);
+    container = ProviderContainer.test();
+    container.read(activeAccountProvider.notifier).applySession(account.session);
+    final scope = EmailResultsScope(
+      accountId: account.accountId,
+      emailKey: 'k:email-1',
+      generation: results().generation,
+    );
+    saved = [
+      SavedInRun.of(scope, 'blob-1', const DriveUploadSaved(first))!,
+      SavedInRun.of(scope, 'blob-2', const DriveUploadSavedUnreferenced(second))!,
+    ];
+    for (final item in saved) {
+      results().writeSaveOutcome(item.scope, item.blobId, item.movedTo(item.file, DateTime(2026)));
+    }
+  });
+
+  tearDown(Get.reset);
+
+  testWidgets('sends the saved file IDs and the first folder, with the Save to label', (tester) async {
+    await pumpHost(tester);
+    client.outcomes.add(const DriveMoveCancelled());
+
+    await organizer().organize(context, saved);
+
+    final config = client.configs.single;
+    expect(config.fileIds, ['f1', 'f2']);
+    expect(config.defaultDirId, 'saved-dir');
+    expect(config.confirmLabel, 'Save to');
+    expect(config.theme, WorkplaceTheme.light);
+  });
+
+  testWidgets('uses the dark Drive theme in a dark app', (tester) async {
+    await pumpHost(tester, brightness: Brightness.dark);
+    client.outcomes.add(const DriveMoveCancelled());
+
+    await organizer().organize(context, saved);
+
+    expect(client.configs.single.theme, WorkplaceTheme.dark);
+  });
+
+  testWidgets('done stores the moved file, keeps the result kind and shows the folder', (tester) async {
+    await pumpHost(tester);
+    client.outcomes.add(const DriveMoveDone([movedFirst]));
+
+    await organizer().organize(context, saved);
+
+    expect(toasts.successes, ['Moved to /Docs/Mail']);
+    expect(
+      results().resultOf('k:email-1', 'blob-1'),
+      isA<BlobSavedResult>().having((r) => r.file, 'file', movedFirst),
+    );
+    expect(
+      results().resultOf('k:email-1', 'blob-2'),
+      isA<BlobSavedUnreferencedResult>().having((r) => r.file, 'file', second),
+    );    container.dispose(); // the store's eviction timers must not outlive the test
+  });
+
+  testWidgets('done without a path shows the plain moved text', (tester) async {
+    await pumpHost(tester);
+    client.outcomes.add(const DriveMoveDone([DriveStoredFile(fileId: 'f1', dirId: 'new-dir')]));
+
+    await organizer().organize(context, saved);
+
+    expect(toasts.successes, ['Moved in Drive']);
+    container.dispose();
+  });
+
+  testWidgets('cancel changes nothing and shows nothing', (tester) async {
+    await pumpHost(tester);
+    client.outcomes.add(const DriveMoveCancelled());
+
+    await organizer().organize(context, saved);
+
+    expect(toasts.successes, isEmpty);
+    expect(toasts.errors, isEmpty);
+    expect(
+      results().resultOf('k:email-1', 'blob-1'),
+      isA<BlobSavedResult>().having((r) => r.file, 'file', first),
+    );
+  });
+
+  testWidgets('a failure shows Retry, and Retry opens Organize again with the same files', (tester) async {
+    await pumpHost(tester);
+    client.outcomes.addAll([DriveMoveFailed(StateError('boom')), const DriveMoveCancelled()]);
+
+    await organizer().organize(context, saved);
+
+    final failure = toasts.errors.single;
+    expect(failure.message, 'Could not open Organize');
+    expect(failure.actionName, 'Retry');
+    failure.onActionClick!();
+    await tester.pump();
+    expect(client.configs.map((c) => c.fileIds), [['f1', 'f2'], ['f1', 'f2']]);
+  });
+
+  testWidgets('a pill from another account opens nothing', (tester) async {
+    await pumpHost(tester);
+    final other = SavedInRun(
+      scope: EmailResultsScope(
+        accountId: DelegationFixtures.bobAccountId,
+        emailKey: 'k:email-1',
+        generation: results().generation,
+      ),
+      blobId: 'blob-1',
+      file: first,
+      unreferenced: false,
+    );
+
+    await organizer().organize(context, [other]);
+
+    expect(client.configs, isEmpty);
+  });
+
+  testWidgets('nothing saved opens nothing', (tester) async {
+    await pumpHost(tester);
+
+    await organizer().organize(context, const []);
+
+    expect(client.configs, isEmpty);
+  });
+}

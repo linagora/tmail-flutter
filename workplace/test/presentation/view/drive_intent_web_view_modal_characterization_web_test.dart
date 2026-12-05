@@ -14,7 +14,10 @@ import 'package:web/web.dart' as web;
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/data/model/workplace_intent_request.dart';
 import 'package:workplace/domain/entity/drive_move_outcome.dart';
+import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
+import 'package:workplace/domain/entity/workplace_intent_config.dart';
+import 'package:workplace/presentation/intent_client/drive_move_launcher.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
 import 'package:workplace/presentation/model/drive_pick_outcome.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
@@ -27,8 +30,43 @@ const _icon = 'packages/linagora_design_flutter/assets/images/calendar_today.svg
 external void _defineProperty(JSObject object, JSString name, JSObject descriptor);
 
 void main() {
+  _moveResultTests();
   _moveDismissalTests();
   _pickerListenerTests();
+}
+
+void _moveResultTests() {
+  testWidgets('MOVE parses a single Cozy document from the iframe', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: Scaffold()));
+    final modal = launchDriveMove(
+      tester.element(find.byType(Scaffold)),
+      intentLoader: () async => WorkplaceIntent(
+        intentId: _intentId,
+        intentUrl: Uri.dataFromString('', mimeType: 'text/html'),
+      ),
+      config: const WorkplaceMoveIntentConfig(fileIds: ['one']),
+    );
+    await tester.pumpAndSettle();
+    final iframe = await _attachMoveIframe(tester);
+
+    _sendMove(iframe, 'done', extra: const {
+      'document': {
+        'id': 'one',
+        '_id': 'one',
+        '_type': 'io.cozy.files',
+        'attributes': {'name': 'report.pdf', 'dir_id': 'folder', 'size': 10},
+      },
+    });
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DriveIntentWebViewModal), findsNothing);
+    expect(
+      await modal,
+      isA<DriveMoveDone>().having((done) => done.files, 'files', const [
+        DriveStoredFile(fileId: 'one', name: 'report.pdf', dirId: 'folder', size: 10),
+      ]),
+    );
+  });
 }
 
 void _moveDismissalTests() {
@@ -53,28 +91,15 @@ void _moveDismissalTests() {
     );
     await tester.pumpAndSettle();
 
-    final iframe = html.IFrameElement();
-    html.document.body!.append(iframe);
-    addTearDown(iframe.remove);
-    tester.widget<HtmlIframeWidget>(find.byType(HtmlIframeWidget)).onIframeCreated!(iframe);
-    await tester.pump();
-
-    void send(String action) {
-      final source = ((iframe as JSObject) as web.HTMLIFrameElement).contentWindow!;
-      web.window.dispatchEvent(web.MessageEvent('message', web.MessageEventInit(
-        data: jsonEncode({'type': 'intent-$_intentId:$action'}).toJS,
-        origin: 'null',
-        source: source,
-      )));
-    }
+    final iframe = await _attachMoveIframe(tester);
 
     final close = find.byType(TMailButtonWidget);
     final shell = find.byType(DriveIntentWebViewModalShell);
-    send('readyToUse');
+    _sendMove(iframe, 'readyToUse');
     await tester.pump();
-    expect(close, findsOneWidget);
+    expect(close, findsNothing);
 
-    send('hideCross');
+    _sendMove(iframe, 'hideCross');
     await tester.pump();
     expect(close, findsNothing);
     tester.widget<DriveIntentWebViewModalShell>(shell).onBarrierTap!();
@@ -82,9 +107,9 @@ void _moveDismissalTests() {
     await tester.pumpAndSettle();
     expect(shell, findsOneWidget);
 
-    send('showCross');
+    _sendMove(iframe, 'showCross');
     await tester.pump();
-    expect(close, findsOneWidget);
+    expect(close, findsNothing);
     expect(ModalRoute.of(tester.element(shell))?.popDisposition, RoutePopDisposition.pop);
     tester.widget<DriveIntentWebViewModalShell>(shell).onBarrierTap!();
     await tester.pumpAndSettle();
@@ -141,6 +166,24 @@ void _moveDismissalTests() {
     send('cancel');
     await tester.pumpAndSettle();
   });
+}
+
+Future<html.IFrameElement> _attachMoveIframe(WidgetTester tester) async {
+  final iframe = html.IFrameElement();
+  html.document.body!.append(iframe);
+  addTearDown(iframe.remove);
+  tester.widget<HtmlIframeWidget>(find.byType(HtmlIframeWidget)).onIframeCreated!(iframe);
+  await tester.pump();
+  return iframe;
+}
+
+void _sendMove(html.IFrameElement iframe, String action, {Map<String, Object?>? extra}) {
+  final source = ((iframe as JSObject) as web.HTMLIFrameElement).contentWindow!;
+  web.window.dispatchEvent(web.MessageEvent('message', web.MessageEventInit(
+    data: jsonEncode({'type': 'intent-$_intentId:$action', ...?extra}).toJS,
+    origin: 'null',
+    source: source,
+  )));
 }
 
 void _pickerListenerTests() {

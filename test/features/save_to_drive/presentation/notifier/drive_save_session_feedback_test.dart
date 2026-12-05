@@ -15,6 +15,7 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_re
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
@@ -151,8 +152,9 @@ void main() {
     }
   }
 
-  savingTest('a saved file ends with the saved toast', (tester) async {
-    final l = await pumpApp(tester);
+  // A save with a Drive URL ends with the Organize pill toast (core pill_toast_test), not the plain one.
+  savingTest('a saved file ends with the pill toast instead of the plain one', (tester) async {
+    await pumpApp(tester);
     final container = makeContainer();
     client.outcomes['blob-1'] =
         Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
@@ -160,7 +162,8 @@ void main() {
     container.read(sessionProvider.notifier).saveOne(first);
     await flush(tester);
 
-    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
+    expect(toast.messages, isEmpty);
+    expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-1']?.showsSaved, isTrue);
   });
 
   savingTest('a size mismatch ends with the upload failure toast', (tester) async {
@@ -331,9 +334,7 @@ void main() {
     firstUpload.complete(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
     await flush(tester);
 
-    expect(toast.messages, [
-      'error:${l.couldNotSaveTheAttachment}',
-      'success:${l.savedToTwakeDrive}',
-    ]);
+    expect(toast.messages, ['error:${l.couldNotSaveTheAttachment}']);
+    expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-2']?.showsSaved, isTrue);
   });
 }

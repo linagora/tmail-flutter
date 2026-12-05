@@ -28,4 +28,18 @@ abstract final class DriveIntentShims {
       }
     };
     ''';
+
+  // iOS zooms the page when a focused input has a font under 16px; capping the scale stops it.
+  static const String noInputZoomShim = '''
+    (function () {
+      var meta = document.querySelector('meta[name=viewport]');
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.name = 'viewport';
+        document.head.appendChild(meta);
+      }
+      var content = meta.getAttribute('content') || 'width=device-width, initial-scale=1';
+      if (!/maximum-scale/.test(content)) meta.setAttribute('content', content + ', maximum-scale=1');
+    })();
+    ''';
 }

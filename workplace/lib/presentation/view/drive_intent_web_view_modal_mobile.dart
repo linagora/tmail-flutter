@@ -196,6 +196,10 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
               : DriveIntentShims.parentPostMessageShim,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
         ),
+        UserScript(
+          source: DriveIntentShims.noInputZoomShim,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+        ),
       ]),
       onWebViewCreated: _onWebViewCreated,
       shouldOverrideUrlLoading: _handleNavigation,
@@ -226,7 +230,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
                   closeButton: crossHidden ? null : closeButton,
                 )
               : null,
-          child: withMoveCloseButton(webView, widget.imageAssets.closeIcon),
+          child: webView,
         ),
       ),
     );

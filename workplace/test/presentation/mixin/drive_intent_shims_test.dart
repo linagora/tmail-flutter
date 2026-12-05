@@ -15,4 +15,13 @@ void main() {
       expect(shim, contains("typeof data === 'string' ? data : JSON.stringify(data)"));
     });
   });
+
+  group('noInputZoomShim', () {
+    test('caps the viewport scale once, keeping the page content', () {
+      const shim = DriveIntentShims.noInputZoomShim;
+      expect(shim, contains('meta[name=viewport]'));
+      expect(shim, contains("content + ', maximum-scale=1'"));
+      expect(shim, contains('!/maximum-scale/.test(content)'));
+    });
+  });
 }

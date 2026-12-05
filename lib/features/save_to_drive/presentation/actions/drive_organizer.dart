@@ -1,0 +1,76 @@
+import 'package:core/utils/app_logger.dart';
+import 'package:flutter/material.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_in_run.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/feedback/save_to_drive_feedback.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
+import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
+import 'package:workplace/domain/entity/bridge_policy.dart';
+import 'package:workplace/domain/entity/drive_move_outcome.dart';
+import 'package:workplace/domain/entity/drive_stored_file.dart';
+import 'package:workplace/domain/entity/workplace_intent_config.dart';
+import 'package:workplace/domain/entity/workplace_theme.dart';
+import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
+
+/// Moves the files a queue run saved, through Drive's folder picker (MOVE).
+/// Built with its dependencies so a toast pill can still run it after the view is gone.
+class DriveOrganizer {
+  final DriveIntentClient client;
+  final WorkplaceAccessModeRunner runner;
+  final SaveToDriveResultsNotifier results;
+  final Uri platformUrl;
+
+  const DriveOrganizer({
+    required this.client,
+    required this.runner,
+    required this.results,
+    required this.platformUrl,
+  });
+
+  Future<void> organize(BuildContext context, List<SavedInRun> saved) async {
+    // A pill outlives the account that made it: never open another account's Drive.
+    if (saved.isEmpty || !results.isCurrent(saved.first.scope)) return;
+    final outcome = await _move(context, saved);
+    if (!context.mounted) return;
+    switch (outcome) {
+      case DriveMoveDone(:final files):
+        _recordMoved(saved, files);
+        showMovedFeedback(context, files.isEmpty ? null : files.first.path);
+      case DriveMoveFailed():
+        showOrganizeFailed(context, () => organize(context, saved));
+      case DriveMoveCancelled():
+        break;
+    }
+  }
+
+  Future<DriveMoveOutcome> _move(BuildContext context, List<SavedInRun> saved) async {
+    final config = WorkplaceMoveIntentConfig(
+      fileIds: [for (final item in saved) item.file.fileId],
+      defaultDirId: saved.first.file.dirId,
+      confirmLabel: AppLocalizations.of(context).saveTo,
+      theme: Theme.of(context).brightness == Brightness.dark
+          ? WorkplaceTheme.dark
+          : WorkplaceTheme.light,
+    );
+    try {
+      return await runner.runSession(
+        platformUrl,
+        BridgePolicy.noBearerReplay,
+        (session) => client.move(context, session, platformUrl, config),
+      );
+    } catch (error, stack) {
+      logError('DriveOrganizer::move: failed', exception: error, stackTrace: stack);
+      return DriveMoveFailed(error);
+    }
+  }
+
+  /// MOVE keeps file IDs: a returned file replaces the stored one with the same ID.
+  void _recordMoved(List<SavedInRun> saved, List<DriveStoredFile> moved) {
+    final byId = {for (final file in moved) file.fileId: file};
+    final now = DateTime.now();
+    for (final item in saved) {
+      final file = byId[item.file.fileId];
+      if (file != null) results.writeSaveOutcome(item.scope, item.blobId, item.movedTo(file, now));
+    }
+  }
+}

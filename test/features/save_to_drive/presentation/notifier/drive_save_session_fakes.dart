@@ -28,12 +28,13 @@ import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
 SaveToDriveTarget makeSaveTarget(
   ActiveAccount account,
   String blobId, {
+  String emailId = 'email-1',
   Map<KeyWordIdentifier, bool>? keywords,
 }) =>
     SaveToDriveTarget(
       session: account.session,
       accountId: account.accountId,
-      emailId: EmailId(Id('email-1')),
+      emailId: EmailId(Id(emailId)),
       attachment: Attachment(blobId: Id(blobId), name: '$blobId.pdf'),
       keywords: keywords,
     );

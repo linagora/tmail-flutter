@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workplace/domain/entity/drive_move_outcome.dart';
+import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
@@ -49,6 +50,27 @@ void _outcomeTests() {
     });
   }
 
+  testWidgets('MOVE accepts a single Cozy document', (tester) async {
+    final move = await _openMove(tester);
+    await move.sendMove(message('done', extra: {
+      'document': {
+        'id': 'f1',
+        '_id': 'f1',
+        '_type': 'io.cozy.files',
+        'attributes': {'name': 'report.pdf', 'dir_id': 'folder', 'size': 10},
+      },
+    }));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DriveIntentWebViewModal), findsNothing);
+    expect(
+      await move.moveResult,
+      isA<DriveMoveDone>().having((done) => done.files, 'files', const [
+        DriveStoredFile(fileId: 'f1', name: 'report.pdf', dirId: 'folder', size: 10),
+      ]),
+    );
+  });
+
   testWidgets('MOVE returns a creation error', (tester) async {
     final error = StateError('creation failed');
     final move = await _openMove(tester, creationError: error);
@@ -64,7 +86,7 @@ void _outcomeTests() {
 }
 
 void _dismissalTests() {
-  testWidgets('MOVE stays open and restores Close and Back after showCross', (tester) async {
+  testWidgets('MOVE shows no Flutter Close and restores Back after showCross', (tester) async {
     final move = await _openMove(tester);
     await move.sendMove(message('ready'));
     await tester.pump();
@@ -72,7 +94,7 @@ void _dismissalTests() {
     await move.sendMove(message('readyToUse'));
     await tester.pump(const Duration(minutes: 2));
     final close = find.byType(TMailButtonWidget);
-    expect(close, findsOneWidget);
+    expect(close, findsNothing);
 
     await move.sendMove(message('hideCross'));
     await tester.pump();
@@ -83,7 +105,7 @@ void _dismissalTests() {
 
     await move.sendMove(message('showCross'));
     await tester.pump();
-    expect(close, findsOneWidget);
+    expect(close, findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(await move.moveResult, isA<DriveMoveCancelled>());
@@ -141,15 +163,6 @@ void _closeTests() {
     await tester.pumpAndSettle();
     await closing;
     expect(find.byType(DriveIntentWebViewModal), findsNothing);
-    expect(await move.moveResult, isA<DriveMoveCancelled>());
-  });
-
-  testWidgets('MOVE cancels through its visible Close control', (tester) async {
-    final move = await _openMove(tester);
-    await move.sendMove(message('readyToUse'));
-    await tester.pump();
-    await tester.tap(find.byType(TMailButtonWidget));
-    await tester.pumpAndSettle();
     expect(await move.moveResult, isA<DriveMoveCancelled>());
   });
 }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/utils/app_logger.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:flutter/widgets.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/base/handle_urgent_exception.dart';
 import 'package:tmail_ui_user/features/base/interactor_consumer.dart';
@@ -14,9 +15,11 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_unreacha
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_one_end.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_failure_cause.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_in_run.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/state/mint_blob_url_state.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/actions/drive_organizer.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/feedback/save_to_drive_feedback.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
@@ -44,6 +47,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
   Future<void> _tail = Future.value();
   final _keywordRequested = <String>{};
   final _emailsAskedThisRun = <String>{};
+  final _savedThisRun = <SavedInRun>[];
 
   @override
   Map<String, BlobActivity> build(DriveSaveScopeKey key) {
@@ -92,20 +96,49 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       if (outcome != null) _writeOutcome(results, target, outcome, generation);
       if (outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced) {
         _markEmailSaved(emailRepository, target);
+        final scope = EmailResultsScope(
+          accountId: target.accountId,
+          emailKey: target.emailKey,
+          generation: generation,
+        );
+        final saved = SavedInRun.of(scope, target.attachment.blobId!.value, outcome!);
+        if (saved != null) _savedThisRun.add(saved);
       }
       if (!ref.mounted) return;
       final context = currentOverlayContext;
       if (context != null && context.mounted) {
-        showSaveOneFeedback(context, outcome: outcome, cause: end.cause);
+        showSaveOneFeedback(
+          context,
+          outcome: outcome,
+          cause: end.cause,
+          onOrganize: _organizeCallback(context, results),
+        );
       }
     } catch (error, stack) {
       logError('DriveSaveSession::run: failed', exception: error, stackTrace: stack);
     } finally {
       if (ref.mounted) {
         state = {...state}..remove(target.blobKey);
-        if (state.isEmpty) _emailsAskedThisRun.clear();
+        if (state.isEmpty) {
+          _emailsAskedThisRun.clear();
+          _savedThisRun.clear();
+        }
       }
     }
+  }
+
+  /// The files saved so far in this run, frozen now: the pill may be tapped after the run ends.
+  VoidCallback? _organizeCallback(BuildContext context, SaveToDriveResultsNotifier results) {
+    final platformUrl = ref.read(saveToDriveAvailabilityProvider).platformUrl;
+    if (_savedThisRun.isEmpty || platformUrl == null) return null;
+    final organizer = DriveOrganizer(
+      client: ref.read(driveIntentClientProvider),
+      runner: ref.read(workplaceAccessModeRunnerProvider),
+      results: results,
+      platformUrl: platformUrl,
+    );
+    final saved = List.of(_savedThisRun);
+    return () => unawaited(organizer.organize(context, saved));
   }
 
   /// Best effort: a failed write is logged and the save result stays.
@@ -166,7 +199,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     }
   }
 
-  /// Waits for the file's recovery LOOKUP, then, once per run, for the email's LOOKUP
+  /// Waits for the file's recovery LOOKUP, then, once per email in a run, for its LOOKUP
   /// (the stored answer when fresh, the running one, or a new one). No answer permits saving.
   Future<bool> _isSavedAlready(
     SaveToDriveTarget target,
