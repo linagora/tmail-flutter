@@ -26,7 +26,8 @@ class LocalizationService extends Translations {
     LanguageCodeConstants.italian,
     LanguageCodeConstants.german,
     LanguageCodeConstants.mongolian,
-    LanguageCodeConstants.portuguese
+    LanguageCodeConstants.portuguese,
+    LanguageCodeConstants.japanese,
   ];
 
   static const List<Locale> supportedLocales = [
@@ -38,7 +39,8 @@ class LocalizationService extends Translations {
     Locale(LanguageCodeConstants.italian, 'IT'),
     Locale(LanguageCodeConstants.german, 'DE'),
     Locale(LanguageCodeConstants.mongolian, 'MN'),
-    Locale(LanguageCodeConstants.portuguese, 'BR')
+    Locale(LanguageCodeConstants.portuguese, 'BR'),
+    Locale(LanguageCodeConstants.japanese, 'JP'),
   ];
 
   /// Locales the user may pick or get: `ALLOWED_LANGUAGES` in its order, or
