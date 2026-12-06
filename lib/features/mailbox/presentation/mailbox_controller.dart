@@ -1504,7 +1504,7 @@ class MailboxController extends BaseMailboxController
       .map((presentationMailbox) => presentationMailbox.mailboxId!)
       .toList();
     log('MailboxController::_updateMailboxIdsBlockNotificationToKeychain:MailboxIdsBlockNotification = $mailboxIdsBlockNotification');
-    _iosSharingManager!.updateMailboxIdsBlockNotificationInKeyChain(
+    await _iosSharingManager!.updateMailboxIdsBlockNotificationInKeyChain(
       accountId: personalAccountId,
       mailboxIds: mailboxIdsBlockNotification);
   }
