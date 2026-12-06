@@ -1,0 +1,10 @@
+{
+    "addAsLink": "リンクとして追加",
+    "@addAsLink": {},
+    "addAsAttachment": "添付ファイルとして追加",
+    "@addAsAttachment": {},
+    "attachFromDriveFailingMessage": "ドライブからファイルを添付できませんでした",
+    "@attachFromDriveFailingMessage": {},
+    "attachFromDrive": "ドライブから添付",
+    "@attachFromDrive": {}
+}

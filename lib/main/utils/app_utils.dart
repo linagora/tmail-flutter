@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/main/localizations/japanese_date_locale.dart';
 import 'package:tmail_ui_user/main/localizations/language_code_constants.dart';
 import 'package:tmail_ui_user/main/universal_import/html_stub.dart' as html;
 import 'package:url_launcher/url_launcher.dart';
@@ -80,6 +81,8 @@ class AppUtils {
       return const date_format.GermanDateLocale();
     } else if (currentLanguageCode == LanguageCodeConstants.portuguese) {
       return const date_format.PortugueseDateLocale();
+    } else if (currentLanguageCode == LanguageCodeConstants.japanese) {
+      return const JapaneseDateLocale();
     } else {
       return const date_format.EnglishDateLocale();
     }
