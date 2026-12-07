@@ -125,18 +125,20 @@ class UnauthenticatedBlobAccessApi {
     } on DioException catch (error) {
       // Only connectivity is a timeout; an HTTP failure keeps its type so the
       // shared exception handling (re-login on 401) can classify it.
-      if (_isConnectivityFailure(error.type)) throw const BlobAccessTimeout();
+      if (_isConnectivityFailure(error)) throw const BlobAccessTimeout();
       rethrow;
     } on SocketException {
       throw const BlobAccessTimeout();
     }
   }
 
-  bool _isConnectivityFailure(DioExceptionType type) =>
-      type == DioExceptionType.connectionTimeout ||
-      type == DioExceptionType.sendTimeout ||
-      type == DioExceptionType.receiveTimeout ||
-      type == DioExceptionType.connectionError;
+  // Offline on mobile, Dio wraps the SocketException with the unknown type.
+  bool _isConnectivityFailure(DioException error) =>
+      error.error is SocketException ||
+      error.type == DioExceptionType.connectionTimeout ||
+      error.type == DioExceptionType.sendTimeout ||
+      error.type == DioExceptionType.receiveTimeout ||
+      error.type == DioExceptionType.connectionError;
 
   Map<Id, BlobAccessResult> _collectResults(
     ResponseObject response,
