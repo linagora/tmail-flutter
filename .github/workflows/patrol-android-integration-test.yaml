@@ -36,6 +36,8 @@ jobs:
     name: Warm Gradle cache
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    # The cache only speeds shards up; a failed warm build must not skip them.
+    continue-on-error: true
     outputs:
       cache-key: ${{ steps.key.outputs.key }}
     steps:
@@ -173,7 +175,7 @@ jobs:
   cleanup:
     name: Wipe run data
     needs: [warm, android]
-    if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-24.04
     permissions:
       actions: write
@@ -183,10 +185,16 @@ jobs:
     steps:
       - name: Delete this PR's Gradle cache
         if: needs.warm.outputs.cache-key != ''
-        run: gh api -X DELETE "repos/$REPO/actions/caches?key=${{ needs.warm.outputs.cache-key }}&ref=${{ github.ref }}" || echo "no PR-scoped cache entry"
+        env:
+          CACHE_KEY: ${{ needs.warm.outputs.cache-key }}
+          CACHE_REF: ${{ github.ref }}
+        run: gh api -X DELETE "repos/$REPO/actions/caches?key=$CACHE_KEY&ref=$CACHE_REF" || echo "no PR-scoped cache entry"
 
       - name: Delete log artifacts when all shards passed
         if: needs.android.result == 'success'
+        env:
+          RUN_ID: ${{ github.run_id }}
         run: |
-          gh api "repos/$REPO/actions/runs/${{ github.run_id }}/artifacts" --paginate -q '.artifacts[] | select(.name | startswith("android-it-logs-shard-")) | .id' \
+          set -o pipefail
+          gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --paginate -q '.artifacts[] | select(.name | startswith("android-it-logs-shard-")) | .id' \
             | while read -r id; do gh api -X DELETE "repos/$REPO/actions/artifacts/$id"; done
