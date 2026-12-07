@@ -4,8 +4,6 @@ import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/profile_setting/profile_setting_action_type.dart';
 
-import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
-
 import '../../utils/wait_for_condition.dart';
 import '../mailbox_navigation_robot.dart';
 import '../mobile/mobile_mailbox_menu_robot.dart';
@@ -44,13 +42,13 @@ class WebMailboxMenuRobot extends MobileMailboxMenuRobot {
 
   @override
   Future<void> openSetting() => _tapAvatarMenuItem(
-        AppLocalizations().manage_account,
+        LinagoraAccountMenuActions.manageKey,
         ProfileSettingActionType.manageAccount,
       );
 
   @override
   Future<void> tapSignOut() => _tapAvatarMenuItem(
-        AppLocalizations().sign_out,
+        LinagoraAccountMenuActions.signOutKey,
         ProfileSettingActionType.signOut,
       );
 
@@ -59,14 +57,14 @@ class WebMailboxMenuRobot extends MobileMailboxMenuRobot {
     // Web: sign out runs at once, there is no confirm dialog.
   }
 
-  Future<void> _tapAvatarMenuItem(String label, ProfileSettingActionType action) async {
+  Future<void> _tapAvatarMenuItem(Key switcherRowKey, ProfileSettingActionType action) async {
     await $(const ValueKey(UiKeys.userAvatar)).tap();
     // With delegation on, the avatar opens the account switcher menu, whose footer has the row.
-    final switcherRow = $(LinagoraAccountSwitcher.menuKey).$(label);
+    final switcherRow = $(LinagoraAccountSwitcher.menuKey).$(switcherRowKey);
     final profileItem = $(ValueKey(action.name));
     await waitForCondition(
       () => switcherRow.exists || profileItem.exists,
-      reason: 'avatar menu shows $label',
+      reason: 'avatar menu shows ${action.name}',
     );
     await (switcherRow.exists ? switcherRow : profileItem).tap();
   }

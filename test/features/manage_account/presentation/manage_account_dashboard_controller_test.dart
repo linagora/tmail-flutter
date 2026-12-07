@@ -12,13 +12,10 @@ import 'package:tmail_ui_user/features/login/domain/usecases/get_authenticated_a
 import 'package:tmail_ui_user/features/login/domain/usecases/update_account_cache_interactor.dart';
 import 'package:tmail_ui_user/features/login/domain/usecases/get_oidc_user_info_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/manage_account_dashboard_controller.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/preferences_setting.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/menu/manage_account_menu_controller.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/model/account_menu_item.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/model/manage_account_arguments.dart';
 import 'package:tmail_ui_user/features/quotas/domain/use_case/get_quotas_interactor.dart';
-import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
-import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
 import 'package:tmail_ui_user/main/routes/route_utils.dart';
 import '../../../fixtures/active_account_source_fixtures.dart';
 import '../../../fixtures/base_controller_fixtures.dart';
@@ -86,12 +83,9 @@ void main() {
   });
 
   group('a delegation link', () {
-    ManageAccountMenuController openDelegationLinkWhileHidden(ManageAccountDashBoardController controller) {
+    ManageAccountMenuController openDelegationLink(ManageAccountDashBoardController controller) {
       Get.parameters = {RouteUtils.paramType: AccountMenuItem.delegation.getAliasBrowser()};
-      addTearDown(() {
-        Get.parameters = {};
-        appProviderContainer.read(localSettingsProvider.notifier).update(PreferencesSetting.initial());
-      });
+      addTearDown(() => Get.parameters = {});
       Get.put(controller);
       final menuController = Get.put(ManageAccountMenuController());
       controller.handleReloaded(DelegationFixtures.session());
@@ -111,15 +105,14 @@ void main() {
 
     test('opens Delegation when the server has the delegation capability', () {
       final controller = openSettingsWith(DelegationFixtures.session());
-      openDelegationLinkWhileHidden(controller);
-
+      openDelegationLink(controller);
 
       expect(controller.accountMenuItemSelected.value, AccountMenuItem.delegation);
     });
 
     test('keeps Delegation open when the quota loads after it opened', () {
       final controller = openSettingsWith(DelegationFixtures.session());
-      openDelegationLinkWhileHidden(controller);
+      openDelegationLink(controller);
 
       loadStorageQuota(controller);
 

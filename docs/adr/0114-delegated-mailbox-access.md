@@ -14,6 +14,7 @@ Updated: 2026-11-20
 Updated: 2026-11-25
 Updated: 2026-12-02
 Updated: 2026-12-04
+Updated: 2026-12-07
 
 ## Status
 
@@ -35,7 +36,7 @@ Proposed
 
 ## Decision
 
-### Two account ids, behind a toggle
+### Two account ids, behind the server capability
 
 ```
 mine   = session.accountId                  // my personal account, the existing dashboard.accountId
@@ -45,9 +46,11 @@ delegation on = session has urn:apache:james:params:jmap:delegation   // no Pref
 ```
 
 - One rule, one provider: `delegationEnabledProvider` exposes that rule. `ActiveAccountNotifier.canSelect` applies the same rule for a delegated target via `isDelegationEnabled` (not the provider, which would cycle because the provider watches the notifier); `mine` stays selectable. Start (T-14), notification taps, intents and the switcher entry points call `canSelect` / `switchTo` only — no second `if` of their own.
-- Delegation off or no delegated account: `active` = `mine` and there is no switcher, so the app works as today, apart from the cleanup of ended delegations and my aliases counting as "me". Turning the toggle off while a delegated mailbox is shown runs the normal switch back to `mine` (T-06). While a composer is open that switch is refused with a toast and the toggle stays on. Since T-20 the toggle is gone and only the server capability decides, so the toggle steps below describe the T-06 to T-19 behavior.
+- Delegation off (no capability) or no delegated account: `active` = `mine` and there is no switcher, so the app works as today, apart from the cleanup of ended delegations and my aliases counting as "me".
 - One mailbox is shown at a time. A delegated mailbox is never merged into my folder tree. A web reload and a mobile app restart keep the shown account (see Start on a delegated account). A sign-in still lands on `mine`, as it lands on a plain `/dashboard` today.
 - An owner is shown by name and address when a name is known, otherwise by address only. The session gives only the address, so the name is that of the user's contact with exactly that address (decision 2026-12-01 in `docs/decisions.md`).
+
+History: from T-06 to T-19 an experimental Preferences toggle also gated delegation. Turning it off while a delegated mailbox was shown switched back to `mine`, and that switch was refused with a toast while a composer was open. T-20 removed the toggle.
 
 ### One source for the shown account
 
@@ -121,7 +124,7 @@ A test lists the remaining readers of `dashboard.accountId` and of the "me" sour
 3. Folders and the first page of emails load from cache first, then `/changes`. Identities load from the server. A modal loading dialog appears after 300 ms, stays at least 500 ms and offers Cancel (no design yet).
 4. The switch ends on success, failure, cancel or a 30 s timeout, and the dialog closes. On failure, cancel or timeout `active` goes back to the previous account, opened on its Inbox, and a toast says "Couldn't open [Owner]'s mailbox". The previous account then runs `/changes` from its loaded state, which picks up what arrived during the switch. Its folder and search are not restored.
 
-- A switch to `mine` (toggle off, revocation, notification tap of `mine`, intent) never rolls back to a delegated account. On failure, cancel or timeout `mine` is shown from cache with the error toast, and a pending tap or intent is dropped.
+- A switch to `mine` (revocation, notification tap of `mine`, intent) never rolls back to a delegated account. On failure, cancel or timeout `mine` is shown from cache with the error toast, and a pending tap or intent is dropped.
 - The switch state is `Idle(lastAttemptId)` or `Switching(attempt)`, where `SwitchAttempt(id, from, to)` is one try to change the shown account. Going back after a failure, cancel or timeout is a new attempt too. Every view result (load more, search, opened email, refresh) is stamped with the id of the attempt it was requested in, or of the last one when no switch runs. One check where view results are consumed drops a result whose attempt is no longer current, so a cancelled or timed-out switch never paints stale data into a later one, even to the same account.
 - `StateChange` events for the target are not applied while the switch runs. The switch ends with `/changes` from the loaded state, which picks up what arrived meanwhile.
 
@@ -129,14 +132,14 @@ A test lists the remaining readers of `dashboard.accountId` and of the "me" sour
 
 - Web: the `account` of the URL, with its folder and email. Android and iOS app: the last shown account, kept per signed-in username in local storage. It is set to `mine` on sign-in and each time `mine` is shown, written after each successful switch, and removed on logout. A cold start from an intent starts on `mine`, and from a notification tap on the account of the notification, or on `mine` when delegation is off or that account is no longer listed.
 - It is read once the session is loaded. If delegation is on, the session lists the account as delegated and the layout has its entry point (T-07, T-08, T-09), the app starts on it with the loading dialog of a switch, then opens the folder and email of the URL on web (the Inbox when they are gone) and the Inbox in the Android and iOS app, or the email of the tapped notification. If that load fails, is cancelled or passes 30 s, the app starts on `mine` with the error toast.
-- Otherwise (toggle off, access ended, another user signed in, no entry point yet on that layout) the app starts on `mine` with an info toast, rewrites the URL to a plain `/dashboard` on web and forgets the account in the Android and iOS app.
+- Otherwise (delegation off, access ended, another user signed in, no entry point yet on that layout) the app starts on `mine` with an info toast, rewrites the URL to a plain `/dashboard` on web and forgets the account in the Android and iOS app.
 
 ### Revocation and ended delegations
 
 - The server does not push a revocation, and James keeps the session `state` fixed, so the app notices it on resume or at the first `accountNotFound`. `accountNotFound` re-reads the session at once, not throttled, with one read in flight. If the account is still listed, later `accountNotFound` errors on it do not re-read the session before the next resume.
 - If the shown mailbox leaves the session, the app switches to `mine`, warns, and closes a composer open in it (counted in the warning below).
 - A switch in flight to the removed account is cancelled and its late results are ignored. A switch away from it goes on and falls back to `mine` on failure.
-- The removed account's cache, content files, send queue, composer snapshots, its item in `delegatedAccounts` of the iOS keychain entry of `mine` and shown notifications under the signed-in username are deleted, even with the toggle off (on the session read at start). Data of other usernames in the shared database (ADR-0027) is never touched. If it had unsent mail or saved drafts, a warning says how many are lost, also when it was not shown. `mine` is always in the session, so it is never deleted.
+- The removed account's cache, content files, send queue, composer snapshots, its item in `delegatedAccounts` of the iOS keychain entry of `mine` and shown notifications under the signed-in username are deleted, even with delegation off (on the session read at start). Data of other usernames in the shared database (ADR-0027) is never touched. If it had unsent mail or saved drafts, a warning says how many are lost, also when it was not shown. `mine` is always in the session, so it is never deleted.
 - An offline start of the Android and iOS app uses the cached session and starts on the account of the tapped notification, otherwise on the remembered account, from cache. Identities and `/changes` wait for the network instead of failing the start. The other delegated accounts stay hidden from the switcher until an online session confirms them. That session then applies the rules above, and the cleanup waits for it.
 - With the session re-read (T-12), when the account list changes, WebSocket push is re-enabled, so a new delegation is live too.
 
@@ -175,7 +178,7 @@ A ticket whose UI works ships its e2e scenarios, on every platform that has that
 
 - Main regression risk: a reader classified on the wrong account. T-02 covers each existing reader with a test, and the test on new readers makes new code pick `ActiveAccount` or `mine`.
 - No database schema change or migration.
-- Toggle off or no delegation: the app works as today, apart from my aliases counting as "me". The only extra work is the cleanup of ended delegations on the session read at start, which finds nothing to delete when no delegation was ever used.
+- Delegation off or no delegated account: the app works as today, apart from my aliases counting as "me". The only extra work is the cleanup of ended delegations on the session read at start, which finds nothing to delete when no delegation was ever used.
 - With delegation on, a delegate gets a notification for each new mail of every mailbox delegated to them.
 - A revocation by the owner shows up only at the first failing request or the next resume. Giving up access with "Remove your access" re-reads the session at once.
 - One mailbox at a time: a unified view of several mailboxes would need several active accounts and is out of scope.

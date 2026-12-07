@@ -296,7 +296,7 @@ void main() {
       await tester.pump();
 
       final tap = showNotificationAccount(context: context!, notificationAccountId: bob);
-      // LocalSettingsService finishes reading the saved settings while the tap waits.
+      // LocalSettingsService finishes reading the saved settings after the tap.
       if (!settingsLoaded) container.read(localSettingsProvider.notifier).markLoaded();
       final shown = await tap;
       return (shown, appToast.warningMessages);

@@ -77,7 +77,6 @@ class ManageAccountDashBoardController extends ReloadableController
 
   Uri? previousUri;
   AccountMenuItem? selectedMenu;
-  bool _delegationRequestedWhileHidden = false;
   int minInputLengthAutocomplete = AppConfig.defaultMinInputLengthAutocomplete;
 
   @override
@@ -190,8 +189,6 @@ class ManageAccountDashBoardController extends ReloadableController
       navigationRouter.accountMenuItem,
       isDelegationEntryShown: isDelegationSettingDisplayed,
     );
-    _delegationRequestedWhileHidden = navigationRouter.accountMenuItem == AccountMenuItem.delegation &&
-        requestedMenuItem == AccountMenuItem.none;
     if (requestedMenuItem == AccountMenuItem.none &&
         currentContext != null &&
         responsiveUtils.isWebDesktop(currentContext!)
@@ -206,13 +203,6 @@ class ManageAccountDashBoardController extends ReloadableController
   }
 
   bool get isDelegationSettingDisplayed => isDelegationEnabled(sessionCurrent);
-
-  /// A page load can read a `type=delegation` link before the local settings load, so the menu opens it once they do.
-  bool takeDelegationRequestedWhileHidden() {
-    final requested = _delegationRequestedWhileHidden;
-    _delegationRequestedWhileHidden = false;
-    return requested;
-  }
 
   void _initialPageLevel() {
     if (currentContext != null && responsiveUtils.isWebDesktop(currentContext!)) {
@@ -435,7 +425,6 @@ class ManageAccountDashBoardController extends ReloadableController
 
   void selectSettings(AccountMenuItem accountMenuItem) {
     log('ManageAccountDashBoardController::selectSettings(): $accountMenuItem');
-    _delegationRequestedWhileHidden = false;
     selectAccountMenuItem(accountMenuItem);
     settingsPageLevel.value = SettingsPageLevel.level1;
   }
