@@ -32,11 +32,11 @@ timing "agent backend available"
 } 2>&1 | tee "$CI_LOGS/agent.txt"
 vmstat -t 5 > "$CI_LOGS/vmstat.log" 2>&1 &
 VMSTAT_PID=$!
-# Top CPU processes and cgroup pressure every 15 s: shows what competes with the web-server compile, which vmstat cannot.
+# Current CPU (1 s sample) per process and cgroup pressure every 15 s: shows what competes with the web-server compile, which vmstat cannot.
 (
     while true; do
         date -u '+%T'
-        ps -eo pid,etimes,pcpu,pmem,args --sort=-pcpu 2>/dev/null | head -8 | cut -c1-160
+        top -b -n 2 -d 1 -w 160 -c -o %CPU 2>/dev/null | awk '/^top -/{n++} n==2' | sed -n '3p;7,14p'
         cgroup_limits
         sleep 15
     done
