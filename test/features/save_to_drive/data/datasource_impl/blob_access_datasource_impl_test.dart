@@ -20,12 +20,19 @@ import 'blob_access_datasource_impl_test.mocks.dart';
   MockSpec<Session>(),
 ])
 void main() {
-  final api = MockUnauthenticatedBlobAccessApi();
-  final exceptionThrower = MockExceptionThrower();
-  final session = MockSession();
-  final dataSource = BlobAccessDataSourceImpl(api, exceptionThrower);
+  late MockUnauthenticatedBlobAccessApi api;
+  late MockExceptionThrower exceptionThrower;
+  late MockSession session;
+  late BlobAccessDataSourceImpl dataSource;
   final accountId = AccountId(Id('account'));
   final blobId = Id('blob');
+
+  setUp(() {
+    api = MockUnauthenticatedBlobAccessApi();
+    exceptionThrower = MockExceptionThrower();
+    session = MockSession();
+    dataSource = BlobAccessDataSourceImpl(api, exceptionThrower);
+  });
 
   group('blob access datasource impl test:', () {
     test('returns the API results unchanged', () async {
