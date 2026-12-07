@@ -48,6 +48,7 @@ import 'package:tmail_ui_user/features/email/data/datasource_impl/html_datasourc
 import 'package:tmail_ui_user/features/email/data/local/html_analyzer.dart';
 import 'package:tmail_ui_user/features/email/data/repository/calendar_event_repository_impl.dart';
 import 'package:tmail_ui_user/features/email/domain/model/event_action.dart';
+import 'package:tmail_ui_user/features/email/domain/model/send_receipt_to_sender_request.dart';
 import 'package:tmail_ui_user/features/email/domain/state/get_email_content_state.dart';
 import 'package:tmail_ui_user/features/email/domain/state/parse_calendar_event_state.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/calendar_event_accept_interactor.dart';
@@ -756,6 +757,30 @@ void main() {
 
       verifyNever(getAllIdentitiesInteractor.execute(any, any));
     });
+
+    testWidgets('sends the read receipt from the server default identity WHEN the dashboard loaded only those',
+        (tester) async {
+      final sendReceiptInteractor = MockSendReceiptToSenderInteractor();
+      Get.put<SendReceiptToSenderInteractor>(sendReceiptInteractor);
+      addTearDown(() => Get.delete<SendReceiptToSenderInteractor>());
+      ActiveAccountSourceFixtures.showForThisTest(DelegationFixtures.bobAccountId);
+      when(mailboxDashboardController.sessionCurrent).thenReturn(DelegationFixtures.sessionWithBobCapabilities(
+        {CapabilityIdentifier.jmapMail, CapabilityIdentifier.jmapMdn},
+      ));
+      when(mailboxDashboardController.serverIdentities).thenReturn([serverDefaultIdentity]);
+      when(uuid.v1()).thenReturn('send-id');
+      when(sendReceiptInteractor.execute(any, any)).thenAnswer((_) => const Stream.empty());
+      final recorder = await RouteArgumentsRecorder.pump(tester, AppRoutes.rulesFilterCreator);
+
+      singleEmailController.onInit();
+      await tester.pump();
+      singleEmailController.handleSendReceiptToSenderAction(recorder.context);
+
+      final request = verify(sendReceiptInteractor.execute(DelegationFixtures.bobAccountId, captureAny))
+          .captured
+          .single as SendReceiptToSenderRequest;
+      expect(request.identityId, serverDefaultIdentity.id);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
     testWidgets('loads the identities WHEN the dashboard has not loaded them yet', (tester) async {
       when(mailboxDashboardController.serverIdentities).thenReturn(null);

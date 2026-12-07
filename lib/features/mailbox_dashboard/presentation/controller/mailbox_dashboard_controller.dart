@@ -458,7 +458,6 @@ class MailboxDashBoardController extends ReloadableController
   /// Labels reload on session setup and on a switch's loadAccount or catchUpAccount, not here.
   void _onShownAccountChanged(AccountId shownAccountId) {
     _identities = null;
-    _serverIdentities = null;
     _getAllIdentities(shownAccountId);
     cleanupRecentSearch();
     if (PlatformInfo.isWeb) {
@@ -3465,6 +3464,8 @@ class MailboxDashBoardController extends ReloadableController
   }
 
   void _getAllIdentities([AccountId? shownAccountId]) {
+    // Readers load their own until this answer lands, it may add one created in Settings.
+    _serverIdentities = null;
     final accountIdForIdentities = shownAccountId ?? activeAccountId;
     if (accountIdForIdentities != null && sessionCurrent != null) {
       _identitiesLoadedForAttempt = activeAccountSource.currentSwitchAttemptId;

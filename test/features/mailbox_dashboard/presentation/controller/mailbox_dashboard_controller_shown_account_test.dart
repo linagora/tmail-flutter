@@ -723,6 +723,47 @@ void main() {
 
         expect(mailboxDashboardController.serverIdentities, isNull);
       });
+
+      test('are forgotten WHILE the identities of a newly shown account load', () {
+        final source = ActiveAccountSourceFixtures.putShowing(null);
+        Get.put(mailboxDashboardController);
+        mailboxDashboardController.sessionCurrent = DelegationFixtures.session();
+        mailboxDashboardController.accountId.value = DelegationFixtures.aliceAccountId;
+        when(getAllIdentitiesInteractor.execute(any, any)).thenAnswer((_) => const Stream.empty());
+        source.show(DelegationFixtures.aliceAccountId, ActiveAccount.personal(DelegationFixtures.session()));
+        mailboxDashboardController.handleSuccessViewState(GetAllIdentitiesSuccess([serverDefault], null));
+        clearInteractions(getAllIdentitiesInteractor);
+
+        source.show(
+          DelegationFixtures.bobAccountId,
+          ActiveAccount.delegated(DelegationFixtures.session(), DelegationFixtures.bobAccountId),
+        );
+
+        verify(getAllIdentitiesInteractor.execute(any, DelegationFixtures.bobAccountId)).called(1);
+        expect(mailboxDashboardController.serverIdentities, isNull);
+      });
+
+      testWidgets('are forgotten WHILE they reload after Settings closes', (tester) async {
+        ActiveAccountSourceFixtures.putForThisTest(
+          DelegationFixtures.session(),
+          shownAccountId: DelegationFixtures.aliceAccountId,
+        );
+        mailboxDashboardController.sessionCurrent = DelegationFixtures.session();
+        mailboxDashboardController.accountId.value = DelegationFixtures.aliceAccountId;
+        mailboxDashboardController.handleSuccessViewState(GetAllIdentitiesSuccess([serverDefault], null));
+        when(getAllIdentitiesInteractor.execute(any, any)).thenAnswer((_) => const Stream.empty());
+        await RouteArgumentsRecorder.pump(tester, AppRoutes.settings);
+        mailboxDashboardController.goToSettings();
+        await tester.pumpAndSettle();
+        clearInteractions(getAllIdentitiesInteractor);
+
+        Get.back();
+        await tester.pumpAndSettle();
+
+        verify(getAllIdentitiesInteractor.execute(any, DelegationFixtures.aliceAccountId)).called(1);
+        expect(mailboxDashboardController.serverIdentities, isNull,
+            reason: 'an identity created in Settings is missing from the old answer');
+      });
     });
 
     test('reads the label setting once when a session is applied', () {

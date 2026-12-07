@@ -680,7 +680,7 @@ class SingleEmailController extends BaseController
       MessageDialogActionManager().showConfirmDialogAction(currentContext!,
         AppLocalizations.of(currentContext!).subTitleReadReceiptRequestNotificationMessage,
         AppLocalizations.of(currentContext!).yes,
-        onConfirmAction: () => _handleSendReceiptToSenderAction(currentContext!),
+        onConfirmAction: () => handleSendReceiptToSenderAction(currentContext!),
         showAsBottomSheet: true,
         dialogMargin: MediaQuery.paddingOf(currentContext!).add(const EdgeInsets.only(bottom: 12)),
         title: AppLocalizations.of(currentContext!).titleReadReceiptRequestNotificationMessage,
@@ -1041,7 +1041,8 @@ class SingleEmailController extends BaseController
   @visibleForTesting
   bool get isSendReceiptToSenderAvailable => _sendReceiptToSenderInteractor != null;
 
-  void _handleSendReceiptToSenderAction(BuildContext context) {
+  @visibleForTesting
+  void handleSendReceiptToSenderAction(BuildContext context) {
     if (accountId == null || session == null) {
       return;
     }
@@ -1072,13 +1073,13 @@ class SingleEmailController extends BaseController
     if (receiverEmailAddress.trim().isEmpty) {
       receiverEmailAddress = session!.getOwnEmailAddressOrUsername();
     }
-    log('SingleEmailController::_handleSendReceiptToSenderAction():receiverEmailAddress: $receiverEmailAddress');
+    log('SingleEmailController::handleSendReceiptToSenderAction():receiverEmailAddress: $receiverEmailAddress');
     final mdnToSender = _generateMDN(context, currentEmail!, receiverEmailAddress);
     final sendReceiptRequest = SendReceiptToSenderRequest(
         mdn: mdnToSender,
         identityId: _identitySelected!.id!,
         sendId: Id(uuid.v1()));
-    log('SingleEmailController::_handleSendReceiptToSenderAction(): sendReceiptRequest: $sendReceiptRequest');
+    log('SingleEmailController::handleSendReceiptToSenderAction(): sendReceiptRequest: $sendReceiptRequest');
 
     consumeState(_sendReceiptToSenderInteractor!.execute(accountId!, sendReceiptRequest));
   }
