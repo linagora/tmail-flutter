@@ -32,16 +32,27 @@ timing "agent backend available"
 } 2>&1 | tee "$CI_LOGS/agent.txt"
 vmstat -t 5 > "$CI_LOGS/vmstat.log" 2>&1 &
 VMSTAT_PID=$!
+# Current CPU (1 s sample) per process and cgroup pressure every 15 s: shows what competes with the web-server compile, which vmstat cannot.
+(
+    while true; do
+        date -u '+%T'
+        top -b -n 2 -d 1 -w 160 -c -o %CPU 2>/dev/null | awk '/^top -/{n++} n==2' | sed -n '3p;7,14p'
+        cgroup_limits
+        sleep 15
+    done
+) > "$CI_LOGS/top-procs.log" 2>&1 &
+TOPPROCS_PID=$!
 
 cleanup() {
     echo "Cleaning up test environment..."
     kill "${BACKEND_SETUP_PID:-}" 2>/dev/null || true
     wait "${BACKEND_SETUP_PID:-}" 2>/dev/null || true
     kill "$VMSTAT_PID" 2>/dev/null || true
+    kill "$TOPPROCS_PID" 2>/dev/null || true
     kill "${RESET_SERVER_PID:-}" 2>/dev/null || true
     kill "${WATCHDOG_PID:-}" 2>/dev/null || true
     # Reap them so their ports are free before the agent lock is released.
-    wait "$VMSTAT_PID" "${RESET_SERVER_PID:-}" "${WATCHDOG_PID:-}" 2>/dev/null || true
+    wait "$VMSTAT_PID" "$TOPPROCS_PID" "${RESET_SERVER_PID:-}" "${WATCHDOG_PID:-}" 2>/dev/null || true
     rm -f "$BACKEND_READY_FIFO"
     [ -z "${BACKEND_READY_DIR:-}" ] || rmdir "$BACKEND_READY_DIR"
     bash "$ROOT_DIR/scripts/ci-backend-teardown.sh" "$CI_LOGS/backend.log"
