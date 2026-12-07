@@ -14,12 +14,14 @@ import 'package:model/extensions/mailbox_extension.dart';
 import 'package:rxdart/subjects.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tmail_ui_user/features/delegation/data/datasource/last_shown_account_store_impl.dart';
+import 'package:tmail_ui_user/features/email/presentation/action/email_ui_action.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/last_shown_account_providers.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/state/create_default_mailbox_state.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/state/get_all_mailboxes_state.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_tree_builder.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/action/download_ui_action.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/dashboard_routes.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/localizations/localization_service.dart';
@@ -116,5 +118,43 @@ void main() {
         contains(_inbox.role));
     // The email list loads only once a mailbox is selected.
     expect(mailboxDashboardController.selectedMailbox.value?.id, _inbox.id);
+  });
+
+  testWidgets('reloads the email list once Retry loads the folders after the failure', (tester) async {
+    when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+          Left(GetAllMailboxFailure(const SocketError())),
+        ));
+    await launch(tester);
+    final actions = <EmailUIAction>[];
+    final worker = ever(mailboxDashboardController.emailUIAction, (action) {
+      if (action != null) actions.add(action);
+    });
+    addTearDown(worker.dispose);
+
+    when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+          Right(GetAllMailboxSuccess(mailboxList: [_inbox], currentMailboxState: State('server'))),
+        ));
+    await mailboxController.refreshAllMailbox();
+    await tester.pumpAndSettle();
+
+    expect(actions.whereType<RefreshAllEmailAction>(), hasLength(1));
+  });
+
+  testWidgets('keeps the sending queue open when a later folder load fails', (tester) async {
+    when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+          Right(GetAllMailboxSuccess(mailboxList: [_inbox], currentMailboxState: State('server'))),
+        ));
+    await launch(tester);
+    mailboxDashboardController.setSelectedMailbox(null);
+    mailboxDashboardController.dispatchRoute(DashboardRoutes.sendingQueue);
+
+    when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+          Left(GetAllMailboxFailure(const SocketError())),
+        ));
+    await mailboxController.refreshAllMailbox();
+    await tester.pumpAndSettle();
+
+    expect(mailboxDashboardController.dashboardRoute.value, DashboardRoutes.sendingQueue);
+    expect(mailboxDashboardController.selectedMailbox.value, isNull);
   });
 }

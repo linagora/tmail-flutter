@@ -75,6 +75,7 @@ import 'package:tmail_ui_user/features/mailbox/domain/usecases/subaddressing_int
 import 'package:tmail_ui_user/features/mailbox/domain/usecases/subscribe_mailbox_interactor.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/usecases/subscribe_multiple_mailbox_interactor.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/action/mailbox_ui_action.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/utils/fallback_mailbox_email_reload.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/extensions/handle_action_required_tab_extension.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/extensions/handle_navigation_extension.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/extensions/presentation_mailbox_extension.dart';
@@ -125,6 +126,7 @@ class MailboxController extends BaseMailboxController
         ShownAccountStateConsumer {
 
   final mailboxDashBoardController = Get.find<MailboxDashBoardController>();
+  late final _fallbackMailbox = FallbackMailboxEmailReload(mailboxDashBoardController);
   final isMailboxListScrollable = false.obs;
   final CreateNewMailboxInteractor _createNewMailboxInteractor;
   final DeleteMultipleMailboxInteractor _deleteMultipleMailboxInteractor;
@@ -306,10 +308,9 @@ class MailboxController extends BaseMailboxController
           mailboxDashBoardController.updateRefreshAllMailboxState(Right(RefreshAllMailboxSuccess()));
           _handleCreateDefaultFolderIfMissing(mailboxDashBoardController.mapDefaultMailboxIdByRole);
           _handleDataFromNavigationRouter();
+          _fallbackMailbox.reloadEmailsIfPending();
           mailboxDashBoardController.refreshSpamReportBanner();
-          if (PlatformInfo.isIOS) {
-            _updateMailboxIdsBlockNotificationToKeychain(success.mailboxList);
-          }
+          if (PlatformInfo.isIOS) _updateMailboxIdsBlockNotificationToKeychain(success.mailboxList);
         }
       });
   }
@@ -322,7 +323,7 @@ class MailboxController extends BaseMailboxController
     mailboxDashBoardController.updateRefreshAllMailboxState(Left(RefreshAllMailboxFailure()));
     showRetryToast(failure);
     // The email list loads only for a selected mailbox: open the cached one, if any, instead of a spinner.
-    if (mailboxDashBoardController.selectedMailbox.value == null) _selectSelectedMailboxDefault();
+    _fallbackMailbox.selectFallbackMailbox(_selectSelectedMailboxDefault);
     _startOnceOnRememberedAccount(firstLoadFailed: true);
   }
 
