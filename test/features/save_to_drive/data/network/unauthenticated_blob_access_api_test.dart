@@ -152,6 +152,18 @@ void main() {
     }
   });
 
+  // On Android and iOS, Dio's IO adapter rethrows a SocketException (offline,
+  // refused connection) and Dio wraps it with the unknown type.
+  test('maps an offline device on mobile to BlobAccessTimeout', () async {
+    client.failure = DioException(
+      requestOptions: RequestOptions(path: ''),
+      error: const SocketException('Failed host lookup'),
+    );
+
+    await expectLater(api.mint(_session(), _accountId, [_blobId]),
+        throwsA(isA<BlobAccessTimeout>()));
+  });
+
   test('keeps an HTTP failure as the original DioException', () async {
     final failure = DioException(
       requestOptions: RequestOptions(path: ''),
