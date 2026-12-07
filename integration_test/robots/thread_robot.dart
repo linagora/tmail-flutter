@@ -94,6 +94,8 @@ class ThreadRobot extends CoreRobot {
   }
 
   Future<void> openMailbox() async {
+    // The drawer can still be open after create/rename; its scrim hides the menu button.
+    if (find.byType(Drawer).evaluate().isNotEmpty) return;
     await $(const ValueKey(UiKeys.mobileMailboxMenuButton)).tap();
   }
 
