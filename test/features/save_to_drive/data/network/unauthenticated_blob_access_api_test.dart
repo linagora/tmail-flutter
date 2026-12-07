@@ -250,4 +250,8 @@ void main() {
       expect(message, isNot(contains(_token)));
     }
   });
+
+  test('shows the refusal type in toString', () {
+    expect(const BlobAccessDenied(type: 'forbidden').toString(), 'BlobAccessDenied(type: forbidden)');
+  });
 }
