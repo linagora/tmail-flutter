@@ -14,6 +14,7 @@ RESET_PORT=9999
 # Each test leases a fresh slot; the others boot while it runs.
 POOL_SIZE="${POOL_SIZE:-2}"
 RESET_SERVER_PID=""
+MONITOR_PID=""
 STARTED=$SECONDS
 
 timing() {
@@ -22,6 +23,7 @@ timing() {
 
 cleanup() {
     cd "$ROOT_DIR" || return 0
+    [ -n "$MONITOR_PID" ] && kill "$MONITOR_PID" 2>/dev/null
     [ -n "$RESET_SERVER_PID" ] && kill "$RESET_SERVER_PID" 2>/dev/null
     wait "$RESET_SERVER_PID" 2>/dev/null
     bash "$ROOT_DIR/scripts/ci-backend-teardown.sh" "$CI_LOGS/backend.log"
@@ -57,10 +59,14 @@ until grep -q "pool ready" "$CI_LOGS/backend-reset-server.log"; do
 done
 timing "backend pool ready"
 
+# Samples memory each minute so a stalled shard shows what starved it.
+( while sleep 60; do { date -u +%T; free -m | sed -n 2,3p; ps -eo rss,comm --sort=-rss | head -6; } >> "$CI_LOGS/resources.txt"; done ) >/dev/null 2>&1 &
+MONITOR_PID=$!
+
 timing "patrol start (shard $SHARD_INDEX/$SHARD_COUNT)"
 # Gradle turns these project properties into instrumentation arguments for the connected test task.
 GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.project.android.testInstrumentationRunnerArguments.numShards=$SHARD_COUNT -Dorg.gradle.project.android.testInstrumentationRunnerArguments.shardIndex=$SHARD_INDEX" \
-patrol test -v \
+timeout --kill-after=60 "${PATROL_TIMEOUT_MIN:-35}m" patrol test -v \
     --tags=android \
     --exclude-tags=memory \
     --dart-define=USERNAME=bob \
@@ -72,6 +78,12 @@ patrol test -v \
     --dart-define=ACCOUNT_SWITCH_LOADING_SHOW_DELAY_MS=0 2>&1 \
     | tee "$CI_LOGS/patrol-android.log" | perl scripts/ci-console-filter.pl "ci-logs/patrol-android.log"
 PATROL_EXIT=${PIPESTATUS[0]}
+if [ "$PATROL_EXIT" -eq 124 ] || [ "$PATROL_EXIT" -eq 137 ]; then
+    echo "ERROR: patrol exceeded ${PATROL_TIMEOUT_MIN:-35} min"
+    sudo dmesg -T | grep -iE 'out of memory|killed process' | tail -20 | tee "$CI_LOGS/oom.txt"
+    for p in $(pgrep -f 'GradleDaemon|KotlinCompileDaemon'); do timeout 30 jcmd "$p" Thread.print > "$CI_LOGS/threads-$p.txt" 2>&1; done
+    tail -n 20 "$CI_LOGS/resources.txt"
+fi
 timing "patrol end (exit $PATROL_EXIT)"
 
 if [ "$PATROL_EXIT" -ne 0 ]; then
