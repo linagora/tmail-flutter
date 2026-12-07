@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:model/email/presentation_email.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/widgets/top_bar_thread_selection.dart';
 import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_web_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -15,12 +17,24 @@ class WebThreadSelectionRobot extends ThreadSelectionRobot {
   Future<void> selectEmailWithSubject(String subject) async {
     final tile = $(EmailTileBuilder)
         .which<EmailTileBuilder>((tile) => tile.presentationEmail.subject == subject);
-    await tile.$(find.byTooltip(AppLocalizations().notSelected)).tap();
-    await waitForCondition(
-      () => tile.$(find.byTooltip(AppLocalizations().selected)).exists,
-      reason: 'Email "$subject" was not selected',
-    );
+    try {
+      await tile.$(find.byTooltip(AppLocalizations().notSelected)).tap();
+      await waitForCondition(
+        () => tile.$(find.byTooltip(AppLocalizations().selected)).exists,
+        reason: 'Email "$subject" was not selected',
+      );
+    } catch (_) {
+      logSelectionMiss(subject, 1);
+      rethrow;
+    }
   }
+
+  @protected
+  @override
+  int countEmailTiles(bool Function(PresentationEmail email) test) => $(EmailTileBuilder)
+      .which<EmailTileBuilder>((tile) => test(tile.presentationEmail))
+      .evaluate()
+      .length;
 
   @override
   Future<void> tapStarSelectedEmails() => _tapTopBarAction(AppLocalizations().star);
