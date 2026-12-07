@@ -17,6 +17,7 @@
 - `scripts/patrol-android-ci.sh <shard-index> <shard-count>` runs inside the booted emulator.
 - The backend pool and the reset server run on the runner. The emulator reaches them at `10.0.2.2`.
 - No tunnel and no cloud device.
+- Runs alongside the Jenkins Firebase Test Lab stage (`JenkinsfileMobile`, `docs/dev/ci-mobile-tunnels.md`); that path is unchanged.
 - Sharding is AndroidJUnitRunner `numShards` / `shardIndex`.
 - The unit is one Dart test, split by test-name hash.
 - Tests tagged `android`, minus `memory`.
