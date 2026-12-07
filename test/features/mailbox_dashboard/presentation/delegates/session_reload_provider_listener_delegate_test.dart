@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/state/success.dart';
 import 'package:core/presentation/utils/app_toast.dart';
@@ -8,8 +10,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
+import 'package:jmap_dart_client/jmap/core/user_name.dart';
 import 'package:mockito/mockito.dart';
+import 'package:tmail_ui_user/features/delegation/domain/model/ended_delegation_cleanup.dart';
+import 'package:tmail_ui_user/features/delegation/domain/repository/ended_delegation_store.dart';
 import 'package:tmail_ui_user/features/delegation/domain/state/cleanup_ended_delegations_state.dart';
 import 'package:tmail_ui_user/features/delegation/domain/usecases/cleanup_ended_delegations_interactor.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/session_reload.dart';
@@ -70,6 +76,31 @@ class _SessionReloads extends SessionReloadNotifier {
   SessionReload? build() => null;
 
   void emit(SessionReload reload) => state = reload;
+}
+
+/// Keeps Bob's data stored until [deleted] completes, like a Hive delete still running.
+class _SlowDeleteStore implements EndedDelegationStore {
+  final deleted = Completer<void>();
+  bool _isDeleted = false;
+  int deleteCount = 0;
+
+  @override
+  Future<Set<AccountId>> storedAccountIds({required UserName userName, required AccountId personalAccountId}) async =>
+      _isDeleted ? {} : {DelegationFixtures.bobAccountId};
+
+  @override
+  Future<StoredDelegatedAccount> describe(UserName userName, AccountId accountId) async =>
+      StoredDelegatedAccount(accountId: accountId, unsentCount: 1, draftCount: 1);
+
+  @override
+  Future<void> delete({required UserName userName, required AccountId personalAccountId, required AccountId accountId}) async {
+    deleteCount++;
+    await deleted.future;
+    _isDeleted = true;
+  }
+
+  @override
+  Future<void> removeDelegatedComposerSnapshots({required UserName userName, required AccountId personalAccountId}) async {}
 }
 
 void main() {
@@ -310,5 +341,27 @@ void main() {
     expect(dashboard.sessionCurrent, session);
     expect(reenablePushCount, 0);
     expect(cleanup.cleanedSessions, isEmpty);
+  });
+
+  testWidgets('warns once about the lost items when a follow-up re-read lands while the cleanup still deletes',
+      (tester) async {
+    final store = _SlowDeleteStore();
+    Get.delete<CleanupEndedDelegationsInteractor>();
+    Get.put<CleanupEndedDelegationsInteractor>(CleanupEndedDelegationsInteractor(store));
+    final reloads = await pumpDelegate(tester);
+    final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
+
+    // The re-read that leaves Bob's revoked mailbox.
+    reloads.emit(SessionReload(withoutBob, revokedOwnerEmailAddress: DelegationFixtures.bobAddress));
+    await tester.pump();
+    // The follow-up re-read shared by the accountNotFound errors reported meanwhile.
+    reloads.emit(SessionReload(withoutBob));
+    await tester.pump();
+    store.deleted.complete();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    expect(toast.warnings, [l10nOf(tester).endedDelegationLostItems(2)]);
+    expect(store.deleteCount, 1);
   });
 }
