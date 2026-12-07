@@ -155,7 +155,7 @@ patrol test -v \
     --device=chrome \
     --web-port=3000 \
     --web-headless=true \
-    --web-server-timeout=300 \
+    --web-server-timeout=600 \
     --web-global-timeout=4500000 \
     --web-workers="${WEB_WORKERS:-3}" \
     --show-flutter-logs \
