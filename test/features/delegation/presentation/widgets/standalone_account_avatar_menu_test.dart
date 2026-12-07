@@ -102,11 +102,11 @@ void main() {
     addTearDown(container.dispose);
   });
 
-  testWidgets('falls back to the profile menu when delegation is off',
+  testWidgets('falls back to the profile menu when the server lacks the delegation capability',
       (tester) async {
     container
         .read(activeAccountProvider.notifier)
-        .applySession(DelegationFixtures.session());
+        .applySession(DelegationFixtures.sessionWithoutDelegationCapability());
 
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
@@ -120,7 +120,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
 
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
@@ -146,7 +145,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
@@ -164,7 +162,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     final shortcutFocus = FocusNode();
     addTearDown(shortcutFocus.dispose);
     final shortcutKeys = <LogicalKeyboardKey>[];
@@ -197,7 +194,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     final shortcutFocus = FocusNode();
     addTearDown(shortcutFocus.dispose);
     final shortcutKeys = <LogicalKeyboardKey>[];
@@ -238,7 +234,6 @@ void main() {
       container
           .read(activeAccountProvider.notifier)
           .applySession(DelegationFixtures.session());
-      DelegationFixtures.turnDelegationOn(container);
       await tester.pumpWidget(_app(container, child: _menu()));
       await tester.pump();
       _avatarFocusNode(tester).requestFocus();
@@ -258,7 +253,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
     expect(_avatarFocusRing(tester), isNull);
@@ -279,7 +273,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
     _avatarFocusNode(tester).requestFocus();
@@ -296,7 +289,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     container
         .read(activeAccountProvider.notifier)
         .select(DelegationFixtures.bobAccountId);
@@ -316,7 +308,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
@@ -335,7 +326,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey(UiKeys.userAvatar)));
@@ -356,7 +346,6 @@ void main() {
       container
           .read(activeAccountProvider.notifier)
           .applySession(DelegationFixtures.session());
-      DelegationFixtures.turnDelegationOn(container);
       final clicked = <ProfileSettingActionType>[];
 
       await tester.pumpWidget(_app(
@@ -379,7 +368,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
 
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
@@ -405,7 +393,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     container
         .read(activeAccountProvider.notifier)
         .select(DelegationFixtures.bobAccountId);
@@ -435,7 +422,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
     container
         .read(activeAccountProvider.notifier)
         .select(DelegationFixtures.bobAccountId);
@@ -462,7 +448,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
 
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
@@ -493,7 +478,6 @@ void main() {
     switchContainer
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(switchContainer);
 
     await tester.pumpWidget(
       _app(switchContainer, child: ShownAccountInputBlocker(child: _menu())),
@@ -522,7 +506,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
 
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
@@ -550,7 +533,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
 
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
@@ -580,7 +562,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
 
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
@@ -597,7 +578,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
 
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();
@@ -614,7 +594,6 @@ void main() {
     container
         .read(activeAccountProvider.notifier)
         .applySession(DelegationFixtures.session());
-    DelegationFixtures.turnDelegationOn(container);
 
     await tester.pumpWidget(_app(container, child: _menu()));
     await tester.pump();

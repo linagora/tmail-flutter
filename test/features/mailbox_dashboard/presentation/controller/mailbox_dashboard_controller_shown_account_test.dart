@@ -806,7 +806,6 @@ void main() {
         mailboxDashboardController.sessionCurrent = DelegationFixtures.session();
         clearInteractions(getAllComposerCacheInteractor);
         clearInteractions(composerManager);
-        DelegationFixtures.turnDelegationOn(appProviderContainer);
         appProviderContainer.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
         view = _GatedLoadSwitchView();
         switching = appProviderContainer

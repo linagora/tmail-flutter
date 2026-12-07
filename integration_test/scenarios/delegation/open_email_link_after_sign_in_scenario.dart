@@ -13,7 +13,7 @@ class OpenEmailLinkAfterSignInScenario extends BaseTestScenario
   Future<void> runTestLogic() async {
     final switcher = accountSwitcher;
 
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
     final ownerMailboxLink = await _copyOwnerMailboxLink();
 
     await _signOutThenSignInFrom(ownerMailboxLink);

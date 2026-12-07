@@ -110,10 +110,10 @@ void main() {
   }
 
   group('WorkplaceAccountSwitcher', () {
-    testWidgets('hides when delegation is off', (tester) async {
+    testWidgets('hides when the server lacks the delegation capability', (tester) async {
       container
           .read(activeAccountProvider.notifier)
-          .applySession(DelegationFixtures.session());
+          .applySession(DelegationFixtures.sessionWithoutDelegationCapability());
 
       await pumpSwitcher(tester);
 
@@ -123,7 +123,6 @@ void main() {
     testWidgets(
         'hides when delegation is on but no delegated account is listed',
         (tester) async {
-      DelegationFixtures.turnDelegationOn(container);
       container.read(activeAccountProvider.notifier).applySession(
             DelegationFixtures.session(listsBob: false, listsCarol: false),
           );
@@ -135,7 +134,6 @@ void main() {
 
     testWidgets('shows Viewing chip and menu sections when delegation is on',
         (tester) async {
-      DelegationFixtures.turnDelegationOn(container);
       container
           .read(activeAccountProvider.notifier)
           .applySession(DelegationFixtures.session());
@@ -165,7 +163,6 @@ void main() {
         contactNameProvider(session, DelegationFixtures.bobAddress).overrideWith((ref) async => 'Robert Stone'),
       ]);
       addTearDown(container.dispose);
-      DelegationFixtures.turnDelegationOn(container);
       container.read(activeAccountProvider.notifier)
         ..applySession(session)
         ..select(DelegationFixtures.bobAccountId);
@@ -180,7 +177,6 @@ void main() {
 
     testWidgets('chip label follows the shown delegated account',
         (tester) async {
-      DelegationFixtures.turnDelegationOn(container);
       final notifier = container.read(activeAccountProvider.notifier);
       notifier.applySession(DelegationFixtures.session());
       expect(notifier.select(DelegationFixtures.bobAccountId), isTrue);
@@ -203,7 +199,6 @@ void main() {
     testWidgets(
         'chip avatar uses chipAvatarSize; menu row avatars use tile avatarSize',
         (tester) async {
-      DelegationFixtures.turnDelegationOn(container);
       container
           .read(activeAccountProvider.notifier)
           .applySession(DelegationFixtures.session());
@@ -244,7 +239,6 @@ void main() {
 
     testWidgets('selecting a delegated row calls switchTo with that account',
         (tester) async {
-      DelegationFixtures.turnDelegationOn(container);
       container
           .read(activeAccountProvider.notifier)
           .applySession(DelegationFixtures.session());
@@ -265,7 +259,6 @@ void main() {
         (tester) async {
       switchNotifier.nextResult =
           AccountSwitchFailed(Exception('load'), StackTrace.current);
-      DelegationFixtures.turnDelegationOn(container);
       container
           .read(activeAccountProvider.notifier)
           .applySession(DelegationFixtures.session());
@@ -291,7 +284,6 @@ void main() {
         (tester) async {
       switchNotifier.nextResult =
           const AccountSwitchRefused(AccountSwitchRefusal.composerOpen);
-      DelegationFixtures.turnDelegationOn(container);
       container
           .read(activeAccountProvider.notifier)
           .applySession(DelegationFixtures.session());
@@ -316,7 +308,6 @@ void main() {
         (tester) async {
       switchNotifier.nextResult =
           AccountSwitchFailed(Exception('load'), StackTrace.current);
-      DelegationFixtures.turnDelegationOn(container);
       final notifier = container.read(activeAccountProvider.notifier);
       notifier.applySession(DelegationFixtures.session());
       expect(notifier.select(DelegationFixtures.bobAccountId), isTrue);
@@ -339,7 +330,6 @@ void main() {
     testWidgets(
         'ellipsizes a long Viewing label when the header bounds chip width',
         (tester) async {
-      DelegationFixtures.turnDelegationOn(container);
       final notifier = container.read(activeAccountProvider.notifier);
       notifier.applySession(DelegationFixtures.session());
       expect(notifier.select(DelegationFixtures.bobAccountId), isTrue);
@@ -405,7 +395,6 @@ void main() {
           to: DelegationFixtures.bobAccountId,
         ),
       );
-      DelegationFixtures.turnDelegationOn(container);
       container
           .read(activeAccountProvider.notifier)
           .applySession(DelegationFixtures.session());

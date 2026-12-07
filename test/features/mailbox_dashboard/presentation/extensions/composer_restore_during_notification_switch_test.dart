@@ -95,7 +95,6 @@ void main() {
     test('the switch SHOULD NOT end on the delegated mailbox when a composer opened during its load', () async {
       final container = ProviderContainer();
       addTearDown(container.dispose);
-      DelegationFixtures.turnDelegationOn(container);
       container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
       final view = _GatedSwitchView();
 
@@ -205,7 +204,6 @@ void main() {
         late Future<AccountSwitchResult> switching;
 
         setUp(() async {
-          DelegationFixtures.turnDelegationOn(appProviderContainer);
           appProviderContainer.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
           view = _GatedSwitchView();
           switching = appProviderContainer.read(accountSwitchProvider.notifier).switchTo(bob, view);

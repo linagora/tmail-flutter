@@ -40,8 +40,6 @@ import 'package:tmail_ui_user/features/delegation/presentation/providers/delegat
 import 'package:tmail_ui_user/features/delegation/presentation/utils/delegation_settings_entry.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/dashboard_session_arguments.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/extensions/validate_storage_menu_visible_extension.dart';
-import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
-import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/forward/bindings/forward_bindings.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/identities/identity_bindings.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/language_and_region/language_and_region_bindings.dart';
@@ -79,7 +77,6 @@ class ManageAccountDashBoardController extends ReloadableController
 
   Uri? previousUri;
   AccountMenuItem? selectedMenu;
-  bool _delegationRequestedWhileHidden = false;
   int minInputLengthAutocomplete = AppConfig.defaultMinInputLengthAutocomplete;
 
   @override
@@ -192,8 +189,6 @@ class ManageAccountDashBoardController extends ReloadableController
       navigationRouter.accountMenuItem,
       isDelegationEntryShown: isDelegationSettingDisplayed,
     );
-    _delegationRequestedWhileHidden = navigationRouter.accountMenuItem == AccountMenuItem.delegation &&
-        requestedMenuItem == AccountMenuItem.none;
     if (requestedMenuItem == AccountMenuItem.none &&
         currentContext != null &&
         responsiveUtils.isWebDesktop(currentContext!)
@@ -207,17 +202,7 @@ class ManageAccountDashBoardController extends ReloadableController
     }
   }
 
-  bool get isDelegationSettingDisplayed => isDelegationEnabled(
-        sessionCurrent,
-        appProviderContainer.read(localSettingsProvider),
-      );
-
-  /// A page load can read a `type=delegation` link before the local settings load, so the menu opens it once they do.
-  bool takeDelegationRequestedWhileHidden() {
-    final requested = _delegationRequestedWhileHidden;
-    _delegationRequestedWhileHidden = false;
-    return requested;
-  }
+  bool get isDelegationSettingDisplayed => isDelegationEnabled(sessionCurrent);
 
   void _initialPageLevel() {
     if (currentContext != null && responsiveUtils.isWebDesktop(currentContext!)) {
@@ -440,7 +425,6 @@ class ManageAccountDashBoardController extends ReloadableController
 
   void selectSettings(AccountMenuItem accountMenuItem) {
     log('ManageAccountDashBoardController::selectSettings(): $accountMenuItem');
-    _delegationRequestedWhileHidden = false;
     selectAccountMenuItem(accountMenuItem);
     settingsPageLevel.value = SettingsPageLevel.level1;
   }

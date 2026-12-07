@@ -10,7 +10,6 @@ void main() {
 
   setUp(() {
     container = ProviderContainer();
-    DelegationFixtures.turnDelegationOn(container);
   });
   tearDown(() => container.dispose());
 

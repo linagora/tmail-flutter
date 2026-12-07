@@ -16,7 +16,7 @@ class SwitchDelegatedMailboxCompactWorkplaceScenario extends BaseTestScenario
     // Below the desktop breakpoint the thread app bar carries the chip.
     final compactSwitcher = MobileAccountSwitcherRobot($);
 
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
 
     await viewport.withCompactViewport(() async {
       await compactSwitcher.selectByAddress(

@@ -12,7 +12,7 @@ class SwitchBackToMineViaAvatarMenuStandaloneScenario extends BaseTestScenario
     const owner = DelegationStandaloneScenarioMixin.ownerAddress;
     const mine = DelegationStandaloneScenarioMixin.ownAddress;
 
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
 
     await switcher.selectByAddress(owner);
     await switcher.assertion.expectSwitchSettled(owner);

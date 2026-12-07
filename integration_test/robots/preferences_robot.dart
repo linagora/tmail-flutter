@@ -1,7 +1,5 @@
-import 'package:core/presentation/views/button/multi_click_widget.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/preferences/preferences_view.dart';
 
 import '../base/core_robot.dart';
@@ -9,17 +7,6 @@ import 'abstract/abstract_preferences_robot.dart';
 
 abstract class PreferencesRobot extends CoreRobot implements AbstractPreferencesRobot {
   PreferencesRobot(super.$);
-
-  static const _revealTapCount = 7;
-
-  @override
-  Future<void> ensureDelegationPreferenceReady() async {
-    // MultiClickWidget resets after 2s — no settle between taps.
-    for (var tap = 0; tap < _revealTapCount; tap++) {
-      await $(MultiClickWidget).tap(settlePolicy: SettlePolicy.noSettle);
-    }
-    await $.pumpAndSettle();
-  }
 
   @override
   Future<void> togglePreferenceOption(String title) async {

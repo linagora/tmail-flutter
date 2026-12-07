@@ -30,7 +30,6 @@ void main() {
     container.read(activeAccountProvider.notifier)
       ..applySession(DelegationFixtures.session())
       ..select(DelegationFixtures.bobAccountId);
-    DelegationFixtures.turnDelegationOn(container);
 
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,

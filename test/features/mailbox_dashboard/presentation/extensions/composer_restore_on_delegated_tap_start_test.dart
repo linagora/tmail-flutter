@@ -117,7 +117,6 @@ void main() {
             timestampMs: DateTime.now().millisecondsSinceEpoch,
           ),
         );
-    DelegationFixtures.turnDelegationOn(appProviderContainer);
     appProviderContainer.read(activeAccountProvider.notifier).applySession(session);
   });
 

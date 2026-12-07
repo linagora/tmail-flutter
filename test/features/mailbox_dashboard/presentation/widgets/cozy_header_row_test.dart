@@ -68,7 +68,6 @@ void main() {
     testWidgets(
         'gives the account switcher all the room between search and trailing',
         (tester) async {
-      DelegationFixtures.turnDelegationOn(container);
       container
           .read(activeAccountProvider.notifier)
           .applySession(DelegationFixtures.session());
@@ -89,7 +88,7 @@ void main() {
         (tester) async {
       container
           .read(activeAccountProvider.notifier)
-          .applySession(DelegationFixtures.session());
+          .applySession(DelegationFixtures.sessionWithoutDelegationCapability());
 
       await pumpRow(tester);
 

@@ -280,7 +280,7 @@ void main() {
         appToastProvider.overrideWithValue(appToast.toast),
       ]);
       addTearDown(container.dispose);
-      if (settingsLoaded) DelegationFixtures.turnDelegationOn(container);
+      if (settingsLoaded) container.read(localSettingsProvider.notifier).markLoaded();
       container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
       BuildContext? context;
       await tester.pumpWidget(UncontrolledProviderScope(
@@ -296,8 +296,8 @@ void main() {
       await tester.pump();
 
       final tap = showNotificationAccount(context: context!, notificationAccountId: bob);
-      // LocalSettingsService finishes reading the saved settings while the tap waits.
-      if (!settingsLoaded) DelegationFixtures.turnDelegationOn(container);
+      // LocalSettingsService finishes reading the saved settings after the tap.
+      if (!settingsLoaded) container.read(localSettingsProvider.notifier).markLoaded();
       final shown = await tap;
       return (shown, appToast.warningMessages);
     }

@@ -14,7 +14,7 @@ class SwitchDelegatedMailboxLoadingDialogStandaloneScenario
     final switcher = accountSwitcher;
     const owner = DelegationStandaloneScenarioMixin.ownerAddress;
 
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
 
     await switcher.selectByAddressAwaitingLoading(owner);
     await switcher.assertion.expectLoadingDialogVisible(owner);
