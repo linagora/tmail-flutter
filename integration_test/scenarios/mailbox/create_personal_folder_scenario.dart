@@ -15,7 +15,7 @@ class CreatePersonalFolderScenario extends BaseTestScenario {
     await mailboxMenuRobot.folder.enterNewFolderName(_folderName);
     await mailboxMenuRobot.folder.confirmCreateNewFolder();
 
-    await threadRobot.openMailbox();
+    await threadRobot.openMailboxUnlessOpen();
     await mailboxMenuRobot.assertion.expectMailboxVisible(mailboxMenuRobot.mailboxItemByName(_folderName));
   }
 }

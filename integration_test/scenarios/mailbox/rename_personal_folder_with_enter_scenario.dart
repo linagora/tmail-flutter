@@ -22,7 +22,7 @@ class RenamePersonalFolderWithEnterScenario extends BaseTestScenario {
     await mailboxMenuRobot.folder.enterRenameSubFolderName(_renamedFolderName);
     await mailboxMenuRobot.folder.submitRenameSubFolderWithEnter();
 
-    await threadRobot.openMailbox();
+    await threadRobot.openMailboxUnlessOpen();
     await mailboxMenuRobot.assertion.expectMailboxVisible(mailboxMenuRobot.mailboxItemByExactName(_renamedFolderName));
   }
 }
