@@ -6,6 +6,13 @@
 - One job per shard on `ubuntu-24.04`, x86_64 emulator, API 34, KVM.
 - `SHARD_COUNT` (workflow `env`) sets the number of jobs. The matrix is built from it.
 
+## Gradle cache and cleanup
+- Job `warm` builds the test APKs once and saves `~/.gradle` under `gradle-android-it-v1-<hash of Gradle files + pubspec.lock>`.
+- Shards restore that cache (restore only) instead of downloading dependencies each.
+- `warm` and the shards set `org.gradle.jvmargs=-Xmx6g` in `~/.gradle/gradle.properties`. The project's 4 GiB cap runs out of heap in Jetifier. Jenkins and local builds are unchanged.
+- Job `cleanup` runs last on same-repo PRs: it deletes the PR's Gradle cache entry and, if every shard passed, the log artifacts.
+- Master runs keep their cache. PRs restore from it.
+
 ## How a shard works
 - `scripts/patrol-android-ci.sh <shard-index> <shard-count>` runs inside the booted emulator.
 - The backend pool and the reset server run on the runner. The emulator reaches them at `10.0.2.2`.
