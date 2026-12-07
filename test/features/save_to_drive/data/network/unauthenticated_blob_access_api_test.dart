@@ -105,6 +105,7 @@ void main() {
     'ftp://jmap.example.com/{accountId}/{blobId}?token={token}',
     'https:///{accountId}/{blobId}?token={token}',
     'https://jmap.example.com/{accountId}/{blobId}',
+    'https://jmap.example.com/{accountId}/{blobId?token={token}',
   ]) {
     test('rejects unavailable or invalid endpoint $endpoint before calling JMAP', () async {
       await expectLater(api.mint(_session(endpoint: endpoint), _accountId, [_blobId]),
@@ -140,10 +141,37 @@ void main() {
     );
   });
 
+  test('maps an unparsable validUntil to serverFail', () async {
+    client.created = {'blob': {'token': _token, 'validUntil': 'not-a-date'}};
+
+    await expectLater(
+      api.mint(_session(), _accountId, [_blobId]),
+      throwsA(isA<BlobAccessDenied>().having((error) => error.type, 'type', 'serverFail')),
+    );
+  });
+
+  test('rejects a zero maxObjectsInSet before calling JMAP', () async {
+    await expectLater(
+      api.mint(_session(maxObjects: 0), _accountId, [_blobId]),
+      throwsA(isA<BlobAccessDenied>().having((error) => error.type, 'type', 'serverFail')),
+    );
+    expect(client.requests, isEmpty);
+  });
+
+  test('refuses every blob of a call missing from the response', () async {
+    client.omitResponses = true;
+    final ids = [_blobId, Id('other')];
+    final results = await api.mint(_session(), _accountId, ids);
+
+    expect(ids.map((id) => (results[id] as BlobAccessRefused).error.type),
+        ['serverFail', 'serverFail']);
+  });
+
   test('maps socket and Dio connectivity failures to BlobAccessTimeout', () async {
     for (final failure in [
       const SocketException('disconnected'),
       DioException(requestOptions: RequestOptions(path: ''), type: DioExceptionType.connectionTimeout),
+      DioException(requestOptions: RequestOptions(path: ''), type: DioExceptionType.receiveTimeout),
       DioException(requestOptions: RequestOptions(path: ''), type: DioExceptionType.connectionError),
     ]) {
       client.failure = failure;

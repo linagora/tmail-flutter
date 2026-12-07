@@ -39,6 +39,7 @@ class _FakeHttpClient implements HttpClient {
   Map<String, dynamic>? created;
   Map<String, dynamic> notCreated = {};
   String? methodError;
+  bool omitResponses = false;
   Object? failure;
   Completer<Map<String, dynamic>>? pending;
   CancelToken? cancelToken;
@@ -55,7 +56,7 @@ class _FakeHttpClient implements HttpClient {
   Future<Map<String, dynamic>> _respond(Map<String, dynamic> request) async {
     if (failure != null) throw failure!;
     return {
-      'methodResponses': [
+      'methodResponses': omitResponses ? <List<dynamic>>[] : [
         for (final call in _calls(request))
           [
             methodError == null ? call[0] : 'error',
