@@ -795,6 +795,16 @@ void main() {
       await tester.pump();
     }
 
+    void sendReceiptFrom(AccountId accountId) => singleEmailController.handleSuccessViewState(
+      SendReceiptToSenderSuccess(
+        MDN(
+          forEmailId: emailId,
+          disposition: Disposition(ActionMode.manual, SendingMode.manually, DispositionType.displayed),
+        ),
+        accountId,
+      ),
+    );
+
     setUp(() {
       // The loaded-email cache is filled on web only.
       PlatformInfo.isTestingForWeb = true;
@@ -912,15 +922,38 @@ void main() {
       await openEmail(tester);
       clearInteractions(getEmailContentInteractor);
 
-      singleEmailController.handleSuccessViewState(SendReceiptToSenderSuccess(MDN(
-        forEmailId: emailId,
-        disposition: Disposition(ActionMode.manual, SendingMode.manually, DispositionType.displayed),
-      )));
+      sendReceiptFrom(testAccountId);
       singleEmailController = newEmailController()..onInit();
       await tester.pump();
 
       expect(loadedEmailPassed(), isNull);
       expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+    });
+
+    testWidgets('SHOULD NOT drop the cached email for a receipt sent from the account shown before', (tester) async {
+      emailLoadedCache().put(testAccountId, emailId, cachedEmail);
+      await openEmail(tester);
+
+      sendReceiptFrom(DelegationFixtures.bobAccountId);
+
+      expect(emailLoadedCache().get(testAccountId, emailId), isNotNull);
+    });
+
+    testWidgets('reopens the email fetched before its view closed without fetching it again', (tester) async {
+      final fetchedEmail = Email(id: emailId, preview: 'fetched');
+      when(getEmailContentInteractor.execute(any, any, any, any, any, loadedEmail: anyNamed('loadedEmail')))
+        .thenAnswer((_) => Stream.value(Right(GetEmailContentSuccess(
+          htmlEmailContent: '<p>body</p>',
+          emailCurrent: fetchedEmail,
+        ))));
+      await openEmail(tester);
+      singleEmailController.onClose();
+      clearInteractions(getEmailContentInteractor);
+
+      singleEmailController = newEmailController()..onInit();
+      await tester.pump();
+
+      expect(loadedEmailPassed()?.preview, 'fetched');
     });
 
     group('a load that ends after a read receipt was sent for its email', () {
@@ -948,10 +981,7 @@ void main() {
         await tester.pump(const Duration(seconds: 1));
       }
 
-      void sendReceipt() => singleEmailController.handleSuccessViewState(SendReceiptToSenderSuccess(MDN(
-        forEmailId: emailId,
-        disposition: Disposition(ActionMode.manual, SendingMode.manually, DispositionType.displayed),
-      )));
+      void sendReceipt() => sendReceiptFrom(testAccountId);
 
       testWidgets('asks for the receipt when none was sent', (tester) async {
         await openEmail(tester);

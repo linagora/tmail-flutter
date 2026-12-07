@@ -32,6 +32,8 @@ class EmailLoadedCache {
 
   /// The server adds $MDNSent to the email, so the cached copy without it is dropped.
   void markReceiptSent(AccountId accountId, EmailId emailId) {
+    // A receipt of an account no longer shown must not drop the cache of the shown one.
+    if (_accountId != null && accountId != _accountId) return;
     _keepOnly(accountId);
     _entries.remove(emailId);
     _receiptSentIds.add(emailId);

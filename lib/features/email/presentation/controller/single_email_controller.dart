@@ -1113,9 +1113,8 @@ class SingleEmailController extends BaseController
   void _sendReceiptToSenderSuccess(SendReceiptToSenderSuccess success) {
     log('SingleEmailController::_sendReceiptToSenderSuccess(): ${success.mdn.toString()}');
     final emailId = success.mdn.forEmailId;
-    final shownAccountId = accountId;
-    if (emailId != null && shownAccountId != null) {
-      _emailLoadedCache?.markReceiptSent(shownAccountId, emailId);
+    if (emailId != null) {
+      _emailLoadedCache?.markReceiptSent(success.accountId, emailId);
     }
     if (currentContext != null) {
       appToast.showToastSuccessMessage(

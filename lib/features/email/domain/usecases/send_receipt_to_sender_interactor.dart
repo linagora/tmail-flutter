@@ -15,7 +15,7 @@ class SendReceiptToSenderInteractor {
       yield Right<Failure, Success>(SendReceiptToSenderLoading());
       final mdn = await _mdnRepository.sendReceiptToSender(accountId, request);
       if (mdn != null) {
-        yield Right<Failure, Success>(SendReceiptToSenderSuccess(mdn));
+        yield Right<Failure, Success>(SendReceiptToSenderSuccess(mdn, accountId));
       } else {
         yield Left<Failure, Success>(SendReceiptToSenderFailure(null));
       }

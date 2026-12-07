@@ -78,6 +78,15 @@ void main() {
       expect(cache.get(bob, emailIdOf(2)), emailOf(2));
     });
 
+    test('SHOULD NOT drop the emails of the shown account for a receipt of another account', () {
+      cache.put(bob, emailIdOf(1), emailOf(1));
+
+      cache.markReceiptSent(carol, emailIdOf(1));
+
+      expect(cache.get(bob, emailIdOf(1)), emailOf(1));
+      expect(cache.isStaleAfterReceipt(emailOf(1)), isFalse);
+    });
+
     test('SHOULD NOT cache a copy without \$MDNSent after a receipt was sent for it', () {
       cache.markReceiptSent(bob, emailIdOf(1));
 
