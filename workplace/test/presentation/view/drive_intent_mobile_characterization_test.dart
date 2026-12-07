@@ -1,5 +1,6 @@
 @TestOn('vm')
 
+import 'package:core/presentation/views/button/tmail_button_widget.dart';
 import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:core/utils/logging/log_handler.dart';
 import 'package:core/utils/logging/log_level.dart';
@@ -22,6 +23,13 @@ final _url = Uri.parse('$_origin/pick');
 const _icon = 'packages/linagora_design_flutter/assets/images/calendar_today.svg';
 
 void main() {
+  group('closing', _closingTests);
+  group('handshake and pick', _handshakeTests);
+  group('message filtering', _messageFilterTests);
+  group('page loading', _pageLoadTests);
+}
+
+void _closingTests() {
   for (final entry in {
     'done': isA<DrivePickOutcomePicked>(),
     'error': _failure(isA<DriveIntentErrorException>()),
@@ -43,6 +51,48 @@ void main() {
     });
   }
 
+  testWidgets('a route popped outside the picker returns nothing and ignores later messages', (tester) async {
+    final picker = await _openPicker(tester);
+    picker.navigator.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(picker.outcomes, [isNull]);
+
+    picker.send('done');
+    await tester.pump(const Duration(seconds: 21));
+    expect(picker.outcomes, [isNull]);
+    expect(picker.controller.scripts, isEmpty);
+  });
+
+  testWidgets('the close button on the skeleton cancels the picker', (tester) async {
+    final picker = await _openPicker(tester);
+    final closeButton = find.byWidgetPredicate(
+      (widget) => widget is TMailButtonWidget && widget.onTapActionCallback != null,
+    );
+    expect(closeButton, findsOneWidget);
+    await tester.tap(closeButton);
+    await tester.pumpAndSettle();
+    expect(picker.outcomes, [isA<DrivePickOutcomeCancelled>()]);
+  });
+
+  testWidgets('a second picker ignores messages for the first intent', (tester) async {
+    final first = await _openPicker(tester);
+    first.send('cancel');
+    await tester.pumpAndSettle();
+
+    final second = await _openPicker(
+      tester,
+      intent: WorkplaceIntent(intentId: 'pick-2', intentUrl: _url, client: _origin),
+    );
+    second.send('done');
+    await tester.pump();
+    expect(second.outcomes, isEmpty);
+    second.sendRaw('{"type":"intent-pick-2:cancel"}');
+    await tester.pumpAndSettle();
+    expect(second.outcomes, [isA<DrivePickOutcomeCancelled>()]);
+  });
+}
+
+void _handshakeTests() {
   testWidgets('opens the mobile picker and completes the handshake', (tester) async {
     final picker = await _openPicker(tester);
     expect(picker.controller.loadedUrl, _url);
@@ -55,6 +105,63 @@ void main() {
     expect(picker.outcomes, isEmpty);
   });
 
+  testWidgets('the ack hands the picker config to the page as the intent client', (tester) async {
+    const client = 'https://client.example.com';
+    final picker = await _openPicker(
+      tester,
+      intent: WorkplaceIntent(intentId: _intentId, intentUrl: _url, client: client),
+    );
+    picker.send('ready');
+    await tester.pump();
+    final ack = picker.controller.scripts.single;
+    expect(ack, contains("new MessageEvent('message'"));
+    expect(ack, contains('origin: "$client"'));
+    expect(ack, contains('"sharingLink":{'));
+    expect(ack, contains('"theme":{"type":"light"'));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('ready without an intent client fails the picker', (tester) async {
+    final picker = await _openPicker(
+      tester,
+      intent: WorkplaceIntent(intentId: _intentId, intentUrl: _url),
+    );
+    picker.send('ready');
+    await tester.pumpAndSettle();
+    expect(picker.controller.scripts, isEmpty);
+    expect(picker.outcomes, [_failure(isA<WorkplaceNoIntentClientException>())]);
+  });
+
+  testWidgets('a data: intent loads the built-in fake page', (tester) async {
+    final picker = await _openPicker(
+      tester,
+      intent: WorkplaceIntent(
+        intentId: _intentId,
+        intentUrl: Uri.dataFromString('', mimeType: 'text/html'),
+      ),
+    );
+    expect(picker.controller.loadedUrl, isNull);
+    expect(picker.controller.loadedData, contains(_intentId));
+    picker.sendRaw('{"type":"intent-$_intentId:cancel"}', origin: '*');
+    await tester.pumpAndSettle();
+    expect(picker.outcomes, [isA<DrivePickOutcomeCancelled>()]);
+  });
+
+  testWidgets('done returns every picked document in order', (tester) async {
+    final picker = await _openPicker(tester);
+    picker.sendRaw('{"type":"intent-$_intentId:done","document":['
+        '{"id":"a","name":"a.pdf","size":1,"mimeType":"application/pdf"},'
+        '{"id":"b","name":"b.png","size":2,"mimeType":"image/png"}]}');
+    await tester.pumpAndSettle();
+    final picked = picker.outcomes.single as DrivePickOutcomePicked;
+    expect(picked.documents.map((d) => [d.id, d.name, d.size, d.mimeType]), [
+      ['a', 'a.pdf', 1, 'application/pdf'],
+      ['b', 'b.png', 2, 'image/png'],
+    ]);
+  });
+}
+
+void _messageFilterTests() {
   testWidgets('logs a malformed message and keeps the intent open', (tester) async {
     final logger = _CapturingLogger();
     AppLoggerRegistry.instance.registerHandler(logger);
@@ -71,6 +178,29 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('drops a message from another origin or without an origin', (tester) async {
+    final picker = await _openPicker(tester);
+    picker.sendRaw('{"type":"intent-$_intentId:done"}', origin: 'https://evil.example.com');
+    picker.sendRaw('{"type":"intent-$_intentId:done"}', origin: null);
+    await tester.pump();
+    expect(picker.outcomes, isEmpty);
+    expect(find.byType(DriveIntentWebViewModal), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('accepts a message from the intent client origin', (tester) async {
+    const client = 'https://client.example.com';
+    final picker = await _openPicker(
+      tester,
+      intent: WorkplaceIntent(intentId: _intentId, intentUrl: _url, client: client),
+    );
+    picker.sendRaw('{"type":"intent-$_intentId:cancel"}', origin: client);
+    await tester.pumpAndSettle();
+    expect(picker.outcomes, [isA<DrivePickOutcomeCancelled>()]);
+  });
+}
+
+void _pageLoadTests() {
   testWidgets('fails the intent at the default 20-second deadline', (tester) async {
     final picker = await _openPicker(tester, settle: false);
     await tester.pump(const Duration(seconds: 19, milliseconds: 999));
@@ -83,24 +213,50 @@ void main() {
   testWidgets('main-frame HTTP failure closes the picker early', (tester) async {
     final picker = await _openPicker(tester);
     picker.httpFailure(isMainFrame: false);
+    await tester.pump();
     expect(picker.outcomes, isEmpty);
+    expect(find.byType(DriveIntentWebViewModal), findsOneWidget);
     picker.httpFailure(isMainFrame: true);
     await tester.pumpAndSettle();
     expect(picker.outcomes, [_failure(isA<DriveIntentPageLoadException>())]);
+  });
+
+  testWidgets('main-frame load error closes the picker early, other frames do not', (tester) async {
+    final picker = await _openPicker(tester);
+    picker.loadError(isMainFrame: false);
+    picker.loadError(isMainFrame: null);
+    await tester.pump();
+    expect(picker.outcomes, isEmpty);
+    expect(find.byType(DriveIntentWebViewModal), findsOneWidget);
+
+    picker.loadError(isMainFrame: true);
+    await tester.pumpAndSettle();
+    expect(picker.outcomes, [_failure(isA<DriveIntentPageLoadException>())]);
+  });
+
+  testWidgets('a load error after the picker is usable keeps it open', (tester) async {
+    final picker = await _openPicker(tester);
+    picker.send('readyToUse');
+    await tester.pump();
+    picker.loadError(isMainFrame: true);
+    await tester.pump();
+    expect(picker.outcomes, isEmpty);
+    expect(find.byType(DriveIntentWebViewModal), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }
 
 Matcher _failure(Matcher error) =>
     isA<DrivePickOutcomeFailed>().having((outcome) => outcome.error, 'error', error);
 
-Future<_Picker> _openPicker(WidgetTester tester, {bool settle = true}) async {
+Future<_Picker> _openPicker(WidgetTester tester, {bool settle = true, WorkplaceIntent? intent}) async {
   final previousPlatform = InAppWebViewPlatform.instance;
   InAppWebViewPlatform.instance = _StubWebViewPlatform();
   if (previousPlatform != null) {
     addTearDown(() => InAppWebViewPlatform.instance = previousPlatform);
   }
-  final picker = _Picker();
-  final navigator = GlobalKey<NavigatorState>();
+  final picker = _Picker(intent: intent);
+  final navigator = picker.navigator;
   await tester.pumpWidget(MaterialApp(
     navigatorKey: navigator,
     home: const Scaffold(body: Text('Open picker')),
@@ -117,12 +273,17 @@ Future<_Picker> _openPicker(WidgetTester tester, {bool settle = true}) async {
 }
 
 class _Picker {
+  _Picker({WorkplaceIntent? intent})
+      : intent = intent ?? WorkplaceIntent(intentId: _intentId, intentUrl: _url, client: _origin);
+
+  final WorkplaceIntent intent;
   final controller = _StubController();
   final outcomes = <DrivePickOutcome?>[];
+  final navigator = GlobalKey<NavigatorState>();
   late final webViewController = InAppWebViewController.fromPlatform(platform: controller);
   late final PlatformInAppWebViewWidgetCreationParams params;
   Widget get modal => DriveIntentWebViewModal(
-        intentLoader: () async => WorkplaceIntent(intentId: _intentId, intentUrl: _url, client: _origin),
+        intentLoader: () async => intent,
         filePickerConfig: const WorkplaceFilePickerConfigRequest(
           sharingLink: WorkplaceActionConfigRequest(),
           downloadLink: null,
@@ -133,7 +294,14 @@ class _Picker {
 
   void send(String action) => sendRaw('{"type":"intent-$_intentId:$action"}');
 
-  void sendRaw(String raw) => controller.handler([raw, _origin]);
+  void sendRaw(String raw, {String? origin = _origin}) =>
+      controller.handler(origin == null ? [raw] : [raw, origin]);
+
+  void loadError({required bool? isMainFrame}) => params.onReceivedError!(
+        webViewController,
+        WebResourceRequest(url: WebUri.uri(_url), isForMainFrame: isMainFrame),
+        WebResourceError(type: WebResourceErrorType.HOST_LOOKUP, description: 'offline'),
+      );
 
   void httpFailure({required bool isMainFrame}) => params.onReceivedHttpError!(
         webViewController,
@@ -167,7 +335,19 @@ class _StubWebView extends PlatformInAppWebViewWidget {
 class _StubController extends Fake implements PlatformInAppWebViewController {
   late JavaScriptHandlerCallback handler;
   Uri? loadedUrl;
+  String? loadedData;
   final scripts = <String>[];
+
+
+  // loadData has too many parameters to override cleanly; only `data` matters.
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.memberName == #loadData) {
+      loadedData = invocation.namedArguments[#data] as String?;
+      return Future<void>.value();
+    }
+    return super.noSuchMethod(invocation);
+  }
 
   @override
   void addJavaScriptHandler({required String handlerName, required JavaScriptHandlerCallback callback}) {
