@@ -18,6 +18,7 @@ import 'package:tmail_ui_user/features/delegation/domain/model/ended_delegation_
 import 'package:tmail_ui_user/features/delegation/domain/repository/ended_delegation_store.dart';
 import 'package:tmail_ui_user/features/delegation/domain/state/cleanup_ended_delegations_state.dart';
 import 'package:tmail_ui_user/features/delegation/domain/usecases/cleanup_ended_delegations_interactor.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/cleanup_ended_delegations.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/session_reload.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/session_reload_notifier.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
@@ -355,6 +356,57 @@ void main() {
     reloads.emit(SessionReload(withoutBob, revokedOwnerEmailAddress: DelegationFixtures.bobAddress));
     await tester.pump();
     // The follow-up re-read shared by the accountNotFound errors reported meanwhile.
+    reloads.emit(SessionReload(withoutBob));
+    await tester.pump();
+    store.deleted.complete();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    expect(toast.warnings, [l10nOf(tester).endedDelegationLostItems(2)]);
+    expect(store.deleteCount, 1);
+  });
+
+  testWidgets('still says how many items were lost when my mailbox could not be shown after a revocation',
+      (tester) async {
+    final reloads = await pumpDelegate(tester);
+    cleanup.lostCount = 2;
+    final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
+
+    await emit(
+      tester,
+      reloads,
+      SessionReload(
+        withoutBob,
+        revokedOwnerEmailAddress: DelegationFixtures.bobAddress,
+        lostComposerCount: 1,
+        couldNotReturnToMine: true,
+      ),
+    );
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    // ADR-0114 §Revocation: "closes a composer open in it (counted in the warning below)" and
+    // "If it had unsent mail or saved drafts, a warning says how many are lost".
+    final lostMessage = l10nOf(tester).endedDelegationLostItems(3);
+    expect(
+      [...toast.errors, ...toast.warnings].any((message) => message.contains(lostMessage)),
+      isTrue,
+      reason: 'errors=${toast.errors} warnings=${toast.warnings}',
+    );
+  });
+
+  testWidgets('warns once when the first resume re-read lands while the cleanup of the start still deletes',
+      (tester) async {
+    final store = _SlowDeleteStore();
+    Get.delete<CleanupEndedDelegationsInteractor>();
+    Get.put<CleanupEndedDelegationsInteractor>(CleanupEndedDelegationsInteractor(store));
+    final reloads = await pumpDelegate(tester);
+    final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
+
+    // The dashboard start cleans the session it loaded (MailboxDashBoardController, fromCache: false).
+    unawaited(cleanupEndedDelegationsAndWarn(withoutBob, fromCache: false));
+    await tester.pump();
+    // The first resume (a window focus on web) re-reads at once and gets the same session.
     reloads.emit(SessionReload(withoutBob));
     await tester.pump();
     store.deleted.complete();
