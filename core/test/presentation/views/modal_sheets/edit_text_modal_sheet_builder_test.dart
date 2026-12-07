@@ -65,5 +65,30 @@ void main() {
       expect(submittedValues, ['a/b']);
       expect(find.byKey(const Key('rename_mailbox_dialog')), findsNothing);
     });
+
+    testWidgets('should submit a valid value and close when Enter is pressed', (tester) async {
+      final submittedValues = await pumpModalSheet(tester);
+
+      await tester.enterText(find.byType(TextField), 'a/b');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+
+      expect(submittedValues, ['a/b']);
+      expect(find.byKey(const Key('rename_mailbox_dialog')), findsNothing);
+    });
+
+    testWidgets('should keep the sheet open on an invalid value when Enter is pressed', (tester) async {
+      final submittedValues = await pumpModalSheet(tester);
+
+      await tester.enterText(find.byType(TextField), 'a.b');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+
+      expect(submittedValues, isEmpty);
+      expect(find.text(invalidNameError), findsOneWidget);
+      expect(find.byKey(const Key('rename_mailbox_dialog')), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 500));
+    });
   });
 }
