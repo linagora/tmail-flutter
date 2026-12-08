@@ -15,7 +15,6 @@ RESET_PORT=9999
 POOL_SIZE="${POOL_SIZE:-2}"
 RESET_SERVER_PID=""
 MONITOR_PID=""
-WATCHDOG_PID=""
 STARTED=$SECONDS
 
 timing() {
@@ -25,7 +24,6 @@ timing() {
 cleanup() {
     cd "$ROOT_DIR" || return 0
     [ -n "$MONITOR_PID" ] && kill "$MONITOR_PID" 2>/dev/null
-    [ -n "$WATCHDOG_PID" ] && kill "$WATCHDOG_PID" 2>/dev/null
     [ -n "$RESET_SERVER_PID" ] && kill "$RESET_SERVER_PID" 2>/dev/null
     wait "$RESET_SERVER_PID" 2>/dev/null
     bash "$ROOT_DIR/scripts/ci-backend-teardown.sh" "$CI_LOGS/backend.log"
@@ -66,9 +64,6 @@ timing "backend pool ready"
 MONITOR_PID=$!
 
 timing "patrol start (shard $SHARD_INDEX/$SHARD_COUNT)"
-# If the pipeline outlives the Patrol timeout, dump what still runs so the hang is diagnosable.
-( sleep $(( ${PATROL_TIMEOUT_MIN:-35} * 60 + 120 )); { date -u +%T; ps -eo pid,ppid,etimes,stat,args --forest; } > "$CI_LOGS/hang-processes.txt" 2>&1; for p in $(pgrep -f 'GradleDaemon|KotlinCompileDaemon'); do timeout 30 jcmd "$p" Thread.print > "$CI_LOGS/hang-threads-$p.txt" 2>&1; done ) >/dev/null 2>&1 &
-WATCHDOG_PID=$!
 # Maven Central rate limits (HTTP 429) can fail the build before any test runs; retry only that case.
 ATTEMPT_LOG="$CI_LOGS/patrol-attempt.log"
 : > "$CI_LOGS/patrol-android.log"
