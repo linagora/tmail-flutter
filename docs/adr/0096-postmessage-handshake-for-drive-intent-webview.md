@@ -4,7 +4,7 @@ Date: 2026-05-29
 
 ## Status
 
-Accepted. Amended by [ADR-0119](0119-drive-intent-message-router.md) (section 2 mobile message channel, section 3 web listener, section 5 message handler).
+Accepted. Amended by [ADR-0119](0119-drive-intent-messages-on-mobile.md) (section 2 mobile message channel).
 
 ## Context
 
@@ -90,7 +90,7 @@ bool _isValidOrigin(String? origin) {
 
 ### 3. Web — `window.addEventListener`
 
-> Replaced by [ADR-0119](0119-drive-intent-message-router.md).
+> The picker modal owns the listener: it registers at modal `initState` and removes at `dispose`. `DrivePickerWebStateMixin` does not exist in the code.
 
 No shim. The listener is registered **once when the composer opens** (not at modal open), via `DrivePickerWebStateMixin`. This ensures the handler is ready before any iframe interaction begins.
 
@@ -250,8 +250,6 @@ final class WorkplaceIntentDoneMessage extends WorkplaceIntentMessage {
 `DriveDocument` mirrors the `done` payload schema from ADR-0095 §8.
 
 ### 5. Shared Message Handler — `DriveIntentMessageHandlerMixin`
-
-> Replaced by [ADR-0119](0119-drive-intent-message-router.md).
 
 `DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T>` is mixed into both platform modal `State` classes. It centralises origin validation, message dispatch, and terminal-event deduplication.
 
