@@ -21,11 +21,8 @@ import 'package:tmail_ui_user/features/delegation/presentation/providers/account
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegation_ended_handlers_provider.dart';
 import 'package:tmail_ui_user/features/home/domain/state/get_session_state.dart';
 import 'package:tmail_ui_user/features/home/domain/usecases/get_session_interactor.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/delegation_config.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/preferences_setting.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
-import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
 
 import '../../../../fixtures/delegated_to_me_fakes.dart';
 import '../../../../fixtures/delegation_fixtures.dart';
@@ -96,9 +93,9 @@ void main() {
     getSessionInteractor.result = Right(GetSessionSuccess(answer, fromCache: fromCache));
   }
 
-  void turnDelegationOff() => container
-      .read(localSettingsProvider.notifier)
-      .update(PreferencesSetting([DelegationConfig(isEnabled: false)]));
+  void dropDelegationCapability() => container
+      .read(activeAccountProvider.notifier)
+      .applySession(DelegationFixtures.sessionWithoutDelegationCapability());
 
   Future<void> showBobMailbox() async {
     await container.read(accountSwitchProvider.notifier).switchTo(bob, view);
@@ -125,7 +122,6 @@ void main() {
         return dashboardIsOpen ? dashboardViewOverride ?? view : null;
       }),
     ]);
-    DelegationFixtures.turnDelegationOn(container);
     container.read(activeAccountProvider.notifier).applySession(session);
     serverAnswers(DelegationFixtures.session(state: 'state-2'));
   });
@@ -382,8 +378,8 @@ void main() {
       expect(container.read(activeAccountProvider)?.accountId, bob);
     });
 
-    test('SHOULD NOT read while delegation is off', () async {
-      turnDelegationOff();
+    test('SHOULD NOT read once the server drops the delegation capability', () async {
+      dropDelegationCapability();
 
       notifier().reloadOnResume();
       await pumpEventQueue();
@@ -426,9 +422,9 @@ void main() {
       expect(getSessionInteractor.calls, 0);
     });
 
-    test('SHOULD NOT read while delegation is off', () async {
+    test('SHOULD NOT read once the server drops the delegation capability', () async {
       await showBobMailbox();
-      turnDelegationOff();
+      dropDelegationCapability();
 
       notifier().reloadOnAccountNotFound();
       await pumpEventQueue();

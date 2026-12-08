@@ -48,7 +48,6 @@ void main() {
         ..result = Right(GetSessionSuccess(DelegationFixtures.session(state: 'state-2')));
       Get.put<GetSessionInteractor>(getSessionInteractor);
       container = ProviderContainer();
-      DelegationFixtures.turnDelegationOn(container);
       container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
     });
 

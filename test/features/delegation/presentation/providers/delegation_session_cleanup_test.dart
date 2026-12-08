@@ -23,7 +23,6 @@ void main() {
     Get.put<GetSessionInteractor>(getSessionInteractor);
     final now = DateTime(2026, 1, 1, 9);
     container = ProviderContainer(overrides: [sessionReloadClockProvider.overrideWithValue(() => now)]);
-    DelegationFixtures.turnDelegationOn(container);
     container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
   });
 

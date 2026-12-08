@@ -14,7 +14,7 @@ class LeaveRevokedDelegatedMailboxScenario extends BaseTestScenario
     const ownerAddress = DelegationStandaloneScenarioMixin.ownerAddress;
     final switcher = accountSwitcher;
 
-    await enableDelegationAndReturnToMailbox();
+    await robots.commonRobot().waitForMailboxReady();
     await switcher.selectByAddress(ownerAddress);
     await switcher.assertion.expectViewing(ownerAddress);
     await robots.commonRobot().waitForMailboxReady();

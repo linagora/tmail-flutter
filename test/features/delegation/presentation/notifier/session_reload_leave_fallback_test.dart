@@ -71,7 +71,6 @@ void main() {
       delegationEndedHandlersProvider.overrideWith((ref) => const <DelegationEndedHandler>[]),
       dashboardAccountSwitchViewProvider.overrideWithValue(() => view),
     ]);
-    DelegationFixtures.turnDelegationOn(container);
     container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
     await container.read(accountSwitchProvider.notifier).switchTo(bob, view);
     view.calls.clear();

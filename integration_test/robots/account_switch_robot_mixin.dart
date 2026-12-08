@@ -33,7 +33,7 @@ mixin AccountSwitchRobotMixin on CoreRobot {
     throw StateError('no account listed for $emailAddress');
   }
 
-  Future<void> waitSwitchIdleOn(String ownerAddress, {Duration timeout = TestTimeouts.medium}) {
+  Future<void> waitSwitchIdleOn(String ownerAddress) {
     return waitForCondition(
       () {
         final container = appContainer();
@@ -41,7 +41,6 @@ mixin AccountSwitchRobotMixin on CoreRobot {
         final active = container.read(activeAccountProvider);
         return active != null && active.ownerEmailAddress == ownerAddress;
       },
-      timeout: timeout,
       reason: 'switched to $ownerAddress and idle',
       // Longer than AccountSwitchNotifier.switchTimeout, so a slow switch ends in the app before the test gives up.
       timeout: TestTimeouts.long,
