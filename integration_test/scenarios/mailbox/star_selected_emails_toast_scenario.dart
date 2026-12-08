@@ -77,8 +77,6 @@ class StarSelectedEmailsToastScenario extends BaseTestScenario {
   }
 
   Future<void> _selectEmails(AbstractThreadRobot threadRobot, List<String> subjects) async {
-    for (final subject in subjects) {
-      await threadRobot.selection.selectEmailWithSubject(subject);
-    }
+    await threadRobot.selection.selectEmailsWithSubjects(subjects);
   }
 }

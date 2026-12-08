@@ -5,7 +5,6 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/widgets/to
 import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_web_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
-import '../../utils/wait_for_condition.dart';
 import '../thread_selection_robot.dart';
 
 /// Web desktop selects through the tile checkbox and acts from the top bar,
@@ -13,28 +12,19 @@ import '../thread_selection_robot.dart';
 class WebThreadSelectionRobot extends ThreadSelectionRobot {
   WebThreadSelectionRobot(super.$);
 
+  @protected
   @override
-  Future<void> selectEmailWithSubject(String subject) async {
-    final tile = $(EmailTileBuilder)
-        .which<EmailTileBuilder>((tile) => tile.presentationEmail.subject == subject);
-    try {
-      await tile.$(find.byTooltip(AppLocalizations().notSelected)).tap();
-      await waitForCondition(
-        () => tile.$(find.byTooltip(AppLocalizations().selected)).exists,
-        reason: 'Email "$subject" was not selected',
-      );
-    } catch (_) {
-      logSelectionMiss(subject, 1);
-      rethrow;
-    }
-  }
+  Future<void> pressToSelect(String subject) => $(EmailTileBuilder)
+      .which<EmailTileBuilder>((tile) => tile.presentationEmail.subject == subject)
+      .$(find.byTooltip(AppLocalizations().notSelected))
+      .tap();
 
   @protected
   @override
-  int countEmailTiles(bool Function(PresentationEmail email) test) => $(EmailTileBuilder)
-      .which<EmailTileBuilder>((tile) => test(tile.presentationEmail))
+  List<PresentationEmail> tileEmails() => $(EmailTileBuilder)
       .evaluate()
-      .length;
+      .map((element) => (element.widget as EmailTileBuilder).presentationEmail)
+      .toList();
 
   @override
   Future<void> tapStarSelectedEmails() => _tapTopBarAction(AppLocalizations().star);
