@@ -61,8 +61,23 @@ until grep -q "pool ready" "$CI_LOGS/backend-reset-server.log"; do
 done
 timing "backend pool ready"
 
-# Samples memory each minute so a stalled shard shows what starved it.
-( while sleep 60; do { date -u +%T; free -m | sed -n 2,3p; ps -eo rss,comm --sort=-rss | head -6; } >> "$CI_LOGS/resources.txt"; done ) >/dev/null 2>&1 &
+# Samples every 10 s. Files in ci-logs die with a lost runner, so low memory is also sent as a workflow annotation (max 8, 1 per minute).
+(
+    warned=0; last_warn=-60
+    while sleep 10; do
+        avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+        {
+            date -u +%T; free -m | sed -n 2,3p
+            echo "load: $(cut -d' ' -f1-3 /proc/loadavg)  psi: $(tr '\n' ' ' < /proc/pressure/memory 2>/dev/null) | $(head -1 /proc/pressure/cpu 2>/dev/null)"
+            vmstat 1 2 | tail -1
+            ps -eo rss,pcpu,comm --sort=-rss | head -6
+        } >> "$CI_LOGS/resources.txt"
+        if [ "$avail" -lt 1000 ] && [ "$warned" -lt 8 ] && (( SECONDS - last_warn >= 60 )); then
+            echo "::warning title=low memory shard $SHARD_INDEX::available=${avail}MiB $(free -m | awk '/Swap/ {print "swap_used=" $3 "/" $2}') $(ps -eo rss,comm --sort=-rss | sed -n 2,3p | tr '\n' ' ') t=$(( SECONDS - STARTED ))s"
+            warned=$(( warned + 1 )); last_warn=$SECONDS
+        fi
+    done
+) 2>/dev/null &
 MONITOR_PID=$!
 
 timing "patrol start (shard $SHARD_INDEX/$SHARD_COUNT)"

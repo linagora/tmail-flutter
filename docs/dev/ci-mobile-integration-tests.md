@@ -31,6 +31,7 @@
 - Artifact `android-it-logs-shard-<n>`, kept 5 days.
 - `patrol-android.log`: full Patrol output. The console view drops repetitive lines (`scripts/ci-console-filter.pl`).
 - `backend-reset-server.log`: lease and release requests.
+- `resources.txt`: memory, swap, pressure and CPU every 10 s; low memory also shows as a run annotation.
 - `timing.txt`: pool start, pool ready, Patrol start and end.
 - `androidTest-results/`: Gradle per-test JUnit XML.
 - `logcat.txt`: last 20000 emulator lines, on failure only.
