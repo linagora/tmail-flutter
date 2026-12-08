@@ -300,6 +300,17 @@ void main() {
 
       expect(await snapshotsOf(alice), isEmpty);
     });
+
+    test('removes the snapshot when the composer saved more than once before it closes', () async {
+      shownAccountId = alice;
+      await saveSnapshotOf(alice);
+      // Two overlapping saves are joined with Future.wait, as _startSnapshotSave stores them.
+      when(composerController.mobileSnapshotSave).thenAnswer((_) => Future.wait([Future<void>.value(), Future<void>.value()]));
+
+      await composerController.discardComposerMobileSnapshot();
+
+      expect(await snapshotsOf(alice), isEmpty);
+    });
   });
 
   group('restoreIfEditorBlank:', () {
