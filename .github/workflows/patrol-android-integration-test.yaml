@@ -150,6 +150,8 @@ jobs:
         run: ./scripts/prebuild.sh
 
       - name: Patrol shard ${{ matrix.shard }}
+        # Ends the step before the 60 min job cap, which cancels the job and skips Upload logs.
+        timeout-minutes: 50
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
