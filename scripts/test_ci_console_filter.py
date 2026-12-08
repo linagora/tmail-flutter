@@ -50,6 +50,24 @@ class ConsoleFilterTest(unittest.TestCase):
         self.assertNotIn("authorization:", out)
         self.assertIn("visible\n", out)
 
+    def test_drops_only_the_kotlin_metadata_warning_trace(self):
+        warning = (
+            "\t: WARNING: D8: Unexpected error during rewriting of Kotlin metadata "
+            "for class 'com.spencerccf.app_settings.AppSettingsPlugin':\n"
+        )
+        frame = (
+            "\t: \tat com.android.tools.r8.kotlin.a0.a("
+            "R8_8.12.14_57c4cb949dc9299c08af76e64a45e2178c74cd3ffb240ebd6ec37814bb254d10:2)\n"
+        )
+        trace = "\t: com.android.tools.r8.internal.yx0: Should never be called\n" + frame
+        trace += "\t: Caused by: java.lang.IllegalStateException\n\t: \t... 3 more\n"
+        following = "\t: \n\t: WARNING: D8: Another warning\n" + frame
+
+        out = run_filter(warning + trace + following)
+        console, _, summary = out.partition("[console-filter]")
+        self.assertEqual(console, warning + following)
+        self.assertIn("dropped 4 lines", summary)
+
 
 if __name__ == "__main__":
     unittest.main()
