@@ -284,7 +284,7 @@ extension HandleMobileAutoSaveExtension on ComposerController {
   Future<void> discardComposerMobileSnapshot() async {
     final clearSnapshot = composerMobileSnapshotClearer();
     stopComposerMobileAutoSave();
-    await mobileSnapshotSave?.timeout(_pendingSaveWait, onTimeout: () {});
+    await mobileSnapshotSave?.then<void>((_) {}).timeout(_pendingSaveWait, onTimeout: () {});
     await clearSnapshot();
   }
 
