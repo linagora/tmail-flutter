@@ -85,6 +85,7 @@ class ComposerDelegationEndedHandler implements DelegationEndedHandler {
 
   static const _routeGonePoll = Duration(milliseconds: 50);
   // A dialog left over the route keeps it open past its pop animation.
+  // shortcut: a route still open after 10 s counts its composers as lost, give the phone ComposerController its own tag to drop this wait.
   static const _routeGoneTimeout = Duration(seconds: 10);
 
   /// The left route's controller is removed only when its pop animation ends, and a route pushed before would share it.
