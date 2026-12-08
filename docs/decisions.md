@@ -87,3 +87,31 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5023 (T-20).
 - Why: the 7-tap reveal kept delegation hidden from users, and a per-device toggle added a second switch on top of the server one without a real need.
 - Scope: `delegation_enabled_provider.dart`, `preferences_bindings.dart`, ADR-0114. `DelegationConfig`, `DelegationPreferenceOption` and the experimental reveal plumbing stay, unused, for a later cleanup.
+
+## 2026-12-08, [Architecture] A failed session re-read on `accountNotFound` waits 30 s before the next one
+
+- Decision: `accountNotFound` still re-reads the session at once, but after a re-read fails, the next `accountNotFound` re-read waits 30 s. A resume clears the wait. ADR-0114 §Revocation and ended delegations says so.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5162.
+- Why: while the session endpoint is down, every failing JMAP call reports `accountNotFound` and would start another read of that endpoint.
+- Scope: `session_reload_notifier.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
+
+## 2026-12-08, [Product] A composer open in a revoked delegated mailbox closes and is not reopened in `mine`
+
+- Decision: when the shown delegated mailbox leaves the session, the app switches to `mine` and closes every composer open in it. The warning counts them as lost. Recipients, subject, body and quoted mail are not carried over to `mine`.
+- Decided by: Dat H. Pham and Dat Vu, in linagora/tmail-flutter#5162.
+- Why: the owner revokes access to cut the delegate off from that mailbox's mail. Reopening the composer in `mine` would copy that mail into the delegate's own mailbox and send it from another address. Losing the text being typed is accepted for a revocation, and it avoids the carry-over code and its route wait on mobile.
+- Scope: `delegation_ended_coordinator.dart`, `getx_account_switch_dashboard.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
+
+## 2026-12-08, [Architecture] A cleanup keeps unsent mail and drafts of an account listed again while it runs
+
+- Decision: `EndedDelegationStoreImpl.delete` checks, before each step that deletes unsent mail, composer snapshots or notifications, whether a server session read since the cleanup started lists the account again. If so it keeps them, and `CleanupEndedDelegationsInteractor` leaves the account out of the deleted list and the lost count. Any server session read during the delete that lists the account counts, even if a later one omits it again, and `HiveCacheClient.deleteKeysForAccountUnless` checks it again after reading the keys, right before deleting them.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5162.
+- Why: the earlier check runs before several awaited deletes. If the owner grants access again in that window, the user can open the mailbox and save a draft that the running cleanup would then delete.
+- Scope: `ended_delegation_store.dart`, `ended_delegation_store_impl.dart`, `cleanup_ended_delegations_interactor.dart`, `hive_cache_client.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
+
+## 2026-12-08, [Architecture] An accountNotFound error soon after a switch does not hold back the shown mailbox
+
+- Decision: for 30 s after the shown account changes, a session re-read on `accountNotFound` that still lists the shown mailbox does not make its later errors wait for the next resume.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5162.
+- Why: the error carries no account, so a late failure of the mailbox shown before is taken for the new one. Holding the new mailbox back on it would hide its revocation until the next resume. Carrying the account on every failure would touch every interactor.
+- Scope: `session_reload_notifier.dart`, `docs/adr/0114-delegated-mailbox-access.md`.

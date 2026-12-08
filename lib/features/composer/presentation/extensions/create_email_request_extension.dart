@@ -125,12 +125,13 @@ extension CreateEmailRequestExtension on CreateEmailRequest {
     return null;
   }
 
-  // A restored reply uses the web action type but still needs its headers.
+  // A restored reply uses a restore action type but still needs its headers.
   bool get _keepsReplyThreading => const {
     EmailActionType.reply,
     EmailActionType.replyToList,
     EmailActionType.replyAll,
     EmailActionType.reopenComposerBrowser,
+    EmailActionType.restoreComposerFromPersistentCache,
   }.contains(emailActionType);
 
   MessageIdsHeaderValue? createReferences() {
