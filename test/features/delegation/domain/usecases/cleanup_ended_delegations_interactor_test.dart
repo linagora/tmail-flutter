@@ -148,6 +148,38 @@ void main() {
       });
     }
 
+    for (final (whileItIs, otherEndedAccounts, gatesDelete) in <(String, Set<AccountId>, bool)>[
+      ('reads what the account loses', {}, false),
+      ('deletes an earlier ended account', {gone}, true),
+    ]) {
+      test('a cleanup keeps an account a server session lists again while it $whileItIs, even if a later one omits it again', () async {
+        final carol = DelegationFixtures.carolAccountId;
+        final gate = Completer<void>();
+        final store = _Store()
+          ..stored.addAll({...otherEndedAccounts, carol})
+          ..rows[carol] = StoredDelegatedAccount(accountId: carol, unsentCount: 1, draftCount: 1);
+        if (gatesDelete) {
+          store.deleteGate = gate;
+        } else {
+          store.describeGate = gate;
+        }
+        final interactor = CleanupEndedDelegationsInteractor(store);
+
+        final firstRun = interactor.execute(session: DelegationFixtures.session(listsCarol: false), fromCache: false);
+        await pumpEventQueue();
+        final laterRuns = [
+          interactor.execute(session: DelegationFixtures.session(), fromCache: false),
+          interactor.execute(session: DelegationFixtures.session(listsCarol: false), fromCache: false),
+        ];
+        gate.complete();
+        final firstCleanup = expectCleanupSuccess(await firstRun);
+        await Future.wait(laterRuns);
+
+        expect(firstCleanup.deletedAccountIds, otherEndedAccounts.toList());
+        expect(firstCleanup.lostCount, 0);
+      });
+    }
+
     test('does not delete an account whose lost-item count fails', () async {
       final store = _Store()
         ..stored.add(gone)
