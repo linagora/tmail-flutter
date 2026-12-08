@@ -84,20 +84,33 @@ timing "patrol start (shard $SHARD_INDEX/$SHARD_COUNT)"
 # If the pipeline outlives the Patrol timeout, dump what still runs so the hang is diagnosable.
 ( sleep $(( ${PATROL_TIMEOUT_MIN:-35} * 60 + 120 )); { date -u +%T; ps -eo pid,ppid,etimes,stat,args --forest; } > "$CI_LOGS/hang-processes.txt" 2>&1; for p in $(pgrep -f 'GradleDaemon|KotlinCompileDaemon'); do timeout 30 jcmd "$p" Thread.print > "$CI_LOGS/hang-threads-$p.txt" 2>&1; done ) >/dev/null 2>&1 &
 WATCHDOG_PID=$!
-# Gradle turns these project properties into instrumentation arguments for the connected test task.
-GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.project.android.testInstrumentationRunnerArguments.numShards=$SHARD_COUNT -Dorg.gradle.project.android.testInstrumentationRunnerArguments.shardIndex=$SHARD_INDEX" \
-timeout --kill-after=60 "${PATROL_TIMEOUT_MIN:-35}m" patrol test -v \
-    --tags=android \
-    --exclude-tags=memory \
-    --dart-define=USERNAME=bob \
-    --dart-define=PASSWORD=bob \
-    --dart-define=ADDITIONAL_MAIL_RECIPIENT=alice@example.com \
-    --dart-define=BASIC_AUTH_EMAIL=bob@example.com \
-    --dart-define=BASIC_AUTH_URL="http://$HOST:8100" \
-    --dart-define=RESET_SERVER_URL="http://$HOST:$RESET_PORT" \
-    --dart-define=ACCOUNT_SWITCH_LOADING_SHOW_DELAY_MS=0 2>&1 \
-    | tee "$CI_LOGS/patrol-android.log" | perl scripts/ci-console-filter.pl "ci-logs/patrol-android.log"
-PATROL_EXIT=${PIPESTATUS[0]}
+# Maven Central rate limits (HTTP 429) can fail the build before any test runs; retry only that case.
+ATTEMPT_LOG="$CI_LOGS/patrol-attempt.log"
+: > "$CI_LOGS/patrol-android.log"
+for attempt in 1 2 3; do
+    attempt_started=$SECONDS
+    # Gradle turns these project properties into instrumentation arguments for the connected test task.
+    GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.project.android.testInstrumentationRunnerArguments.numShards=$SHARD_COUNT -Dorg.gradle.project.android.testInstrumentationRunnerArguments.shardIndex=$SHARD_INDEX" \
+    timeout --kill-after=60 "${PATROL_TIMEOUT_MIN:-35}m" patrol test -v \
+        --tags=android \
+        --exclude-tags=memory \
+        --dart-define=USERNAME=bob \
+        --dart-define=PASSWORD=bob \
+        --dart-define=ADDITIONAL_MAIL_RECIPIENT=alice@example.com \
+        --dart-define=BASIC_AUTH_EMAIL=bob@example.com \
+        --dart-define=BASIC_AUTH_URL="http://$HOST:8100" \
+        --dart-define=RESET_SERVER_URL="http://$HOST:$RESET_PORT" \
+        --dart-define=ACCOUNT_SWITCH_LOADING_SHOW_DELAY_MS=0 2>&1 \
+        | tee "$ATTEMPT_LOG" | perl scripts/ci-console-filter.pl "ci-logs/patrol-android.log"
+    PATROL_EXIT=${PIPESTATUS[0]}
+    cat "$ATTEMPT_LOG" >> "$CI_LOGS/patrol-android.log"
+    if [ "$PATROL_EXIT" -eq 0 ] || (( SECONDS - attempt_started > 600 )) || ! grep -q "Received status code 429" "$ATTEMPT_LOG"; then
+        break
+    fi
+    [ "$attempt" -eq 3 ] && break
+    timing "patrol attempt $attempt hit Maven 429, retrying in $(( attempt * 60 ))s"
+    sleep $(( attempt * 60 ))
+done
 if [ "$PATROL_EXIT" -eq 124 ] || [ "$PATROL_EXIT" -eq 137 ]; then
     echo "ERROR: patrol exceeded ${PATROL_TIMEOUT_MIN:-35} min"
     sudo dmesg -T | grep -iE 'out of memory|killed process' | tail -20 | tee "$CI_LOGS/oom.txt"

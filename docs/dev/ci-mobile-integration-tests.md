@@ -32,6 +32,7 @@
 - `patrol-android.log`: full Patrol output. The console view drops repetitive lines (`scripts/ci-console-filter.pl`).
 - `backend-reset-server.log`: lease and release requests.
 - `resources.txt`: memory, swap, pressure and CPU every 10 s; low memory also shows as a run annotation.
+- A Patrol run that fails on a Maven 429 before 10 min is retried, up to 3 attempts; `timing.txt` shows each retry.
 - `timing.txt`: pool start, pool ready, Patrol start and end.
 - `androidTest-results/`: Gradle per-test JUnit XML.
 - `logcat.txt`: last 20000 emulator lines, on failure only.
