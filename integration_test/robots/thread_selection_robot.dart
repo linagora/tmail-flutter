@@ -11,47 +11,37 @@ class ThreadSelectionRobot extends CoreRobot implements AbstractThreadSelectionR
   ThreadSelectionRobot(super.$);
 
   @override
-  Future<void> selectEmailWithSubject(String subject) => selectEmailsWithSubjects([subject]);
-
-  // Loops until all are selected together: a rebuild or layout shift can drop an earlier selection.
-  @override
-  Future<void> selectEmailsWithSubjects(List<String> subjects) {
-    var attempt = 0;
-    var lastMissing = subjects.length + 1;
+  Future<void> selectEmailWithSubject(String subject) {
+    var attempts = 0;
     return waitForCondition(
       () async {
-        await $.pumpAndTrySettle(timeout: const Duration(seconds: 2));
         // Checked before pressing: a second press on a selected tile unselects it.
-        final missing = subjects.where((subject) => !_isEmailSelected(subject)).toList();
-        if (missing.isEmpty) return true;
-        if (missing.length >= lastMissing) logSelectionMiss(missing, attempt);
-        lastMissing = missing.length;
-        attempt++;
-        await pressToSelect(missing.first);
-        return false;
+        if (_isEmailSelected(subject)) return true;
+        attempts++;
+        await $(subject).longPress();
+        final selected = _isEmailSelected(subject);
+        if (!selected) logSelectionMiss(subject, attempts);
+        return selected;
       },
-      reason: 'Emails $subjects were not all selected',
+      reason: 'Email "$subject" was not selected',
     );
   }
 
+  // Web renders a different EmailTileBuilder class, so the web robot overrides this count.
   @protected
-  Future<void> pressToSelect(String subject) => $(subject).longPress();
-
-  // Web renders a different EmailTileBuilder class, so the web robot overrides this.
-  @protected
-  List<PresentationEmail> tileEmails() => $(EmailTileBuilder)
+  int countEmailTiles(bool Function(PresentationEmail email) test) => $(EmailTileBuilder)
+      .which<EmailTileBuilder>((tile) => test(tile.presentationEmail))
       .evaluate()
-      .map((element) => (element.widget as EmailTileBuilder).presentationEmail)
-      .toList();
+      .length;
 
   // debugPrint, not dart:developer log: the web console log must show why a press did not select.
   @protected
-  void logSelectionMiss(List<String> missing, int attempt) {
-    final emails = tileEmails();
+  void logSelectionMiss(String subject, int attempt) {
     debugPrintSynchronously(
-      '[SELECT MISS] missing=$missing attempt=$attempt '
-      'subjectTexts=${$(missing.first).evaluate().length} tiles=${emails.length} '
-      'selected=${emails.where((email) => email.isSelected).map((email) => email.subject).toList()}',
+      '[SELECT MISS] subject="$subject" attempt=$attempt subjectTexts=${$(subject).evaluate().length} '
+      'subjectTiles=${countEmailTiles((email) => email.subject == subject)} '
+      'tiles=${countEmailTiles((_) => true)} '
+      'selectedTiles=${countEmailTiles((email) => email.isSelected)}',
     );
   }
 
