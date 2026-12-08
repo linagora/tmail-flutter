@@ -16,6 +16,11 @@ import 'package:workplace/domain/entity/workplace_theme.dart';
 
 import '../test_utils/cozy_bridge_test_helper.dart';
 
+const _pickConfig = WorkplacePickIntentConfig(
+  addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
+  theme: WorkplaceTheme.light,
+);
+
 /// Captures the last request and returns a fixed JSON response.
 class _MockAdapter implements HttpClientAdapter {
   RequestOptions? capturedOptions;
@@ -82,10 +87,7 @@ void main() {
       final result = await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
         accessMode: const BridgeAccessMode(),
-        config: const WorkplaceIntentConfig(
-          addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
-          theme: WorkplaceTheme.light,
-        ),
+        config: _pickConfig,
       );
 
       expect(result.intentId, equals('intent-abc'));
@@ -105,10 +107,7 @@ void main() {
         () => datasource.createIntent(
           platformUrl: Uri.parse('https://platform.example.com'),
           accessMode: const BridgeAccessMode(),
-          config: const WorkplaceIntentConfig(
-            addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
-            theme: WorkplaceTheme.light,
-          ),
+          config: _pickConfig,
         ),
         throwsA(anything),
       );
@@ -121,10 +120,7 @@ void main() {
       final result = await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
         accessMode: const BearerTokenAccessMode('test-token'),
-        config: const WorkplaceIntentConfig(
-          addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
-          theme: WorkplaceTheme.light,
-        ),
+        config: _pickConfig,
       );
 
       expect(result.intentId, equals('intent-abc'));

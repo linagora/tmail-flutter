@@ -33,14 +33,45 @@ import 'package:tmail_ui_user/features/login/domain/extensions/oidc_configuratio
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
 import 'package:tmail_ui_user/main/providers/workplace/drive_attachment_uri_value_notifier_provider.dart';
+import 'package:tmail_ui_user/main/providers/workplace/drive_oversize_uploader_provider.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_oidc_token.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_repository_provider.dart';
 import 'package:tmail_ui_user/main/utils/ios_sharing_manager.dart';
 import 'package:tmail_ui_user/main/utils/toast_manager.dart';
+import 'package:workplace/domain/entity/bridge_policy.dart';
+import 'package:workplace/domain/entity/workplace_access_mode.dart';
+import 'package:workplace/domain/repository/workplace_repository.dart';
+import 'package:workplace/domain/usecase/workplace_closure_call.dart';
 import 'package:workplace/presentation/extension/workplace_composer_attachment_extension.dart';
 import 'package:workplace/presentation/model/drive_pick_state.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import '../../../../fixtures/oidc_fixtures.dart';
 import 'composer_attachment_extension_registry_provider_test.mocks.dart';
+
+/// Answers a stale-token 401 for [staleToken] and an access token otherwise.
+class _StaleTokenWorkplaceRepository extends Fake implements WorkplaceRepository {
+  _StaleTokenWorkplaceRepository(this.staleToken);
+
+  final String staleToken;
+  final exchangedTokens = <String>[];
+
+  @override
+  Future<String> exchangeToken(Uri platformUrl, String oidcIdToken) async {
+    exchangedTokens.add(oidcIdToken);
+    if (oidcIdToken == staleToken) {
+      throw DioException(
+        requestOptions: RequestOptions(path: '/auth/token_exchange'),
+        response: Response(
+          requestOptions: RequestOptions(path: '/auth/token_exchange'),
+          statusCode: 401,
+        ),
+      );
+    }
+    return 'drive-access-token';
+  }
+}
 
 @GenerateNiceMocks([
   MockSpec<AuthorizationInterceptors>(),
@@ -87,27 +118,27 @@ void main() {
     Get.reset();
   });
 
-  group('oidcTokenGetter::', () {
+  group('currentWorkplaceOidcToken::', () {
     test('returns the current OIDC id token of the interceptor', () {
       when(interceptor.currentOidcIdToken).thenReturn('id-token-1');
 
-      expect(readExtension().oidcTokenGetter(), equals('id-token-1'));
+      expect(currentWorkplaceOidcToken(), equals('id-token-1'));
     });
 
     test('returns null when no interceptor is registered', () {
       Get.delete<AuthorizationInterceptors>();
 
-      expect(readExtension().oidcTokenGetter(), isNull);
+      expect(currentWorkplaceOidcToken(), isNull);
     });
   });
 
-  group('oidcRefreshTrigger::', () {
+  group('refreshWorkplaceOidcToken::', () {
     test('returns the refreshed id token on success', () async {
       when(interceptor.requestTokenRefresh()).thenAnswer(
         (_) async => TokenOIDC('access', TokenId('id-token-2'), 'refresh'),
       );
 
-      final token = await readExtension().oidcRefreshTrigger();
+      final token = await refreshWorkplaceOidcToken();
 
       expect(token, equals('id-token-2'));
       verifyNever(interceptor.clear());
@@ -121,7 +152,7 @@ void main() {
       when(interceptor.requestTokenRefresh()).thenThrow(rejection);
 
       await expectLater(
-        readExtension().oidcRefreshTrigger(),
+        refreshWorkplaceOidcToken(),
         throwsA(same(rejection)),
       );
 
@@ -133,7 +164,7 @@ void main() {
       when(interceptor.requestTokenRefresh()).thenThrow(transientError);
 
       await expectLater(
-        readExtension().oidcRefreshTrigger(),
+        refreshWorkplaceOidcToken(),
         throwsA(same(transientError)),
       );
 
@@ -144,7 +175,7 @@ void main() {
     test('returns null without logout when no interceptor is registered', () async {
       Get.delete<AuthorizationInterceptors>();
 
-      final token = await readExtension().oidcRefreshTrigger();
+      final token = await refreshWorkplaceOidcToken();
 
       expect(token, isNull);
       verifyNever(dashboard.handleRefreshTokenFailedException());
@@ -219,8 +250,7 @@ void main() {
         )),
       );
       Object? workplaceError;
-      final workplaceRefresh = readExtension()
-          .oidcRefreshTrigger()
+      final workplaceRefresh = refreshWorkplaceOidcToken()
           .then<String?>((_) => null, onError: (Object e) {
             workplaceError = e;
             return null;
@@ -257,7 +287,7 @@ void main() {
         throwsA(isA<DioException>().having((e) => e.error, 'error', same(transient))),
       );
       final workplaceRefresh = expectLater(
-        readExtension().oidcRefreshTrigger(),
+        refreshWorkplaceOidcToken(),
         throwsA(same(transient)),
       );
       await pumpEventQueue();
@@ -361,5 +391,51 @@ void main() {
       verify(dashboard.handleUrgentException(failure: failure, exception: rejection)).called(1);
       verifyNever(toastManager.showMessageFailure(any));
     });
+  });
+
+  group('shared Workplace providers::', () {
+    test(
+      'composer extension and oversize uploader share one repository and one runner',
+      () {
+        final runner = container.read(workplaceAccessModeRunnerProvider);
+        final repository = container.read(workplaceRepositoryProvider);
+
+        expect(readExtension().accessModeRunner, same(runner));
+        expect(readExtension().repository, same(repository));
+        expect(container.read(driveOversizeUploaderProvider).runner, same(runner));
+      },
+    );
+
+    test(
+      'WHEN the Drive token exchange rejects a stale OIDC token\n'
+      'THEN the shared runner refreshes it through the app interceptor and retries',
+      () async {
+        final repository = _StaleTokenWorkplaceRepository('stale-id-token');
+        final runnerContainer = ProviderContainer(overrides: [
+          workplaceRepositoryProvider.overrideWithValue(repository),
+        ]);
+        addTearDown(runnerContainer.dispose);
+        when(interceptor.currentOidcIdToken).thenReturn('stale-id-token');
+        when(interceptor.requestTokenRefresh()).thenAnswer(
+          (_) async => TokenOIDC('access', TokenId('fresh-id-token'), 'refresh'),
+        );
+
+        final accessMode = await runnerContainer.read(workplaceAccessModeRunnerProvider).run(
+              Uri.parse('https://platform.example.com'),
+              WorkplaceClosureCall<WorkplaceAccessMode>(
+                BridgePolicy.never,
+                (accessMode) async => accessMode,
+              ),
+            );
+
+        expect(
+          accessMode,
+          isA<BearerTokenAccessMode>()
+              .having((mode) => mode.accessToken, 'accessToken', 'drive-access-token'),
+        );
+        expect(repository.exchangedTokens, ['stale-id-token', 'fresh-id-token']);
+        verify(interceptor.requestTokenRefresh()).called(1);
+      },
+    );
   });
 }
