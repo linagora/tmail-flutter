@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +34,14 @@ class _FakeDashboard implements AccountSwitchDashboard {
   int resetCount = 0;
   int labelReloadCount = 0;
   int autocompleteSetUpCount = 0;
+  int openComposerCount = 0;
+
+  @override
+  Future<int> closeComposers(AccountId endedAccountId) async {
+    final closedCount = openComposerCount;
+    openComposerCount = 0;
+    return closedCount;
+  }
 
   @override
   void resetForNewAccount() => resetCount++;
@@ -72,6 +81,13 @@ void main() {
       dashboard.hasOpenComposer = true;
 
       expect(view.hasOpenComposer, isTrue);
+    });
+
+    test('closeComposers closes the composers of the dashboard and returns how many were open', () async {
+      dashboard.openComposerCount = 2;
+
+      expect(await view.closeComposers(DelegationFixtures.bobAccountId), 2);
+      expect(dashboard.openComposerCount, 0);
     });
 
     test('blockInput blocks taps on the shown mailbox', () {

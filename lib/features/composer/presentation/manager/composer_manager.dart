@@ -13,15 +13,19 @@ import 'package:tmail_ui_user/features/composer/presentation/model/screen_displa
 import 'package:tmail_ui_user/features/composer/presentation/styles/composer_style.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/composer_arguments.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
+import 'package:tmail_ui_user/main/utils/current_time.dart';
 
 class ComposerManager extends GetxController {
   final RxMap<String, ComposerView> composers = <String, ComposerView>{}.obs;
   final Queue<String> composerIdsQueue = Queue<String>();
 
   final ResponsiveUtils _responsiveUtils = Get.find<ResponsiveUtils>();
+  final CurrentTime now;
+
+  ComposerManager({this.now = DateTime.now});
 
   void addComposer(ComposerArguments composerArguments) {
-    final id = DateTime.now().millisecondsSinceEpoch.toString();
+    final id = _newComposerId();
     log('ComposerManager::addComposer:Id = $id');
     ComposerBindings(composerId: id, composerArguments: composerArguments).dependencies();
 
@@ -29,6 +33,15 @@ class ComposerManager extends GetxController {
     composerIdsQueue.add(id);
 
     _arrangeComposerIfNeeded();
+  }
+
+  /// Composers opened in the same millisecond would otherwise share an id and replace each other.
+  String _newComposerId() {
+    var timestamp = now().millisecondsSinceEpoch;
+    while (composers.containsKey('$timestamp')) {
+      timestamp++;
+    }
+    return '$timestamp';
   }
 
   void addListComposer(List<ComposerArguments> listArguments) {

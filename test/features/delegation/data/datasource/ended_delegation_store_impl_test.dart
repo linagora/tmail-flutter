@@ -190,6 +190,19 @@ void main() {
         ]);
       });
 
+      test('SHOULD NOT remove the notifications once the account is listed again during the snapshot delete', () async {
+        final composer = _ComposerBox(_Memory());
+
+        await _Rig(composer: composer).store.delete(
+          userName: UserName('user'),
+          personalAccountId: AccountId(Id('personal')),
+          accountId: AccountId(Id('acc')),
+          isListedAgain: () => composer.deletes == 2,
+        );
+
+        expect(calls, isEmpty);
+      });
+
       test('SHOULD NOT remove the notifications while a box delete failed', () async {
         final rig = _Rig();
         rig.mailbox.memory.items[TupleKey('box', 'acc', 'user').encodeKey] = null;
@@ -324,6 +337,38 @@ void main() {
       },
     );
 
+    for (final (moment, listedAgain, keepsUnsent, keepsSnapshot, keepsWebDraft)
+        in <(String, bool Function(_Rig, _ComposerBox), bool, bool, bool)>[
+      ('before its delete', (_, _) => true, true, true, true),
+      ('once its unsent mail is deleted', (rig, _) => rig.sending.memory.items.isEmpty, false, true, true),
+      ('once its stored composer snapshots are deleted', (_, composer) => composer.deletes == 2, false, false, true),
+      ('never', (_, _) => false, false, false, false),
+    ]) {
+      test('keeps unsent mail: $keepsUnsent, the composer snapshot: $keepsSnapshot and the web draft: $keepsWebDraft, when the account is listed again $moment', () async {
+        PlatformInfo.isTestingForWeb = true;
+        addTearDown(() => PlatformInfo.isTestingForWeb = false);
+        final composer = _ComposerBox(_Memory());
+        final web = _Session();
+        final rig = _Rig(composer: composer, session: web);
+        const user = 'user';
+        const account = 'acc';
+        composer.memory.items[TupleKey('c1', account, user).encodeKey] = 'draft';
+        rig.sending.memory.items[TupleKey('out', account, user).encodeKey] = null;
+        web.items['reopenComposerBrowser|$account|$user|c1'] = 'draft';
+
+        await rig.store.delete(
+          userName: UserName(user),
+          personalAccountId: AccountId(Id('personal')),
+          accountId: AccountId(Id(account)),
+          isListedAgain: () => listedAgain(rig, composer),
+        );
+
+        expect(composer.memory.items.isNotEmpty, keepsSnapshot);
+        expect(rig.sending.memory.items.isNotEmpty, keepsUnsent);
+        expect(web.items.isNotEmpty, keepsWebDraft);
+      });
+    }
+
     test(
       'a composer client registered later is still counted and deleted',
       () async {
@@ -353,6 +398,29 @@ void main() {
         expect(composer.memory.items, isEmpty);
       },
     );
+
+    test('keeps a composer snapshot saved once the account is listed again while its keys are read', () async {
+      final composer = _ComposerBox(_Memory());
+      final rig = _Rig(composer: composer);
+      const user = 'user';
+      const account = 'acc';
+      final snapshotKey = TupleKey('composer', account, user).encodeKey;
+      composer.memory.items[snapshotKey] = 'old draft';
+      var listedAgain = false;
+      composer.onKeysRead = () {
+        listedAgain = true;
+        composer.memory.items[snapshotKey] = 'new draft';
+      };
+
+      await rig.store.delete(
+        userName: UserName(user),
+        personalAccountId: AccountId(Id('personal')),
+        accountId: AccountId(Id(account)),
+        isListedAgain: () => listedAgain,
+      );
+
+      expect(composer.memory.items[snapshotKey], 'new draft');
+    });
 
     test('a failed box delete leaves the web draft for the retry', () async {
       PlatformInfo.isTestingForWeb = true;
@@ -623,23 +691,9 @@ class _Memory {
     return ids;
   }
 
-  Future<void> delete(String accountId, String userName) async {
+  Future<void> deleteKeys(List<String> keys) async {
     if (deleteError != null) throw deleteError!;
-    final drop = <String>[];
-    for (final key in items.keys) {
-      final decoded = CacheAccountKey.tryDecode(key);
-      if (decoded == null) continue;
-      if (CacheAccountKey.belongsTo(
-        decoded: decoded,
-        accountId: accountId,
-        userName: userName,
-      )) {
-        drop.add(key);
-      }
-    }
-    for (final key in drop) {
-      items.remove(key);
-    }
+    keys.forEach(items.remove);
   }
 }
 
@@ -651,8 +705,8 @@ mixin _KeyedMemory<T> on HiveCacheClient<T> {
       memory.accountIds(userName);
 
   @override
-  Future<void> deleteKeysForAccount(String accountId, String userName) =>
-      memory.delete(accountId, userName);
+  Future<void> deleteMultipleItem(List<String> listKey, {bool isolated = true}) =>
+      memory.deleteKeys(listKey);
 
   @override
   Future<List<String>> encodedKeys({bool isolated = true}) async =>
@@ -725,6 +779,26 @@ class _ComposerBox extends ComposerHiveCacheClient with _KeyedMemory<String> {
 
   @override
   final _Memory memory;
+
+  var deletes = 0;
+  void Function()? onKeysRead;
+
+  @override
+  Future<void> deleteKeysForAccountUnless(
+    String accountId,
+    String userName,
+    KeyDeleteCancelled cancelled,
+  ) {
+    deletes++;
+    return super.deleteKeysForAccountUnless(accountId, userName, cancelled);
+  }
+
+  @override
+  Future<List<String>> encodedKeys({bool isolated = true}) async {
+    final keys = await super.encodedKeys(isolated: isolated);
+    onKeysRead?.call();
+    return keys;
+  }
 }
 
 class _Session {

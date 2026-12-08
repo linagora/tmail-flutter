@@ -1658,6 +1658,28 @@ void main() {
       });
     });
 
+    group('readContentInEditor on mobile test:', () {
+      test(
+        'Should throw\n'
+        'When the mobile editor is not attached',
+      () async {
+        composerController?.richTextMobileTabletController = null;
+
+        await expectLater(composerController!.readContentInEditor(), throwsStateError);
+      });
+
+      test(
+        'Should return an empty body\n'
+        'When the attached mobile editor holds none',
+      () async {
+        composerController?.richTextMobileTabletController = mockRichTextMobileTabletController;
+        when(mockRichTextMobileTabletController.htmlEditorApi).thenReturn(mockHtmlEditorApi);
+        when(mockHtmlEditorApi.getText()).thenAnswer((_) async => '');
+
+        expect(await composerController!.readContentInEditor(), '');
+      });
+    });
+
     group('applySignature test:', () {
       const rawSignature = '<p style="line-height:0.1;">Alice</p>';
 
