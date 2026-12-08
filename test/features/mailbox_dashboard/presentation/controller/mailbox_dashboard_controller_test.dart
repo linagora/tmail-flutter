@@ -1352,6 +1352,36 @@ void main() {
       },
     );
 
+    test(
+      'a multi-item share of text and a link keeps the link in the body',
+      () {
+        mailboxDashboardController.handleReceivingFileSharing([
+          textShare('Read this', 'text/plain'),
+          SharedMediaFile(path: 'https://example.com/a', type: SharedMediaType.url),
+        ]);
+
+        final arguments = capturedComposerArguments();
+        expect(arguments.emailContents, contains('https://example.com/a'));
+      },
+    );
+
+    test(
+      'a multi-item share of a file and a link attaches the file and keeps '
+      'the link in the body',
+      () {
+        final contact = textFileShare('contact.vcf', 'text/vcard');
+
+        mailboxDashboardController.handleReceivingFileSharing([
+          contact,
+          SharedMediaFile(path: 'https://example.com/a', type: SharedMediaType.url),
+        ]);
+
+        final arguments = capturedComposerArguments();
+        expect(arguments.emailContents, contains('https://example.com/a'));
+        expect(arguments.listSharedMediaFile?.map((file) => file.path).toList(), [contact.path]);
+      },
+    );
+
     group('while a delegated mailbox is shown', () {
       late RecordingAccountSwitchNotifier switchNotifier;
       late RecordingAppToast recordingAppToast;
