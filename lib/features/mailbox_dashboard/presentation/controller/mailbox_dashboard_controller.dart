@@ -3612,7 +3612,7 @@ class MailboxDashBoardController extends ReloadableController
     }
     if (PlatformInfo.isMobile) {
       _pendingSharedFileInfoSubscription?.cancel();
-      _emailReceiveManager.clearPendingFileInfo();
+      _emailReceiveManager.discardPendingShares();
       _deepLinkDataStreamSubscription?.cancel();
     }
     progressStateController.close();

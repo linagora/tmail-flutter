@@ -19,5 +19,10 @@ extension ListSharedMediaFileExtension on List<SharedMediaFile> {
 
   List<SharedMediaFile> get attachableFiles => where((file) => _attachableTypes.contains(file.type)).toList();
 
+  String get sharedText => where((file) => file.type == SharedMediaType.text)
+    .map((file) => file.path.trim())
+    .where((text) => text.isNotEmpty)
+    .join('\n');
+
   List<SharedMediaFile> get readableFiles => where((file) => file.type != SharedMediaType.unreadable).toList();
 }

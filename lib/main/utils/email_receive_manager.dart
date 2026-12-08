@@ -20,6 +20,9 @@ class EmailReceiveManager {
 
   Future<String?>? _shareCacheDirectory;
 
+  // Bumped on dashboard teardown, so a share still being checked then is dropped.
+  int _shareGeneration = 0;
+
   /// Buffers both the cold-start share (app launched by an external share)
   /// and any share arriving later on the live EventChannel into
   /// [pendingSharedFileInfo], which replays its latest value to late
@@ -37,12 +40,13 @@ class EmailReceiveManager {
         },
       );
 
+    final generation = _shareGeneration;
     ReceiveSharingIntent.instance.getInitialMedia().then((value) {
       // A share can land on the live stream above before getInitialMedia
       // resolves. getInitialMedia returns empty on a normal (non-share) launch,
       // so applying it unconditionally would overwrite that just-arrived share
       // with an empty list. Only apply the cold-start share when non-empty.
-      if (value.isNotEmpty) {
+      if (value.isNotEmpty && generation == _shareGeneration) {
         _receiveShare(value);
       }
       ReceiveSharingIntent.instance.reset();
@@ -60,11 +64,13 @@ class EmailReceiveManager {
     }
     // Every share waits on the same future, so shares keep their arrival order.
     final lookup = _shareCacheDirectory ??= _resolveShareCacheDirectory();
+    final generation = _shareGeneration;
     lookup.then((shareCacheDirectory) {
       // A failed lookup still rejects this share, but the next share retries it.
       if (shareCacheDirectory == null && identical(_shareCacheDirectory, lookup)) {
         _shareCacheDirectory = null;
       }
+      if (generation != _shareGeneration) return;
       setPendingFileInfo(sharedMediaFiles.confinedTo(shareCacheDirectory));
     });
   }
@@ -82,6 +88,13 @@ class EmailReceiveManager {
     if (!_pendingSharedFileInfo.isClosed) {
       _pendingSharedFileInfo.add(List.empty(growable: true));
     }
+  }
+
+  /// Drops the buffered share and every share still being checked, so a
+  /// later dashboard never opens a composer for a share received before.
+  void discardPendingShares() {
+    _shareGeneration++;
+    clearPendingFileInfo();
   }
 
   void setPendingFileInfo(List<SharedMediaFile> list) {

@@ -41,13 +41,22 @@ extension HandleReceivingFileSharingExtension on MailboxDashBoardController {
   // Null for an event that opens no composer, so it never triggers a switch to mine.
   VoidCallback? _composerOpenerFor(List<SharedMediaFile> sharedMediaFiles) {
     if (sharedMediaFiles.length != 1) {
-      final attachableFiles = sharedMediaFiles.attachableFiles;
-      if (attachableFiles.isEmpty) return null;
-      return () => openComposer(ComposerArguments.fromFileShared(attachableFiles));
+      return _composerOpenerForMultiItemShare(sharedMediaFiles);
     }
     final sharedMediaFile = sharedMediaFiles.first;
     if (sharedMediaFile.path.trim().isEmpty) return null;
     return _composerOpenerForSingleShare(sharedMediaFile);
+  }
+
+  // Text items go into the body, files become attachments.
+  VoidCallback? _composerOpenerForMultiItemShare(List<SharedMediaFile> sharedMediaFiles) {
+    final attachableFiles = sharedMediaFiles.attachableFiles;
+    final sharedText = sharedMediaFiles.sharedText;
+    if (sharedText.isNotEmpty) {
+      return () => openComposer(ComposerArguments.fromContentShared(sharedText, filesShared: attachableFiles));
+    }
+    if (attachableFiles.isEmpty) return null;
+    return () => openComposer(ComposerArguments.fromFileShared(attachableFiles));
   }
 
   VoidCallback? _composerOpenerForSingleShare(SharedMediaFile sharedMediaFile) {

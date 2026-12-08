@@ -1299,8 +1299,8 @@ void main() {
     );
 
     test(
-      'a multi-item share attaches only its files, never a text item naming '
-      'an existing file',
+      'a multi-item share attaches only its files and puts a text item naming '
+      'an existing file in the body',
       () {
         final existingFile = File('${tempShareDir.path}/data.bin')
           ..writeAsStringSync('app data');
@@ -1312,20 +1312,43 @@ void main() {
         ]);
 
         final arguments = capturedComposerArguments();
-        expect(arguments.emailActionType, EmailActionType.composeFromFileShared);
+        expect(arguments.emailActionType, EmailActionType.composeFromContentShared);
+        expect(arguments.emailContents, existingFile.path);
         expect(arguments.listSharedMediaFile?.map((file) => file.path).toList(), [calendar.path]);
       },
     );
 
     test(
-      'a multi-item share holding only text items opens no composer',
+      'a multi-item share holding only text items puts every text in the body '
+      'and attaches nothing',
       () {
         mailboxDashboardController.handleReceivingFileSharing([
-          textShare('${tempShareDir.path}/a.bin', 'text/plain'),
-          textShare('${tempShareDir.path}/b.bin', 'text/plain'),
+          textShare('first line', 'text/plain'),
+          textShare('second line', 'text/plain'),
         ]);
 
-        verifyNever(composerManager.addComposer(any));
+        final arguments = capturedComposerArguments();
+        expect(arguments.emailActionType, EmailActionType.composeFromContentShared);
+        expect(arguments.emailContents, 'first line\nsecond line');
+        expect(arguments.listSharedMediaFile, isEmpty);
+      },
+    );
+
+    test(
+      'a multi-item share of files only attaches them without body text',
+      () {
+        final calendar = textFileShare('event.ics', 'text/calendar');
+        final contact = textFileShare('contact.vcf', 'text/vcard');
+
+        mailboxDashboardController.handleReceivingFileSharing([calendar, contact]);
+
+        final arguments = capturedComposerArguments();
+        expect(arguments.emailActionType, EmailActionType.composeFromFileShared);
+        expect(arguments.emailContents, isNull);
+        expect(
+          arguments.listSharedMediaFile?.map((file) => file.path).toList(),
+          [calendar.path, contact.path],
+        );
       },
     );
 

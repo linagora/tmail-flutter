@@ -70,6 +70,14 @@ void main() {
     return manager.pendingSharedFileInfo.value;
   }
 
+  // The cache folder lookup stays pending until the test completes [lookup].
+  Future<EmailReceiveManager> receiverWaitingOn(Completer<String?> lookup) async {
+    pathProvider.temporaryPath = () => lookup.future;
+    final manager = EmailReceiveManager()..registerReceivingFileSharingStreamWhileAppClosed();
+    await Future<void>.delayed(Duration.zero);
+    return manager;
+  }
+
   group('EmailReceiveManager', () {
     test(
       'registerReceivingFileSharingStreamWhileAppClosed buffers a share that '
@@ -297,9 +305,7 @@ void main() {
 
     test('shares arriving while the cache folder is looked up keep their order', () async {
       final lookup = Completer<String?>();
-      pathProvider.temporaryPath = () => lookup.future;
-      final manager = EmailReceiveManager()..registerReceivingFileSharingStreamWhileAppClosed();
-      await Future<void>.delayed(Duration.zero);
+      final manager = await receiverWaitingOn(lookup);
 
       await emitSharedMediaEvent([shareJson('mailto:first@example.com', 'url')]);
       await emitSharedMediaEvent([shareJson('mailto:second@example.com', 'url')]);
@@ -307,6 +313,62 @@ void main() {
       await Future<void>.delayed(Duration.zero);
 
       expect(manager.pendingSharedFileInfo.value.single.path, 'mailto:second@example.com');
+    });
+  });
+
+  group('EmailReceiveManager.discardPendingShares', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
+
+    test('drops a share whose cache folder lookup is still running', () async {
+      final lookup = Completer<String?>();
+      final manager = await receiverWaitingOn(lookup);
+
+      await emitSharedMediaEvent([shareJson(cachedCopy('report.pdf'), 'file', 'application/pdf')]);
+      manager.discardPendingShares();
+      lookup.complete(temporaryRoot.path);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(await manager.pendingSharedFileInfo.first, isEmpty);
+    });
+
+    test('drops a cold-start share that resolves after the discard', () async {
+      final initialMedia = Completer<void>();
+      messenger.setMockMethodCallHandler(messagesChannel, (call) async {
+        if (call.method != 'getInitialMedia') return null;
+        await initialMedia.future;
+        return jsonEncode([shareJson('mailto:cold@example.com', 'url')]);
+      });
+      final manager = EmailReceiveManager()..registerReceivingFileSharingStreamWhileAppClosed();
+
+      manager.discardPendingShares();
+      initialMedia.complete();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(manager.pendingSharedFileInfo.value, isEmpty);
+    });
+
+    test('keeps delivering a share that arrives after the discard', () async {
+      final manager = EmailReceiveManager()..registerReceivingFileSharingStreamWhileAppClosed();
+      await Future<void>.delayed(Duration.zero);
+
+      manager.discardPendingShares();
+      await emitSharedMediaEvent([shareJson(cachedCopy('report.pdf'), 'file', 'application/pdf')]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(manager.pendingSharedFileInfo.value.single.type, SharedMediaType.file);
+    });
+
+    test('clearPendingFileInfo does not drop a share still being checked', () async {
+      final lookup = Completer<String?>();
+      final manager = await receiverWaitingOn(lookup);
+
+      await emitSharedMediaEvent([shareJson('mailto:kept@example.com', 'url')]);
+      manager.clearPendingFileInfo();
+      lookup.complete(temporaryRoot.path);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(manager.pendingSharedFileInfo.value.single.path, 'mailto:kept@example.com');
     });
   });
 
