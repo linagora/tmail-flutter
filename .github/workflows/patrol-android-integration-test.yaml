@@ -36,7 +36,7 @@ jobs:
     name: Warm Gradle cache
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    # Runs the build only outside PRs: master saves the cache, PRs restore it. A failed warm build must not skip the shards.
+    # Builds and saves the cache once per key (PRs and master); shards restore it. A failed warm build must not skip the shards.
     continue-on-error: true
     outputs:
       cache-key: ${{ steps.key.outputs.key }}
@@ -50,7 +50,6 @@ jobs:
         run: echo "key=gradle-android-it-v1-${{ hashFiles('android/**/*.gradle', 'android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}" >> "$GITHUB_OUTPUT"
 
       - id: gradle-cache
-        if: github.event_name != 'pull_request'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -61,7 +60,7 @@ jobs:
           key: ${{ steps.key.outputs.key }}
 
       - name: Setup Flutter
-        if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -69,25 +68,25 @@ jobs:
           cache: true
 
       - name: Setup Java
-        if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
         uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           java-version: 17
           distribution: temurin
 
       - name: Raise Gradle heap
-        if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
         # The project's 4 GiB cap OOMs in Jetifier transforms on this runner.
         run: mkdir -p ~/.gradle && echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" >> ~/.gradle/gradle.properties
 
       - name: Run prebuild
-        if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
         env:
           PREBUILD_SKIP_WEB: 1
         run: ./scripts/prebuild.sh
 
       - name: Build the test APKs to fill the Gradle cache
-        if: github.event_name != 'pull_request' && steps.gradle-cache.outputs.cache-hit != 'true'
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
         run: |
           export PATH="$PATH:$HOME/.pub-cache/bin"
           dart pub global activate patrol_cli 4.3.1
