@@ -57,6 +57,12 @@ void main() {
     expect((results[other] as BlobAccessGranted).validUntil, isNull);
   });
 
+  test('mints a repeated blob only once when each call fits one blob', () async {
+    await api.mint(_session(maxObjects: 1), _accountId, [_blobId, _blobId]);
+
+    expect(client.requests.expand(_calls), hasLength(1));
+  });
+
   test('batches 1201 ids into 500-object calls and 2-call requests', () async {
     final ids = List.generate(1201, (index) => Id('blob-$index'));
     final results = await api.mint(_session(maxObjects: 500, maxCalls: 2), _accountId, ids);
@@ -158,6 +164,14 @@ void main() {
     expect(client.requests, isEmpty);
   });
 
+  test('rejects a zero maxCallsInRequest before calling JMAP', () async {
+    await expectLater(
+      api.mint(_session(maxCalls: 0), _accountId, [_blobId]),
+      throwsA(isA<BlobAccessDenied>().having((error) => error.type, 'type', 'serverFail')),
+    );
+    expect(client.requests, isEmpty);
+  });
+
   test('refuses every blob of a call missing from the response', () async {
     client.omitResponses = true;
     final ids = [_blobId, Id('other')];
@@ -171,6 +185,7 @@ void main() {
     for (final failure in [
       const SocketException('disconnected'),
       DioException(requestOptions: RequestOptions(path: ''), type: DioExceptionType.connectionTimeout),
+      DioException(requestOptions: RequestOptions(path: ''), type: DioExceptionType.sendTimeout),
       DioException(requestOptions: RequestOptions(path: ''), type: DioExceptionType.receiveTimeout),
       DioException(requestOptions: RequestOptions(path: ''), type: DioExceptionType.connectionError),
     ]) {
