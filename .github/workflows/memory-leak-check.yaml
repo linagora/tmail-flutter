@@ -131,8 +131,8 @@ jobs:
             ~/.gradle/wrapper
             !~/.gradle/caches/**/*.lock
             !~/.gradle/caches/**/gc.properties
-          key: gradle-memory-android-v1-${{ hashFiles('android/**/*.gradle*', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
-          restore-keys: gradle-memory-android-v1-
+          key: gradle-android-it-v1-${{ hashFiles('android/**/*.gradle', 'android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: gradle-android-it-v1-
 
       - name: Run prebuild
         run: ./scripts/prebuild.sh
@@ -150,18 +150,6 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 1000
           script: bash scripts/memory-leak-check.sh android
-
-      - name: Save Gradle cache
-        # PR caches are unreadable by other branches and crowd out the master caches.
-        if: success() && github.event_name != 'pull_request'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            !~/.gradle/caches/**/*.lock
-            !~/.gradle/caches/**/gc.properties
-          key: gradle-memory-android-v1-${{ hashFiles('android/**/*.gradle*', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
 
       - name: Upload logs
         if: always()
