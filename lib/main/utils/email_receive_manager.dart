@@ -15,9 +15,6 @@ class EmailReceiveManager {
 
   StreamSubscription<List<SharedMediaFile>>? _mediaStreamSubscription;
 
-  // The share plugin copies shared content into this cache sub-folder only.
-  static const _sharedFilesFolder = 'shared_files';
-
   Future<String?>? _shareCacheDirectory;
 
   // Bumped on dashboard teardown, so a share still being checked then is dropped.
@@ -77,7 +74,7 @@ class EmailReceiveManager {
 
   Future<String?> _resolveShareCacheDirectory() async {
     try {
-      return '${(await getTemporaryDirectory()).resolveSymbolicLinksSync()}/$_sharedFilesFolder';
+      return '${(await getTemporaryDirectory()).resolveSymbolicLinksSync()}/${ReceiveSharingIntent.androidSharedFilesFolder}';
     } catch (error) {
       logWarning('EmailReceiveManager::_resolveShareCacheDirectory: Exception = $error');
       return null;

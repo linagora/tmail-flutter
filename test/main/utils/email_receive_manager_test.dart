@@ -39,7 +39,7 @@ void main() {
     messenger.setMockMethodCallHandler(messagesChannel, (call) async => null);
     sandbox = Directory.systemTemp.createTempSync('email_receive_manager_test');
     temporaryRoot = Directory('${sandbox.path}/cache')..createSync();
-    shareCache = Directory('${temporaryRoot.path}/shared_files')..createSync();
+    shareCache = Directory('${temporaryRoot.path}/${ReceiveSharingIntent.androidSharedFilesFolder}')..createSync();
     previousPathProvider = PathProviderPlatform.instance;
     pathProvider = _FakePathProviderPlatform(() async => temporaryRoot.path);
     PathProviderPlatform.instance = pathProvider;
