@@ -123,3 +123,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5162.
 - Why: the error carries no account, so a late failure of the mailbox shown before is taken for the new one. Holding the new mailbox back on it would hide its revocation until the next resume. Carrying the account on every failure would touch every interactor.
 - Scope: `session_reload_notifier.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
+
+## 2026-12-07, [Architecture] Mail mints blob access only for an account that lists the capability, and keeps HTTP failures for the shared error handling
+
+- Decision: `UnauthenticatedBlobAccess/set` is used only when the account itself lists `com:linagora:params:jmap:unauthenticated:blob:access`; the session-level entry alone is not support. The endpoint comes from the account entry, and from the session entry when the account lists an empty object. Connectivity failures and the 15 s call timeout become `BlobAccessTimeout`. HTTP failures leave the API as `DioException` and go through `RemoteExceptionThrower` in `BlobAccessDataSourceImpl`, so a 401 signs the user out like any other JMAP call.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5273.
+- Why: reading the session capability first would offer minting on a delegated account the server does not serve (ADR-0114). The endpoint template carries `{accountId}`, so the session entry is server-wide, like `downloadUrl`.
+- Scope: `unauthenticated_blob_access_api.dart`, `blob_access_datasource_impl.dart`, `blob_access_providers.dart`.
