@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show SocketException;
+import 'dart:io' show HandshakeException, HttpException, SocketException;
 
 import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:core/utils/logging/log_handler.dart';
@@ -192,10 +192,28 @@ void main() {
         throwsA(isA<BlobAccessTimeout>()));
   });
 
+  for (final cause in [
+    const HttpException('Connection closed before full header was received'),
+    const HandshakeException('Connection terminated during handshake'),
+  ]) {
+    test('maps a mobile connection failure wrapping ${cause.runtimeType} to BlobAccessTimeout', () async {
+      client.failure = DioException(
+        requestOptions: RequestOptions(path: ''),
+        error: cause,
+      );
+
+      await expectLater(api.mint(_session(), _accountId, [_blobId]),
+          throwsA(isA<BlobAccessTimeout>()));
+    });
+  }
+
   test('keeps an HTTP failure as the original DioException', () async {
+    final options = RequestOptions(path: '');
     final failure = DioException(
-      requestOptions: RequestOptions(path: ''),
+      requestOptions: options,
+      response: Response(requestOptions: options, statusCode: 401),
       type: DioExceptionType.badResponse,
+      error: const HttpException('Unauthorized'),
     );
     client.failure = failure;
 

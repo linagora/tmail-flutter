@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show SocketException;
+import 'dart:io' show HandshakeException, HttpException, SocketException;
 
 import 'package:collection/collection.dart';
 import 'package:core/utils/app_logger.dart';
@@ -125,16 +125,21 @@ class UnauthenticatedBlobAccessApi {
     } on DioException catch (error) {
       // Only connectivity is a timeout; an HTTP failure keeps its type so the
       // shared exception handling (re-login on 401) can classify it.
-      if (_isConnectivityFailure(error)) throw const BlobAccessTimeout();
+      if (error.response == null && _isConnectivityFailure(error)) {
+        throw const BlobAccessTimeout();
+      }
       rethrow;
     } on SocketException {
       throw const BlobAccessTimeout();
     }
   }
 
-  // Offline on mobile, Dio wraps the SocketException with the unknown type.
+  // Dio can wrap native connection failures with the unknown type.
   bool _isConnectivityFailure(DioException error) =>
-      error.error is SocketException ||
+      (error.type == DioExceptionType.unknown &&
+          (error.error is SocketException ||
+              error.error is HttpException ||
+              error.error is HandshakeException)) ||
       error.type == DioExceptionType.connectionTimeout ||
       error.type == DioExceptionType.sendTimeout ||
       error.type == DioExceptionType.receiveTimeout ||
