@@ -123,3 +123,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5162.
 - Why: the error carries no account, so a late failure of the mailbox shown before is taken for the new one. Holding the new mailbox back on it would hide its revocation until the next resume. Carrying the account on every failure would touch every interactor.
 - Scope: `session_reload_notifier.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
+
+## 2026-12-08, [Architecture] On Android, a shared item is read as a file only when the share plugin copied it into its shared files folder
+
+- Decision: `EmailReceiveManager` checks every Android share before the dashboard sees it. An image, video or file item is kept only when its resolved path is a file directly inside `shared_files`, the cache sub-folder where the share plugin copies shared content. Any other one is marked unreadable. A text item is always literal text and goes into the email body, never looked up on disk, and the plugin reports shared text as text whatever its mime type. The plugin reports its copy of a shared text-format file (.vcf, .ics, ...) as a file. A multi-item share attaches only its files. When the cache folder cannot be looked up, no file of that share is trusted, and the next share looks it up again. The share plugin reads only `content://` URIs and copies them into `shared_files`. It rejects URIs of the app's own providers, so a share from Twake Mail to itself is unreadable. iOS shares are unchanged.
+- Decided by: Dat Vu.
+- Why: the plugin hands over a copy it made of the shared content, so that copy is the only file a share should attach. A path pointing anywhere else, or text that happens to name a file, is not shared content.
+- Scope: `email_receive_manager.dart`, `shared_media_file_extension.dart`, `list_shared_media_file_extension.dart`, `handle_receiving_file_sharing_extension.dart`, the `receive_sharing_intent` ref in `pubspec.yaml`.

@@ -547,7 +547,7 @@ void main() {
         ..writeAsStringSync('file content');
       return SharedMediaFile(
         path: file.path,
-        type: SharedMediaType.text,
+        type: SharedMediaType.file,
         mimeType: 'text/calendar',
       );
     }
@@ -1268,17 +1268,66 @@ void main() {
           mimeType: mimeType,
         );
 
-    // A text-category share whose payload is a real file on disk, the shape
-    // Android produces for text-format files (EXTRA_STREAM copied to cache).
+    // A text-format file (EXTRA_STREAM copied to cache), as EmailReceiveManager
+    // hands it on once it confirmed the copy: a file with its text mime type.
     SharedMediaFile textFileShare(String fileName, String? mimeType) {
       final file = File('${tempShareDir.path}/$fileName')
         ..writeAsStringSync('file content');
-      return textShare(file.path, mimeType);
+      return SharedMediaFile(path: file.path, type: SharedMediaType.file, mimeType: mimeType);
     }
 
     ComposerArguments capturedComposerArguments() =>
         verify(composerManager.addComposer(captureAny)).captured.single
             as ComposerArguments;
+
+    test(
+      'a text share naming an existing file opens the composer with that text '
+      'in the body and attaches nothing',
+      () {
+        final existingFile = File('${tempShareDir.path}/data.bin')
+          ..writeAsStringSync('app data');
+
+        mailboxDashboardController.handleReceivingFileSharing([
+          textShare(existingFile.path, 'text/plain'),
+        ]);
+
+        final arguments = capturedComposerArguments();
+        expect(arguments.emailActionType, EmailActionType.composeFromContentShared);
+        expect(arguments.emailContents, existingFile.path);
+        expect(arguments.listSharedMediaFile, isNull);
+      },
+    );
+
+    test(
+      'a multi-item share attaches only its files, never a text item naming '
+      'an existing file',
+      () {
+        final existingFile = File('${tempShareDir.path}/data.bin')
+          ..writeAsStringSync('app data');
+        final calendar = textFileShare('event.ics', 'text/calendar');
+
+        mailboxDashboardController.handleReceivingFileSharing([
+          calendar,
+          textShare(existingFile.path, 'text/plain'),
+        ]);
+
+        final arguments = capturedComposerArguments();
+        expect(arguments.emailActionType, EmailActionType.composeFromFileShared);
+        expect(arguments.listSharedMediaFile?.map((file) => file.path).toList(), [calendar.path]);
+      },
+    );
+
+    test(
+      'a multi-item share holding only text items opens no composer',
+      () {
+        mailboxDashboardController.handleReceivingFileSharing([
+          textShare('${tempShareDir.path}/a.bin', 'text/plain'),
+          textShare('${tempShareDir.path}/b.bin', 'text/plain'),
+        ]);
+
+        verifyNever(composerManager.addComposer(any));
+      },
+    );
 
     group('while a delegated mailbox is shown', () {
       late RecordingAccountSwitchNotifier switchNotifier;

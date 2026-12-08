@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:core/utils/app_logger.dart';
+import 'package:core/utils/platform_info.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:rxdart/rxdart.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/list_shared_media_file_extension.dart';
 
 class EmailReceiveManager {
   BehaviorSubject<List<SharedMediaFile>> _pendingSharedFileInfo =
@@ -11,6 +14,11 @@ class EmailReceiveManager {
     _pendingSharedFileInfo;
 
   StreamSubscription<List<SharedMediaFile>>? _mediaStreamSubscription;
+
+  // The share plugin copies shared content into this cache sub-folder only.
+  static const _sharedFilesFolder = 'shared_files';
+
+  Future<String?>? _shareCacheDirectory;
 
   /// Buffers both the cold-start share (app launched by an external share)
   /// and any share arriving later on the live EventChannel into
@@ -23,7 +31,7 @@ class EmailReceiveManager {
     _mediaStreamSubscription ??= ReceiveSharingIntent.instance
       .getMediaStream()
       .listen(
-        setPendingFileInfo,
+        _receiveShare,
         onError: (error) {
           logWarning('EmailReceiveManager::registerReceivingFileSharingStreamWhileAppClosed::getMediaStream: Exception = $error');
         },
@@ -35,12 +43,39 @@ class EmailReceiveManager {
       // so applying it unconditionally would overwrite that just-arrived share
       // with an empty list. Only apply the cold-start share when non-empty.
       if (value.isNotEmpty) {
-        setPendingFileInfo(value);
+        _receiveShare(value);
       }
       ReceiveSharingIntent.instance.reset();
     }).catchError((error) {
       logWarning('EmailReceiveManager::registerReceivingFileSharingStreamWhileAppClosed::getInitialMedia: Exception = $error');
     });
+  }
+
+  // Any Android app can start a share with a path of its choosing, so only
+  // the copies the share plugin made in the cache folder are kept as files.
+  void _receiveShare(List<SharedMediaFile> sharedMediaFiles) {
+    if (!PlatformInfo.isAndroid) {
+      setPendingFileInfo(sharedMediaFiles);
+      return;
+    }
+    // Every share waits on the same future, so shares keep their arrival order.
+    final lookup = _shareCacheDirectory ??= _resolveShareCacheDirectory();
+    lookup.then((shareCacheDirectory) {
+      // A failed lookup still rejects this share, but the next share retries it.
+      if (shareCacheDirectory == null && identical(_shareCacheDirectory, lookup)) {
+        _shareCacheDirectory = null;
+      }
+      setPendingFileInfo(sharedMediaFiles.confinedTo(shareCacheDirectory));
+    });
+  }
+
+  Future<String?> _resolveShareCacheDirectory() async {
+    try {
+      return '${(await getTemporaryDirectory()).resolveSymbolicLinksSync()}/$_sharedFilesFolder';
+    } catch (error) {
+      logWarning('EmailReceiveManager::_resolveShareCacheDirectory: Exception = $error');
+      return null;
+    }
   }
 
   void clearPendingFileInfo() {
