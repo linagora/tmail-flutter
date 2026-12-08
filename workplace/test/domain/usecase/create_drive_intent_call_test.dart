@@ -33,7 +33,7 @@ class _FakeRepository extends Fake implements WorkplaceRepository {
 
 void main() {
   final platformUrl = Uri.parse('https://platform.example.com');
-  const config = WorkplaceIntentConfig(
+  const config = WorkplacePickIntentConfig(
     addAsLink: WorkplaceActionConfig(label: 'Link'),
     theme: WorkplaceTheme.light,
   );

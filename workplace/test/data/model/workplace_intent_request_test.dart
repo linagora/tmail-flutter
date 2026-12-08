@@ -1,8 +1,37 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/data/model/workplace_intent_request.dart';
 import 'package:workplace/domain/entity/workplace_action_config.dart';
 
 void main() {
+  test('preserves the PICK request JSON bytes', () {
+    const picker = WorkplaceFilePickerConfigRequest(
+      sharingLink: WorkplaceActionConfigRequest(label: 'Link'),
+      downloadLink: null,
+      theme: WorkplaceThemeConfigRequest(type: WorkplaceThemeType.light),
+    );
+    final request = WorkplaceIntentRequest(
+      data: WorkplaceIntentDataRequest(
+        type: WorkplaceDataRequestType.intents,
+        attributes: WorkplaceIntentAttributesRequest(
+          action: WorkplaceAction.pick,
+          type: WorkplaceDocType.files,
+          permissions: const [WorkplacePermission.get],
+          data: picker.toJson(),
+        ),
+      ),
+    );
+
+    expect(
+      jsonEncode(request.toJson()),
+      '{"data":{"type":"io.cozy.intents","attributes":{"action":"PICK",'
+      '"type":"io.cozy.files","permissions":["GET"],"data":'
+      '{"sharingLink":{"label":"Link"},"downloadLink":null,"theme":{"type":"light"}}}}}',
+    );
+  });
+
   group('WorkplaceActionConfigRequest::toJson::', () {
     test('includes maxFileSize and availableSize when both are set', () {
       const request = WorkplaceActionConfigRequest(

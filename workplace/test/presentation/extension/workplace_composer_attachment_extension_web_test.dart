@@ -8,9 +8,14 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:workplace/data/datasource_impl/workplace_datasource_impl.dart';
+import 'package:workplace/data/datasource_impl/workplace_drive_datasource_impl.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/data/model/workplace_intent_request.dart';
+import 'package:workplace/data/repository_impl/workplace_repository_impl.dart';
+import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/data/workplace_dio.dart';
+import 'package:workplace/domain/usecase/exchange_drive_token_interactor.dart';
 import 'package:workplace/presentation/extension/workplace_composer_attachment_extension.dart';
 import 'package:workplace/presentation/mixin/drive_picker_state_mixin.dart';
 import 'package:workplace/presentation/widget/drive_attachment_picker_button.dart';
@@ -44,21 +49,32 @@ final _bridgeIntentResponse = {
       'type': 'files',
       'permissions': ['GET'],
       'services': [
-        {'href': 'https://drive.example.com/pick'},
+        {'slug': 'drive', 'href': 'https://drive.example.com/pick'},
       ],
     },
   },
 };
 
-WorkplaceComposerAttachmentExtension _makeExtension(ValueListenable<Uri?> notifier) =>
-    WorkplaceComposerAttachmentExtension(
-      workplaceUri: notifier,
-      uploadFromUrlSupported: (_) => true,
+WorkplaceComposerAttachmentExtension _makeExtension(
+  ValueListenable<Uri?> notifier,
+) {
+  final repository = WorkplaceRepositoryImpl(
+    WorkplaceDataSourceImpl(),
+    WorkplaceDriveDataSourceImpl(),
+  );
+  return WorkplaceComposerAttachmentExtension(
+    workplaceUri: notifier,
+    repository: repository,
+    accessModeRunner: WorkplaceAccessModeRunner(
+      exchangeTokenInteractor: ExchangeDriveTokenInteractor(repository),
       oidcTokenGetter: () => 'oidc-token',
-      maxAttachmentSizeBytesGetter: () => null,
-      remainingAttachmentCapacityBytesGetter: (_) => null,
-      oidcRefreshTrigger: () => Future.value(null),
-    );
+      oidcRefreshTrigger: () async => null,
+    ),
+    uploadFromUrlSupported: (_) => true,
+    maxAttachmentSizeBytesGetter: () => null,
+    remainingAttachmentCapacityBytesGetter: (_) => null,
+  );
+}
 
 const _filePickerConfig = WorkplaceFilePickerConfigRequest(
   sharingLink: WorkplaceActionConfigRequest(label: 'Link'),

@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tmail_ui_user/main/providers/workplace/drive_oversize_uploader_provider.dart';
-import 'package:workplace/domain/usecase/drive_oversize_upload_call.dart';
+import 'package:workplace/domain/entity/bridge_policy.dart';
+import 'package:workplace/domain/usecase/workplace_closure_call.dart';
 
 void main() {
   late ProviderContainer container;
@@ -27,7 +28,7 @@ void main() {
       await expectLater(
         uploader.runner.run(
           Uri.parse('https://platform.example.com'),
-          DriveOversizeUploadCall((_) async {
+          WorkplaceClosureCall<List<Uri>>(BridgePolicy.never, (_) async {
             callRan = true;
             return const [];
           }),

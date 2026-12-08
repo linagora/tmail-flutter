@@ -5,7 +5,8 @@ import 'package:tmail_ui_user/features/composer/presentation/composer_controller
 import 'package:tmail_ui_user/features/home/domain/extensions/session_extensions.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/main/providers/workplace/drive_attachment_uri_value_notifier_provider.dart';
-import 'package:tmail_ui_user/main/providers/workplace/workplace_oidc_token.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_repository_provider.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:tmail_ui_user/main/utils/toast_manager.dart';
 import 'package:workplace/presentation/extension/workplace_composer_attachment_extension.dart';
@@ -20,8 +21,8 @@ ComposerAttachmentExtensionRegistry composerAttachmentExtensionRegistry(Ref ref)
     WorkplaceComposerAttachmentExtension(
       workplaceUri: uriNotifier,
       uploadFromUrlSupported: _isUploadFromUrlSupported,
-      oidcTokenGetter: currentWorkplaceOidcToken,
-      oidcRefreshTrigger: refreshWorkplaceOidcToken,
+      repository: ref.watch(workplaceRepositoryProvider),
+      accessModeRunner: ref.watch(workplaceAccessModeRunnerProvider),
       maxAttachmentSizeBytesGetter: () =>
           getBinding<MailboxDashBoardController>()?.maxSizeAttachmentsPerEmail?.value,
       // Read at picker-open time from the composer that owns the picker.

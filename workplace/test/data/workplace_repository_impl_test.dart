@@ -20,7 +20,7 @@ class _StubUploadSource implements WorkplaceUploadSource {
 }
 
 /// Records the arguments of the last upload.
-class _RecordingDriveDataSource implements WorkplaceDriveDataSource {
+class _RecordingDriveDataSource extends Fake implements WorkplaceDriveDataSource {
   WorkplaceRequestContext? context;
   WorkplaceUploadFileSpec? spec;
   WorkplaceUploadTransfer? transfer;

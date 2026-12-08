@@ -1,9 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:tmail_ui_user/main/providers/workplace/workplace_oidc_token.dart';
-import 'package:workplace/data/datasource_impl/workplace_datasource_impl.dart';
-import 'package:workplace/data/datasource_impl/workplace_drive_datasource_impl.dart';
-import 'package:workplace/data/repository_impl/workplace_repository_impl.dart';
-import 'package:workplace/domain/usecase/exchange_drive_token_interactor.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_repository_provider.dart';
 import 'package:workplace/domain/usecase/upload_drive_file_interactor.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 
@@ -15,17 +12,7 @@ typedef DriveOversizeUploader = ({
 });
 
 @Riverpod(keepAlive: true)
-DriveOversizeUploader driveOversizeUploader(Ref ref) {
-  final repository = WorkplaceRepositoryImpl(
-    WorkplaceDataSourceImpl(),
-    WorkplaceDriveDataSourceImpl(),
-  );
-  return (
-    runner: WorkplaceAccessModeRunner(
-      exchangeTokenInteractor: ExchangeDriveTokenInteractor(repository),
-      oidcTokenGetter: currentWorkplaceOidcToken,
-      oidcRefreshTrigger: refreshWorkplaceOidcToken,
-    ),
-    interactor: UploadDriveFileInteractor(repository),
-  );
-}
+DriveOversizeUploader driveOversizeUploader(Ref ref) => (
+      runner: ref.watch(workplaceAccessModeRunnerProvider),
+      interactor: UploadDriveFileInteractor(ref.watch(workplaceRepositoryProvider)),
+    );

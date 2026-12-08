@@ -66,7 +66,7 @@ class WorkplaceIntentAttributesRequest {
   final WorkplaceAction action;
   final WorkplaceDocType type;
   final List<WorkplacePermission> permissions;
-  final WorkplaceFilePickerConfigRequest data;
+  final Map<String, dynamic> data;
 
   const WorkplaceIntentAttributesRequest({
     required this.action,

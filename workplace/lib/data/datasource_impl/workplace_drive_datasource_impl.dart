@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 import '../model/workplace_enums.dart';
+import '../utils/drive_app_url_resolver.dart';
 import '../model/workplace_file_response.dart';
 import '../datasource/workplace_drive_datasource.dart';
 import '../model/workplace_permission_request.dart';
@@ -118,7 +119,7 @@ class WorkplaceDriveDataSourceImpl implements WorkplaceDriveDataSource {
     required WorkplaceRequestContext context,
     required String fileId,
   }) async {
-    final flatSubdomains = await _hasFlatSubdomains(context);
+    final flatSubdomains = await hasFlatSubdomains(context);
     final data = await _executor.send(
       context: context,
       route: const WorkplaceRequestRoute(
@@ -132,14 +133,18 @@ class WorkplaceDriveDataSourceImpl implements WorkplaceDriveDataSource {
       ),
     );
     final shareCode = _parseShareCode(data);
-    return _driveAppUrl(context.platformUrl, flatSubdomains: flatSubdomains).replace(
+    return DriveAppUrlResolver.driveAppUrl(
+      context.platformUrl,
+      flatSubdomains: flatSubdomains,
+    ).replace(
       path: '/public',
       queryParameters: {'sharecode': shareCode},
     );
   }
 
   /// Needs no permission; an absent flag means nested, the cozy-stack default.
-  Future<bool> _hasFlatSubdomains(WorkplaceRequestContext context) async {
+  @override
+  Future<bool> hasFlatSubdomains(WorkplaceRequestContext context) async {
     final data = await _executor.send(
       context: context,
       route: const WorkplaceRequestRoute(method: 'GET', pathSegments: ['settings', 'capabilities']),
@@ -171,15 +176,5 @@ class WorkplaceDriveDataSourceImpl implements WorkplaceDriveDataSource {
       throw StateError('Permission response contains no share code');
     }
     return code;
-  }
-
-  /// Flat: `user.example.com` → `user-drive.example.com`; nested: → `drive.user.example.com`.
-  static Uri _driveAppUrl(Uri platformUrl, {required bool flatSubdomains}) {
-    final host = platformUrl.host;
-    final dot = host.indexOf('.');
-    final driveHost = !flatSubdomains
-        ? 'drive.$host'
-        : dot <= 0 ? '$host-drive' : '${host.substring(0, dot)}-drive${host.substring(dot)}';
-    return platformUrl.replace(host: driveHost, path: '', query: '');
   }
 }
