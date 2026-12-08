@@ -9,6 +9,8 @@ export 'account/password.dart';
 export 'account/personal_account.dart';
 // AutoComplete
 export 'autocomplete/auto_complete_pattern.dart';
+// Blob Access
+export 'blob_access/unauthenticated_blob_access_capability.dart';
 // Contact
 export 'contact/contact.dart';
 export 'contact/device_contact.dart';
