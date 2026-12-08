@@ -35,19 +35,26 @@ class WebThreadSelectionRobot extends ThreadSelectionRobot {
   }
 
   // Rect per tile exposes a layout shift between the tap and the check.
+  // Never throws: a failing log must not fail the scenario.
   void logSelectionState(String phase, String subject) {
-    final tiles = $(EmailTileBuilder).evaluate().map((element) {
-      final email = (element.widget as EmailTileBuilder).presentationEmail;
-      final box = element.renderObject as RenderBox?;
-      final rect = box != null && box.hasSize ? box.localToGlobal(Offset.zero) & box.size : null;
-      return '${email.subject}:selected=${email.isSelected}:rect=$rect';
-    }).toList();
-    debugPrintSynchronously(
-      '[SELECT $phase] subject="$subject" '
-      'notSelectedTooltips=${find.byTooltip(AppLocalizations().notSelected).evaluate().length} '
-      'selectedTooltips=${find.byTooltip(AppLocalizations().selected).evaluate().length} '
-      'tiles=$tiles',
-    );
+    try {
+      final tiles = $(EmailTileBuilder).evaluate().map((element) {
+        final email = (element.widget as EmailTileBuilder).presentationEmail;
+        final box = element.renderObject;
+        final rect = box is RenderBox && box.hasSize && box.attached
+            ? box.localToGlobal(Offset.zero) & box.size
+            : null;
+        return '${email.subject}:selected=${email.isSelected}:rect=$rect';
+      }).toList();
+      debugPrintSynchronously(
+        '[SELECT $phase] subject="$subject" '
+        'notSelectedTooltips=${find.byTooltip(AppLocalizations().notSelected).evaluate().length} '
+        'selectedTooltips=${find.byTooltip(AppLocalizations().selected).evaluate().length} '
+        'tiles=$tiles',
+      );
+    } catch (error) {
+      debugPrintSynchronously('[SELECT $phase] log failed: $error');
+    }
   }
 
   @protected
