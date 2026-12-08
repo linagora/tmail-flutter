@@ -101,7 +101,7 @@ for attempt in 1 2 3; do
         --dart-define=BASIC_AUTH_URL="http://$HOST:8100" \
         --dart-define=RESET_SERVER_URL="http://$HOST:$RESET_PORT" \
         --dart-define=ACCOUNT_SWITCH_LOADING_SHOW_DELAY_MS=0 2>&1 \
-        | tee "$ATTEMPT_LOG" | perl scripts/ci-console-filter.pl "ci-logs/patrol-android.log"
+        | tee "$ATTEMPT_LOG" | perl scripts/ci-console-filter.pl "$CI_LOGS/patrol-android.log"
     PATROL_EXIT=${PIPESTATUS[0]}
     cat "$ATTEMPT_LOG" >> "$CI_LOGS/patrol-android.log"
     if [ "$PATROL_EXIT" -eq 0 ] || (( SECONDS - attempt_started > 600 )) || ! grep -q "Received status code 429" "$ATTEMPT_LOG"; then

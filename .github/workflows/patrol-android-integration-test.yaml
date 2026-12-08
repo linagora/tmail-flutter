@@ -128,6 +128,7 @@ jobs:
           distribution: temurin
 
       - name: Restore Gradle cache
+        id: gradle-restore
         if: needs.warm.outputs.cache-key != ''
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -140,7 +141,8 @@ jobs:
           restore-keys: gradle-android-it-v1-
 
       - name: Raise Gradle heap
-        # The project's 4 GiB cap OOMs in Jetifier transforms on this runner.
+        # A cold build OOMs in Jetifier transforms at the project's 4 GiB cap; a restored cache needs no more, and 6 GiB of daemon RSS starves the runner during the tests.
+        if: steps.gradle-restore.outputs.cache-hit != 'true'
         run: mkdir -p ~/.gradle && echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" >> ~/.gradle/gradle.properties
 
       - name: Run prebuild
