@@ -263,6 +263,21 @@ void main() {
         ),
       );
     });
+
+    test('Should not put the href or its session_code in the error when the href is not a valid URL', () {
+      final data = buildResponse(id: 'intent-bad', href: 'https://[::1?session_code=SECRET');
+
+      expect(
+        () => datasource.parseIntentResponse(data, requireHttps: true),
+        throwsA(
+          isA<ArgumentError>().having(
+            (error) => error.toString(),
+            'toString',
+            isNot(contains('SECRET')),
+          ),
+        ),
+      );
+    });
   });
 
   group('WorkplaceDataSourceImpl::createIntent::', () {
