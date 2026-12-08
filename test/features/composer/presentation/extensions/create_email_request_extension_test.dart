@@ -12,6 +12,7 @@ import 'package:model/model.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/create_email_request_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/create_email_request.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/screen_display_mode.dart';
+import 'package:tmail_ui_user/features/email/presentation/model/composer_arguments.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/data/model/composer_cache.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/data/model/composer_persistent_cache.dart';
 
@@ -319,6 +320,47 @@ void main() {
         );
 
         expect(cache, isA<ComposerPersistentCache>());
+      });
+
+      test('a reply restored from it is sent with the same threading headers', () {
+        CreateEmailRequest replyRequest({
+          required EmailActionType actionType,
+          MessageIdsHeaderValue? messageId,
+          MessageIdsHeaderValue? references,
+        }) => CreateEmailRequest(
+          session: SessionFixtures.aliceSession,
+          accountId: AccountFixtures.aliceAccountId,
+          emailActionType: actionType,
+          ownEmailAddress: 'alice@domain.tld',
+          subject: 'Re: Test',
+          emailContent: '<p>reply</p>',
+          messageId: messageId,
+          references: references,
+        );
+        Email generate(CreateEmailRequest request) => request.generateEmail(
+          newEmailContent: request.emailContent,
+          newEmailAttachments: {},
+          userAgent: '',
+          partId: PartId('reply-body'),
+        );
+        final firstEmail = generate(replyRequest(
+          actionType: EmailActionType.reply,
+          messageId: MessageIdsHeaderValue({'original@example.com'}),
+          references: MessageIdsHeaderValue({'ancestor@example.com'}),
+        ));
+        final cache = replyRequest(actionType: EmailActionType.reply)
+            .generateComposerCache(emailCreated: firstEmail, isPersistent: true) as ComposerPersistentCache;
+
+        final restored = ComposerArguments.fromComposerPersistentCache(cache);
+        final sentEmail = generate(replyRequest(
+          actionType: restored.emailActionType,
+          messageId: restored.messageId,
+          references: restored.references,
+        ));
+
+        expect(sentEmail.inReplyTo, firstEmail.inReplyTo);
+        expect(sentEmail.references, firstEmail.references);
+        expect(sentEmail.inReplyTo, isNotNull);
       });
 
       test('sets actionType to restoreComposerFromPersistentCache', () {

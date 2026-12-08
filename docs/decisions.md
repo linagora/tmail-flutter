@@ -101,3 +101,17 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat H. Pham and Dat Vu, in linagora/tmail-flutter#5162.
 - Why: the owner revokes access to cut the delegate off from that mailbox's mail. Reopening the composer in `mine` would copy that mail into the delegate's own mailbox and send it from another address. Losing the text being typed is accepted for a revocation, and it avoids the carry-over code and its route wait on mobile.
 - Scope: `delegation_ended_coordinator.dart`, `getx_account_switch_dashboard.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
+
+## 2026-12-08, [Architecture] A cleanup keeps unsent mail and drafts of an account listed again while it runs
+
+- Decision: `EndedDelegationStoreImpl.delete` checks, before each step that deletes unsent mail, composer snapshots or notifications, whether a server session read since the cleanup started lists the account again. If so it keeps them, and `CleanupEndedDelegationsInteractor` leaves the account out of the deleted list and the lost count.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5162.
+- Why: the earlier check runs before several awaited deletes. If the owner grants access again in that window, the user can open the mailbox and save a draft that the running cleanup would then delete.
+- Scope: `ended_delegation_store.dart`, `ended_delegation_store_impl.dart`, `cleanup_ended_delegations_interactor.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
+
+## 2026-12-08, [Architecture] An accountNotFound error soon after a switch does not hold back the shown mailbox
+
+- Decision: for 30 s after the shown account changes, a session re-read on `accountNotFound` that still lists the shown mailbox does not make its later errors wait for the next resume.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5162.
+- Why: the error carries no account, so a late failure of the mailbox shown before is taken for the new one. Holding the new mailbox back on it would hide its revocation until the next resume. Carrying the account on every failure would touch every interactor.
+- Scope: `session_reload_notifier.dart`, `docs/adr/0114-delegated-mailbox-access.md`.

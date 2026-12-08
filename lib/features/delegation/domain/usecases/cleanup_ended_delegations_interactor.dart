@@ -56,22 +56,10 @@ class CleanupEndedDelegationsInteractor {
       final deleted = <AccountId>[];
       var lost = 0;
       for (final accountId in toDelete) {
-        try {
-          final row = await _store.describe(session.username, accountId);
-          if (_isListedAgain(accountId)) continue;
-          await _store.delete(
-            userName: session.username,
-            personalAccountId: session.accountId,
-            accountId: accountId,
-          );
-          deleted.add(accountId);
-          lost += row.lostCount;
-        } catch (error) {
-          logWarning(
-            'CleanupEndedDelegationsInteractor::execute: '
-            'account=$accountId error=$error',
-          );
-        }
+        final lostCount = await _deleteEndedAccount(session, accountId);
+        if (lostCount == null) continue;
+        deleted.add(accountId);
+        lost += lostCount;
       }
       return Right(CleanupEndedDelegationsSuccess(
         deletedAccountIds: List.unmodifiable(deleted),
@@ -79,6 +67,28 @@ class CleanupEndedDelegationsInteractor {
       ));
     } catch (error) {
       return Left(CleanupEndedDelegationsFailure(error));
+    }
+  }
+
+  /// What the deleted account loses, or null when it is kept or its delete failed.
+  Future<int?> _deleteEndedAccount(Session session, AccountId accountId) async {
+    try {
+      final row = await _store.describe(session.username, accountId);
+      if (_isListedAgain(accountId)) return null;
+      var keptAsListedAgain = false;
+      await _store.delete(
+        userName: session.username,
+        personalAccountId: session.accountId,
+        accountId: accountId,
+        isListedAgain: () => keptAsListedAgain = _isListedAgain(accountId),
+      );
+      return keptAsListedAgain ? null : row.lostCount;
+    } catch (error) {
+      logWarning(
+        'CleanupEndedDelegationsInteractor::execute: '
+        'account=$accountId error=$error',
+      );
+      return null;
     }
   }
 

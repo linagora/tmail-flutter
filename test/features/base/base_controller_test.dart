@@ -166,6 +166,7 @@ class _SnapshotStore implements EndedDelegationStore {
     required UserName userName,
     required AccountId personalAccountId,
     required AccountId accountId,
+    AccountListedAgain? isListedAgain,
   }) {
     throw UnimplementedError();
   }

@@ -247,6 +247,8 @@ class ComposerArguments extends RouterArguments {
     return ComposerArguments(
       emailActionType: EmailActionType.restoreComposerFromPersistentCache,
       presentationEmail: cache.email?.toPresentationEmail(),
+      messageId: cache.email?.inReplyTo,
+      references: cache.email?.references,
       emailContents: cache.email?.emailContentList.asHtmlString,
       attachments: classified?.attachments,
       selectedIdentityId: cache.email?.identityIdFromHeader,

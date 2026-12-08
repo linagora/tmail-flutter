@@ -20,10 +20,11 @@ class LeaveRevokedDelegatedMailboxScenario extends BaseTestScenario
     await robots.commonRobot().waitForMailboxReady();
 
     await const DelegationRevocationProvisioner().revoke(ownerAddress);
-    // The toast can expire while the tap still settles, so watch for it before the tap.
-    final accessEndedToastShown = switcher.assertion.expectAccessEndedToast(ownerAddress);
-    await _openSentFolderOfShownMailbox();
-    await accessEndedToastShown;
+    // The toast can expire while the tap still settles, so it is watched from before the tap.
+    await Future.wait([
+      switcher.assertion.expectAccessEndedToast(ownerAddress),
+      _openSentFolderOfShownMailbox(),
+    ]);
 
     await robots.commonRobot().waitForMailboxReady();
     await switcher.assertion.expectNoLongerOffers(ownerAddress);

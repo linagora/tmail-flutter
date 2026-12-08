@@ -25,6 +25,8 @@ extension HandleMobileAutoSaveExtension on ComposerController {
   static const _getContentTimeout = Duration(seconds: 2);
   // Filters transient inactive events (overlays, incoming calls) that resolve quickly.
   static const _inactiveGuardDelay = Duration(milliseconds: 300);
+  // A save stuck on the network must not hold the close, and the ended-account sweep removes what it writes later.
+  static const _pendingSaveWait = Duration(seconds: 5);
   static const _backgroundStates = {AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused};
 
   void initMobileAutoSave() {
@@ -114,7 +116,13 @@ extension HandleMobileAutoSaveExtension on ComposerController {
     }
   }
 
-  void _startSnapshotSave() => unawaited(_saveSnapshotToCache());
+  // Saves can overlap, and the close must wait for every one still running.
+  void _startSnapshotSave() {
+    final save = _saveSnapshotToCache();
+    final earlier = mobileSnapshotSave;
+    mobileSnapshotSave = earlier == null ? save : Future.wait([earlier, save]);
+    unawaited(save);
+  }
 
   Future<void> restoreIfEditorBlank() async {
     if (_autoSaveNotifier()?.isCleanClose == true) return;
@@ -272,11 +280,12 @@ extension HandleMobileAutoSaveExtension on ComposerController {
     }
   }
 
-  /// A save still uploading inline images skips its write, so only the snapshot already stored is removed.
-  Future<void> discardComposerMobileSnapshot() {
+  /// A save still uploading inline images skips its write. One already past that check writes, so it is awaited first.
+  Future<void> discardComposerMobileSnapshot() async {
     final clearSnapshot = composerMobileSnapshotClearer();
     stopComposerMobileAutoSave();
-    return clearSnapshot();
+    await mobileSnapshotSave?.timeout(_pendingSaveWait, onTimeout: () {});
+    await clearSnapshot();
   }
 
   /// Closing the composer then writes no new snapshot, and the one already stored stays.

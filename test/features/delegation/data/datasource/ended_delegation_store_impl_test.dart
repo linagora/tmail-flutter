@@ -190,6 +190,19 @@ void main() {
         ]);
       });
 
+      test('SHOULD NOT remove the notifications once the account is listed again during the snapshot delete', () async {
+        final composer = _ComposerBox(_Memory());
+
+        await _Rig(composer: composer).store.delete(
+          userName: UserName('user'),
+          personalAccountId: AccountId(Id('personal')),
+          accountId: AccountId(Id('acc')),
+          isListedAgain: () => composer.deletes == 2,
+        );
+
+        expect(calls, isEmpty);
+      });
+
       test('SHOULD NOT remove the notifications while a box delete failed', () async {
         final rig = _Rig();
         rig.mailbox.memory.items[TupleKey('box', 'acc', 'user').encodeKey] = null;
@@ -323,6 +336,38 @@ void main() {
         expect(rig.sending.memory.items, isEmpty);
       },
     );
+
+    for (final (moment, listedAgain, keepsUnsent, keepsSnapshot, keepsWebDraft)
+        in <(String, bool Function(_Rig, _ComposerBox), bool, bool, bool)>[
+      ('before its delete', (_, _) => true, true, true, true),
+      ('once its unsent mail is deleted', (rig, _) => rig.sending.memory.items.isEmpty, false, true, true),
+      ('once its stored composer snapshots are deleted', (_, composer) => composer.deletes == 2, false, false, true),
+      ('never', (_, _) => false, false, false, false),
+    ]) {
+      test('keeps unsent mail: $keepsUnsent, the composer snapshot: $keepsSnapshot and the web draft: $keepsWebDraft, when the account is listed again $moment', () async {
+        PlatformInfo.isTestingForWeb = true;
+        addTearDown(() => PlatformInfo.isTestingForWeb = false);
+        final composer = _ComposerBox(_Memory());
+        final web = _Session();
+        final rig = _Rig(composer: composer, session: web);
+        const user = 'user';
+        const account = 'acc';
+        composer.memory.items[TupleKey('c1', account, user).encodeKey] = 'draft';
+        rig.sending.memory.items[TupleKey('out', account, user).encodeKey] = null;
+        web.items['reopenComposerBrowser|$account|$user|c1'] = 'draft';
+
+        await rig.store.delete(
+          userName: UserName(user),
+          personalAccountId: AccountId(Id('personal')),
+          accountId: AccountId(Id(account)),
+          isListedAgain: () => listedAgain(rig, composer),
+        );
+
+        expect(composer.memory.items.isNotEmpty, keepsSnapshot);
+        expect(rig.sending.memory.items.isNotEmpty, keepsUnsent);
+        expect(web.items.isNotEmpty, keepsWebDraft);
+      });
+    }
 
     test(
       'a composer client registered later is still counted and deleted',
@@ -725,6 +770,14 @@ class _ComposerBox extends ComposerHiveCacheClient with _KeyedMemory<String> {
 
   @override
   final _Memory memory;
+
+  var deletes = 0;
+
+  @override
+  Future<void> deleteKeysForAccount(String accountId, String userName) {
+    deletes++;
+    return super.deleteKeysForAccount(accountId, userName);
+  }
 }
 
 class _Session {

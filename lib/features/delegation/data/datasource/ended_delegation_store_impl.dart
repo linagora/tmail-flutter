@@ -167,6 +167,7 @@ class EndedDelegationStoreImpl implements EndedDelegationStore {
     required UserName userName,
     required AccountId personalAccountId,
     required AccountId accountId,
+    AccountListedAgain? isListedAgain,
   }) async {
     if (accountId == personalAccountId) return;
     // Keychain first: a failed write leaves the id in the next scan, so the
@@ -185,16 +186,21 @@ class EndedDelegationStoreImpl implements EndedDelegationStore {
       // Unsent mail and drafts stay, so the next scan can still report them.
       throw StateError('EndedDelegationStoreImpl::delete: $failedSteps failed');
     }
+    // Every step awaits, and once the account is listed again the user may write in it.
+    final listedAgain = isListedAgain ?? () => false;
     final lostFailures = await _deleteAccountBoxes(
       accountId.asString,
       userName.value,
       keepContentRows: false,
       countsTowardLost: true,
+      stopWhen: listedAgain,
     );
     if (lostFailures > 0) {
       throw StateError('EndedDelegationStoreImpl::delete: $lostFailures failed');
     }
-    await _deleteComposerSnapshots(userName, accountId);
+    if (listedAgain()) return;
+    await _deleteComposerSnapshots(userName, accountId, stopWhen: listedAgain);
+    if (listedAgain()) return;
     await _removeNotifications(userName, accountId, emailIds);
   }
 
@@ -204,11 +210,13 @@ class EndedDelegationStoreImpl implements EndedDelegationStore {
     String userName, {
     required bool keepContentRows,
     required bool countsTowardLost,
+    AccountListedAgain? stopWhen,
   }) async {
     var failed = 0;
     for (final box in _boxes) {
       if (box.countsTowardLost != countsTowardLost) continue;
       if (keepContentRows && box.keepsContentPaths) continue;
+      if (stopWhen?.call() ?? false) break;
       try {
         await box.delete(accountId, userName);
       } catch (error) {
@@ -378,8 +386,9 @@ class EndedDelegationStoreImpl implements EndedDelegationStore {
 
   Future<void> _deleteComposerSnapshots(
     UserName userName,
-    AccountId accountId,
-  ) async {
+    AccountId accountId, {
+    AccountListedAgain? stopWhen,
+  }) async {
     final composerHive = _composerHiveCacheClient;
     if (composerHive != null) {
       try {
@@ -388,6 +397,7 @@ class EndedDelegationStoreImpl implements EndedDelegationStore {
         logWarning('EndedDelegationStoreImpl::_deleteComposerSnapshots: $error');
       }
     }
+    if (stopWhen?.call() ?? false) return;
     for (final key in _webComposerKeys(userName, accountId)) {
       _withSessionStorage(
         '_deleteComposerSnapshots',

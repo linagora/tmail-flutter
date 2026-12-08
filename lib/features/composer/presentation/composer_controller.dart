@@ -311,6 +311,7 @@ class ComposerController extends BaseController
   Timer? inactiveGuardTimer;
   bool isRestoringFromCache = false;
   MobileSnapshotOwner? unrestoredMobileSnapshotOwner;
+  Future<void>? mobileSnapshotSave;
 
   int? get savedEmailDraftHash => _savedEmailDraftHash;
 

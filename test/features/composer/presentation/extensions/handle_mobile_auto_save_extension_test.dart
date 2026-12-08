@@ -287,6 +287,19 @@ void main() {
       expect(await saveComposerCacheInteractor.saves.single, Right<Failure, Success>(SaveComposerCacheSkipped()));
       expect(await snapshotsOf(alice), isEmpty);
     });
+
+    test('removes the snapshot a save already past its write check stores while the composer closes', () async {
+      shownAccountId = alice;
+      final saveWrites = Completer<void>();
+      when(composerController.mobileSnapshotSave).thenAnswer((_) => saveWrites.future);
+
+      final discard = composerController.discardComposerMobileSnapshot();
+      await saveSnapshotOf(alice);
+      saveWrites.complete();
+      await discard;
+
+      expect(await snapshotsOf(alice), isEmpty);
+    });
   });
 
   group('restoreIfEditorBlank:', () {
@@ -317,6 +330,27 @@ void main() {
       await composerController.restoreIfEditorBlank();
 
       await verifySnapshotSaveStarted();
+    });
+
+    test('a save started while an earlier one still runs leaves the close waiting for both', () async {
+      shownAccountId = alice;
+      await saveSnapshotOf(alice);
+      showAppIn(AppLifecycleState.resumed);
+      final earlierSave = Completer<void>();
+      when(composerController.mobileSnapshotSave).thenAnswer((_) => earlierSave.future);
+      when(composerController.htmlEditorApi).thenReturn(_BlankEditor(onSetText: () => showAppIn(AppLifecycleState.paused)));
+
+      await composerController.restoreIfEditorBlank();
+      await verifySnapshotSaveStarted();
+      final pendingSaves = verify(composerController.mobileSnapshotSave = captureAny).captured.single as Future<void>;
+      var pendingDone = false;
+      unawaited(pendingSaves.then((_) => pendingDone = true));
+      await pumpEventQueue();
+
+      expect(pendingDone, isFalse);
+      earlierSave.complete();
+      await pumpEventQueue();
+      expect(pendingDone, isTrue);
     });
 
     test('SHOULD NOT save the blank editor over the snapshot when applying it failed with the app in the background', () async {

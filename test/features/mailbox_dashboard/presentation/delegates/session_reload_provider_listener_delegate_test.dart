@@ -94,7 +94,12 @@ class _SlowDeleteStore implements EndedDelegationStore {
       StoredDelegatedAccount(accountId: accountId, unsentCount: 1, draftCount: 1);
 
   @override
-  Future<void> delete({required UserName userName, required AccountId personalAccountId, required AccountId accountId}) async {
+  Future<void> delete({
+    required UserName userName,
+    required AccountId personalAccountId,
+    required AccountId accountId,
+    AccountListedAgain? isListedAgain,
+  }) async {
     deleteCount++;
     await deleted.future;
     _isDeleted = true;

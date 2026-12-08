@@ -29,6 +29,8 @@ final sessionReloadClockProvider = Provider<CurrentTime>((ref) => DateTime.now);
 class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsumer {
   static const resumeInterval = Duration(minutes: 1);
   static const accountNotFoundRetryInterval = Duration(seconds: 30);
+  /// A request of the mailbox shown before a switch can still fail this long after it.
+  static const accountSwitchSettleInterval = Duration(seconds: 30);
 
   GetSessionInteractor get _getSessionInteractor => Get.find<GetSessionInteractor>();
 
@@ -39,6 +41,7 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
   DateTime? _accountNotFoundReadFailedAt;
   final _listedAfterAccountNotFound = <AccountId>{};
   int _resumeCount = 0;
+  DateTime? _shownAccountChangedAt;
 
   /// Riverpod keeps this instance across rebuilds, so the fields of an ended session are reset here.
   @override
@@ -50,6 +53,10 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
     _accountNotFoundReadFailedAt = null;
     _listedAfterAccountNotFound.clear();
     _resumeCount = 0;
+    _shownAccountChangedAt = null;
+    ref.listen(activeAccountProvider.select((account) => account?.accountId), (_, _) {
+      _shownAccountChangedAt = _now();
+    });
     return null;
   }
 
@@ -76,21 +83,27 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
     final accountId = shownAccount.accountId;
     if (_waitsBeforeAccountNotFoundRead(accountId)) return;
 
-    // A read answered after a resume must not restore the suppression that resume cleared.
-    final resumeCountAtTrigger = _resumeCount;
+    // A read started before a resume must not restore the suppression that resume cleared.
+    var resumeCountAtReadStart = _resumeCount;
+    // The error may come from the mailbox shown before, so the shown one is not held back on it.
+    final mayComeFromPreviousAccount = _isWithin(accountSwitchSettleInterval, since: _shownAccountChangedAt);
     // A read of an ended session must not hold back the reads of the next one.
     final isStale = _staleGuardOfCurrentBuild();
     // A queued read is dropped when the read before it failed or still listed the account.
-    unawaited(_readAfterCurrent(isOriginReplaced: () => _waitsBeforeAccountNotFoundRead(accountId)).then((reload) {
-      if (isStale() || resumeCountAtTrigger != _resumeCount) return;
+    unawaited(_readAfterCurrent(
+      isOriginReplaced: () => _waitsBeforeAccountNotFoundRead(accountId),
+      onStart: () => resumeCountAtReadStart = _resumeCount,
+    ).then((reload) {
+      if (isStale() || resumeCountAtReadStart != _resumeCount) return;
       // A queued read skipped by the guard above returns null without having failed.
       if (_waitsBeforeAccountNotFoundRead(accountId)) return;
-      _recordAccountNotFoundRead(reload, accountId);
+      _recordAccountNotFoundRead(reload, accountId, holdsBackOnListing: !mayComeFromPreviousAccount);
     }));
   }
 
-  void _recordAccountNotFoundRead(SessionReload? reload, AccountId accountId) {
+  void _recordAccountNotFoundRead(SessionReload? reload, AccountId accountId, {required bool holdsBackOnListing}) {
     _accountNotFoundReadFailedAt = reload == null ? _now() : null;
+    if (!holdsBackOnListing) return;
     if (reload != null && reload.session.isDelegatedAccount(accountId)) {
       _listedAfterAccountNotFound.add(accountId);
     }
@@ -111,13 +124,17 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
   }
 
   /// One read in flight. Calls made meanwhile share a single read that starts after it.
-  Future<SessionReload?> _readAfterCurrent({StaleGuard? isOriginReplaced, bool servesResume = false}) {
+  Future<SessionReload?> _readAfterCurrent({
+    StaleGuard? isOriginReplaced,
+    bool servesResume = false,
+    ReadStarted? onStart,
+  }) {
     final inFlight = _inFlight;
     if (inFlight == null) {
-      return _startRead(_ReadRequesters()..add(isOriginReplaced, servesResume: servesResume));
+      return _startRead(_ReadRequesters()..add(isOriginReplaced, servesResume: servesResume, onStart: onStart));
     }
     final requesters = _queuedRequesters ??= _ReadRequesters();
-    requesters.add(isOriginReplaced, servesResume: servesResume);
+    requesters.add(isOriginReplaced, servesResume: servesResume, onStart: onStart);
     final isStale = _staleGuardOfCurrentBuild();
     return _queued ??= inFlight.then((_) {
       if (isStale()) return null;
@@ -131,6 +148,7 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
   /// The resume interval counts from when a read starts, since a queued one can start much later.
   Future<SessionReload?> _startRead(_ReadRequesters requesters) {
     if (requesters.servesResume) _lastResumeReadAt = _now();
+    requesters.notifyStarted();
     late final Future<SessionReload?> read;
     read = _readAndApply(requesters).whenComplete(() {
       if (identical(_inFlight, read)) _inFlight = null;
@@ -204,18 +222,28 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
   }
 }
 
+typedef ReadStarted = void Function();
+
 /// The callers sharing one read. A caller without a guard is never replaced.
 class _ReadRequesters {
   final _originGuards = <StaleGuard>[];
+  final _onStartCallbacks = <ReadStarted>[];
   bool _hasUnguarded = false;
   bool servesResume = false;
 
-  void add(StaleGuard? isOriginReplaced, {bool servesResume = false}) {
+  void add(StaleGuard? isOriginReplaced, {bool servesResume = false, ReadStarted? onStart}) {
     if (servesResume) this.servesResume = true;
+    if (onStart != null) _onStartCallbacks.add(onStart);
     if (isOriginReplaced == null) {
       _hasUnguarded = true;
     } else {
       _originGuards.add(isOriginReplaced);
+    }
+  }
+
+  void notifyStarted() {
+    for (final onStart in _onStartCallbacks) {
+      onStart();
     }
   }
 

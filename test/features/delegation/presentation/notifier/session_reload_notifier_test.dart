@@ -444,6 +444,26 @@ void main() {
       expect(getSessionInteractor.calls, 3);
     });
 
+    test('a failure reported soon after a switch, which may come from the mailbox shown before, does not hold back the next one', () async {
+      notifier();
+      await showBobMailbox();
+      await container.read(accountSwitchProvider.notifier).switchTo(DelegationFixtures.carolAccountId, view);
+      final readsBefore = getSessionInteractor.calls;
+
+      for (var report = 0; report < 2; report++) {
+        notifier().reloadOnAccountNotFound();
+        await pumpEventQueue();
+      }
+      expect(getSessionInteractor.calls - readsBefore, 2);
+
+      now = now.add(SessionReloadNotifier.accountSwitchSettleInterval);
+      for (var report = 0; report < 2; report++) {
+        notifier().reloadOnAccountNotFound();
+        await pumpEventQueue();
+      }
+      expect(getSessionInteractor.calls - readsBefore, 3);
+    });
+
     test('waits before reading again once a re-read failed, so a down session endpoint is not hammered', () async {
       await failAccountNotFoundRead();
 
@@ -514,6 +534,21 @@ void main() {
       await pumpEventQueue();
 
       expect(getSessionInteractor.calls, 3);
+    });
+
+    test('waits after a queued re-read that starts after a resume and fails', () async {
+      await queueAccountNotFoundReadBehindHeldOne();
+      notifier().reloadOnResume();
+      getSessionInteractor.pendingReads.single.complete(Left(GetSessionFailure(const ConnectionError())));
+      await pumpEventQueue();
+      getSessionInteractor.pendingReads.last.complete(Left(GetSessionFailure(const ConnectionError())));
+      await pumpEventQueue();
+      getSessionInteractor.holdsReads = false;
+
+      notifier().reloadOnAccountNotFound();
+      await pumpEventQueue();
+
+      expect(getSessionInteractor.calls, 2);
     });
 
     test('SHOULD NOT stay blocked after a failed re-read when the clock moves back', () async {
