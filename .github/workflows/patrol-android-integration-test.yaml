@@ -74,6 +74,10 @@ jobs:
           java-version: 17
           distribution: temurin
 
+      - name: Use the Maven Central mirror
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        run: mkdir -p ~/.gradle/init.d && cp scripts/ci-gradle-maven-mirror.init.gradle ~/.gradle/init.d/
+
       - name: Raise Gradle heap
         if: steps.gradle-cache.outputs.cache-hit != 'true'
         # The project's 4 GiB cap OOMs in Jetifier transforms on this runner.
@@ -139,6 +143,9 @@ jobs:
             !~/.gradle/caches/**/gc.properties
           key: ${{ needs.warm.outputs.cache-key }}
           restore-keys: gradle-android-it-v1-
+
+      - name: Use the Maven Central mirror
+        run: mkdir -p ~/.gradle/init.d && cp scripts/ci-gradle-maven-mirror.init.gradle ~/.gradle/init.d/
 
       - name: Raise Gradle heap
         # A cold build OOMs in Jetifier transforms at the project's 4 GiB cap; a restored cache needs no more, and 6 GiB of daemon RSS starves the runner during the tests.

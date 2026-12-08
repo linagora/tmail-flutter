@@ -9,6 +9,7 @@
 ## Gradle cache
 - Job `warm` builds the test APKs once per cache key and saves `~/.gradle` under `gradle-android-it-v1-<hash of Gradle files + pubspec.lock>`. It does nothing on a cache hit.
 - Shards restore that cache (restore only, falling back to the newest `gradle-android-it-v1-` entry) instead of downloading dependencies each. Cold shard builds hit Maven rate limits (HTTP 429) and peak at 15 GB RAM.
+- `warm` and the shards install `scripts/ci-gradle-maven-mirror.init.gradle` into `~/.gradle/init.d`: Maven Central rate-limits runner IPs (HTTP 429), Google's mirror does not. Jenkins and local builds are unchanged.
 - `warm` and the shards set `org.gradle.jvmargs=-Xmx6g` in `~/.gradle/gradle.properties`. The project's 4 GiB cap runs out of heap in Jetifier. Jenkins and local builds are unchanged.
 
 ## How a shard works
