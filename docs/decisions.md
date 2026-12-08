@@ -104,10 +104,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-08, [Architecture] A cleanup keeps unsent mail and drafts of an account listed again while it runs
 
-- Decision: `EndedDelegationStoreImpl.delete` checks, before each step that deletes unsent mail, composer snapshots or notifications, whether a server session read since the cleanup started lists the account again. If so it keeps them, and `CleanupEndedDelegationsInteractor` leaves the account out of the deleted list and the lost count.
+- Decision: `EndedDelegationStoreImpl.delete` checks, before each step that deletes unsent mail, composer snapshots or notifications, whether a server session read since the cleanup started lists the account again. If so it keeps them, and `CleanupEndedDelegationsInteractor` leaves the account out of the deleted list and the lost count. Any server session read during the delete that lists the account counts, even if a later one omits it again, and `HiveCacheClient.deleteKeysForAccountUnless` checks it again after reading the keys, right before deleting them.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5162.
 - Why: the earlier check runs before several awaited deletes. If the owner grants access again in that window, the user can open the mailbox and save a draft that the running cleanup would then delete.
-- Scope: `ended_delegation_store.dart`, `ended_delegation_store_impl.dart`, `cleanup_ended_delegations_interactor.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
+- Scope: `ended_delegation_store.dart`, `ended_delegation_store_impl.dart`, `cleanup_ended_delegations_interactor.dart`, `hive_cache_client.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
 
 ## 2026-12-08, [Architecture] An accountNotFound error soon after a switch does not hold back the shown mailbox
 

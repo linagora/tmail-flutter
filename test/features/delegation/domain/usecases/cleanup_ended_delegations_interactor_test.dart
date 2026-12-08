@@ -120,25 +120,33 @@ void main() {
       expect(store.deleted, isEmpty);
     });
 
-    test('a running delete keeps and does not count what a server session applied meanwhile lists again', () async {
-      final carol = DelegationFixtures.carolAccountId;
-      final store = _Store()
-        ..stored.addAll({mine, carol})
-        ..rows[carol] = StoredDelegatedAccount(accountId: carol, unsentCount: 1, draftCount: 1)
-        ..deleteGate = Completer<void>();
-      final interactor = CleanupEndedDelegationsInteractor(store);
+    for (final (meanwhile, carolListedBySessions) in <(String, List<bool>)>[
+      ('lists again', [true]),
+      ('lists again, even if a later one omits it again', [true, false]),
+    ]) {
+      test('a running delete keeps and does not count what a server session applied meanwhile $meanwhile', () async {
+        final carol = DelegationFixtures.carolAccountId;
+        final store = _Store()
+          ..stored.addAll({mine, carol})
+          ..rows[carol] = StoredDelegatedAccount(accountId: carol, unsentCount: 1, draftCount: 1)
+          ..deleteGate = Completer<void>();
+        final interactor = CleanupEndedDelegationsInteractor(store);
 
-      final firstRun = interactor.execute(session: DelegationFixtures.session(listsCarol: false), fromCache: false);
-      await pumpEventQueue();
-      final secondRun = interactor.execute(session: DelegationFixtures.session(), fromCache: false);
-      store.deleteGate!.complete();
-      final firstCleanup = expectCleanupSuccess(await firstRun);
-      await secondRun;
+        final firstRun = interactor.execute(session: DelegationFixtures.session(listsCarol: false), fromCache: false);
+        await pumpEventQueue();
+        final laterRuns = [
+          for (final listsCarol in carolListedBySessions)
+            interactor.execute(session: DelegationFixtures.session(listsCarol: listsCarol), fromCache: false),
+        ];
+        store.deleteGate!.complete();
+        final firstCleanup = expectCleanupSuccess(await firstRun);
+        await Future.wait(laterRuns);
 
-      expect(store.listedAgainBeforeSnapshotDelete, isTrue);
-      expect(firstCleanup.deletedAccountIds, isEmpty);
-      expect(firstCleanup.lostCount, 0);
-    });
+        expect(store.listedAgainBeforeSnapshotDelete, isTrue);
+        expect(firstCleanup.deletedAccountIds, isEmpty);
+        expect(firstCleanup.lostCount, 0);
+      });
+    }
 
     test('does not delete an account whose lost-item count fails', () async {
       final store = _Store()
@@ -249,7 +257,7 @@ class _Store implements EndedDelegationStore {
     personalAccountIds.add(personalAccountId);
     if (failDelete.contains(accountId)) throw StateError('delete');
     await deleteGate?.future;
-    listedAgainBeforeSnapshotDelete = isListedAgain?.call();
+    listedAgainBeforeSnapshotDelete ??= isListedAgain?.call();
     if (listedAgainBeforeSnapshotDelete ?? false) return;
     deleted.add(accountId);
     stored.remove(accountId);

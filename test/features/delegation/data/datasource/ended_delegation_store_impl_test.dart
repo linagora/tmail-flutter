@@ -399,6 +399,29 @@ void main() {
       },
     );
 
+    test('keeps a composer snapshot saved once the account is listed again while its keys are read', () async {
+      final composer = _ComposerBox(_Memory());
+      final rig = _Rig(composer: composer);
+      const user = 'user';
+      const account = 'acc';
+      final snapshotKey = TupleKey('composer', account, user).encodeKey;
+      composer.memory.items[snapshotKey] = 'old draft';
+      var listedAgain = false;
+      composer.onKeysRead = () {
+        listedAgain = true;
+        composer.memory.items[snapshotKey] = 'new draft';
+      };
+
+      await rig.store.delete(
+        userName: UserName(user),
+        personalAccountId: AccountId(Id('personal')),
+        accountId: AccountId(Id(account)),
+        isListedAgain: () => listedAgain,
+      );
+
+      expect(composer.memory.items[snapshotKey], 'new draft');
+    });
+
     test('a failed box delete leaves the web draft for the retry', () async {
       PlatformInfo.isTestingForWeb = true;
       try {
@@ -668,23 +691,9 @@ class _Memory {
     return ids;
   }
 
-  Future<void> delete(String accountId, String userName) async {
+  Future<void> deleteKeys(List<String> keys) async {
     if (deleteError != null) throw deleteError!;
-    final drop = <String>[];
-    for (final key in items.keys) {
-      final decoded = CacheAccountKey.tryDecode(key);
-      if (decoded == null) continue;
-      if (CacheAccountKey.belongsTo(
-        decoded: decoded,
-        accountId: accountId,
-        userName: userName,
-      )) {
-        drop.add(key);
-      }
-    }
-    for (final key in drop) {
-      items.remove(key);
-    }
+    keys.forEach(items.remove);
   }
 }
 
@@ -696,8 +705,8 @@ mixin _KeyedMemory<T> on HiveCacheClient<T> {
       memory.accountIds(userName);
 
   @override
-  Future<void> deleteKeysForAccount(String accountId, String userName) =>
-      memory.delete(accountId, userName);
+  Future<void> deleteMultipleItem(List<String> listKey, {bool isolated = true}) =>
+      memory.deleteKeys(listKey);
 
   @override
   Future<List<String>> encodedKeys({bool isolated = true}) async =>
@@ -772,11 +781,23 @@ class _ComposerBox extends ComposerHiveCacheClient with _KeyedMemory<String> {
   final _Memory memory;
 
   var deletes = 0;
+  void Function()? onKeysRead;
 
   @override
-  Future<void> deleteKeysForAccount(String accountId, String userName) {
+  Future<void> deleteKeysForAccountUnless(
+    String accountId,
+    String userName,
+    KeyDeleteCancelled cancelled,
+  ) {
     deletes++;
-    return super.deleteKeysForAccount(accountId, userName);
+    return super.deleteKeysForAccountUnless(accountId, userName, cancelled);
+  }
+
+  @override
+  Future<List<String>> encodedKeys({bool isolated = true}) async {
+    final keys = await super.encodedKeys(isolated: isolated);
+    onKeysRead?.call();
+    return keys;
   }
 }
 

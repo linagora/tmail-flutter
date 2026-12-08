@@ -8,6 +8,8 @@ import 'package:tmail_ui_user/features/caching/config/hive_cache_config.dart';
 import 'package:tmail_ui_user/features/caching/utils/cache_account_key.dart';
 import 'package:tmail_ui_user/features/caching/utils/cache_utils.dart';
 
+typedef KeyDeleteCancelled = bool Function();
+
 abstract class HiveCacheClient<T> {
 
   String get tableName;
@@ -426,7 +428,15 @@ abstract class HiveCacheClient<T> {
     return accountIds;
   }
 
-  Future<void> deleteKeysForAccount(String accountId, String userName) async {
+  Future<void> deleteKeysForAccount(String accountId, String userName) =>
+      deleteKeysForAccountUnless(accountId, userName, () => false);
+
+  /// Deletes nothing when [cancelled] is true once the keys are read, so a key written after that check survives.
+  Future<void> deleteKeysForAccountUnless(
+    String accountId,
+    String userName,
+    KeyDeleteCancelled cancelled,
+  ) async {
     final matching = <String>[];
     for (final key in await encodedKeys()) {
       final decoded = CacheAccountKey.tryDecode(key);
@@ -439,7 +449,7 @@ abstract class HiveCacheClient<T> {
         matching.add(key);
       }
     }
-    if (matching.isEmpty) return;
+    if (matching.isEmpty || cancelled()) return;
     await deleteMultipleItem(matching);
   }
 

@@ -18,6 +18,9 @@ class CleanupEndedDelegationsInteractor {
   // A run must not delete an account that a server session applied while it waited or ran lists again.
   Session? _latestServerSession;
 
+  // Every account a server session lists while a delete runs, so a later session omitting it again cannot undo the keep.
+  Set<AccountId>? _listedDuringDelete;
+
   CleanupEndedDelegationsInteractor(this._store);
 
   /// Runs one at a time. Never throws, so a failed run does not block the next one.
@@ -26,7 +29,10 @@ class CleanupEndedDelegationsInteractor {
     required bool fromCache,
   }) {
     // A cached session may omit an account the server lists, so it never replaces the latest server one.
-    if (!fromCache) _latestServerSession = session;
+    if (!fromCache) {
+      _latestServerSession = session;
+      _listedDuringDelete?.addAll(session.accounts.keys);
+    }
     final run = _lastRun.then((_) => _execute(session: session, fromCache: fromCache));
     _lastRun = run;
     return run;
@@ -75,20 +81,22 @@ class CleanupEndedDelegationsInteractor {
     try {
       final row = await _store.describe(session.username, accountId);
       if (_isListedAgain(accountId)) return null;
-      var keptAsListedAgain = false;
+      final listedDuringDelete = _listedDuringDelete = <AccountId>{};
       await _store.delete(
         userName: session.username,
         personalAccountId: session.accountId,
         accountId: accountId,
-        isListedAgain: () => keptAsListedAgain = _isListedAgain(accountId),
+        isListedAgain: () => listedDuringDelete.contains(accountId),
       );
-      return keptAsListedAgain ? null : row.lostCount;
+      return listedDuringDelete.contains(accountId) ? null : row.lostCount;
     } catch (error) {
       logWarning(
         'CleanupEndedDelegationsInteractor::execute: '
         'account=$accountId error=$error',
       );
       return null;
+    } finally {
+      _listedDuringDelete = null;
     }
   }
 

@@ -94,39 +94,39 @@ class EndedDelegationStoreImpl implements EndedDelegationStore {
     return [
       _KeyedBox(
         _mailboxCacheClient.accountIdsForUser,
-        _mailboxCacheClient.deleteKeysForAccount,
+        _mailboxCacheClient.deleteKeysForAccountUnless,
       ),
       _KeyedBox(
         _emailCacheClient.accountIdsForUser,
-        _emailCacheClient.deleteKeysForAccount,
+        _emailCacheClient.deleteKeysForAccountUnless,
       ),
       _KeyedBox(
         _stateCacheClient.accountIdsForUser,
-        _stateCacheClient.deleteKeysForAccount,
+        _stateCacheClient.deleteKeysForAccountUnless,
       ),
       _KeyedBox(
         _newEmailCacheClient.accountIdsForUser,
-        _newEmailCacheClient.deleteKeysForAccount,
+        _newEmailCacheClient.deleteKeysForAccountUnless,
         keepsContentPaths: true,
       ),
       _KeyedBox(
         _openedEmailCacheClient.accountIdsForUser,
-        _openedEmailCacheClient.deleteKeysForAccount,
+        _openedEmailCacheClient.deleteKeysForAccountUnless,
         keepsContentPaths: true,
       ),
       _KeyedBox(
         _sendingEmailCacheClient.accountIdsForUser,
-        _sendingEmailCacheClient.deleteKeysForAccount,
+        _sendingEmailCacheClient.deleteKeysForAccountUnless,
         countsTowardLost: true,
       ),
       _KeyedBox(
         _fcmCacheClient.accountIdsForUser,
-        _fcmCacheClient.deleteKeysForAccount,
+        _fcmCacheClient.deleteKeysForAccountUnless,
       ),
       if (composer != null)
         _KeyedBox(
           composer.accountIdsForUser,
-          composer.deleteKeysForAccount,
+          composer.deleteKeysForAccountUnless,
           countsTowardLost: true,
         ),
     ];
@@ -218,7 +218,7 @@ class EndedDelegationStoreImpl implements EndedDelegationStore {
       if (keepContentRows && box.keepsContentPaths) continue;
       if (stopWhen?.call() ?? false) break;
       try {
-        await box.delete(accountId, userName);
+        await box.delete(accountId, userName, stopWhen ?? _never);
       } catch (error) {
         failed++;
         logWarning('EndedDelegationStoreImpl::delete: ${error.runtimeType}');
@@ -392,7 +392,11 @@ class EndedDelegationStoreImpl implements EndedDelegationStore {
     final composerHive = _composerHiveCacheClient;
     if (composerHive != null) {
       try {
-        await composerHive.deleteKeysForAccount(accountId.asString, userName.value);
+        await composerHive.deleteKeysForAccountUnless(
+          accountId.asString,
+          userName.value,
+          stopWhen ?? _never,
+        );
       } catch (error) {
         logWarning('EndedDelegationStoreImpl::_deleteComposerSnapshots: $error');
       }
@@ -512,9 +516,11 @@ class EndedDelegationStoreImpl implements EndedDelegationStore {
   }
 }
 
+bool _never() => false;
+
 class _KeyedBox {
   final Future<Set<String>> Function(String userName) accountIds;
-  final Future<void> Function(String accountId, String userName) delete;
+  final Future<void> Function(String accountId, String userName, KeyDeleteCancelled cancelled) delete;
   final bool keepsContentPaths;
   final bool countsTowardLost;
 
