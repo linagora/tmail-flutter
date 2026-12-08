@@ -87,3 +87,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5023 (T-20).
 - Why: the 7-tap reveal kept delegation hidden from users, and a per-device toggle added a second switch on top of the server one without a real need.
 - Scope: `delegation_enabled_provider.dart`, `preferences_bindings.dart`, ADR-0114. `DelegationConfig`, `DelegationPreferenceOption` and the experimental reveal plumbing stay, unused, for a later cleanup.
+
+## 2026-12-08, [Architecture] A failed session re-read on `accountNotFound` waits 30 s before the next one
+
+- Decision: `accountNotFound` still re-reads the session at once, but after a re-read fails, the next `accountNotFound` re-read waits 30 s. A resume clears the wait. ADR-0114 §Revocation and ended delegations says so.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5162.
+- Why: while the session endpoint is down, every failing JMAP call reports `accountNotFound` and would start another read of that endpoint.
+- Scope: `session_reload_notifier.dart`, `docs/adr/0114-delegated-mailbox-access.md`.

@@ -176,9 +176,32 @@ void main() {
       DelegationEndedHandling? handling;
 
       afterLeave(showsMine).then((value) => handling = value);
-      async.elapse(const Duration(seconds: 2));
+      async.elapse(const Duration(seconds: 9));
+      expect(handling, isNull);
+      async.elapse(const Duration(seconds: 1));
 
       // Its controller would be deleted under the reopened composer, so it counts as lost.
+      expect(handling?.keptComposerCount, 0);
+    });
+  });
+
+  test('SHOULD NOT keep waiting for the left route once the user picks another mailbox', () {
+    Get.testMode = true;
+    addTearDown(() => Get.testMode = false);
+    fakeAsync((async) {
+      PlatformInfo.isTestingForWeb = false;
+      Get.put<ComposerController>(writingComposer('Budget'));
+      late AfterDelegationLeft afterLeave;
+      handler.beforeLeave(endedAccountId).then((value) => afterLeave = value!);
+      async.flushMicrotasks();
+      var mineShown = true;
+      DelegationEndedHandling? handling;
+
+      afterLeave(() => mineShown).then((value) => handling = value);
+      async.elapse(const Duration(milliseconds: 100));
+      mineShown = false;
+      async.elapse(const Duration(milliseconds: 50));
+
       expect(handling?.keptComposerCount, 0);
     });
   });

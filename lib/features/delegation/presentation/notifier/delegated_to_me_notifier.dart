@@ -22,8 +22,8 @@ class DelegatedToMeNotifier extends _$DelegatedToMeNotifier with InteractorConsu
   @override
   AsyncValue<List<DelegatedAccount>> build() => const AsyncLoading();
 
-  /// With [onSessionReloaded], a list that no longer matches the session re-reads it, so the switcher follows
-  /// a delegation granted or revoked while the app runs.
+  /// A list that no longer matches the session re-reads it, so the switcher follows a delegation granted or
+  /// revoked while the app runs. [onSessionReloaded] gets the re-read session.
   Future<void> load(Session session, {OnSessionReloaded? onSessionReloaded}) async {
     final loadId = ++_latestLoadId;
     state = const AsyncLoading();
@@ -42,11 +42,11 @@ class DelegatedToMeNotifier extends _$DelegatedToMeNotifier with InteractorConsu
       },
       onFailure: (error, stackTrace) => state = AsyncError(error, stackTrace),
     ));
-    if (onSessionReloaded == null || _isLoadReplaced(loadId)) return;
+    if (_isLoadReplaced(loadId)) return;
     if (_sessionMissesChange(activeAccount, loaded)) {
       // A newer load compares the list with the session again, so this re-read must not overwrite its outcome.
       final reloadedSession = await sessionReload.reload(isOriginReplaced: () => _isLoadReplaced(loadId));
-      if (reloadedSession != null && !_isLoadReplaced(loadId)) onSessionReloaded(reloadedSession);
+      if (reloadedSession != null && !_isLoadReplaced(loadId)) onSessionReloaded?.call(reloadedSession);
     }
   }
 

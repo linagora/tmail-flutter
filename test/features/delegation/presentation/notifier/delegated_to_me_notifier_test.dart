@@ -130,10 +130,14 @@ void main() {
       expect(reloadedSessions, isEmpty);
     });
 
-    test('should not re-read the session without a caller to report it to', () async {
+    test('should re-read the session for the switcher without a caller to report it to', () async {
+      final freshSession = DelegationFixtures.session(state: 'state-2', listsCarol: false);
+      getSessionInteractor.result = Right(GetSessionSuccess(freshSession));
+
       await loadWith([bobDelegation]);
 
-      expect(getSessionInteractor.calls, 0);
+      expect(getSessionInteractor.calls, 1);
+      expect(container.read(activeAccountProvider)?.session, freshSession);
     });
 
     test('should not re-read the session when the list fails to load', () async {
@@ -182,6 +186,13 @@ void main() {
   });
 
   group('remove', () {
+    // A session listing what the list shows, so the load itself does not re-read it.
+    Future<void> loadBobOnly() async {
+      session = DelegationFixtures.session(listsCarol: false);
+      container.read(activeAccountProvider.notifier).applySession(session);
+      await loadWith([bobDelegation]);
+    }
+
     test('should drop the account and apply the fresh session to the switcher', () async {
       await loadWith([bobDelegation, carolDelegation]);
       final freshSession = DelegationFixtures.session(state: 'state-2', listsBob: false);
@@ -199,7 +210,7 @@ void main() {
     });
 
     test('should not apply a cached session that still lists the removed mailbox', () async {
-      await loadWith([bobDelegation]);
+      await loadBobOnly();
       getSessionInteractor.result = Right(GetSessionSuccess(
         DelegationFixtures.session(state: 'state-cached'),
         fromCache: true,
@@ -214,7 +225,7 @@ void main() {
     });
 
     test('should report the removal and keep the session when the session re-read fails', () async {
-      await loadWith([bobDelegation]);
+      await loadBobOnly();
       getSessionInteractor.result = Left(GetSessionFailure(Exception('boom')));
       final reloadedSessions = <Session>[];
 
@@ -251,7 +262,7 @@ void main() {
 
     /// Removes Bob, runs [changeSignedInUser] while the session re-read is pending, then lets the re-read finish.
     Future<List<Session>> removeBobWhile(ChangeSignedInUser changeSignedInUser) async {
-      await loadWith([bobDelegation]);
+      await loadBobOnly();
       getSessionInteractor.holdsReads = true;
       final reloadedSessions = <Session>[];
 
@@ -282,7 +293,7 @@ void main() {
     });
 
     test('should send one removal when the same mailbox is removed again while the first runs', () async {
-      await loadWith([bobDelegation]);
+      await loadBobOnly();
       getSessionInteractor.result = Right(GetSessionSuccess(DelegationFixtures.session(listsBob: false)));
       repository.removeGate = Completer<void>();
 
@@ -297,7 +308,7 @@ void main() {
     });
 
     test('should send a removal again once the earlier one failed', () async {
-      await loadWith([bobDelegation]);
+      await loadBobOnly();
       repository.removeError = Exception('boom');
       await notifier().remove(session, bobDelegation);
       repository.removeError = null;
@@ -310,7 +321,7 @@ void main() {
     });
 
     test('should keep the list and the session when the removal fails', () async {
-      await loadWith([bobDelegation]);
+      await loadBobOnly();
       repository.removeError = Exception('boom');
 
       final removed = await notifier().remove(session, bobDelegation);

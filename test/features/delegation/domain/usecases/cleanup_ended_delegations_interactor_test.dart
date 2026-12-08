@@ -59,6 +59,22 @@ void main() {
       expect(store.personalAccountIds, [mine]);
     });
 
+    test('runs overlapping calls one after another, so an ended account is deleted and counted once', () async {
+      final store = _Store()
+        ..stored.addAll({mine, gone})
+        ..rows[gone] = StoredDelegatedAccount(accountId: gone, unsentCount: 1, draftCount: 1);
+      final interactor = CleanupEndedDelegationsInteractor(store);
+      final session = DelegationFixtures.session(listsCarol: false);
+
+      final results = await Future.wait([
+        interactor.execute(session: session, fromCache: false),
+        interactor.execute(session: session, fromCache: false),
+      ]);
+
+      expect(results.map((result) => expectCleanupSuccess(result).lostCount), [2, 0]);
+      expect(store.deleted, [gone]);
+    });
+
     test('does not delete an account whose lost-item count fails', () async {
       final store = _Store()
         ..stored.add(gone)
@@ -163,6 +179,7 @@ class _Store implements EndedDelegationStore {
     personalAccountIds.add(personalAccountId);
     if (failDelete.contains(accountId)) throw StateError('delete');
     deleted.add(accountId);
+    stored.remove(accountId);
   }
 
   @override

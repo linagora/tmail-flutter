@@ -67,7 +67,7 @@ class ComposerDelegationEndedHandler implements DelegationEndedHandler {
   ) async {
     final reopened = <CarriedOverComposer>[];
     // Its controller would be deleted under the reopened composer.
-    final routeGone = PlatformInfo.isWeb || await _untilLeftComposerRouteIsGone();
+    final routeGone = PlatformInfo.isWeb || await _untilLeftComposerRouteIsGone(showsMine);
     if (!routeGone) logWarning('ComposerDelegationEndedHandler::_reopen: left composer route still open');
     for (final composer in routeGone ? carried : const <CarriedOverComposer>[]) {
       // The user may switch mailbox or sign out while the left route closes.
@@ -84,13 +84,14 @@ class ComposerDelegationEndedHandler implements DelegationEndedHandler {
   }
 
   static const _routeGonePoll = Duration(milliseconds: 50);
-  static const _routeGoneTimeout = Duration(seconds: 2);
+  // A dialog left over the route keeps it open past its pop animation.
+  static const _routeGoneTimeout = Duration(seconds: 10);
 
   /// The left route's controller is removed only when its pop animation ends, and a route pushed before would share it.
-  Future<bool> _untilLeftComposerRouteIsGone() async {
+  Future<bool> _untilLeftComposerRouteIsGone(ShowsMine showsMine) async {
     var waited = Duration.zero;
     while (Get.isRegistered<ComposerController>()) {
-      if (waited >= _routeGoneTimeout) return false;
+      if (waited >= _routeGoneTimeout || !showsMine()) return false;
       await Future.delayed(_routeGonePoll);
       waited += _routeGonePoll;
     }

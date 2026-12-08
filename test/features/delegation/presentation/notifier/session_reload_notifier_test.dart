@@ -611,6 +611,20 @@ void main() {
   });
 
   group('revocation', () {
+    SessionReload couldNotReturnToMineAfterRevocation(Session session) => SessionReload(
+          session,
+          revokedOwnerEmailAddress: DelegationFixtures.bobAddress,
+          couldNotReturnToMine: true,
+        );
+
+    final closesComposersAndLoadsMine = [
+      'closeComposers',
+      'blockInput',
+      'clearSelectionAndSearch',
+      'loadAccount(${alice.id.value})',
+      'unblockInput',
+    ];
+
     test('closes the composers, shows my mailbox and reports the revoked owner', () async {
       await showBobMailbox();
       view.hasOpenComposer = true;
@@ -621,13 +635,7 @@ void main() {
       await notifier().reload();
 
       expect(shownAccountOf(), ActiveAccount.personal(withoutBob));
-      expect(view.calls, [
-        'closeComposers',
-        'blockInput',
-        'clearSelectionAndSearch',
-        'loadAccount(${alice.id.value})',
-        'unblockInput',
-      ]);
+      expect(view.calls, closesComposersAndLoadsMine);
       expect(
         container.read(sessionReloadProvider),
         SessionReload(
@@ -689,17 +697,10 @@ void main() {
       await notifier().reload();
 
       expect(view.calls, ['closeComposers', 'blockInput', 'catchUpAccount(${alice.id.value})', 'unblockInput']);
-      expect(
-        container.read(sessionReloadProvider),
-        SessionReload(
-          withoutBob,
-          revokedOwnerEmailAddress: DelegationFixtures.bobAddress,
-          couldNotReturnToMine: true,
-        ),
-      );
+      expect(container.read(sessionReloadProvider), couldNotReturnToMineAfterRevocation(withoutBob));
     });
 
-    test('reports that my mailbox could not be shown when closing the composers fails', () async {
+    test('reports that my mailbox could not be shown, and still loads it, when closing the composers fails', () async {
       await showBobMailbox();
       view.failsCloseComposers = true;
       final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
@@ -708,15 +709,8 @@ void main() {
       expect(await notifier().reload(), withoutBob);
 
       expect(shownAccountOf(), ActiveAccount.personal(withoutBob));
-      expect(view.calls, ['closeComposers']);
-      expect(
-        container.read(sessionReloadProvider),
-        SessionReload(
-          withoutBob,
-          revokedOwnerEmailAddress: DelegationFixtures.bobAddress,
-          couldNotReturnToMine: true,
-        ),
-      );
+      expect(view.calls, closesComposersAndLoadsMine);
+      expect(container.read(sessionReloadProvider), couldNotReturnToMineAfterRevocation(withoutBob));
     });
 
     test('SHOULD NOT switch the account after a sign-out while the composers close', () async {

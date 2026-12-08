@@ -62,9 +62,7 @@ class SessionReloadProviderListenerDelegate implements DashboardProviderListener
       _reenablePush();
     }
     if (reload.couldNotReturnToMine) {
-      // The error toast must stay, a lost-items warning would replace it.
-      unawaited(cleanupEndedDelegations(reload.session, fromCache: false));
-      _showCouldNotReturnToMine(contextOf(), reload);
+      unawaited(_cleanupAndShowCouldNotReturnToMine(reload, contextOf));
       return;
     }
     unawaited(cleanupEndedDelegationsAndWarn(reload.session, fromCache: false, reload: reload));
@@ -76,13 +74,20 @@ class SessionReloadProviderListenerDelegate implements DashboardProviderListener
     return previousIds.length == nextIds.length && previousIds.containsAll(nextIds);
   }
 
-  void _showCouldNotReturnToMine(BuildContext context, SessionReload reload) {
+  /// The lost count goes into the error toast, since a separate lost-items warning would replace it.
+  Future<void> _cleanupAndShowCouldNotReturnToMine(SessionReload reload, BuildContext Function() contextOf) async {
+    final lost = reload.lostComposerCount + await cleanupEndedDelegations(reload.session, fromCache: false);
     final appToast = getBinding<AppToast>();
+    final context = contextOf();
     if (appToast == null || !context.mounted) return;
     final l10n = AppLocalizations.of(context);
     appToast.showToastErrorMessage(
       context,
-      [l10n.couldNotReturnToYourMailbox, ...keptWorkMessages(l10n, reload)].join(' '),
+      [
+        l10n.couldNotReturnToYourMailbox,
+        if (lost > 0) l10n.endedDelegationLostItems(lost),
+        ...keptWorkMessages(l10n, reload),
+      ].join(' '),
     );
   }
 }

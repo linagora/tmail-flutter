@@ -280,7 +280,7 @@ void main() {
     expect(toast.warnings, ['${l10n.endedDelegationLostItems(2)} ${l10n.endedDelegationComposersKept(1)}']);
   });
 
-  testWidgets('shows only the error when my mailbox could not be shown after a revocation', (tester) async {
+  testWidgets('shows only the error, with the lost count, when my mailbox could not be shown after a revocation', (tester) async {
     final reloads = await pumpDelegate(tester);
     cleanup.lostCount = 2;
     final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
@@ -291,7 +291,8 @@ void main() {
       SessionReload(withoutBob, revokedOwnerEmailAddress: DelegationFixtures.bobAddress, couldNotReturnToMine: true),
     );
 
-    expect(toast.errors, [l10nOf(tester).couldNotReturnToYourMailbox]);
+    final l10n = l10nOf(tester);
+    expect(toast.errors, ['${l10n.couldNotReturnToYourMailbox} ${l10n.endedDelegationLostItems(2)}']);
     expect(toast.warnings, isEmpty);
     expect(cleanup.cleanedSessions, [withoutBob]);
   });

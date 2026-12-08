@@ -33,13 +33,23 @@ class DelegationEndedCoordinator {
         .switchTo(endedAccount.personalAccountId, view, closesOpenComposer: true);
   }
 
-  bool _couldNotReturnToMine(AccountSwitchResult? result, AccountId endedAccountId) =>
+  bool _couldNotReturnToMine(AccountSwitchResult? result, ActiveAccount endedAccount) =>
       result is AccountSwitchFailed ||
       result is AccountSwitchTimedOut ||
       // A switch started by the user meanwhile refuses this one and may never leave the ended mailbox.
-      (result is AccountSwitchRefused && _shownAccountId == endedAccountId);
+      (result is AccountSwitchRefused && _shownAccountId == endedAccount.accountId) ||
+      // A cancelled switch to mine falls back to mine from cache. A sign-out meanwhile drops the reload anyway.
+      result is AccountSwitchCancelled;
 
-  /// A cancelled switch is not a failure: a newer switch replaced it.
+  /// The dashboard must not keep the ended mailbox's folders under mine once the session is applied.
+  Future<void> _fallBackToMine(ActiveAccount endedAccount, AccountSwitchView view) async {
+    try {
+      await _returnToMine(endedAccount, view);
+    } catch (error, stackTrace) {
+      logError('DelegationEndedCoordinator::_fallBackToMine: ${error.runtimeType}', exception: error, stackTrace: stackTrace);
+    }
+  }
+
   Future<DelegationLeave?> leave(ActiveAccount endedAccount, StaleGuard isStale) async {
     final view = _ref.read(dashboardAccountSwitchViewProvider)();
     if (view == null) return null;
@@ -66,11 +76,12 @@ class DelegationEndedCoordinator {
         lostComposerCount: (closedComposerCount - keptComposerCount).clamp(0, closedComposerCount),
         keptComposerCount: keptComposerCount,
         droppedAttachmentNames: [for (final handling in kept) ...handling.droppedAttachmentNames],
-        couldNotReturnToMine: _couldNotReturnToMine(result, endedAccount.accountId),
+        couldNotReturnToMine: _couldNotReturnToMine(result, endedAccount),
       );
     } catch (error, stackTrace) {
       // The session is still applied, so the ended account is dropped and only the error toast shows.
       logError('DelegationEndedCoordinator::leave: ${error.runtimeType}', exception: error, stackTrace: stackTrace);
+      if (!isStale()) await _fallBackToMine(endedAccount, view);
       return (
         lostComposerCount: 0,
         keptComposerCount: 0,

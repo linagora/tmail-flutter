@@ -12,9 +12,22 @@ import 'package:tmail_ui_user/features/delegation/domain/state/cleanup_ended_del
 class CleanupEndedDelegationsInteractor {
   final EndedDelegationStore _store;
 
+  // Overlapping runs would read the same stored account, delete it twice and count its loss twice.
+  Future<void> _lastRun = Future.value();
+
   CleanupEndedDelegationsInteractor(this._store);
 
+  /// Runs one at a time. Never throws, so a failed run does not block the next one.
   Future<Either<Failure, Success>> execute({
+    required Session session,
+    required bool fromCache,
+  }) {
+    final run = _lastRun.then((_) => _execute(session: session, fromCache: fromCache));
+    _lastRun = run;
+    return run;
+  }
+
+  Future<Either<Failure, Success>> _execute({
     required Session session,
     required bool fromCache,
   }) async {
