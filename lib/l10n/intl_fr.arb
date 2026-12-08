@@ -6236,6 +6236,16 @@
       "count": {}
     }
   },
+  "delegatedMailboxAccessEnded": "Vous n'avez plus accès à la boîte mail de {owner}.",
+  "@delegatedMailboxAccessEnded": {
+    "type": "text",
+    "placeholders_order": [
+      "owner"
+    ],
+    "placeholders": {
+      "owner": {}
+    }
+  },
   "delegation": "Délégation",
   "@delegation": {
     "type": "text",
@@ -6494,6 +6504,18 @@
   },
   "cannotDelegateToYourself": "Vous ne pouvez pas vous donner accès à vous-même",
   "@cannotDelegateToYourself": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateNotInYourDomain": "Pas dans votre domaine",
+  "@delegateNotInYourDomain": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "cannotDelegateToTeamMailbox": "Vous ne pouvez pas donner accès à une boîte mail d'équipe",
+  "@cannotDelegateToTeamMailbox": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

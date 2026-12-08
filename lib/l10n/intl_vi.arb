@@ -6242,6 +6242,16 @@
       "count": {}
     }
   },
+  "delegatedMailboxAccessEnded": "Bạn không còn quyền truy cập vào hộp thư của {owner}.",
+  "@delegatedMailboxAccessEnded": {
+    "type": "text",
+    "placeholders_order": [
+      "owner"
+    ],
+    "placeholders": {
+      "owner": {}
+    }
+  },
   "delegation": "Ủy quyền",
   "@delegation": {
     "type": "text",
@@ -6500,6 +6510,18 @@
   },
   "cannotDelegateToYourself": "Bạn không thể cấp quyền truy cập cho chính mình",
   "@cannotDelegateToYourself": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateNotInYourDomain": "Không thuộc miền của bạn",
+  "@delegateNotInYourDomain": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "cannotDelegateToTeamMailbox": "Bạn không thể cấp quyền truy cập cho hộp thư nhóm",
+  "@cannotDelegateToTeamMailbox": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

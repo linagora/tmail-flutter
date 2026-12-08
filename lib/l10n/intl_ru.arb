@@ -6254,6 +6254,16 @@
       "count": {}
     }
   },
+  "delegatedMailboxAccessEnded": "У вас больше нет доступа к почтовому ящику {owner}.",
+  "@delegatedMailboxAccessEnded": {
+    "type": "text",
+    "placeholders_order": [
+      "owner"
+    ],
+    "placeholders": {
+      "owner": {}
+    }
+  },
   "delegation": "Делегирование",
   "@delegation": {
     "type": "text",
@@ -6512,6 +6522,18 @@
   },
   "cannotDelegateToYourself": "Вы не можете предоставить доступ самому себе",
   "@cannotDelegateToYourself": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateNotInYourDomain": "Не из вашего домена",
+  "@delegateNotInYourDomain": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "cannotDelegateToTeamMailbox": "Нельзя предоставить доступ к командному почтовому ящику",
+  "@cannotDelegateToTeamMailbox": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

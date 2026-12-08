@@ -5881,6 +5881,16 @@
       "count": {}
     }
   },
+  "delegatedMailboxAccessEnded": "Та {owner}-ийн шуудангийн хайрцагт хандах эрхгүй боллоо.",
+  "@delegatedMailboxAccessEnded": {
+    "type": "text",
+    "placeholders_order": [
+      "owner"
+    ],
+    "placeholders": {
+      "owner": {}
+    }
+  },
   "delegation": "Итгэмжлэл",
   "@delegation": {
     "type": "text",
@@ -6139,6 +6149,18 @@
   },
   "cannotDelegateToYourself": "Та өөртөө хандах эрх олгох боломжгүй",
   "@cannotDelegateToYourself": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegateNotInYourDomain": "Таны домэйнд хамаарахгүй",
+  "@delegateNotInYourDomain": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "cannotDelegateToTeamMailbox": "Багийн шуудангийн хайрцагт хандах эрх олгох боломжгүй",
+  "@cannotDelegateToTeamMailbox": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
