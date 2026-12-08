@@ -76,9 +76,10 @@ class SessionReloadProviderListenerDelegate implements DashboardProviderListener
 
   /// The lost count goes into the error toast, since a separate lost-items warning would replace it.
   Future<void> _cleanupAndShowCouldNotReturnToMine(SessionReload reload, BuildContext Function() contextOf) async {
+    // State.context throws once the dashboard is disposed, so read it before the await.
+    final context = contextOf();
     final lost = reload.lostComposerCount + await cleanupEndedDelegations(reload.session, fromCache: false);
     final appToast = getBinding<AppToast>();
-    final context = contextOf();
     if (appToast == null || !context.mounted) return;
     final l10n = AppLocalizations.of(context);
     appToast.showToastErrorMessage(
@@ -86,7 +87,6 @@ class SessionReloadProviderListenerDelegate implements DashboardProviderListener
       [
         l10n.couldNotReturnToYourMailbox,
         if (lost > 0) l10n.endedDelegationLostItems(lost),
-        ...keptWorkMessages(l10n, reload),
       ].join(' '),
     );
   }

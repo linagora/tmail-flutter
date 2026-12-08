@@ -54,7 +54,7 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
   }
 
   /// Starts after every change made before the call, so a removed mailbox is never listed again.
-  /// [isOriginReplaced] skips applying a read every caller of which a newer call replaced.
+  /// [isOriginReplaced] skips a read every caller of which a newer call replaced or no longer needs.
   Future<Session?> reload({StaleGuard? isOriginReplaced}) async =>
       (await _readAfterCurrent(isOriginReplaced: isOriginReplaced))?.session;
 
@@ -67,7 +67,8 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
     unawaited(_readAfterCurrent(servesResume: true));
   }
 
-  /// Not throttled. Once a re-read still lists the shown account, its errors wait for the next resume.
+  /// Once a re-read still lists the shown account, its errors wait for the next resume. After a failed
+  /// re-read, they wait [accountNotFoundRetryInterval].
   void reloadOnAccountNotFound() {
     final shownAccount = ref.read(activeAccountProvider);
     if (shownAccount == null || !shownAccount.isDelegated) return;
@@ -79,8 +80,11 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
     final resumeCountAtTrigger = _resumeCount;
     // A read of an ended session must not hold back the reads of the next one.
     final isStale = _staleGuardOfCurrentBuild();
-    unawaited(_readAfterCurrent().then((reload) {
+    // A queued read is dropped when the read before it failed or still listed the account.
+    unawaited(_readAfterCurrent(isOriginReplaced: () => _waitsBeforeAccountNotFoundRead(accountId)).then((reload) {
       if (isStale() || resumeCountAtTrigger != _resumeCount) return;
+      // A queued read skipped by the guard above returns null without having failed.
+      if (_waitsBeforeAccountNotFoundRead(accountId)) return;
       _recordAccountNotFoundRead(reload, accountId);
     }));
   }
@@ -191,8 +195,6 @@ class SessionReloadNotifier extends _$SessionReloadNotifier with InteractorConsu
       session,
       revokedOwnerEmailAddress: revoked ? shownAccount.ownerEmailAddress : null,
       lostComposerCount: leave?.lostComposerCount ?? 0,
-      keptComposerCount: leave?.keptComposerCount ?? 0,
-      droppedAttachmentNames: leave?.droppedAttachmentNames ?? const [],
       couldNotReturnToMine: leave?.couldNotReturnToMine ?? false,
     );
   }

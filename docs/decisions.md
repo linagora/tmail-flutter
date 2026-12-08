@@ -94,3 +94,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5162.
 - Why: while the session endpoint is down, every failing JMAP call reports `accountNotFound` and would start another read of that endpoint.
 - Scope: `session_reload_notifier.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
+
+## 2026-12-08, [Product] A composer open in a revoked delegated mailbox closes and is not reopened in `mine`
+
+- Decision: when the shown delegated mailbox leaves the session, the app switches to `mine` and closes every composer open in it. The warning counts them as lost. Recipients, subject, body and quoted mail are not carried over to `mine`.
+- Decided by: Dat H. Pham and Dat Vu, in linagora/tmail-flutter#5162.
+- Why: the owner revokes access to cut the delegate off from that mailbox's mail. Reopening the composer in `mine` would copy that mail into the delegate's own mailbox and send it from another address. Losing the text being typed is accepted for a revocation, and it avoids the carry-over code and its route wait on mobile.
+- Scope: `delegation_ended_coordinator.dart`, `getx_account_switch_dashboard.dart`, `docs/adr/0114-delegated-mailbox-access.md`.

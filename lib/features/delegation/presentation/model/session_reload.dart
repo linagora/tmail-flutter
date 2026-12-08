@@ -11,12 +11,6 @@ class SessionReload with EquatableMixin {
   /// Composers of the revoked mailbox closed without saving.
   final int lostComposerCount;
 
-  /// Composers of the revoked mailbox reopened in the user's own one.
-  final int keptComposerCount;
-
-  /// Files of the kept composers, which stay in the revoked mailbox.
-  final List<String> droppedAttachmentNames;
-
   /// The switch away from the revoked mailbox failed or timed out, so its mails may still be shown.
   final bool couldNotReturnToMine;
 
@@ -24,8 +18,6 @@ class SessionReload with EquatableMixin {
     this.session, {
     this.revokedOwnerEmailAddress,
     this.lostComposerCount = 0,
-    this.keptComposerCount = 0,
-    this.droppedAttachmentNames = const [],
     this.couldNotReturnToMine = false,
   });
 
@@ -34,8 +26,6 @@ class SessionReload with EquatableMixin {
         session,
         revokedOwnerEmailAddress,
         lostComposerCount,
-        keptComposerCount,
-        droppedAttachmentNames,
         couldNotReturnToMine,
       ];
 }

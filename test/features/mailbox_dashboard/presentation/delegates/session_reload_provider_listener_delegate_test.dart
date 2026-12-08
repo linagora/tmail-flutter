@@ -237,49 +237,6 @@ void main() {
     expect(toast.warnings, [l10nOf(tester).endedDelegationLostItems(3)]);
   });
 
-  testWidgets('warns that the access ended and the reopened composers kept their attachments behind', (tester) async {
-    final reloads = await pumpDelegate(tester);
-    final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
-
-    await emit(
-      tester,
-      reloads,
-      SessionReload(
-        withoutBob,
-        revokedOwnerEmailAddress: DelegationFixtures.bobAddress,
-        keptComposerCount: 2,
-        droppedAttachmentNames: const ['notes.pdf', 'logo.png'],
-      ),
-    );
-
-    final l10n = l10nOf(tester);
-    expect(toast.warnings, [
-      '${l10n.delegatedMailboxAccessEnded(DelegationFixtures.bobAddress)} '
-          '${l10n.endedDelegationComposersKept(2)} '
-          '${l10n.endedDelegationAttachmentsNotKept('notes.pdf, logo.png')}',
-    ]);
-  });
-
-  testWidgets('warns about the lost items first, then the reopened composers without attachments', (tester) async {
-    final reloads = await pumpDelegate(tester);
-    cleanup.lostCount = 1;
-    final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
-
-    await emit(
-      tester,
-      reloads,
-      SessionReload(
-        withoutBob,
-        revokedOwnerEmailAddress: DelegationFixtures.bobAddress,
-        lostComposerCount: 1,
-        keptComposerCount: 1,
-      ),
-    );
-
-    final l10n = l10nOf(tester);
-    expect(toast.warnings, ['${l10n.endedDelegationLostItems(2)} ${l10n.endedDelegationComposersKept(1)}']);
-  });
-
   testWidgets('shows only the error, with the lost count, when my mailbox could not be shown after a revocation', (tester) async {
     final reloads = await pumpDelegate(tester);
     cleanup.lostCount = 2;
@@ -295,31 +252,6 @@ void main() {
     expect(toast.errors, ['${l10n.couldNotReturnToYourMailbox} ${l10n.endedDelegationLostItems(2)}']);
     expect(toast.warnings, isEmpty);
     expect(cleanup.cleanedSessions, [withoutBob]);
-  });
-
-  testWidgets('adds the reopened composers and their attachments left behind to the error', (tester) async {
-    final reloads = await pumpDelegate(tester);
-    final withoutBob = DelegationFixtures.session(state: 'state-2', listsBob: false);
-
-    await emit(
-      tester,
-      reloads,
-      SessionReload(
-        withoutBob,
-        revokedOwnerEmailAddress: DelegationFixtures.bobAddress,
-        keptComposerCount: 2,
-        droppedAttachmentNames: const ['notes.pdf'],
-        couldNotReturnToMine: true,
-      ),
-    );
-
-    final l10n = l10nOf(tester);
-    expect(toast.errors, [
-      '${l10n.couldNotReturnToYourMailbox} '
-          '${l10n.endedDelegationComposersKept(2)} '
-          '${l10n.endedDelegationAttachmentsNotKept('notes.pdf')}',
-    ]);
-    expect(toast.warnings, isEmpty);
   });
 
   testWidgets('SHOULD NOT react once the dashboard is gone', (tester) async {
@@ -343,6 +275,27 @@ void main() {
     expect(dashboard.sessionCurrent, session);
     expect(reenablePushCount, 0);
     expect(cleanup.cleanedSessions, isEmpty);
+  });
+
+  testWidgets('SHOULD NOT show the error once the dashboard is disposed while the cleanup still deletes', (tester) async {
+    final store = _SlowDeleteStore();
+    Get.delete<CleanupEndedDelegationsInteractor>();
+    Get.put<CleanupEndedDelegationsInteractor>(CleanupEndedDelegationsInteractor(store));
+    final reloads = await pumpDelegate(tester);
+
+    reloads.emit(SessionReload(
+      DelegationFixtures.session(state: 'state-2', listsBob: false),
+      revokedOwnerEmailAddress: DelegationFixtures.bobAddress,
+      couldNotReturnToMine: true,
+    ));
+    await tester.pump();
+    await pumpDelegate(tester, showsDelegate: false);
+    store.deleted.complete();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(toast.errors, isEmpty);
   });
 
   testWidgets('warns once about the lost items when a follow-up re-read lands while the cleanup still deletes',

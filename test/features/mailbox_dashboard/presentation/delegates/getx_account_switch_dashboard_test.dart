@@ -192,11 +192,11 @@ void main() {
       expect(appManager.hasComposer, isTrue);
     });
 
-    MockComposerController openMobileComposer() {
+    MockComposerController openMobileComposer({AccountId? composerAccountId}) {
       final composerController = MockComposerController();
       when(composerController.autoSaveComposerId).thenReturn('composer-1');
       when(composerController.mailboxDashBoardController).thenReturn(dashboard);
-      when(composerController.composerAccountId).thenAnswer((_) => dashboard.activeAccountId);
+      when(composerController.composerAccountId).thenReturn(composerAccountId ?? accountId);
       Get.put<ComposerController>(composerController);
       addTearDown(() => Get.delete<ComposerController>(force: true));
       return composerController;
@@ -209,13 +209,22 @@ void main() {
       expect(await accountSwitchDashboard.closeComposers(accountId), 1);
     });
 
-    test('keeps the saved snapshot of the open mobile composer until it reopens elsewhere', () async {
+    test('removes the saved snapshot of the closed mobile composer, so the cleanup does not count it lost again', () async {
       openWebComposers({});
       openMobileComposer();
       await saveSnapshot();
 
       await accountSwitchDashboard.closeComposers(accountId);
 
+      expect(await savedSnapshots(), isEmpty);
+    });
+
+    test('SHOULD NOT count or remove the snapshot of a mobile composer of another account', () async {
+      openWebComposers({});
+      openMobileComposer(composerAccountId: DelegationFixtures.bobAccountId);
+      await saveSnapshot();
+
+      expect(await accountSwitchDashboard.closeComposers(accountId), 0);
       expect((await savedSnapshots()).map((snapshot) => snapshot.composerId), ['composer-1']);
     });
 

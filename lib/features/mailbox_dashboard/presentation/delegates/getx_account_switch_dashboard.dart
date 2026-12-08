@@ -17,8 +17,7 @@ class GetXAccountSwitchDashboard implements AccountSwitchDashboard {
   @override
   bool get hasOpenComposer => _dashboard.composerManager.hasComposer || Get.isRegistered<ComposerController>();
 
-  /// The mobile composer route is counted here and closed by [AccountSwitchView.blockInput].
-  /// Its snapshot stays until the composer reopens in another account.
+  /// The mobile composer route is closed by [AccountSwitchView.blockInput]. One of another account keeps its snapshot.
   @override
   Future<int> closeComposers(AccountId endedAccountId) async {
     final composerManager = _dashboard.composerManager;
@@ -28,9 +27,15 @@ class GetXAccountSwitchDashboard implements AccountSwitchDashboard {
     ];
     endedComposerIds.forEach(composerManager.removeComposer);
     if (!composerManager.hasComposer) _dashboard.twakeAppManager.setHasComposer(false);
-    final hasMobileComposer = Get.isRegistered<ComposerController>();
-    if (hasMobileComposer) Get.find<ComposerController>().stopComposerMobileAutoSave();
-    return endedComposerIds.length + (hasMobileComposer ? 1 : 0);
+    final mobileComposer = Get.isRegistered<ComposerController>() ? Get.find<ComposerController>() : null;
+    final closesEndedMobileComposer = mobileComposer?.composerAccountId == endedAccountId;
+    // The ended-account sweep would count its snapshot as lost a second time.
+    if (closesEndedMobileComposer) {
+      await mobileComposer!.discardComposerMobileSnapshot();
+    } else {
+      mobileComposer?.stopComposerMobileAutoSave();
+    }
+    return endedComposerIds.length + (closesEndedMobileComposer ? 1 : 0);
   }
 
   /// Like opening a folder, so no filter, search field or opened email of the old account stays.

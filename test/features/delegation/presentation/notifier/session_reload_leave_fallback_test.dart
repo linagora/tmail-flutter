@@ -7,12 +7,10 @@ import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/account_switch_view.dart';
-import 'package:tmail_ui_user/features/delegation/presentation/model/delegation_ended_handler.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_switch_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/session_reload_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/account_switch_view_factory_provider.dart';
-import 'package:tmail_ui_user/features/delegation/presentation/providers/delegation_ended_handlers_provider.dart';
 import 'package:tmail_ui_user/features/home/domain/state/get_session_state.dart';
 import 'package:tmail_ui_user/features/home/domain/usecases/get_session_interactor.dart';
 
@@ -68,7 +66,6 @@ void main() {
     Get.put<GetSessionInteractor>(getSessionInteractor);
     view = _View();
     container = ProviderContainer(overrides: [
-      delegationEndedHandlersProvider.overrideWith((ref) => const <DelegationEndedHandler>[]),
       dashboardAccountSwitchViewProvider.overrideWithValue(() => view),
     ]);
     container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());

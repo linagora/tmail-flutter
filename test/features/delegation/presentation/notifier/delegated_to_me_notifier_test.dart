@@ -71,6 +71,9 @@ void main() {
     });
 
     test('should not let an older load overwrite a newer one', () async {
+      // The session matches the newer list, so neither load re-reads it.
+      session = DelegationFixtures.session(listsBob: false);
+      container.read(activeAccountProvider.notifier).applySession(session);
       final firstLoad = notifier().load(session);
       final secondLoad = notifier().load(session);
       await untilRepositoryCalled();
@@ -80,6 +83,7 @@ void main() {
       await firstLoad;
 
       expect(stateOf().value, [carolDelegation]);
+      expect(getSessionInteractor.calls, 0);
     });
   });
 

@@ -15,6 +15,9 @@ class CleanupEndedDelegationsInteractor {
   // Overlapping runs would read the same stored account, delete it twice and count its loss twice.
   Future<void> _lastRun = Future.value();
 
+  // A run must not delete an account that a server session applied while it waited or ran lists again.
+  Session? _latestServerSession;
+
   CleanupEndedDelegationsInteractor(this._store);
 
   /// Runs one at a time. Never throws, so a failed run does not block the next one.
@@ -22,6 +25,8 @@ class CleanupEndedDelegationsInteractor {
     required Session session,
     required bool fromCache,
   }) {
+    // A cached session may omit an account the server lists, so it never replaces the latest server one.
+    if (!fromCache) _latestServerSession = session;
     final run = _lastRun.then((_) => _execute(session: session, fromCache: fromCache));
     _lastRun = run;
     return run;
@@ -53,6 +58,7 @@ class CleanupEndedDelegationsInteractor {
       for (final accountId in toDelete) {
         try {
           final row = await _store.describe(session.username, accountId);
+          if (_isListedAgain(accountId)) continue;
           await _store.delete(
             userName: session.username,
             personalAccountId: session.accountId,
@@ -75,4 +81,6 @@ class CleanupEndedDelegationsInteractor {
       return Left(CleanupEndedDelegationsFailure(error));
     }
   }
+
+  bool _isListedAgain(AccountId accountId) => _latestServerSession?.accounts.containsKey(accountId) ?? false;
 }

@@ -27,7 +27,7 @@ Future<int> cleanupEndedDelegations(
   );
 }
 
-/// One toast for an ended delegation: what was lost, else that the access ended, then what was kept.
+/// One toast for an ended delegation: what was lost, else that the access ended.
 ///
 /// [reload] carries what the session re-read did to the shown mailbox, if it ended.
 Future<void> cleanupEndedDelegationsAndWarn(
@@ -41,10 +41,7 @@ Future<void> cleanupEndedDelegationsAndWarn(
     if (lost <= 0 && revokedOwner == null) return;
     showDelegationWarningToast(
       currentOverlayContext ?? currentContext,
-      (l10n) => [
-        lost > 0 ? l10n.endedDelegationLostItems(lost) : l10n.delegatedMailboxAccessEnded(revokedOwner!),
-        ...keptWorkMessages(l10n, reload),
-      ].join(' '),
+      (l10n) => lost > 0 ? l10n.endedDelegationLostItems(lost) : l10n.delegatedMailboxAccessEnded(revokedOwner!),
     );
   } catch (error) {
     logWarning('cleanupEndedDelegationsAndWarn: $error');
@@ -52,16 +49,6 @@ Future<void> cleanupEndedDelegationsAndWarn(
 }
 
 typedef LocalizedMessage = String Function(AppLocalizations l10n);
-
-/// What reopened in the user's own mailbox, and the attachments that could not follow.
-List<String> keptWorkMessages(AppLocalizations l10n, SessionReload? reload) {
-  final keptComposerCount = reload?.keptComposerCount ?? 0;
-  final droppedAttachmentNames = reload?.droppedAttachmentNames ?? const <String>[];
-  return [
-    if (keptComposerCount > 0) l10n.endedDelegationComposersKept(keptComposerCount),
-    if (droppedAttachmentNames.isNotEmpty) l10n.endedDelegationAttachmentsNotKept(droppedAttachmentNames.join(', ')),
-  ];
-}
 
 void showDelegationWarningToast(BuildContext? context, LocalizedMessage messageOf) {
   final appToast = getBinding<AppToast>();
