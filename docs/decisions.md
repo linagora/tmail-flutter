@@ -87,3 +87,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5023 (T-20).
 - Why: the 7-tap reveal kept delegation hidden from users, and a per-device toggle added a second switch on top of the server one without a real need.
 - Scope: `delegation_enabled_provider.dart`, `preferences_bindings.dart`, ADR-0114. `DelegationConfig`, `DelegationPreferenceOption` and the experimental reveal plumbing stay, unused, for a later cleanup.
+
+## 2026-12-08, [Infra] The Jenkins PR image is built with plain `docker build` on the default builder
+
+- Decision: replaces the CPU-capped `docker-container` buildx builder of linagora/tmail-flutter#5068: the `Jenkinsfile` builds the PR image with `docker build` on the Docker daemon's default builder, with `DOCKER_BUILDKIT=1` because the `Dockerfile` mounts a BuildKit secret. The CPU cap is dropped.
+- Decided by: Rene Cordier.
+- Why: each dedicated builder left a running BuildKit container and a state volume on the CI workers, whose cache grew unbounded (44 GB and 13 GB observed).
+- Scope: the PR image build of `Jenkinsfile`; the GitHub Actions workflows keep buildx.
