@@ -1,3 +1,21 @@
+## [0.43.1] - 2026-12-08
+### Added
+- #5022 Delegation: re-read the session on resume and leave a revoked mailbox
+- #5226 Show contact names in delegation and the account switcher
+- #5227 Refuse other-domain and team mailbox delegates in Add delegates
+- #5228 Close the account avatar menu on Esc and return focus to the avatar
+- #4925 Submit the rename folder dialog on Enter
+- #4923 Close the email view on Escape forwarded from the mail body iframe
+
+### Fixed
+- #5098 Fix URL with quotes in a text/plain body injecting attributes into links
+- #4922 Pluralize the star and unstar toasts for selected emails
+
+### Changed
+- #5023 Remove the Delegation preference and follow the server capability
+- #5176 Translate Preferences differently from Settings in vi and mn
+- Translate vi, ru, fr, mn
+
 ## [0.43.0] - 2026-11-30
 ### Added
 - #5023 Delegation: By me tab to list, add and remove my delegates in Settings
