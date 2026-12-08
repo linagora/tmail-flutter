@@ -3,26 +3,20 @@ import 'package:core/presentation/extensions/composer_toolbar_button_style.dart'
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:workplace/data/datasource_impl/workplace_datasource_impl.dart';
-import 'package:workplace/data/datasource_impl/workplace_drive_datasource_impl.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/data/model/workplace_intent_request.dart';
-import 'package:workplace/data/repository_impl/workplace_repository_impl.dart';
 import 'package:workplace/domain/entity/workplace_action_config.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/entity/workplace_theme.dart';
+import 'package:workplace/domain/repository/workplace_repository.dart';
 import 'package:workplace/presentation/model/drive_pick_state.dart';
 import 'package:workplace/presentation/model/drive_picker_session.dart';
 import 'package:workplace/domain/usecase/create_drive_intent_call.dart';
 import 'package:workplace/domain/usecase/create_drive_intent_interactor.dart';
-import 'package:workplace/domain/usecase/exchange_drive_token_interactor.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/presentation/widget/drive_attachment_context_menu_tile.dart';
 import 'package:workplace/presentation/widget/drive_attachment_picker_button.dart';
-
-export 'package:workplace/data/transport/workplace_access_mode_runner.dart'
-    show OidcRefreshTrigger;
 
 /// Per-composer: the files land in the account that composer writes in.
 typedef UploadFromUrlSupportedGetter = bool Function(String? composerId);
@@ -35,31 +29,22 @@ class WorkplaceComposerAttachmentExtension implements ComposerAttachmentPlugin {
 
   /// Read when the picker opens, so the JMAP capability is always current.
   final UploadFromUrlSupportedGetter uploadFromUrlSupported;
-  final String? Function() oidcTokenGetter;
-
-  final OidcRefreshTrigger oidcRefreshTrigger;
   final num? Function() maxAttachmentSizeBytesGetter;
 
   /// Per-composer: the remainder depends on what that composer already holds.
   final num? Function(String? composerId) remainingAttachmentCapacityBytesGetter;
   final OnDrivePickStateChanged? onPickState;
 
-  late final _repository = WorkplaceRepositoryImpl(
-    WorkplaceDataSourceImpl(),
-    WorkplaceDriveDataSourceImpl(),
-  );
-  late final _createIntentInteractor = CreateDriveIntentInteractor(_repository);
-  late final _accessModeRunner = WorkplaceAccessModeRunner(
-    exchangeTokenInteractor: ExchangeDriveTokenInteractor(_repository),
-    oidcTokenGetter: oidcTokenGetter,
-    oidcRefreshTrigger: oidcRefreshTrigger,
-  );
+  final WorkplaceRepository repository;
+  final WorkplaceAccessModeRunner accessModeRunner;
+
+  late final _createIntentInteractor = CreateDriveIntentInteractor(repository);
 
   WorkplaceComposerAttachmentExtension({
     required this.workplaceUri,
     required this.uploadFromUrlSupported,
-    required this.oidcTokenGetter,
-    required this.oidcRefreshTrigger,
+    required this.repository,
+    required this.accessModeRunner,
     required this.maxAttachmentSizeBytesGetter,
     required this.remainingAttachmentCapacityBytesGetter,
     this.onPickState,
@@ -68,7 +53,7 @@ class WorkplaceComposerAttachmentExtension implements ComposerAttachmentPlugin {
   Future<WorkplaceIntent> _fetchIntent(
     Uri platformUrl, {
     required WorkplaceFilePickerConfigRequest filePickerConfig,
-  }) => _accessModeRunner.run(
+  }) => accessModeRunner.run(
         platformUrl,
         CreateDriveIntentCall(
           _createIntentInteractor,
@@ -78,7 +63,7 @@ class WorkplaceComposerAttachmentExtension implements ComposerAttachmentPlugin {
       );
 
   WorkplaceIntentConfig _toIntentConfig(WorkplaceFilePickerConfigRequest filePickerConfig) =>
-      WorkplaceIntentConfig(
+      WorkplacePickIntentConfig(
         addAsLink: WorkplaceActionConfig(label: filePickerConfig.sharingLink.label),
         addAsAttachment: filePickerConfig.downloadLink == null
             ? null
