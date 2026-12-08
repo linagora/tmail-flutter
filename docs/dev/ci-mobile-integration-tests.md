@@ -22,6 +22,7 @@
 
 ## Run one shard locally
 - Boot an x86_64 emulator, then:
+  `PREBUILD_SKIP_WEB=1 bash scripts/prebuild.sh`
   `bash scripts/patrol-android-ci.sh 0 4`
 - `POOL_SIZE` (default 2) sets the number of backend slots.
 - The script ends with `scripts/ci-backend-teardown.sh`, which stops the `tmail-backend` stack of the same checkout. Stop your own local backend first, its data is lost.
