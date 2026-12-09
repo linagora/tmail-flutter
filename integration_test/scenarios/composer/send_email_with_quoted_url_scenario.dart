@@ -35,10 +35,13 @@ class SendEmailWithQuotedUrlScenario extends BaseTestScenario {
     final threadRobot = robots.threadRobot();
     final composerRobot = robots.composerRobot();
 
+    await robots.commonRobot().waitForMailboxReady();
     await threadRobot.openComposer();
     await composerRobot.expectComposerViewVisible();
     await composerRobot.grantContactPermission();
-    await composerRobot.addRecipient(PrefixEmailAddress.to, email);
+    // Commit the address with Done: the suggestion list may not show yet
+    // when this is the first test on a fresh device.
+    await composerRobot.recipient.enterRecipient(PrefixEmailAddress.to, email);
     await composerRobot.addSubject(_subject);
     await composerRobot.addContent('see $_url$_tail');
     await _waitForEditorBody(composerRobot.findComposerController());
