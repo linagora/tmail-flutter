@@ -57,7 +57,8 @@ Proposed
 
 ### Rules
 
-- Save to Drive is offered on Android and iOS, not on web.
+- Save to Drive is offered on Android and iOS, not on web. The availability provider
+  returns unavailable on web, and the experimental preference is hidden there.
 - Mobile exchanges the OIDC token for a linked-app token scoped to
   `@io.cozy.apps/mail`.
 - `POST /intents?force_session_id=true` returns a Drive URL
