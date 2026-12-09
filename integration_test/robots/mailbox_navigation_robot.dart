@@ -1,5 +1,8 @@
-import 'package:patrol/patrol.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:patrol/patrol.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/widgets/sidebar/sidebar_mailbox_item.dart';
 
 import '../base/core_robot.dart';
 import 'abstract/abstract_mailbox_navigation_robot.dart';
@@ -32,6 +35,18 @@ class MailboxNavigationRobot extends CoreRobot implements AbstractMailboxNavigat
     await expandButton.waitUntilExists();
     await expandButton.tap();
   }
+
+  /// Sidebar items below the fold are not built yet, so they must be scrolled to first.
+  @override
+  Future<void> scrollToMailbox(PatrolFinder finder) => $.scrollUntilVisible(
+        finder: finder,
+        view: find
+            .ancestor(
+              of: find.byType(SidebarMailboxItem).first,
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
 
   @override
   Future<void> tapMailbox(PatrolFinder finder) async {

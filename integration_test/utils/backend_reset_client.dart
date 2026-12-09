@@ -63,17 +63,37 @@ class BackendResetClient {
     String user,
     String password, {
     Duration timeout = const Duration(seconds: 30),
-  }) async {
+  }) =>
+      _postToLeasedBackend(
+        '/password',
+        {'user': user, 'password': password},
+        timeout,
+      );
+
+  /// Sets the role of a seeded user in the seeded team mailbox of the leased backend.
+  static Future<void> setTeamMailboxRole(
+    String user,
+    TeamMailboxRole role, {
+    Duration timeout = const Duration(seconds: 30),
+  }) =>
+      _postToLeasedBackend(
+        '/team-role',
+        {'user': user, 'role': role.name},
+        timeout,
+      );
+
+  static Future<void> _postToLeasedBackend(
+    String path,
+    Map<String, String> data,
+    Duration timeout,
+  ) async {
     final token = TestBackend.current.token;
     if (!isEnabled || token == null) {
-      throw StateError('setPassword needs a backend leased from the reset server');
+      throw StateError('$path needs a backend leased from the reset server');
     }
     final dio = _newDio(timeout);
     try {
-      await dio.post(
-        '$_resetUrl/password',
-        data: {'token': token, 'user': user, 'password': password},
-      );
+      await dio.post('$_resetUrl$path', data: {'token': token, ...data});
     } finally {
       dio.close();
     }
@@ -87,3 +107,5 @@ class BackendResetClient {
         ),
       );
 }
+
+enum TeamMailboxRole { member, manager }
