@@ -18,6 +18,7 @@ pipeline {
         FLUTTER_ROOT    = "/opt/flutter-${FLUTTER_VERSION}"
         PATH            = "${FLUTTER_ROOT}/bin:${env.PATH}"
         WEB_WORKERS = '4'
+        PR_IMAGE_CPU_QUOTA = '100000'
     }
 
     // No pipeline-level credentials, see withGithubCredential and withDockerHubLogin.
@@ -55,9 +56,25 @@ pipeline {
                         },
                         image: {
                             if (buildPrImage) {
+                                env.PR_IMAGE_QUOTA = sh(returnStdout: true, script: '''
+                                    QUOTA=${PR_IMAGE_CPU_QUOTA:-200000}
+                                    case $QUOTA in ''|*[!0-9]*) QUOTA=200000 ;; esac
+                                    echo "$QUOTA"
+                                ''').trim()
+                                // The quota is part of the name: an existing builder keeps the limits it was created with.
+                                env.PR_IMAGE_BUILDER = "tmail-pr-image-q${env.PR_IMAGE_QUOTA}"
                                 // A tracked-files snapshot: the workspace is being written by prebuild meanwhile.
                                 sh '''
-                                    git archive --format=tar HEAD | DOCKER_BUILDKIT=1 docker build \
+                                    # Low CPU cap so the parallel Patrol tests are not starved; no skip, or the old PR image stays published.
+                                    if ! docker buildx version >/dev/null 2>&1 || \
+                                        ! flock /tmp/tmail-pr-image-builder.lock sh -c "docker buildx inspect $PR_IMAGE_BUILDER >/dev/null 2>&1 || \
+                                            docker buildx create --name $PR_IMAGE_BUILDER --driver docker-container \
+                                            --driver-opt cpu-period=100000 --driver-opt cpu-quota=$PR_IMAGE_QUOTA"; then
+                                        echo "PR image build: capped builder unavailable"
+                                        exit 1
+                                    fi
+                                    echo "PR image build: capped, builder $PR_IMAGE_BUILDER"
+                                    git archive --format=tar HEAD | docker buildx build --builder "$PR_IMAGE_BUILDER" --load \
                                         --build-arg FLUTTER_VERSION=$FLUTTER_VERSION -t linagora/tmail-web-pr:$CHANGE_ID -
                                 '''
                                 env.PR_IMAGE_BUILT = 'true'
@@ -113,6 +130,15 @@ pipeline {
                       [ -f scripts/ci-backend-teardown.sh ] || exit 0
                       flock -n -o /tmp/tmail-patrol-backend.lock bash scripts/ci-backend-teardown.sh \
                           || echo "agent backend lock held by another job; skip teardown."
+                  '''
+                }
+
+                // Runs no code of the change, and the builder is only named once the PR image build starts.
+                if (env.PR_IMAGE_BUILDER) {
+                  // Not `buildx rm`: another job may be building with it, and prune keeps the cache in use by a running build.
+                  sh '''
+                      docker buildx inspect "$PR_IMAGE_BUILDER" >/dev/null 2>&1 || exit 0
+                      docker buildx prune --builder "$PR_IMAGE_BUILDER" --all --force || true
                   '''
                 }
             }

@@ -144,3 +144,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#4791.
 - Why: on mobile every WebView has its own message channel, so the messages of different intents never mix. Web is left out because Twake Mail React already saves attachments to Drive on web.
 - Scope: `workplace` module, `docs/adr/0118-save-attachment-to-drive.md`, `docs/adr/0119-drive-intent-messages-on-mobile.md`, amends ADR-0096.
+
+## 2026-12-09, [Infra] The PR image gets its CPU-capped buildx builder back, whose cache is pruned after every run
+
+- Decision: replaces the 2026-12-08 decision "The Jenkins PR image is built with plain `docker build` on the default builder" (linagora/tmail-flutter#5281): the Jenkins PR image is built again by the capped `tmail-pr-image-q<quota>` builder of linagora/tmail-flutter#5068. At the end of every run that started that build, `post` prunes the whole cache of the builder. The builder itself is not removed. A failed prune does not fail the build.
+- Decided by: Rene Cordier, in linagora/tmail-flutter#5286.
+- Why: the dev team needs the cap, which keeps the image build from starving the parallel Patrol tests. linagora/tmail-flutter#5281 dropped it because the cache was never pruned and reached 44 GB and 13 GB on Jenkins agents. It is hardly reused between runs. The builder is shared by the jobs of an agent: removing it would break a build in progress, while a prune keeps the cache in use.
+- Scope: `Jenkinsfile`.
