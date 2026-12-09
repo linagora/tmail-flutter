@@ -57,18 +57,18 @@ Proposed
 
 ### Rules
 
-- Web inside Cozy Mail uses the bridge. Standalone web and mobile exchange
-  the OIDC token for a linked-app token scoped to `@io.cozy.apps/mail`.
-- Outside Cozy Mail, `POST /intents?force_session_id=true` returns a Drive URL
-  with a `session_code` for login-free page load, on web and on mobile.
-- UPLOAD and LOOKUP run in a headless WebView on mobile and in a hidden iframe
-  opened from the intent href on web. MOVE is visible on both.
-  Web uses the same gates and preference as mobile.
+- Save to Drive is offered on Android and iOS, not on web. The availability provider
+  returns unavailable on web, and the experimental preference is hidden there.
+- Mobile exchanges the OIDC token for a linked-app token scoped to
+  `@io.cozy.apps/mail`.
+- `POST /intents?force_session_id=true` returns a Drive URL
+  with a `session_code` for login-free page load.
+- UPLOAD and LOOKUP run in a headless WebView. MOVE runs in a visible WebView.
 - Follow ADR-0096 for the handshake: wait for `intent-<id>:ready`, then dispatch the
   data to the intent client origin. Handle `done`, `error`, and `cancel`.
-- Every intent message, on web and mobile, goes through one shared intent message
-  router. Its owner, lifecycle, origin check and routing are decided in
-  [ADR-0119](0119-drive-intent-message-router.md), which amends ADR-0096
+- Each WebView delivers its intent messages to its own host. Its owner, lifecycle,
+  origin check and routing are decided in
+  [ADR-0119](0119-drive-intent-messages-on-mobile.md), which amends ADR-0096
   ([#5233](https://github.com/linagora/tmail-flutter/issues/5233)).
 - The account holding the attachment supplies the blob and reference accountId.
   The destination remains the user's own Drive, including for team mailboxes.
@@ -114,8 +114,8 @@ Proposed
   state and `onSave` and `onOpen` callbacks, with no attachment, Drive or LOOKUP
   types. The app maps UPLOAD and LOOKUP results to the state.
 - See in Drive opens `<Drive root>/#/file/<fileId>` with the stored file ID,
-  updated by MOVE results: a new tab on web, the Drive app or external browser
-  on mobile, behind Drive's own login.
+  updated by MOVE results: the Drive app or external browser,
+  behind Drive's own login.
   A mobile browser with no Drive session shows the login page and then Drive's home,
   so the file route is lost. A logged-in browser opens the file route (staging, iPhone
   Safari and an Android browser, no Drive app installed).
@@ -141,7 +141,6 @@ an iOS Simulator and a real iPhone. Not proven yet:
 - Whether a file that failed at app resume landed in Drive.
 - The production Drive version.
 - The largest attachment that saves within 10 s on production.
-- Web, inside Cozy Mail and standalone.
 - The linked token lifetime against a long queue ([ADR-0120](0120-save-all-to-drive.md)).
 - Session doc expiry and cleanup.
 - An unreachable stack on iOS.
@@ -219,7 +218,7 @@ an iOS Simulator and a real iPhone. Not proven yet:
 
 - [ADR-0096: Drive intent handshake](0096-postmessage-handshake-for-drive-intent-webview.md)
 - [ADR-0108: Workplace call transport](0108-workplace-call-transport.md)
-- [ADR-0119: Shared Drive intent message router](0119-drive-intent-message-router.md)
+- [ADR-0119: Drive intent messages on mobile](0119-drive-intent-messages-on-mobile.md)
 - [ADR-0120: Save all attachments to Twake Drive](0120-save-all-to-drive.md)
 - [ADR-0121: Drive LOOKUP and the saved state of attachments](0121-drive-lookup-saved-state.md)
 - [ADR-0114: Delegated mailbox access](0114-delegated-mailbox-access.md)

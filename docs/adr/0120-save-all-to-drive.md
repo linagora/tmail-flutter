@@ -110,4 +110,4 @@ Not proven yet:
 
 - [ADR-0118: Save an attachment to Twake Drive](0118-save-attachment-to-drive.md)
 - [ADR-0121: Drive LOOKUP and the saved state of attachments](0121-drive-lookup-saved-state.md)
-- [ADR-0119: Shared Drive intent message router](0119-drive-intent-message-router.md)
+- [ADR-0119: Drive intent messages on mobile](0119-drive-intent-messages-on-mobile.md)

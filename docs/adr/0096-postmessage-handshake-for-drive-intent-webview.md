@@ -4,7 +4,7 @@ Date: 2026-05-29
 
 ## Status
 
-Accepted. Amended by [ADR-0119](0119-drive-intent-message-router.md) (section 2 mobile message channel, section 3 web listener, section 5 message handler).
+Accepted. Amended by [ADR-0119](0119-drive-intent-messages-on-mobile.md) (section 2, mobile message channel).
 
 ## Context
 
@@ -90,29 +90,21 @@ bool _isValidOrigin(String? origin) {
 
 ### 3. Web — `window.addEventListener`
 
-> Replaced by [ADR-0119](0119-drive-intent-message-router.md).
-
-No shim. The listener is registered **once when the composer opens** (not at modal open), via `DrivePickerWebStateMixin`. This ensures the handler is ready before any iframe interaction begins.
+No shim. The picker modal owns its listener: it registers in `initState`, before the iframe can post its first `ready`, and removes it in `onCleanup` and `dispose`. The listener follows the modal's lifetime, not its opener's.
 
 Use `addEventListener` — never `window.onmessage =`. `WebEditorWidget` already registers its own `message` listener via `addEventListener`; property assignment would overwrite that handler and break the rich-text editor.
 
-**`DrivePickerWebStateMixin`** (composer-level, registers on `initState`, removes on `dispose`):
 ```dart
-mixin DrivePickerWebStateMixin<T extends StatefulWidget>
-    on State<T>, DrivePickerStateMixin<T>, WebWindowMessageMixin<T> {
-  void Function(String raw, String? origin)? _webModalHandler;
+@override
+void initState() {
+  super.initState();
+  startWindowMessageListener(_forwardMessage);
+  startLoading(widget.intentLoader);
+}
 
-  @override
-  void initState() {
-    super.initState();
-    startWindowMessageListener((data, origin) => _webModalHandler?.call(data, origin));
-  }
-
-  @override
-  void dispose() {
-    stopWindowMessageListener();
-    super.dispose();
-  }
+@override
+void onCleanup() {
+  stopWindowMessageListener();
 }
 ```
 
@@ -140,17 +132,6 @@ mixin WebWindowMessageMixin<T extends StatefulWidget> on State<T> {
 }
 ```
 
-The modal receives the forwarded messages via `onRegisterExternalHandler`:
-```dart
-// In DriveIntentWebViewModal (web variant) initState:
-if (widget.onRegisterExternalHandler != null) {
-  widget.onRegisterExternalHandler!(_forwardMessage);
-} else {
-  // Fallback: modal owns its own window listener when used outside composer.
-  startWindowMessageListener(_forwardMessage);
-}
-```
-
 **Send ack via iframe `contentWindow`:**
 ```dart
 @override
@@ -173,7 +154,7 @@ void dispose() {
 }
 ```
 
-**Multiple composers:** each composer holds its own `_intentId` and `_webModalHandler`. All listeners fire on every `window` message, but each returns early unless the origin matches and the message type starts with `intent-{_intentId}:`. Because `intentId` is unique per `POST /intents` call, messages are naturally isolated across concurrent composer instances.
+**Multiple modals:** each picker modal holds its own `_intentId`. All listeners fire on every `window` message, but each returns early unless the origin matches and the message type starts with `intent-{_intentId}:`. Because `intentId` is unique per `POST /intents` call, messages are naturally isolated across concurrent picker modals.
 
 Uses `package:universal_html` (`html.window`, `html.MessageEvent`) — consistent with the rest of the codebase's web interop.
 
@@ -250,8 +231,6 @@ final class WorkplaceIntentDoneMessage extends WorkplaceIntentMessage {
 `DriveDocument` mirrors the `done` payload schema from ADR-0095 §8.
 
 ### 5. Shared Message Handler — `DriveIntentMessageHandlerMixin`
-
-> Replaced by [ADR-0119](0119-drive-intent-message-router.md).
 
 `DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T>` is mixed into both platform modal `State` classes. It centralises origin validation, message dispatch, and terminal-event deduplication.
 
@@ -334,5 +313,5 @@ On any terminal event (`done`/`error`/`cancel`/user close): `closeModal` calls `
 - Mobile shim normalises both object and string payloads from the drive app; `targetOrigin` is used as a best-effort origin hint (not browser-stamped).
 - Web path couples to `package:universal_html` for `window.addEventListener` — consistent with the rest of the codebase.
 - Web path does not use `dart:js_interop` (`web` package); migration is a future concern.
-- `DrivePickerWebStateMixin` is separate from `DriveIntentWebViewModal` — the window listener lifecycle is owned by the caller widget (composer), not the modal. This prevents a race where the iframe loads and fires `ready` before the listener is registered.
+- The picker modal owns its window listener and registers it in `initState`, so the listener exists before the iframe loads and fires `ready`.
 - Parse failures are silently dropped to avoid crashing the picker on a single bad message; callers will see an empty document list if all entries are invalid.
