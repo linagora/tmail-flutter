@@ -10,12 +10,14 @@
 - The reset server hands each test its slot's public URL on `POST /lease`.
 
 ## Relay
-- Tunnels use `bore` through the public relay `bore.pub`.
-- The relay is a free service run by the bore author.
+- CI tunnels use `bore` through our self-hosted `bore server`.
+- `JenkinsfileMobile` binds its host and secret from the Jenkins credentials `bore-host` (`BORE_HOST`) and `bore-secret` (`BORE_SECRET`, read by `bore local` itself).
+- Without `BORE_HOST`, the scripts fall back to the public relay `bore.pub`, a free service run by the bore author. It has been down since 2026-12-01 (ekzhang/bore #206).
 - Our scripts: `scripts/ci-bore-tunnels.sh`, `scripts/patrol-integration-test-with-docker.sh`.
-- Set `BORE_HOST` to use another relay (for example a self-hosted `bore server`).
 
 ## Limitations
+Of the bore client, and of the public relay `bore.pub`.
+
 | Limitation | Source |
 |---|---|
 | No uptime promise. Outages in 2026-02, 2026-05, 2026-08. | ekzhang/bore #182, #187, #196, #200 |
@@ -41,7 +43,7 @@
 
 ## Failure signature
 - Dart tests fail in about 1 second.
-- Logcat shows `Connection refused` or `Connection reset by peer` for `bore.pub:<port>`.
+- Logcat shows `Connection refused` or `Connection reset by peer` for `<relay host>:<port>`.
 - `ci-logs/bore-*.log` have no `new connection` lines.
 - `ci-logs/backend-reset-server.log` has no `lease request` lines.
 - All tunnels dropped at the same moment: the relay is the cause.
@@ -65,7 +67,8 @@
 ## Knobs
 | Variable | Default | Meaning |
 |---|---|---|
-| `BORE_HOST` | `bore.pub` | Relay host |
+| `BORE_HOST` | `bore.pub` | Relay host (CI: credential `bore-host`) |
+| `BORE_SECRET` | none | Relay secret, read by `bore local` (CI: credential `bore-secret`) |
 | `BORE_RECONNECT_WINDOW` | `120` | Seconds a tunnel may keep failing to rebind |
 | `POOL_SIZE` | `6` | Backend slots, one tunnel each |
 | `FTL_SHARDS` | `4` | Parallel FTL devices |

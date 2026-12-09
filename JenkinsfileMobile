@@ -47,7 +47,12 @@ pipeline {
 
         stage('Run Patrol Mobile Integration Tests') {
             steps {
-                withCredentials([file(credentialsId: 'firebase-testlab-sa', variable: 'GOOGLE_APPLICATION_CREDENTIALS')]) {
+                // Tunnels go through our self-hosted bore relay: the public bore.pub is down.
+                withCredentials([
+                    file(credentialsId: 'firebase-testlab-sa', variable: 'GOOGLE_APPLICATION_CREDENTIALS'),
+                    string(credentialsId: 'bore-host', variable: 'BORE_HOST'),
+                    string(credentialsId: 'bore-secret', variable: 'BORE_SECRET')
+                ]) {
                     // One Patrol job per agent: the backend container and its ports are host-wide.
                     sh 'flock -o /tmp/tmail-patrol-backend.lock ./scripts/patrol-integration-test-with-docker.sh'
                 }

@@ -123,3 +123,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5162.
 - Why: the error carries no account, so a late failure of the mailbox shown before is taken for the new one. Holding the new mailbox back on it would hide its revocation until the next resume. Carrying the account on every failure would touch every interactor.
 - Scope: `session_reload_notifier.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
+
+## 2026-12-09, [Infra] Mobile CI tunnels go through a self-hosted bore relay
+
+- Decision: the `Run Patrol Mobile Integration Tests` stage of `JenkinsfileMobile` binds the Jenkins secret-text credentials `bore-host` as `BORE_HOST` and `bore-secret` as `BORE_SECRET`, so the bore tunnels from Firebase Test Lab to the agent go through our own `bore server` instead of the public `bore.pub`. `scripts/ci-bore-tunnels.sh` keeps `bore.pub` as its default for local runs.
+- Decided by: Rene Cordier.
+- Why: `bore.pub` has been down since 2026-12-01 and its maintainer powered the server off (ekzhang/bore #206); it was already browned out to fight abuse (ekzhang/bore #150) and has no uptime promise, so the mobile Patrol build failed on every run. The credentials are bound only around that step, after the `Authorize fork` stage.
+- Scope: `JenkinsfileMobile`, `docs/dev/ci-mobile-tunnels.md`.
