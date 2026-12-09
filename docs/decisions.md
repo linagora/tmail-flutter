@@ -243,3 +243,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat and Dat H. Pham, in linagora/tmail-flutter#5321.
 - Why: without the stored mismatch, the LOOKUP that follows would show the wrong file as saved at once. Keeping it longer would need a persistent store, which ADR-0121 does not have.
 - Scope: `blob_drive_result.dart`, `lookup_answer_batch.dart`, `drive_save_session_notifier.dart`, ADR-0118, ADR-0121.
+
+## 2026-12-09, [Architecture] Every feature registers what a logout clears; logout itself lists no feature
+
+- Decision: a `SessionEndRegistry` runs prepare handlers (before the server sign-out, filtered by trigger: user sign out or account switch) and teardown handlers (after it, for every way a session ends, by stage: session, observability, credentials, storage, close). Each handler lives in the feature that owns the state; `SessionEndBindings` is the one list of handlers and the only session-end code handed the provider container. A failing handler is logged and never stops the others. `TwakeAppManager` owns the OIDC user info and publishes its Workplace FQDN; only the ecosystem handlers write the Drive attachment setting. Details in ADR-0122.
+- Decided by: Dat H. Pham.
+- Why: logout cleared session state in four places, so a logout without a widget context never ended the account switch session, the ecosystem state was cleared only on dashboard dispose, and a `/userInfo` failure turned the Drive attachment setting back on. Each new piece of session state meant editing `BaseController`.
+- Scope: `base_controller.dart`, `reloadable_controller.dart`, `twake_app_manager.dart`, `delegation_session_cleanup.dart`, `lib/features/*/session_end/`, `session_end_bindings.dart`, `docs/adr/0122-session-end-registry.md`.
