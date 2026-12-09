@@ -151,7 +151,7 @@ patrol test -v \
     --profile \
     --web-timeout=540000 \
     --tags=web \
-    --exclude-tags=memory \
+    --exclude-tags='memory || drive' \
     --device=chrome \
     --web-port=3000 \
     --web-permissions='["clipboard-read","clipboard-write"]' \

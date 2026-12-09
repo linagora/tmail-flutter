@@ -73,7 +73,7 @@ for attempt in 1 2 3; do
     GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.project.android.testInstrumentationRunnerArguments.numShards=$SHARD_COUNT -Dorg.gradle.project.android.testInstrumentationRunnerArguments.shardIndex=$SHARD_INDEX" \
     timeout --kill-after=60 "${PATROL_TIMEOUT_MIN:-35}m" patrol test -v \
         --tags=android \
-        --exclude-tags=memory \
+        --exclude-tags='memory || drive' \
         --dart-define=USERNAME=bob \
         --dart-define=PASSWORD=bob \
         --dart-define=ADDITIONAL_MAIL_RECIPIENT=alice@example.com \

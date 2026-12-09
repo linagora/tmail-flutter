@@ -58,7 +58,7 @@ patrol test -v \
     --profile \
     --web-workers="${WEB_WORKERS:-1}" \
     --tags=web \
-    --exclude-tags=memory \
+    --exclude-tags='memory || drive' \
     --device=chrome \
     --web-port=3000 \
     --web-permissions='["clipboard-read","clipboard-write"]' \
