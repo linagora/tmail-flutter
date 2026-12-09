@@ -15,9 +15,14 @@ enum SubaddressingAccess {
     PresentationMailbox mailbox, {
     required bool isSupported,
     required String userEmail,
-    required Map<MailboxId, PresentationMailbox> mailboxMap,
+    required Iterable<PresentationMailbox> mailboxes,
   }) {
     if (!isSupported) return none;
+    // Two namespaces may share a folder id, so the ancestry lookup stays within the folder's namespace.
+    final mailboxMap = {
+      for (final folder in mailboxes)
+        if (folder.namespace == mailbox.namespace) folder.id: folder,
+    };
     final access = _ofFolder(mailbox, userEmail, mailboxMap);
     if (mailbox.hasSubaddressSafePath(mailboxMap)) return access;
     return access == manage ? disallowOnly : none;

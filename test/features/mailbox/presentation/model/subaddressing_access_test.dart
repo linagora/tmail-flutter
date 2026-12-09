@@ -34,12 +34,10 @@ void main() {
   group('SubaddressingAccess.of', () {
     final managedFolder = teamFolder('managed', 'Project', teamRoot.id, rights: {userEmail: ['l', 'r', 'a']});
     final memberFolder = teamFolder('member', 'Project', teamRoot.id, rights: {userEmail: ['l', 'r']});
-    final mailboxMap = {
-      for (final mailbox in [teamRoot, teamInbox, managedFolder, memberFolder]) mailbox.id: mailbox,
-    };
+    final mailboxes = [teamRoot, teamInbox, managedFolder, memberFolder];
 
     SubaddressingAccess accessOf(PresentationMailbox mailbox, {bool isSupported = true}) =>
-        SubaddressingAccess.of(mailbox, isSupported: isSupported, userEmail: userEmail, mailboxMap: mailboxMap);
+        SubaddressingAccess.of(mailbox, isSupported: isSupported, userEmail: userEmail, mailboxes: mailboxes);
 
     test('should let a team manager manage and a team member copy', () {
       expect(accessOf(managedFolder), SubaddressingAccess.manage);
@@ -64,11 +62,11 @@ void main() {
       final managedSpace = teamFolder('space', 'Sub Space', teamRoot.id, rights: {userEmail: ['a']});
       final memberSpace = teamFolder('member-space', 'Sub Space', teamRoot.id);
       final personalAccent = PresentationMailbox(MailboxId(Id('accent')), name: MailboxName('Báo'));
-      final map = {...mailboxMap, managedSpace.id: managedSpace, memberSpace.id: memberSpace, personalAccent.id: personalAccent};
+      final all = [...mailboxes, managedSpace, memberSpace, personalAccent];
 
-      expect(SubaddressingAccess.of(managedSpace, isSupported: true, userEmail: userEmail, mailboxMap: map), SubaddressingAccess.disallowOnly);
-      expect(SubaddressingAccess.of(personalAccent, isSupported: true, userEmail: userEmail, mailboxMap: map), SubaddressingAccess.disallowOnly);
-      expect(SubaddressingAccess.of(memberSpace, isSupported: true, userEmail: userEmail, mailboxMap: map), SubaddressingAccess.none);
+      expect(SubaddressingAccess.of(managedSpace, isSupported: true, userEmail: userEmail, mailboxes: all), SubaddressingAccess.disallowOnly);
+      expect(SubaddressingAccess.of(personalAccent, isSupported: true, userEmail: userEmail, mailboxes: all), SubaddressingAccess.disallowOnly);
+      expect(SubaddressingAccess.of(memberSpace, isSupported: true, userEmail: userEmail, mailboxes: all), SubaddressingAccess.none);
     });
 
     test('should still let a manager manage after an unread count update of the folder', () {
@@ -78,6 +76,19 @@ void main() {
       tree.updateMailboxUnreadCountById(managedFolder.id, 1);
 
       expect(accessOf(tree.findNode((node) => node.item.id == managedFolder.id)!.item), SubaddressingAccess.manage);
+    });
+
+    test('should climb within the folder namespace when another team has a folder with the parent id', () {
+      final otherNamespace = Namespace('TeamMailbox[other@example.com]');
+      final parent = teamFolder('shared', 'Beta', teamRoot.id);
+      final leaf = teamFolder('leaf', 'Leaf', parent.id, rights: {userEmail: ['a']});
+      final otherParent = PresentationMailbox(
+        parent.id, name: MailboxName('Sub Space'), parentId: MailboxId(Id('other-root')), namespace: otherNamespace);
+
+      expect(
+        SubaddressingAccess.of(leaf, isSupported: true, userEmail: userEmail, mailboxes: [teamRoot, parent, leaf, otherParent]),
+        SubaddressingAccess.manage,
+      );
     });
 
     test('should let the user manage a personal folder', () {
