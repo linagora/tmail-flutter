@@ -88,6 +88,14 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: the 7-tap reveal kept delegation hidden from users, and a per-device toggle added a second switch on top of the server one without a real need.
 - Scope: `delegation_enabled_provider.dart`, `preferences_bindings.dart`, ADR-0114. `DelegationConfig`, `DelegationPreferenceOption` and the experimental reveal plumbing stay, unused, for a later cleanup.
 
+
+## 2026-12-08, [Infra] The Jenkins PR image is built with plain `docker build` on the default builder
+
+- Decision: replaces the CPU-capped `docker-container` buildx builder of linagora/tmail-flutter#5068: the `Jenkinsfile` builds the PR image with `docker build` on the Docker daemon's default builder, with `DOCKER_BUILDKIT=1` because the `Dockerfile` mounts a BuildKit secret. The CPU cap is dropped.
+- Decided by: Rene Cordier.
+- Why: each dedicated builder left a running BuildKit container and a state volume on the CI workers, whose cache grew unbounded (44 GB and 13 GB observed).
+- Scope: the PR image build of `Jenkinsfile`; the GitHub Actions workflows keep buildx.
+
 ## 2026-12-08, [Architecture] A failed session re-read on `accountNotFound` waits 30 s before the next one
 
 - Decision: `accountNotFound` still re-reads the session at once, but after a re-read fails, the next `accountNotFound` re-read waits 30 s. A resume clears the wait. ADR-0114 §Revocation and ended delegations says so.
