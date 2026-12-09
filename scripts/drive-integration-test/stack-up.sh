@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+set -euo pipefail
+set +x
+umask 077
+die() { printf '%s\n' "$*" >&2; exit 1; }
+here="$(cd "$(dirname "$0")" && pwd -P)"
+export IT_WORK="${IT_WORK:-$(mktemp -d)}"
+mkdir -p -- "$IT_WORK"
+IT_WORK="$(cd "$IT_WORK" && pwd -P)"
+[[ -z "$(ls -A "$IT_WORK")" ]] || die "IT_WORK must be an empty scratch directory."
+state="$IT_WORK/.it-state"
+owner="${IT_RUN_OWNER:-$(openssl rand -hex 8)}"
+[[ "$owner" =~ ^[0-9a-f]{16}$ ]] || die "Invalid Drive IT owner."
+(set -o noclobber; printf 'work=%s\nowner=%s\n' "$IT_WORK" "$owner" > "$state")
+printf 'Drive IT scratch directory: %s\n' "$IT_WORK"
+(( BASH_VERSINFO[0] >= 4 )) || die "The stack wrapper requires Bash 4 or newer."
+stack="$IT_WORK/stack"
+ssl="$stack/twake_auth/traefik/ssl"
+git clone https://github.com/linagora/twake-workplace-docker "$stack"
+git -C "$stack" checkout --detach 17fdde3e549e9bcdf291d1d4bc3ad65978e26ef4
+git -C "$stack" apply "$here/stack.patch"
+mkdir -p "$ssl"
+openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 30 \
+  -subj '/CN=Drive IT Root CA' -addext 'basicConstraints=critical,CA:TRUE' \
+  -addext 'keyUsage=critical,keyCertSign,cRLSign' -keyout "$ssl/root-ca.key" \
+  -out "$ssl/root-ca.crt" > "$IT_WORK/openssl.log" 2>&1
+cp "$ssl/root-ca.crt" "$ssl/root-ca.pem"
+leaf() {
+  local domain="$1" key="$2" chain="$3"
+  printf 'subjectAltName=DNS:*.%s,DNS:%s\nbasicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\n' \
+    "$domain" "$domain" > "$IT_WORK/leaf.ext"
+  openssl req -new -newkey rsa:2048 -nodes -subj "/CN=*.$domain" \
+    -keyout "$ssl/$key" -out "$IT_WORK/leaf.csr"
+  openssl x509 -req -in "$IT_WORK/leaf.csr" -CA "$ssl/root-ca.crt" -CAkey "$ssl/root-ca.key" \
+    -CAcreateserial -days 30 -sha256 -extfile "$IT_WORK/leaf.ext" -out "$IT_WORK/leaf.pem"
+  cat "$IT_WORK/leaf.pem" "$ssl/root-ca.crt" > "$ssl/$chain"
+}
+{
+  leaf twake.local twake-server.key twake-server-fullchain.pem
+  leaf localtest.me localtest-key.pem localtest-fullchain.pem
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$IT_WORK/oidc.key"
+  openssl req -new -x509 -sha256 -days 30 -key "$IT_WORK/oidc.key" -subj '/CN=Drive IT OIDC' -out "$IT_WORK/oidc.crt"
+} >> "$IT_WORK/openssl.log" 2>&1
+for secret in MEET_APPLICATION_JWT_SECRET_KEY CALENDAR_MEET_CLIENT_SECRET ONLYOFFICE_SECRET \
+    LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
+  bytes=32
+  [[ "$secret" != LIVEKIT_API_KEY ]] || bytes=16
+  value="$(openssl rand -hex "$bytes")"
+  export "$secret=$value"
+done
+envsubst "\$MEET_APPLICATION_JWT_SECRET_KEY \$CALENDAR_MEET_CLIENT_SECRET \$ONLYOFFICE_SECRET \$LIVEKIT_API_KEY \$LIVEKIT_API_SECRET" \
+  < "$here/stack.env.template" > "$stack/.env"
+unset value MEET_APPLICATION_JWT_SECRET_KEY CALENDAR_MEET_CLIENT_SECRET ONLYOFFICE_SECRET \
+  LIVEKIT_API_KEY LIVEKIT_API_SECRET
+cp "$here/traefik-dynamic.toml" "$stack/twake_auth/traefik/config/dynamic.toml"
+
+mkdir "$IT_WORK/shim"
+printf '#!/usr/bin/env bash\nexec "$@"\n' > "$IT_WORK/shim/sudo"
+chmod +x "$IT_WORK/shim/sudo"
+daemon="$(docker info --format '{{.ID}}')"
+[[ -n "$daemon" ]] || die "Cannot identify the Docker daemon."
+unset COMPOSE_PROJECT_NAME COMPOSE_FILE COMPOSE_ENV_FILES
+existing="$(docker ps -a --format '{{.Names}}')"
+volumes="$(docker volume ls --format '{{.Name}}')"
+networks="$(docker network ls --format '{{.Name}}')"
+if grep -Fxq twake-network <<< "$networks"; then die "Docker network twake-network already exists."; fi
+for module in twake_db twake_auth cozy_stack tmail_app; do
+  file="$stack/$module/docker-compose.yml"
+  awk -v name="tmail_drive_${owner}_$module" 'BEGIN {print "name: " name} !/^name:/' "$file" > "$file.it"
+  mv "$file.it" "$file"
+  model="$(cd "$stack/$module" && docker compose --env-file ../.env -f docker-compose.yml config --format json 2>"$IT_WORK/compose.log")"
+  names="$(jq -r '.services[] | .container_name // empty' <<< "$model")"
+  if grep -Fxqf <(printf '%s\n' "$names") <<< "$existing" && [[ -n "$names" ]]; then die "A container required by $module already exists."; fi
+  names="$(jq -r '.volumes // {} | .[] | select(.external != true) | .name' <<< "$model")"
+  if grep -Fxqf <(printf '%s\n' "$names") <<< "$volumes" && [[ -n "$names" ]]; then die "A volume required by $module already exists."; fi
+done
+# Compose cannot remove the external network created by the wrapper.
+cat > "$IT_WORK/shim/docker" <<'SH'
+#!/usr/bin/env bash
+if [[ "${1:-} ${2:-}" == 'network create' ]]; then
+  shift 2
+  set -- network create --label tmail.it=drive --label "tmail.it.run=$IT_DOCKER_OWNER" "$@"
+fi
+exec "$IT_DOCKER_BIN" "$@"
+SH
+chmod +x "$IT_WORK/shim/docker"
+docker_bin="$(command -v docker)"
+wrapper() (
+  cd "$stack"
+  IT_DOCKER_BIN="$docker_bin" IT_DOCKER_OWNER="$owner" PATH="$IT_WORK/shim:$PATH" \
+    bash wrapper.sh up -d --mail --drive
+)
+printf 'docker_daemon=%s\n' "$daemon" >> "$state"
+if ! wrapper > "$IT_WORK/wrapper.log" 2>&1; then
+  if ! grep -qi 'db-ensure' "$IT_WORK/wrapper.log" || ! wrapper > "$IT_WORK/wrapper-retry.log" 2>&1; then
+    die "Stack wrapper failed. See wrapper logs during a manual setup."
+  fi
+fi
+owned_container() {
+  local name="$1" module="$2" project
+  project="$(docker inspect --type container --format '{{index .Config.Labels "com.docker.compose.project"}}' "$name")"
+  [[ "$project" == "tmail_drive_${owner}_$module" ]] || die "Unexpected Compose project for $name."
+  docker inspect --type container --format '{{.Id}}' "$name"
+}
+proxy="$(owned_container reverse-proxy twake_auth)"
+network="$(docker inspect --format '{{json .NetworkSettings.Networks}}' "$proxy" |
+  jq -er 'to_entries[] | select(.value.IPAddress == "172.27.0.100") | .key')"
+docker run -d --name drive-it-wellknown --network "$network" --network-alias wellknown-spike \
+  --label tmail.it=drive --label "tmail.it.run=$owner" \
+  -v "$here/wellknown.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine >/dev/null
+lemon="$(owned_container lemonldap-ng twake_auth)"
+openssl rand -hex 16 > "$IT_WORK/session-key"
+jq --rawfile priv "$IT_WORK/oidc.key" --rawfile pub "$IT_WORK/oidc.crt" \
+  --rawfile key "$IT_WORK/session-key" '
+    .oidcServicePrivateKeySig = $priv | .oidcServicePublicKeySig = $pub |
+    .oidcServiceOldPrivateKeySig = $priv | .oidcServiceOldPublicKeySig = $pub |
+    .oidcServiceNewPrivateKeySig = $priv | .oidcServiceNewPublicKeySig = $pub |
+    .key = ($key | rtrimstr("\n"))
+  ' "$here/lemonldap-conf.json" > "$IT_WORK/lemonldap.json"
+docker cp "$IT_WORK/lemonldap.json" "$lemon:/tmp/drive-it-conf.json"
+docker exec "$lemon" /usr/share/lemonldap-ng/bin/lemonldap-ng-cli -yes 1 restore /tmp/drive-it-conf.json \
+  > "$IT_WORK/lemonldap.log" 2>&1 || die "Unable to restore the LemonLDAP development config."
+docker restart "$lemon" >/dev/null
+cozy="$(owned_container cozyt cozy_stack)"
+service="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$cozy")"
+config="$stack/cozy_stack/config/cozy.yaml"
+awk '
+  /^app_token_exchange:[[:space:]]*$/ {
+    found++
+    print
+    print "  teammail-mobile: {software_id: registry://mail, instance_claim: workplaceFqdn}"
+    next
+  }
+  { print }
+  END { if (found != 1) exit 1 }
+' "$config" > "$config.it" || die "Expected one app_token_exchange map in cozy.yaml."
+mv "$config.it" "$config"
+jq -n --arg service "$service" '{services:{($service):{extra_hosts:["jmap.${BASE_DOMAIN}:172.27.0.100"]}}}' \
+  > "$stack/cozy_stack/drive-it.override.json"
+(cd "$stack/cozy_stack" && docker compose --env-file ../.env -f docker-compose.yml \
+  -f drive-it.override.json up -d --no-deps --force-recreate "$service") > "$IT_WORK/cozy-recreate.log" 2>&1 ||
+  die "Unable to recreate cozyt."
+cozy="$(owned_container cozyt cozy_stack)"
+printf 'cozy=%s\n' "$cozy" >> "$state"
+domain=user1.localtest.me
+cozy_cli() { docker exec "$cozy" cozy-stack "$@"; }
+provision() {
+  cozy_cli instances add "$domain" --apps home,settings --email user1@twake.local \
+    --public-name 'User One' --context-name default &&
+    cozy_cli instances modify "$domain" --oidc_id user1
+}
+provision > "$IT_WORK/cozy.log" 2>&1 || die "Unable to provision the Drive instance."
+
+drive_build="${DRIVE_BUILD:-}"
+if [[ -z "$drive_build" ]]; then
+  git clone --branch master https://github.com/linagora/twake-drive.git "$IT_WORK/drive-src"
+  git -C "$IT_WORK/drive-src" checkout --detach 7b3b0c9883d86a3f755fa8f5f0d5bc2f8950ce98
+  docker run --rm --label tmail.it=drive --label "tmail.it.run=$owner" -v "$IT_WORK/drive-src:/app" \
+    -w /app node:24 sh -c 'corepack enable && YARN_ENABLE_SCRIPTS=false yarn install --immutable && yarn build' \
+    > "$IT_WORK/drive-build.log" 2>&1 || die "Unable to build Twake Drive."
+  drive_build="$IT_WORK/drive-build"
+  mkdir "$drive_build"
+  cp -R "$IT_WORK/drive-src/build/." "$drive_build/"
+  cp "$IT_WORK/drive-src/manifest.webapp" "$drive_build/"
+fi
+[[ -f "$drive_build/manifest.webapp" ]] || die "DRIVE_BUILD must contain manifest.webapp."
+docker cp "$drive_build" "$cozy:/tmp/drive-spike"
+{
+  cozy_cli apps install --domain "$domain" drive file:///tmp/drive-spike &&
+    cozy_cli apps install --domain "$domain" mail registry://mail/stable &&
+    cozy_cli feature flags --domain "$domain" '{"mail.embedded-app-url":"https://mail.twake.local"}'
+} >> "$IT_WORK/cozy.log" 2>&1 || die "Unable to install the Drive and Mail apps."
+
+# shellcheck source=scripts/drive-integration-test/drive-reset.sh
+source "$here/drive-reset.sh"
+drive_session
+drive_api -fsS -X POST "$drive_url/files/io.cozy.files.root-dir?Type=directory&Name=IT%20Organize" >/dev/null
+wait_for() {
+  local message="$1" deadline=$((SECONDS + 180))
+  shift
+  until "$@" 2>/dev/null; do
+    (( SECONDS < deadline )) || die "$message"
+    sleep 2
+  done
+}
+jmap_up() {
+  curl -q -fsS --max-time 5 --noproxy '*' --resolve jmap.twake.local:443:127.0.0.1 \
+    --cacert "$ssl/root-ca.crt" --user user1@twake.local:user1 https://jmap.twake.local/jmap |
+    jq -e '.accounts | type == "object" and length > 0' >/dev/null
+}
+cozy_up() { [[ "$(drive_api -s -o /dev/null -w '%{http_code}' "$drive_url/status")" == 200 ]]; }
+cozy_jmap_up() {
+  local status
+  status="$(docker exec "$cozy" curl -sk --max-time 5 -o /dev/null -w '%{http_code}' https://jmap.twake.local/)" &&
+    [[ "$status" =~ ^[1-4][0-9][0-9]$ ]]
+}
+wait_for "The tmail-backend JMAP session did not become ready." jmap_up
+wait_for "The Cozy status endpoint did not return HTTP 200." cozy_up
+wait_for "Cozy could not reach JMAP via Traefik." cozy_jmap_up

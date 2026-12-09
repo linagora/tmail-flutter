@@ -1,0 +1,62 @@
+[[tls.certificates]]
+  certFile = "/ssl/twake-server-fullchain.pem"
+  keyFile  = "/ssl/twake-server.key"
+[tls.stores]
+  [tls.stores.default]
+    [tls.stores.default.defaultCertificate]
+      certFile = "/ssl/twake-server-fullchain.pem"
+      keyFile = "/ssl/twake-server.key"
+
+
+[tls.options]
+  [tls.options.default]
+    minVersion = "VersionTLS12"
+    sniStrict = false
+    
+
+[http.serversTransports]
+  [http.serversTransports.insecure-transport]
+    insecureSkipVerify = true    
+
+[http.middlewares]
+  [http.middlewares.cors-headers]
+    [http.middlewares.cors-headers.headers]
+      accessControlAllowOriginList = ["*"]
+      accessControlAllowHeaders = [
+        "Content-Type", 
+        "Authorization", 
+        "X-Requested-With",
+        "Accept",
+        "Origin",
+        "User-Agent",
+        "Accept-Language",
+        "Cache-Control"
+      ]
+      accessControlMaxAge = 86400
+      addVaryHeader = true
+
+[[tls.certificates]]
+  certFile = "/ssl/localtest-fullchain.pem"
+  keyFile  = "/ssl/localtest-key.pem"
+
+[http.routers.spike-localtest]
+  rule = "HostRegexp(`{sub:[a-z0-9-]+}.localtest.me`)"
+  entryPoints = ["websecure"]
+  service = "spike-cozy"
+  [http.routers.spike-localtest.tls]
+
+[http.services.spike-cozy.loadBalancer]
+  [[http.services.spike-cozy.loadBalancer.servers]]
+    url = "http://cozyt:8080"
+
+[http.routers.wellknown-spike]
+  rule = "Host(`jmap.twake.local`) && (Path(`/.well-known/webfinger`) || Path(`/.well-known/linagora-ecosystem`))"
+  entryPoints = ["websecure"]
+  priority = 1000
+  middlewares = ["cors-headers"]
+  service = "wellknown-spike"
+  [http.routers.wellknown-spike.tls]
+
+[http.services.wellknown-spike.loadBalancer]
+  [[http.services.wellknown-spike.loadBalancer.servers]]
+    url = "http://wellknown-spike:80"
