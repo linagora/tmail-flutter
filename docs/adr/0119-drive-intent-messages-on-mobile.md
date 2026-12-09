@@ -1,12 +1,12 @@
 # 119. Drive intent messages on mobile
 
-Date: 2026-12-02
+Date: 2026-12-08
 
 ## Status
 
 Proposed
 
-Amends [ADR-0096](0096-postmessage-handshake-for-drive-intent-webview.md) (message handler, mobile message channel).
+Amends [ADR-0096](0096-postmessage-handshake-for-drive-intent-webview.md) (section 2, mobile message channel).
 
 ## Reference
 
@@ -45,6 +45,7 @@ Each mobile WebView delivers its messages to its own host. Save to Drive is not 
 - A main-frame navigation off the intent origin is cancelled and fails the intent as a page load failure.
 - Pages send through a WebView message listener, not a JS handler. Only main-frame messages are delivered.
   Messages from frames inside the Drive page are dropped. A message is delivered only while the main-frame URL is on the intent origin.
+- A user script injected at document start maps `window.parent.postMessage` to the listener's object `driveIntentChannel`, so Drive pages keep calling `window.parent.postMessage`.
 - Android needs the WebView message listener feature. Without it the intent fails before load.
 - Before sending data, the host reads the main-frame URL and fails the intent if it left the intent origin.
   The UPLOAD blob URL is never sent to another origin.
@@ -59,7 +60,9 @@ Each mobile WebView delivers its messages to its own host. Save to Drive is not 
 
 ### Picker
 
-- The composer's Drive picker keeps its own message handling on web and mobile.
+- On mobile the composer's Drive picker keeps the JS handler of ADR-0096 section 2 and its `targetOrigin` check.
+  Its WebView cancels any navigation off the Drive origin and checks the page is on the Drive origin before the ack.
+- On web it keeps the window listener of ADR-0096 section 3.
 
 ## Consequences
 
