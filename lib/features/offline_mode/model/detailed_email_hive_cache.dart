@@ -3,6 +3,7 @@ import 'package:equatable/equatable.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:tmail_ui_user/features/caching/utils/caching_constants.dart';
 import 'package:tmail_ui_user/features/offline_mode/model/email_header_hive_cache.dart';
+import 'package:tmail_ui_user/features/thread/data/model/email_address_hive_cache.dart';
 
 import 'attachment_hive_cache.dart';
 
@@ -44,6 +45,9 @@ class DetailedEmailHiveCache extends HiveObject with EquatableMixin {
   @HiveField(10)
   Map<String, String?>? identityHeader;
 
+  @HiveField(11)
+  final List<EmailAddressHiveCache>? sender;
+
   DetailedEmailHiveCache({
     required this.emailId,
     required this.timeSaved,
@@ -56,6 +60,7 @@ class DetailedEmailHiveCache extends HiveObject with EquatableMixin {
     this.inlineImages,
     this.sMimeStatusHeader,
     this.identityHeader,
+    this.sender,
   });
 
   @override
@@ -71,5 +76,6 @@ class DetailedEmailHiveCache extends HiveObject with EquatableMixin {
     inlineImages,
     sMimeStatusHeader,
     identityHeader,
+    sender,
   ];
 }

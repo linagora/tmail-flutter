@@ -6732,4 +6732,10 @@ class AppLocalizations {
       name: 'teamMailboxSendingToggleDescription',
     );
   }
+  String get sentBy {
+    return Intl.message(
+      'Sent by',
+      name: 'sentBy',
+    );
+  }
 }

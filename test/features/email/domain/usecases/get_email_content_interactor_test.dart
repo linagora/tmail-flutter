@@ -3,11 +3,13 @@ import 'package:core/presentation/state/success.dart';
 import 'package:core/presentation/utils/html_transformer/transform_configuration.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_body_part.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_body_value.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
@@ -281,6 +283,52 @@ void main() {
       await runAndGetSuccess();
 
       verify(mockEmailRepository.getEmailContent(session, accountId, emailId)).called(1);
+    });
+  });
+
+  group('GetEmailContentInteractor::sender from the mobile cache::', () {
+    final sender = {EmailAddress('Writer', 'writer@domain.tld')};
+    final detailedEmail = DetailedEmail(
+      emailId: emailId,
+      createdTime: DateTime.utc(2026, 1, 1),
+      htmlEmailContent: '<p>x</p>',
+      sender: sender,
+    );
+
+    setUp(() {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      when(mockEmailRepository.getStoredEmail(session, accountId, emailId))
+          .thenAnswer((_) async => Email(id: emailId));
+    });
+
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    Future<Email> cachedEmail() async {
+      final results = await interactor
+          .execute(session, accountId, emailId, baseDownloadUrl, transformConfig)
+          .toList();
+      return results
+          .whereType<Right<Failure, Success>>()
+          .map((r) => r.value)
+          .whereType<GetEmailContentFromCacheSuccess>()
+          .single
+          .emailCurrent;
+    }
+
+    test('SHOULD keep the sender WHEN the email was opened before', () async {
+      when(mockEmailRepository.getStoredOpenedEmail(session, accountId, emailId))
+          .thenAnswer((_) async => detailedEmail);
+
+      expect((await cachedEmail()).sender, sender);
+    });
+
+    test('SHOULD keep the sender WHEN the email was stored as new', () async {
+      when(mockEmailRepository.getStoredOpenedEmail(session, accountId, emailId))
+          .thenThrow(Exception('not opened'));
+      when(mockEmailRepository.getStoredNewEmail(session, accountId, emailId))
+          .thenAnswer((_) async => detailedEmail);
+
+      expect((await cachedEmail()).sender, sender);
     });
   });
 }

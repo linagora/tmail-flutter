@@ -6334,5 +6334,11 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "sentBy": "Sent by",
+  "@sentBy": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }
