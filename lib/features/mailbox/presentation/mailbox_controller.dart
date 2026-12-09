@@ -1361,9 +1361,9 @@ class MailboxController extends BaseMailboxController
         break;
       case MailboxActions.copySubaddress:
         try{
-          final subaddress = getSubAddress(
+          final subaddress = getMailboxSubAddress(
+            mailbox,
             mailboxDashBoardController.emailForSubaddress,
-            findNodePathWithSeparator(mailbox.id, '.')!,
           );
           copySubAddressAction(context, subaddress);
         } catch (error) {
@@ -1379,9 +1379,9 @@ class MailboxController extends BaseMailboxController
         break;
       case MailboxActions.allowSubaddressing:
         try{
-          final subAddress = getSubAddress(
+          final subAddress = getMailboxSubAddress(
+            mailbox,
             mailboxDashBoardController.emailForSubaddress,
-            findNodePathWithSeparator(mailbox.id, '.')!,
           );
           openConfirmationDialogSubAddressingAction(
               context,
