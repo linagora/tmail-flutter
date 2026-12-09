@@ -21,4 +21,7 @@ class DriveWebViewGuard {
     }
     return url.scheme == intentUrl.scheme && url.host == intentUrl.host && url.port == intentUrl.port;
   }
+
+  bool allowsNavigation(Uri? url, {required bool isForMainFrame}) =>
+      !isForMainFrame || isOnIntentOrigin(url);
 }

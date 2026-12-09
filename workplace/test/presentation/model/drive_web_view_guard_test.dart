@@ -71,5 +71,17 @@ void main() {
         isFalse,
       );
     });
+
+    test('allowsNavigation checks only main-frame navigations', () {
+      final other = Uri.parse('https://other.example.com');
+
+      expect(
+        httpsGuard.allowsNavigation(Uri.parse('https://drive.example.com/next'), isForMainFrame: true),
+        isTrue,
+      );
+      expect(httpsGuard.allowsNavigation(other, isForMainFrame: true), isFalse);
+      expect(httpsGuard.allowsNavigation(null, isForMainFrame: true), isFalse);
+      expect(httpsGuard.allowsNavigation(other, isForMainFrame: false), isTrue);
+    });
   });
 }
