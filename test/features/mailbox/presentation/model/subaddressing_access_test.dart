@@ -71,6 +71,15 @@ void main() {
       expect(SubaddressingAccess.of(memberSpace, isSupported: true, userEmail: userEmail, mailboxMap: map), SubaddressingAccess.none);
     });
 
+    test('should still let a manager manage after an unread count update of the folder', () {
+      final tree = MailboxTree(MailboxNode.root()
+        ..addChildNode(MailboxNode(teamRoot)..addChildNode(MailboxNode(managedFolder))));
+
+      tree.updateMailboxUnreadCountById(managedFolder.id, 1);
+
+      expect(accessOf(tree.findNode((node) => node.item.id == managedFolder.id)!.item), SubaddressingAccess.manage);
+    });
+
     test('should let the user manage a personal folder', () {
       expect(accessOf(PresentationMailbox(MailboxId(Id('personal')), name: MailboxName('Work'))), SubaddressingAccess.manage);
     });

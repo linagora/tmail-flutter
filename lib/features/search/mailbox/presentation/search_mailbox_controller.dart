@@ -120,7 +120,7 @@ class SearchMailboxController extends BaseMailboxController
       mailbox,
       isSupported: session?.isSubAddressingSupported(accountId) ?? false,
       userEmail: dashboardController.emailForSubaddress,
-      mailboxMap: dashboardController.mapMailboxById,
+      mailboxMap: {for (final folder in allMailboxes) folder.id: folder},
     );
   }
 
