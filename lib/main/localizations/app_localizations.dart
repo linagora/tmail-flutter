@@ -6618,6 +6618,13 @@ class AppLocalizations {
     );
   }
 
+  String get sendAnonymously {
+    return Intl.message(
+      'Send anonymously',
+      name: 'sendAnonymously',
+    );
+  }
+
   String get teamMailboxSending {
     return Intl.message(
       'Team mailboxes',

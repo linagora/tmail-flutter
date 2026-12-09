@@ -38,6 +38,9 @@ class BottomBarComposerWidget extends StatelessWidget {
   final VoidCallback onOpenInsertLink;
   final OnMenuChanged? onPopupMenuChanged;
   final OnOpenAiAssistantModal? onOpenAiAssistantModal;
+  final bool isSendingAnonymously;
+  // Null hides the item: only a team identity can send anonymously.
+  final VoidCallback? toggleSendAnonymouslyAction;
 
   const BottomBarComposerWidget({
     super.key,
@@ -63,6 +66,8 @@ class BottomBarComposerWidget extends StatelessWidget {
     required this.onOpenInsertLink,
     this.onPopupMenuChanged,
     this.onOpenAiAssistantModal,
+    this.isSendingAnonymously = false,
+    this.toggleSendAnonymouslyAction,
   });
 
   @override
@@ -213,6 +218,21 @@ class BottomBarComposerWidget extends StatelessWidget {
                   toggleRequestReadReceiptAction();
                 },
               ),
+              if (toggleSendAnonymouslyAction != null)
+                PopupItemWidget(
+                  key: const Key(UiKeys.sendAnonymouslyPopupItem),
+                  iconAction: imagePaths.icEyeOff,
+                  nameAction: AppLocalizations.of(context).sendAnonymously,
+                  styleName: BottomBarComposerWidgetStyle.popupItemTextStyle,
+                  padding: BottomBarComposerWidgetStyle.popupItemPadding,
+                  colorIcon: BottomBarComposerWidgetStyle.iconColor,
+                  selectedIcon: imagePaths.icFilterSelected,
+                  isSelected: isSendingAnonymously,
+                  onCallbackAction: () {
+                    menuMoreOptionController.hideMenu();
+                    toggleSendAnonymouslyAction!();
+                  },
+                ),
               if (_isPrintEnabled)
                 PopupItemWidget(
                   iconAction: imagePaths.icPrinter,

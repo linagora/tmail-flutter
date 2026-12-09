@@ -15,6 +15,9 @@ class UiKeys {
   /// [composeEmailButton] by its callers.
   static const String composeEmailPrimaryAction = 'compose_email_button';
   static const String saveDraftPopupItem = 'save_as_draft_popup_item';
+  static const String sendAnonymouslyPopupItem = 'send_anonymously_popup_item';
+  static const String composerSentByRow = 'composer_sent_by_row';
+  static const String composerSentByHideButton = 'composer_sent_by_hide_button';
   static const String emailSentByLine = 'email_sent_by_line';
   static const String emptyThreadView = 'empty_thread_view';
   static const String emptySearchEmailView = 'empty_search_email_view';

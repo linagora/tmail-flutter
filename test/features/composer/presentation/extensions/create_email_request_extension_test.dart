@@ -137,6 +137,52 @@ void main() {
     });
   });
 
+  group('generateEmail sender:', () {
+    final writer = EmailAddress('Alice', 'alice@example.com');
+
+    CreateEmailRequest requestWithSender(Set<EmailAddress>? sender) => CreateEmailRequest(
+      session: SessionFixtures.aliceSession,
+      accountId: AccountFixtures.aliceAccountId,
+      emailActionType: EmailActionType.compose,
+      ownEmailAddress: 'alice@example.com',
+      subject: 'subject',
+      emailContent: 'emailContent',
+      sender: sender,
+    );
+
+    Email generate(CreateEmailRequest request, {bool isTemplate = false}) => request.generateEmail(
+      newEmailContent: request.emailContent,
+      newEmailAttachments: {},
+      userAgent: 'userAgent',
+      partId: PartId('value'),
+      isTemplate: isTemplate,
+    );
+
+    test('should carry the sender of the request on a sent email', () {
+      expect(generate(requestWithSender({writer})).sender, {writer});
+    });
+
+    test('should carry the sender of the request on a draft', () {
+      final email = requestWithSender({writer}).generateEmail(
+        newEmailContent: 'content',
+        newEmailAttachments: {},
+        userAgent: 'userAgent',
+        partId: PartId('value'),
+        isDraft: true,
+      );
+
+      expect(email.sender, {writer});
+    });
+
+    test('should not carry a sender on a template', () {
+      expect(generate(requestWithSender({writer}), isTemplate: true).sender, isNull);
+    });
+
+    test('should not carry a sender when the request has none', () {
+      expect(generate(requestWithSender(null)).sender, isNull);
+    });
+  });
+
   group('CreateEmailRequestExtension.createKeywords', () {
     late Session session;
     late AccountId accountId;
@@ -311,6 +357,24 @@ void main() {
           emailContent: '<p>Hello</p>',
           composerId: composerId,
         );
+
+    for (final isPersistent in [true, false]) {
+      for (final isSendingAnonymously in [true, false]) {
+        test('keeps isSendingAnonymously $isSendingAnonymously WHEN isPersistent is $isPersistent', () {
+          final cache = CreateEmailRequest(
+            session: SessionFixtures.aliceSession,
+            accountId: AccountFixtures.aliceAccountId,
+            emailActionType: EmailActionType.compose,
+            ownEmailAddress: 'alice@domain.tld',
+            subject: 'Test',
+            emailContent: '<p>Hello</p>',
+            isSendingAnonymously: isSendingAnonymously,
+          ).generateComposerCache(emailCreated: Email(), isPersistent: isPersistent);
+
+          expect(cache.isSendingAnonymously, isSendingAnonymously);
+        });
+      }
+    }
 
     group('when isPersistent is true', () {
       test('returns ComposerPersistentCache', () {
