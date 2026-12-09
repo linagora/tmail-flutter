@@ -1,4 +1,5 @@
 abstract final class DriveIntentShims {
+  static const String channelName = 'driveIntentChannel';
   static const String handlerName = 'driveIntentMessage';
 
   // The shim forwards `targetOrigin` (the value the page chose to pass to

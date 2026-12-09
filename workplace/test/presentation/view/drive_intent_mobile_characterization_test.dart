@@ -98,6 +98,7 @@ void _handshakeTests() {
     expect(picker.controller.loadedUrl, _url);
     expect(find.byType(DriveIntentSkeletonLoader), findsOneWidget);
     picker.send('ready');
+    await tester.pump();
     expect(picker.controller.scripts, hasLength(1));
     picker.send('readyToUse');
     await tester.pump();
@@ -174,6 +175,7 @@ void _messageFilterTests() {
     expect(logger.records.single.level, Level.info);
     expect(picker.outcomes, isEmpty);
     picker.send('ready');
+    await tester.pump();
     expect(picker.controller.scripts, hasLength(1));
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -231,6 +233,27 @@ void _pageLoadTests() {
 
     picker.loadError(isMainFrame: true);
     await tester.pumpAndSettle();
+    expect(picker.outcomes, [_failure(isA<DriveIntentPageLoadException>())]);
+  });
+
+  testWidgets('a main-frame navigation off the Drive origin is cancelled and fails the picker', (tester) async {
+    final picker = await _openPicker(tester);
+    expect(picker.params.initialSettings!.useShouldOverrideUrlLoading, isTrue);
+    expect(await picker.navigate('$_origin/next'), NavigationActionPolicy.ALLOW);
+    expect(await picker.navigate('https://other.example.com/', isMainFrame: false), NavigationActionPolicy.ALLOW);
+    expect(picker.outcomes, isEmpty);
+
+    expect(await picker.navigate('https://other.example.com/'), NavigationActionPolicy.CANCEL);
+    await tester.pumpAndSettle();
+    expect(picker.outcomes, [_failure(isA<DriveIntentPageLoadException>())]);
+  });
+
+  testWidgets('ready on a page that left the Drive origin fails the picker without the config', (tester) async {
+    final picker = await _openPicker(tester);
+    picker.controller.pageUrl = WebUri('https://other.example.com/');
+    picker.send('ready');
+    await tester.pumpAndSettle();
+    expect(picker.controller.scripts, isEmpty);
     expect(picker.outcomes, [_failure(isA<DriveIntentPageLoadException>())]);
   });
 
@@ -297,6 +320,12 @@ class _Picker {
   void sendRaw(String raw, {String? origin = _origin}) =>
       controller.handler(origin == null ? [raw] : [raw, origin]);
 
+  Future<NavigationActionPolicy?> navigate(String url, {bool isMainFrame = true}) =>
+      params.shouldOverrideUrlLoading!(
+        webViewController,
+        NavigationAction(request: URLRequest(url: WebUri(url)), isForMainFrame: isMainFrame),
+      );
+
   void loadError({required bool? isMainFrame}) => params.onReceivedError!(
         webViewController,
         WebResourceRequest(url: WebUri.uri(_url), isForMainFrame: isMainFrame),
@@ -337,7 +366,12 @@ class _StubController extends Fake implements PlatformInAppWebViewController {
   Uri? loadedUrl;
   String? loadedData;
   final scripts = <String>[];
+  WebUri? pageUrl;
 
+  // loadData pages report about:blank, like the plugin.
+  @override
+  Future<WebUri?> getUrl() async =>
+      pageUrl ?? (loadedUrl == null ? WebUri('about:blank') : WebUri.uri(loadedUrl!));
 
   // loadData has too many parameters to override cleanly; only `data` matters.
   @override
