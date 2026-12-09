@@ -78,6 +78,16 @@ void main() {
   // The fakes use only microtasks and the completers controlled by each test.
   Future<void> flushSaveQueue() => Future<void>.delayed(Duration.zero);
 
+  Future<void> finishFirstSaveAfter(FutureOr<void> Function() interruption) async {
+    final upload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = upload.future;
+    session.saveOne(first);
+    await flushSaveQueue();
+    await interruption();
+    upload.complete(saved);
+    await flushSaveQueue();
+  }
+
   test('stores a saved upload and clears its activity', () async {
     client.outcomes['blob-1'] = Future.value(saved);
 
@@ -204,15 +214,10 @@ void main() {
   });
 
   test('keeps a save that finishes after the view is left', () async {
-    final upload = Completer<DriveUploadOutcome>();
-    client.outcomes['blob-1'] = upload.future;
-
-    session.saveOne(first);
-    await flushSaveQueue();
-    subscription.close();
-    await container.pump();
-    upload.complete(saved);
-    await flushSaveQueue();
+    await finishFirstSaveAfter(() {
+      subscription.close();
+      return container.pump();
+    });
 
     expect(resultOf(first), isA<BlobSavedResult>());
   });
@@ -232,14 +237,7 @@ void main() {
   });
 
   test('drops a save that finishes after the shown account was cleared', () async {
-    final upload = Completer<DriveUploadOutcome>();
-    client.outcomes['blob-1'] = upload.future;
-
-    session.saveOne(first);
-    await flushSaveQueue();
-    container.read(activeAccountProvider.notifier).clear();
-    upload.complete(saved);
-    await flushSaveQueue();
+    await finishFirstSaveAfter(() => container.read(activeAccountProvider.notifier).clear());
 
     expect(resultOf(first), isNull);
   });
