@@ -195,6 +195,13 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: the viewer can only reach their own Workplace. Mail React does the same (`PlatformProvider` resolves the Workplace from the signed-in session while `accountId` follows the delegated view).
 - Scope: Save to Drive (#4791), `save_to_drive_availability_provider.dart`, ADR-0118.
 
+## 2026-12-09, [Architecture] The server settings of the signed-in user are read once and shared through a 5-minute cache
+
+- Decision: the dashboard, Preferences and the composer share one `ServerSettingsCacheNotifier`. A reader reuses settings younger than 5 minutes for the same account and fetches them otherwise. Saving the language clears the cache.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5279.
+- Why: the composer needs the settings for its read receipt and anonymity defaults, and fetching them for every new composition costs a round trip on mobile. Five minutes lets a change made on another device show up without a reload. GetX controllers reach the cache through one bridge, the second exception to the frozen `appProviderContainer` rule.
+- Scope: `server_settings_cache_notifier.dart`, `server_settings_cache.dart`, `server_settings_cache_bindings.dart`, `docs/adr/0123-shared-server-settings-cache.md`, `docs/adr/0092-upgrade-flutter-riverpod-3.md`.
+
 ## 2026-12-12, [Architecture] The savedtodrive keyword is sent whatever the mailbox rights; the server decides
 
 - Decision: after a Save to Drive the app sets the `savedtodrive` keyword with `Email/set` without checking `maySetKeywords` first. A refusal (a per-email SetError, or a method error other than serverFail and serverUnavailable) is logged as a warning and not retried. Any other failure is retried once at once and again on the next save of that email.
