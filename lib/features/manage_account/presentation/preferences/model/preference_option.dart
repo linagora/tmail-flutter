@@ -26,6 +26,7 @@ typedef PreferencesContext = ({
   bool isAIScribeAvailable,
   bool isAICapabilitySupported,
   bool isLabelVisibilityEnabled,
+  bool hasTeamMailbox,
 });
 
 /// One user-facing preference toggle.

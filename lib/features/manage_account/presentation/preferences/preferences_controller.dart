@@ -7,7 +7,11 @@ import 'package:core/utils/sentry/sentry_manager.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:jmap_dart_client/jmap/account_id.dart';
+import 'package:model/extensions/presentation_mailbox_extension.dart';
 import 'package:server_settings/server_settings/tmail_server_settings.dart';
+import 'package:tmail_ui_user/features/mailbox/domain/state/get_all_mailboxes_state.dart';
+import 'package:tmail_ui_user/features/mailbox/domain/usecases/get_cached_mailboxes_interactor.dart';
 import 'package:tmail_ui_user/features/base/base_controller.dart';
 import 'package:tmail_ui_user/features/home/data/exceptions/session_exceptions.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/loader_status.dart';
@@ -21,6 +25,7 @@ import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_local_
 import 'package:tmail_ui_user/features/manage_account/presentation/manage_account_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/providers/experimental_preferences_revealed_provider.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/providers/reveal_experimental_preferences_provider.dart';
+import 'package:tmail_ui_user/features/server_settings/presentation/bridge/server_settings_cache.dart';
 import 'package:tmail_ui_user/main/providers/settings/local_settings_notifier.dart';
 import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
 import 'package:tmail_ui_user/features/server_settings/domain/state/get_server_setting_state.dart';
@@ -35,12 +40,16 @@ class PreferencesController extends BaseController {
     this._getLocalSettingInteractor,
     this._preferenceOptionRegistry, {
     SentryEcosystem? sentryEcosystem,
+    this._serverSettingsCache,
+    this._getCachedMailboxesInteractor,
   }) : _sentryEcosystem = sentryEcosystem;
 
   final GetServerSettingInteractor _getServerSettingInteractor;
   final GetLocalSettingsInteractor _getLocalSettingInteractor;
   final PreferenceOptionRegistry _preferenceOptionRegistry;
   final SentryEcosystem? _sentryEcosystem;
+  final ServerSettingsCache? _serverSettingsCache;
+  final GetCachedMailboxesInteractor? _getCachedMailboxesInteractor;
 
   PreferenceOptionRegistry get registry => _preferenceOptionRegistry;
 
@@ -54,6 +63,7 @@ class PreferencesController extends BaseController {
         isAICapabilitySupported: isAICapabilitySupported,
         isLabelVisibilityEnabled:
             accountDashboardController.isLabelVisibilityEnabled.value,
+        hasTeamMailbox: hasTeamMailbox.value,
       );
 
   Future<void> revealExperimentalPreferences() async {
@@ -63,6 +73,7 @@ class PreferencesController extends BaseController {
 
   final settingOption = Rxn<TMailServerSettingOptions>();
   final localSettings = Rx<PreferencesSetting>(PreferencesSetting.initial());
+  final hasTeamMailbox = RxBool(false);
 
   AppLifecycleListener? _appLifecycleListener;
   LoaderStatus _localSettingLoaderStatus = LoaderStatus.idle;
@@ -101,13 +112,7 @@ class PreferencesController extends BaseController {
     if (success is GetServerSettingSuccess) {
       _updateSettingOptionValue(newSettingOption: success.settingOption);
     } else if (success is UpdateServerSettingSuccess) {
-      final previousConsent = settingOption.value?.sentryUserOptIn;
-      final hasOptedInToSentry = previousConsent != true &&
-          success.settingOption.sentryUserOptIn == true;
-      _updateSettingOptionValue(newSettingOption: success.settingOption);
-      if (hasOptedInToSentry) {
-        _logSentryOptInOnceReportingStarts(previousConsent);
-      }
+      _handleUpdateServerSettingSuccess(success);
     } else if (success is GetLocalSettingsSuccess) {
       _localSettingLoaderStatus = LoaderStatus.completed;
       _updateLocalSettingOptionValue(success.preferencesSetting);
@@ -142,6 +147,16 @@ class PreferencesController extends BaseController {
     _localSettingLoaderStatus = LoaderStatus.completed;
   }
 
+  void _handleUpdateServerSettingSuccess(UpdateServerSettingSuccess success) {
+    final previousConsent = settingOption.value?.sentryUserOptIn;
+    final hasOptedInToSentry = previousConsent != true &&
+        success.settingOption.sentryUserOptIn == true;
+    _updateSettingOptionValue(newSettingOption: success.settingOption);
+    if (hasOptedInToSentry) {
+      _logSentryOptInOnceReportingStarts(previousConsent);
+    }
+  }
+
   void _handleUpdateServerSettingFailure() {
     if (currentOverlayContext != null && currentContext != null) {
       appToast.showToastErrorMessage(
@@ -154,10 +169,19 @@ class PreferencesController extends BaseController {
     settingOption.value = newSettingOption;
     if (newSettingOption == null) return;
 
+    _cacheServerSettings(newSettingOption);
+
     // Applied only once the server acknowledged the value. A null payload
     // means the fetch failed, not that the user cleared their choice, so the
     // consent already in effect must survive it.
     applySentryReportingConsent(_sentryEcosystem, newSettingOption.sentryUserOptIn);
+  }
+
+  void _cacheServerSettings(TMailServerSettingOptions options) {
+    final accountId = accountDashboardController.accountId.value;
+    if (accountId == null) return;
+
+    _serverSettingsCache?.store(accountId, options);
   }
 
   /// Sentry is stopped until the opt-in is applied and the SDK finishes
@@ -178,11 +202,25 @@ class PreferencesController extends BaseController {
     localSettings.value = preferencesSetting;
   }
 
+  // Read apart from viewState so the mailbox load does not hide the settings progress bar.
+  Future<void> _checkTeamMailboxes(AccountId accountId) async {
+    final session = accountDashboardController.sessionCurrent;
+    // shortcut: unregistered after a web reload straight into Settings, so the option stays hidden then, use a Riverpod mailbox provider once one exists.
+    final interactor = _getCachedMailboxesInteractor;
+    if (session == null || interactor == null) return;
+    final result = await interactor.execute(session, accountId).last;
+    final success = result.fold((_) => null, (success) => success);
+    if (!isClosed && success is GetAllMailboxSuccess) {
+      hasTeamMailbox.value = success.mailboxList.any((mailbox) => mailbox.isTeamMailboxRoot);
+    }
+  }
+
   void _getSettingOption() {
     consumeState(_getLocalSettingInteractor.execute());
     final accountId = accountDashboardController.accountId.value;
     if (accountId != null) {
       consumeState(_getServerSettingInteractor.execute(accountId));
+      unawaited(_checkTeamMailboxes(accountId));
     } else {
       consumeState(Stream.value(Left(GetServerSettingFailure(NotFoundAccountIdException()))));
     }

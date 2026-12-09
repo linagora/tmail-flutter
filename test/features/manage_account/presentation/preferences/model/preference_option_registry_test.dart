@@ -143,6 +143,36 @@ void main() {
     });
   });
 
+  group('team mailbox anonymity', () {
+    late TeamMailboxAnonymousPreferenceOption option;
+
+    setUp(() => option = TeamMailboxAnonymousPreferenceOption(fakeServer));
+
+    test('is available only with server settings and a team mailbox', () {
+      final settings = TMailServerSettingOptions();
+
+      expect(option.isAvailable(preferencesContext(serverOptions: settings)), isFalse);
+      expect(option.isAvailable(preferencesContext(hasTeamMailbox: true)), isFalse);
+      expect(
+        option.isAvailable(preferencesContext(serverOptions: settings, hasTeamMailbox: true)),
+        isTrue,
+      );
+    });
+
+    test('reads and writes the team anonymity setting', () {
+      expect(option.isEnabled(preferencesContext(
+        serverOptions: TMailServerSettingOptions(sendAnonymouslyAsTeam: true),
+      )), isTrue);
+      expect(option.isEnabled(preferencesContext(
+        serverOptions: TMailServerSettingOptions(),
+      )), isFalse);
+      expect(
+        option.applyTo(TMailServerSettingOptions(), enabled: true).sendAnonymouslyAsTeam,
+        isTrue,
+      );
+    });
+  });
+
   group('write behaviour', () {
     test('local toggle persists the negation of the current value', () {
       ThreadPreferenceOption(fakeLocal)
