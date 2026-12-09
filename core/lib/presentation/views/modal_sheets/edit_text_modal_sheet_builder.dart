@@ -135,6 +135,8 @@ class EditTextModalSheetBuilder {
                           child: TextFormFieldBuilder(
                             keyboardType: TextInputType.visiblePassword,
                             onTextChange: (value) => _onTextChanged(value, setState),
+                            textInputAction: TextInputAction.done,
+                            onTextSubmitted: (_) => _onConfirmButtonPress(context, setState),
                             autoFocus: true,
                             controller: _textController,
                             decoration: InputDecoration(

@@ -14,6 +14,7 @@ abstract class AbstractThreadRobot {
   Future<void> openComposer();
   Future<void> openAppGrid();
   Future<void> openMailbox();
+  Future<void> openMailboxUnlessOpen();
   Future<void> openEmailWithSubject(String subject);
   Future<void> tapOnSearchField();
   Future<void> pullToRefreshByEmailSubject(String subject);

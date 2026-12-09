@@ -16,7 +16,22 @@ my @rules = (
 );
 my %dropped;
 my $last_blank = 0;
+my $in_kotlin_metadata_trace = 0;
+my $patrol_prefix = qr/(?:[ \t]*: )?/;
 LINE: while (my $line = <STDIN>) {
+    if ($in_kotlin_metadata_trace) {
+        if ($line =~ /^$patrol_prefix(?:[ \t]+at |[ \t]*(?:Caused by:|\.\.\. \d+ more\s*$)|com\.android\.tools\.r8\.[\w.\$]+:)/) {
+            $dropped{r8}++;
+            next LINE;
+        }
+        $in_kotlin_metadata_trace = 0;
+    }
+    if ($line =~ /^$patrol_prefix[ \t]*WARNING: (?:D8|R8): .*rewriting of Kotlin metadata/i) {
+        $in_kotlin_metadata_trace = 1;
+        $last_blank = 0;
+        print $line;
+        next LINE;
+    }
     for my $rule (@rules) {
         if ($line =~ $rule->[1]) {
             $dropped{$rule->[0]}++;
@@ -34,6 +49,8 @@ LINE: while (my $line = <STDIN>) {
 }
 my $total = 0;
 $total += $_ for values %dropped;
+my @counts = qw(getx dio gradle dwds teardown blank);
+push @counts, 'r8' if $dropped{r8};
 print "[console-filter] dropped $total lines (",
-    join(', ', map { "$_=" . ($dropped{$_} // 0) } qw(getx dio gradle dwds teardown blank)),
+    join(', ', map { "$_=" . ($dropped{$_} // 0) } @counts),
     "); full log: $archive\n";

@@ -97,6 +97,12 @@ class ThreadRobot extends CoreRobot {
     await $(const ValueKey(UiKeys.mobileMailboxMenuButton)).tap();
   }
 
+  // Create/rename leave the drawer open, and its scrim hides the menu button.
+  Future<void> openMailboxUnlessOpen() async {
+    if (find.byType(Drawer).evaluate().isNotEmpty) return;
+    await openMailbox();
+  }
+
   Future<void> tapDeleteAllButtonOnEmptyTrashConfirmDialog(
     AppLocalizations appLocalizations,
   ) => $(appLocalizations.delete_all).tap();

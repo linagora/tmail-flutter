@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:tmail_ui_user/features/starting_page/presentation/twake_welcome/twake_welcome_view.dart';
 
 import '../../base/base_test_scenario.dart';
@@ -37,6 +38,13 @@ class SearchLeftOpenOnForcedSignOutScenario extends BaseTestScenario
     await searchRobot.tapOnShowAllResultsText();
     await searchRobot.expectEmailListCountAtLeast(1);
 
+    // Scroll first: a background refresh may get the 401 while the list is still scrolling.
+    await $.scrollUntilVisible(
+      finder: $(#mobile_hasAttachment_search_filter_button),
+      view: $(#search_filter_list_view),
+      scrollDirection: AxisDirection.right,
+      delta: 50,
+    );
     await BackendResetClient.setPassword(_username, 'changed-password');
     // Re-running the search gets a 401, which ends the session.
     await searchRobot.selectAttachmentFilter();

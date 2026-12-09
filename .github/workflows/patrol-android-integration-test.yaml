@@ -1,0 +1,186 @@
+name: Android integration tests
+
+# Patrol on an x86_64 emulator with the backend pool on the same runner (10.0.2.2), no tunnel.
+# Shards are AndroidJUnitRunner numShards/shardIndex, see scripts/patrol-android-ci.sh.
+on:
+  pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FLUTTER_VERSION: 3.47.9
+  SHARD_COUNT: 4
+
+permissions:
+  contents: read
+
+jobs:
+  shards:
+    name: Shard list
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+    steps:
+      - id: list
+        run: echo "matrix=$(python3 -c 'import json,os; print(json.dumps(list(range(int(os.environ["SHARD_COUNT"])))))')" >> "$GITHUB_OUTPUT"
+
+  warm:
+    name: Warm Gradle cache
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    # Builds and saves the cache once per key (PRs and master); shards restore it. A failed warm build must not skip the shards.
+    continue-on-error: true
+    outputs:
+      cache-key: ${{ steps.key.outputs.key }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - id: key
+        run: echo "key=gradle-android-it-v1-${{ hashFiles('android/**/*.gradle', 'android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}" >> "$GITHUB_OUTPUT"
+
+      - id: gradle-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Setup Flutter
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: "stable"
+          cache: true
+
+      - name: Setup Java
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          java-version: 17
+          distribution: temurin
+
+      - name: Use the Maven Central mirror
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        run: mkdir -p ~/.gradle/init.d && cp scripts/ci-gradle-maven-mirror.init.gradle ~/.gradle/init.d/
+
+      - name: Raise Gradle heap
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        # The project's 4 GiB cap OOMs in Jetifier transforms on this runner.
+        run: mkdir -p ~/.gradle && echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" >> ~/.gradle/gradle.properties
+
+      - name: Run prebuild
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        env:
+          PREBUILD_SKIP_WEB: 1
+        run: ./scripts/prebuild.sh
+
+      - name: Build the test APKs to fill the Gradle cache
+        if: steps.gradle-cache.outputs.cache-hit != 'true'
+        run: |
+          export PATH="$PATH:$HOME/.pub-cache/bin"
+          dart pub global activate patrol_cli 4.3.1
+          patrol build android --tags=android --exclude-tags=memory
+          cd android && ./gradlew --stop
+
+  android:
+    name: Android integration tests (shard ${{ matrix.shard }})
+    needs: [shards, warm]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.shards.outputs.matrix) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: "stable"
+          cache: true
+
+      - name: Setup Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          java-version: 17
+          distribution: temurin
+
+      - name: Restore Gradle cache
+        id: gradle-restore
+        if: needs.warm.outputs.cache-key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
+          key: ${{ needs.warm.outputs.cache-key }}
+          restore-keys: gradle-android-it-v1-
+
+      - name: Use the Maven Central mirror
+        run: mkdir -p ~/.gradle/init.d && cp scripts/ci-gradle-maven-mirror.init.gradle ~/.gradle/init.d/
+
+      - name: Raise Gradle heap
+        # A cold build OOMs in Jetifier transforms at the project's 4 GiB cap; a restored cache needs no more, and 6 GiB of daemon RSS starves the runner during the tests.
+        if: steps.gradle-restore.outputs.cache-hit != 'true'
+        run: mkdir -p ~/.gradle && echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" >> ~/.gradle/gradle.properties
+
+      - name: Run prebuild
+        env:
+          PREBUILD_SKIP_WEB: 1
+        run: ./scripts/prebuild.sh
+
+      - name: Patrol shard ${{ matrix.shard }}
+        # Ends the step before the 60 min job cap, which cancels the job and skips Upload logs.
+        timeout-minutes: 50
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -memory 4096
+          disable-animations: true
+          emulator-boot-timeout: 1000
+          script: bash scripts/patrol-android-ci.sh ${{ matrix.shard }} ${{ env.SHARD_COUNT }}
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-it-logs-shard-${{ matrix.shard }}
+          path: |
+            ci-logs/
+            android/app/build/outputs/androidTest-results/
+            build/app/outputs/androidTest-results/
+          retention-days: 5
+          if-no-files-found: ignore

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/widgets/top_bar_thread_selection.dart';
@@ -17,15 +18,42 @@ class WebThreadSelectionRobot extends ThreadSelectionRobot {
   Future<void> selectEmailWithSubject(String subject) async {
     final tile = $(EmailTileBuilder)
         .which<EmailTileBuilder>((tile) => tile.presentationEmail.subject == subject);
+    logSelectionState('before tap', subject);
     try {
       await tile.$(find.byTooltip(AppLocalizations().notSelected)).tap();
+      await $.pump();
+      logSelectionState('after tap', subject);
       await waitForCondition(
         () => tile.$(find.byTooltip(AppLocalizations().selected)).exists,
         reason: 'Email "$subject" was not selected',
       );
     } catch (_) {
       logSelectionMiss(subject, 1);
+      logSelectionState('timed out', subject);
       rethrow;
+    }
+  }
+
+  // Rect per tile exposes a layout shift between the tap and the check.
+  // Never throws: a failing log must not fail the scenario.
+  void logSelectionState(String phase, String subject) {
+    try {
+      final tiles = $(EmailTileBuilder).evaluate().map((element) {
+        final email = (element.widget as EmailTileBuilder).presentationEmail;
+        final box = element.renderObject;
+        final rect = box is RenderBox && box.hasSize && box.attached
+            ? box.localToGlobal(Offset.zero) & box.size
+            : null;
+        return '${email.subject}:selected=${email.isSelected}:rect=$rect';
+      }).toList();
+      debugPrintSynchronously(
+        '[SELECT $phase] subject="$subject" '
+        'notSelectedTooltips=${find.byTooltip(AppLocalizations().notSelected).evaluate().length} '
+        'selectedTooltips=${find.byTooltip(AppLocalizations().selected).evaluate().length} '
+        'tiles=$tiles',
+      );
+    } catch (error) {
+      debugPrintSynchronously('[SELECT $phase] log failed: $error');
     }
   }
 

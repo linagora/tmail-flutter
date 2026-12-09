@@ -1,0 +1,17 @@
+// CI only (copied to ~/.gradle/init.d): Maven Central answers HTTP 429 to shared runner IPs, its Google mirror does not.
+def mirror = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+def useMirror = { repos ->
+    repos.configureEach { repo ->
+        if (repo instanceof MavenArtifactRepository && repo.url.host == 'repo.maven.apache.org') {
+            repo.url = mirror
+        }
+    }
+}
+beforeSettings { settings ->
+    useMirror(settings.pluginManagement.repositories)
+    useMirror(settings.dependencyResolutionManagement.repositories)
+}
+allprojects {
+    useMirror(buildscript.repositories)
+    useMirror(repositories)
+}
