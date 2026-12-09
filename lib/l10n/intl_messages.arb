@@ -6230,6 +6230,12 @@
       "delegate": {}
     }
   },
+  "sentBy": "Sent by",
+  "@sentBy": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "teamMailboxSending": "Team mailboxes",
   "@teamMailboxSending": {
     "type": "text",

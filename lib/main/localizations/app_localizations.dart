@@ -6611,6 +6611,13 @@ class AppLocalizations {
     );
   }
 
+  String get sentBy {
+    return Intl.message(
+      'Sent by',
+      name: 'sentBy',
+    );
+  }
+
   String get teamMailboxSending {
     return Intl.message(
       'Team mailboxes',
