@@ -84,10 +84,14 @@ class ComposerArguments extends RouterArguments {
       sendingEmail: sendingEmail
     );
 
-  factory ComposerArguments.fromContentShared(String content) =>
+  factory ComposerArguments.fromContentShared(
+    String content, {
+    List<SharedMediaFile>? filesShared,
+  }) =>
     ComposerArguments(
       emailActionType: EmailActionType.composeFromContentShared,
-      emailContents: content
+      emailContents: content,
+      listSharedMediaFile: filesShared,
     );
 
   factory ComposerArguments.fromFileShared(List<SharedMediaFile> filesShared) =>
