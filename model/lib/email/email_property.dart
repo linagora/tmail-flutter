@@ -10,6 +10,7 @@ class EmailProperty {
   static const String subject = 'subject';
   static const String sentAt = 'sentAt';
   static const String from = 'from';
+  static const String sender = 'sender';
   static const String to = 'to';
   static const String cc = 'cc';
   static const String bcc = 'bcc';

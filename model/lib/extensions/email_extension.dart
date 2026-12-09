@@ -21,6 +21,19 @@ import 'package:model/model.dart';
 
 extension EmailExtension on Email {
 
+  /// The writer named in `Sender` when it differs from every address of [from], as for team mailbox mail.
+  // The reading view fetches the body without From, so the caller passes the From it already shows.
+  EmailAddress? onBehalfSenderOf(Iterable<EmailAddress>? from) {
+    final senderAddress = sender?.firstOrNull;
+    final senderEmail = senderAddress?.emailAddress.trim().toLowerCase() ?? '';
+    if (senderEmail.isEmpty) return null;
+    final isAlsoFrom = from?.any((address) =>
+        address.emailAddress.trim().toLowerCase() == senderEmail) ?? false;
+    return isAlsoFrom ? null : senderAddress;
+  }
+
+  bool get hasNoSender => sender?.isNotEmpty != true;
+
   String asString() => jsonEncode(toJson());
 
   bool get hasRead => keywords?.containsKey(KeyWordIdentifier.emailSeen) == true;

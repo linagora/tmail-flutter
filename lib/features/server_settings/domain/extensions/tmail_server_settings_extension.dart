@@ -13,6 +13,7 @@ extension TmailServerSettingsExtension on TMailServerSettings {
           displaySenderPriority: settings?.displaySenderPriority,
           aiLabelCategorizationEnabled: settings?.aiLabelCategorizationEnabled,
           sentryUserOptIn: settings?.sentryUserOptIn,
+          sendAnonymouslyAsTeam: settings?.sendAnonymouslyAsTeam,
         ),
       );
     }
