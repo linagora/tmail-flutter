@@ -1,3 +1,4 @@
+import 'package:core/utils/platform_info.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/features/home/domain/extensions/session_extensions.dart';
@@ -65,6 +66,13 @@ void main() {
 
   test('the setting is available when the settings session has the capability and FQDN', () {
     expect(makeOption().isAvailable(settingsContext()), isTrue);
+  });
+
+  test('the setting is unavailable on web', () {
+    PlatformInfo.isTestingForWeb = true;
+    addTearDown(() => PlatformInfo.isTestingForWeb = false);
+
+    expect(makeOption().isAvailable(settingsContext()), isFalse);
   });
 
   test('the setting is unavailable without a settings session or its capability', () {

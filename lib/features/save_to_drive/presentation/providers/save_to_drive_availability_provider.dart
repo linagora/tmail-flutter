@@ -1,3 +1,4 @@
+import 'package:core/utils/platform_info.dart';
 import 'package:equatable/equatable.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
@@ -48,6 +49,8 @@ SaveToDriveAvailability computeSaveToDriveAvailability({
   required bool preferenceEnabled,
   required Set<WorkplaceAction> unsupported,
 }) {
+  if (PlatformInfo.isWeb) return SaveToDriveAvailability.empty;
+
   if (!preferenceEnabled) return SaveToDriveAvailability.empty;
 
   if (account == null) return SaveToDriveAvailability.empty;

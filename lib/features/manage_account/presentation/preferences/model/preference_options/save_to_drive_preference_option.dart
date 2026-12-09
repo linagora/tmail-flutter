@@ -1,3 +1,4 @@
+import 'package:core/utils/platform_info.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tmail_ui_user/features/home/domain/extensions/session_extensions.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/save_to_drive_config.dart';
@@ -36,6 +37,7 @@ class SaveToDrivePreferenceOption extends LocalPreferenceOption {
 
   @override
   bool isAvailable(PreferencesContext context) {
+    if (PlatformInfo.isWeb) return false;
     final session = context.session;
     final accountId = context.accountId;
     if (session == null || accountId == null) return false;

@@ -1,3 +1,4 @@
+import 'package:core/utils/platform_info.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/core/capability/default_capability.dart';
@@ -105,6 +106,14 @@ void main() {
     expect(availability.account, container.read(activeAccountProvider));
     expect(availability.platformUrl, Uri.https(_fqdn));
     expect(_flagsOf(availability), _all);
+  });
+
+  test('web makes availability empty even when every gate holds', () {
+    PlatformInfo.isTestingForWeb = true;
+    addTearDown(() => PlatformInfo.isTestingForWeb = false);
+    final container = _makeContainer();
+
+    _expectEmpty(container.read(saveToDriveAvailabilityProvider));
   });
 
   test('unsupported upload leaves lookup available', () {
