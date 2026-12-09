@@ -30,6 +30,7 @@ import 'package:tmail_ui_user/features/email/presentation/model/email_loaded_cac
 import 'package:tmail_ui_user/features/email/presentation/providers/email_loaded_cache_provider.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/thread_detail_controller.dart';
 import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_header_value.dart';
 import 'package:mockito/annotations.dart';
@@ -39,6 +40,7 @@ import 'package:model/email/attachment.dart';
 import 'package:model/email/email_property.dart';
 import 'package:model/extensions/email_extension.dart';
 import 'package:model/email/presentation_email.dart';
+import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:tmail_ui_user/features/caching/caching_manager.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/bridge/active_account_source.dart';
 import 'package:tmail_ui_user/features/download/presentation/controllers/download_controller.dart';
@@ -781,6 +783,80 @@ void main() {
           .single as SendReceiptToSenderRequest;
       expect(request.identityId, serverDefaultIdentity.id);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    Future<SendReceiptToSenderRequest> sendReadReceipt(WidgetTester tester) async {
+      final sendReceiptInteractor = MockSendReceiptToSenderInteractor();
+      Get.put<SendReceiptToSenderInteractor>(sendReceiptInteractor);
+      addTearDown(() => Get.delete<SendReceiptToSenderInteractor>());
+      ActiveAccountSourceFixtures.showForThisTest(DelegationFixtures.bobAccountId);
+      when(mailboxDashboardController.sessionCurrent).thenReturn(DelegationFixtures.sessionWithBobCapabilities(
+        {CapabilityIdentifier.jmapMail, CapabilityIdentifier.jmapMdn},
+      ));
+      when(uuid.v1()).thenReturn('send-id');
+      when(sendReceiptInteractor.execute(any, any)).thenAnswer((_) => const Stream.empty());
+      final recorder = await RouteArgumentsRecorder.pump(tester, AppRoutes.rulesFilterCreator);
+
+      singleEmailController.onInit();
+      await tester.pump();
+      singleEmailController.handleSendReceiptToSenderAction(recorder.context);
+
+      return verify(sendReceiptInteractor.execute(DelegationFixtures.bobAccountId, captureAny))
+          .captured
+          .single as SendReceiptToSenderRequest;
+    }
+
+    testWidgets('sends the read receipt from the editable identity WHEN the dashboard loaded both kinds',
+        (tester) async {
+      final editableIdentity = Identity(
+        id: IdentityId(Id('editable-identity')),
+        email: 'alias@example.com',
+        mayDelete: true,
+      );
+      when(mailboxDashboardController.listIdentities).thenReturn([editableIdentity]);
+      when(mailboxDashboardController.serverIdentities).thenReturn([serverDefaultIdentity, editableIdentity]);
+
+      final request = await sendReadReceipt(tester);
+
+      verifyNever(getAllIdentitiesInteractor.execute(any, any));
+      expect(request.identityId, editableIdentity.id,
+          reason: 'the picker list still wins whenever it is not empty');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('sends the read receipt of a team mailbox email from its identity WHEN the dashboard loaded only server defaults',
+        (tester) async {
+      final teamMailboxId = MailboxId(Id('team-mailbox-id'));
+      final teamIdentity = Identity(
+        id: IdentityId(Id('team-identity')),
+        email: 'team@example.com',
+        mayDelete: false,
+      );
+      when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(PresentationEmail(
+        id: EmailId(Id('opened-email-id')),
+        keywords: {KeyWordIdentifier.emailSeen: true},
+        mailboxIds: {teamMailboxId: true},
+      )));
+      when(mailboxDashboardController.mapMailboxById).thenReturn({
+        teamMailboxId: PresentationMailbox(
+          teamMailboxId,
+          namespace: Namespace('Delegated[team@example.com]'),
+        ),
+      });
+      when(mailboxDashboardController.serverIdentities).thenReturn([serverDefaultIdentity, teamIdentity]);
+
+      final request = await sendReadReceipt(tester);
+
+      verifyNever(getAllIdentitiesInteractor.execute(any, any));
+      expect(request.identityId, teamIdentity.id);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('loads the identities WHEN the dashboard loaded an empty answer', (tester) async {
+      when(mailboxDashboardController.serverIdentities).thenReturn([]);
+
+      singleEmailController.onInit();
+      await tester.pumpWidget(const SizedBox());
+
+      verify(getAllIdentitiesInteractor.execute(any, any)).called(1);
+    });
 
     testWidgets('loads the identities WHEN the dashboard has not loaded them yet', (tester) async {
       when(mailboxDashboardController.serverIdentities).thenReturn(null);

@@ -716,6 +716,15 @@ void main() {
             reason: 'the email view and the composer reuse them instead of loading them again');
       });
 
+      test('are forgotten WHEN the dashboard closes', () {
+        loadOnlyServerDefaultOf(ActiveAccount.personal(DelegationFixtures.session()));
+
+        mailboxDashboardController.onClose();
+
+        expect(mailboxDashboardController.serverIdentities, isNull,
+            reason: 'the next signed-in account must not reuse them');
+      });
+
       test('are forgotten WHEN reloading them fails', () {
         loadOnlyServerDefaultOf(ActiveAccount.personal(DelegationFixtures.session()));
 

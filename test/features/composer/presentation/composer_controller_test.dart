@@ -2555,6 +2555,84 @@ void main() {
 
         verify(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).called(1);
       });
+
+      test('offers only the editable identities WHEN the dashboard loaded server defaults among them', () async {
+        final editableIdentity = Identity(
+          id: IdentityId(Id('editable-identity')),
+          name: 'Alice',
+          email: 'alice.alias@domain.tld',
+          mayDelete: true,
+        );
+        mockMailboxDashBoardController.serverIdentities = [serverDefaultIdentity, editableIdentity];
+
+        await composerController?.setupListIdentities(arguments);
+
+        verifyNever(mockGetAllIdentitiesInteractor.execute(any, any));
+        expect(composerController?.listFromIdentities, [editableIdentity],
+            reason: 'my own From picker never offers a server default identity');
+      });
+
+      test('loads the identities of the draft account WHEN another mailbox is shown, even with its identities loaded', () async {
+        final shownMailboxIdentity = Identity(
+          id: IdentityId(Id('shown-mailbox-identity')),
+          name: 'Bob',
+          email: DelegationFixtures.bobAddress,
+          mayDelete: false,
+        );
+        final myEditableIdentity = Identity(
+          id: IdentityId(Id('my-editable-identity')),
+          name: 'Alice',
+          email: 'alice@domain.tld',
+          mayDelete: true,
+        );
+        mockMailboxDashBoardController.shownAccountIdOverride = DelegationFixtures.bobAccountId;
+        mockMailboxDashBoardController.shownAccountCapabilitiesOverride = ShownAccountCapabilities.of(
+          ActiveAccount.delegated(DelegationFixtures.session(), DelegationFixtures.bobAccountId),
+        );
+        addTearDown(() {
+          mockMailboxDashBoardController.shownAccountIdOverride = null;
+          mockMailboxDashBoardController.shownAccountCapabilitiesOverride = ShownAccountCapabilities.of(null);
+        });
+        mockMailboxDashBoardController.serverIdentities = [shownMailboxIdentity];
+        when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).thenAnswer(
+          (_) => Stream.value(Right(GetAllIdentitiesSuccess([myEditableIdentity], null))),
+        );
+
+        await composerController?.setupListIdentities(arguments);
+
+        verify(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).called(1);
+        expect(composerController?.listFromIdentities, [myEditableIdentity],
+            reason: 'the dashboard holds the identities of the shown mailbox, not those of my draft');
+      });
+
+      test('keeps the dashboard identities WHEN the composer clears its own', () async {
+        final bobServerDefault = Identity(
+          id: IdentityId(Id('bob-server-default')),
+          name: 'Bob',
+          email: DelegationFixtures.bobAddress,
+          mayDelete: false,
+        );
+        mockMailboxDashBoardController.shownAccountIdOverride = DelegationFixtures.bobAccountId;
+        mockMailboxDashBoardController.shownAccountCapabilitiesOverride = ShownAccountCapabilities.of(
+          ActiveAccount.delegated(DelegationFixtures.session(), DelegationFixtures.bobAccountId),
+        );
+        addTearDown(() {
+          mockMailboxDashBoardController.shownAccountIdOverride = null;
+          mockMailboxDashBoardController.shownAccountCapabilitiesOverride = ShownAccountCapabilities.of(null);
+        });
+        final dashboardIdentities = [bobServerDefault];
+        mockMailboxDashBoardController.serverIdentities = dashboardIdentities;
+        final bobDraft = arguments.copyWith(accountId: DelegationFixtures.bobAccountId);
+        composerController?.composerArguments.value = bobDraft;
+
+        await composerController?.setupListIdentities(bobDraft);
+        expect(composerController?.listFromIdentities, [bobServerDefault]);
+        composerController?.listFromIdentities.clear();
+
+        verifyNever(mockGetAllIdentitiesInteractor.execute(any, any));
+        expect(dashboardIdentities, [bobServerDefault],
+            reason: 'a closed composer must not empty the list the next email or composer reuses');
+      });
     });
 
     group('onBeforeReconnect:', () {
