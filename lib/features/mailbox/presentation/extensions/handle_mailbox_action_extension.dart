@@ -21,7 +21,7 @@ extension HandleMailboxActionExtension on MailboxController {
       mailbox,
       isSupported: session?.isSubAddressingSupported(accountId) ?? false,
       userEmail: mailboxDashBoardController.emailForSubaddress,
-      mailboxMap: mailboxDashBoardController.mapMailboxById,
+      mailboxes: allMailboxes,
     );
   }
 
