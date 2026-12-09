@@ -9,6 +9,11 @@ const _attachableTypes = {
   SharedMediaType.file,
 };
 
+const _bodyTypes = {
+  SharedMediaType.text,
+  SharedMediaType.url,
+};
+
 extension ListSharedMediaFileExtension on List<SharedMediaFile> {
   List<FileInfo> toListFileInfo({bool? isShared}) => map((sharedMediaFile) => sharedMediaFile.toFileInfo(isShared: isShared)).toList();
 
@@ -19,7 +24,7 @@ extension ListSharedMediaFileExtension on List<SharedMediaFile> {
 
   List<SharedMediaFile> get attachableFiles => where((file) => _attachableTypes.contains(file.type)).toList();
 
-  String get sharedText => where((file) => file.type == SharedMediaType.text)
+  String get sharedText => where((file) => _bodyTypes.contains(file.type))
     .map((file) => file.path.trim())
     .where((text) => text.isNotEmpty)
     .join('\n');
