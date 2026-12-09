@@ -398,6 +398,32 @@ class HttpTest(unittest.TestCase):
             self.assertEqual(self.post("/password", self.password_request(token, password=""))[0], 400)
         webadmin.assert_not_called()
 
+    def team_role_request(self, token, user="bob", role="manager"):
+        return json.dumps({"token": token, "user": user, "role": role}).encode()
+
+    def test_team_role_change_hits_the_webadmin_of_the_leased_slot(self):
+        self.start()
+        token = json.loads(self.post("/lease")[1])["token"]
+        with mock.patch.object(server, "_webadmin_ok") as webadmin:
+            self.assertEqual(self.post("/team-role", self.team_role_request(token))[0], 204)
+        webadmin.assert_called_once_with(
+            server.POOL_WEBADMIN_BASE_PORT, "PUT",
+            "/domains/example.com/team-mailboxes/bob-guests/members/bob@example.com?role=manager")
+
+    def test_team_role_change_without_a_lease_answers_404(self):
+        self.start()
+        with mock.patch.object(server, "_webadmin_ok") as webadmin:
+            self.assertEqual(self.post("/team-role", self.team_role_request("stale"))[0], 404)
+        webadmin.assert_not_called()
+
+    def test_team_role_change_of_an_unknown_user_or_role_answers_400(self):
+        self.start()
+        token = json.loads(self.post("/lease")[1])["token"]
+        with mock.patch.object(server, "_webadmin_ok") as webadmin:
+            self.assertEqual(self.post("/team-role", self.team_role_request(token, user="../domains"))[0], 400)
+            self.assertEqual(self.post("/team-role", self.team_role_request(token, role="manager&x=1"))[0], 400)
+        webadmin.assert_not_called()
+
 
 class WebadminTest(unittest.TestCase):
     def test_run_feeds_stdin_to_the_command(self):

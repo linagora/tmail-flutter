@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:model/extensions/presentation_mailbox_extension.dart';
 import 'package:model/mailbox/mailbox_constants.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:patrol/patrol.dart';
+import 'package:tmail_ui_user/features/base/widget/context_menu/context_menu_dialog_item.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/widgets/sidebar/sidebar_mailbox_item.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
@@ -20,6 +22,9 @@ typedef _MailboxMatcher = bool Function(PresentationMailbox mailbox);
 
 class MailboxAssertionRobot extends CoreRobot implements AbstractMailboxAssertionRobot {
   MailboxAssertionRobot(super.$);
+
+  @protected
+  Type get contextMenuItemType => ContextMenuDialogItem;
 
   @override
   Future<void> expectMailboxVisible(PatrolFinder finder) async {
@@ -118,6 +123,55 @@ class MailboxAssertionRobot extends CoreRobot implements AbstractMailboxAssertio
       },
       timeout: TestTimeouts.medium,
       reason: 'Label was not selected: $label',
+    );
+  }
+
+  @override
+  Future<void> expectContextMenuActions({
+    Set<String> shown = const {},
+    Set<String> hidden = const {},
+  }) async {
+    final items = $(contextMenuItemType);
+    await waitForCondition(() => items.exists, reason: 'Context menu was not shown');
+    for (final action in shown) {
+      await waitForCondition(
+        () => items.$(action).exists,
+        reason: 'Context menu has no "$action"',
+      );
+    }
+    for (final action in hidden) {
+      expect(items.$(action), findsNothing, reason: 'Context menu has "$action"');
+    }
+  }
+
+  @override
+  Future<void> expectTextShown(String text) async {
+    await waitForCondition(
+      () => $(find.textContaining(text)).exists,
+      reason: '"$text" was not shown',
+    );
+  }
+
+  @override
+  Future<void> expectClipboardText(String text) async {
+    await waitForCondition(
+      () async => (await Clipboard.getData(Clipboard.kTextPlain))?.text == text,
+      reason: 'Clipboard does not hold "$text"',
+    );
+  }
+
+  /// The folder state follows the server push, which lands a moment after the update succeeds.
+  @override
+  Future<void> expectSubaddressingAllowed(String folderName) async {
+    await waitForCondition(
+      () => $(SidebarMailboxItem)
+          .which<SidebarMailboxItem>(
+            (item) =>
+                item.mailboxNode.item.name?.name == folderName &&
+                item.mailboxNode.item.isSubaddressingAllowed,
+          )
+          .exists,
+      reason: 'Subaddressing of "$folderName" was not allowed',
     );
   }
 }

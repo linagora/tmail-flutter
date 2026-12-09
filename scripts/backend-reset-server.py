@@ -77,6 +77,8 @@ _TEST_DOMAIN = "example.com"
 
 # Must match provisioning/integration_test/provisioning.sh
 _TEST_USERS = ["alice", "bob", "brian", "charlotte", "david", "emma"]
+_TEST_TEAM = "bob-guests"
+_TEAM_ROLES = ("member", "manager")
 
 _COMPOSE = os.path.join(WORK_DIR, "backend-docker", "docker-compose.pool.yaml")
 _JMAP_PROPERTIES = os.path.join(WORK_DIR, "backend-docker", "jmap.properties")
@@ -163,7 +165,7 @@ def provision(port: int) -> None:
         _webadmin_ok(port, "PUT", f"/users/{user}@{_TEST_DOMAIN}",
                      data=json.dumps({"password": user}), ok=(200, 204, 409))
     _wait_for_task(port, _restore_user_backup(port, f"bob@{_TEST_DOMAIN}"))
-    team = f"/domains/{_TEST_DOMAIN}/team-mailboxes/bob-guests"
+    team = f"/domains/{_TEST_DOMAIN}/team-mailboxes/{_TEST_TEAM}"
     _webadmin_ok(port, "PUT", team)
     for member in ("bob", "alice"):
         _webadmin_ok(port, "PUT", f"{team}/members/{member}@{_TEST_DOMAIN}?role=member")
@@ -426,9 +428,25 @@ class ResetHandler(http.server.BaseHTTPRequestHandler):
                      data=json.dumps({"password": password}))
         self._reply(204)
 
+    def _handle_team_role(self):
+        body = self._read_json()
+        slot = self.pool.leased_slot(str(body.get("token", "")))
+        # User and role land in a WebAdmin path, so only seeded values are accepted.
+        user = next((u for u in _TEST_USERS if u == body.get("user")), None)
+        role = next((r for r in _TEAM_ROLES if r == body.get("role")), None)
+        if slot is None:
+            self._reply(404, b"no backend leased with this token")
+            return
+        if user is None or role is None:
+            self._reply(400, b"unknown user or role")
+            return
+        _webadmin_ok(POOL_WEBADMIN_BASE_PORT + slot, "PUT",
+                     f"/domains/{_TEST_DOMAIN}/team-mailboxes/{_TEST_TEAM}/members/{user}@{_TEST_DOMAIN}?role={role}")
+        self._reply(204)
+
     def do_POST(self):
         routes = {"/lease": self._handle_lease, "/release": self._handle_release,
-                  "/password": self._handle_password}
+                  "/password": self._handle_password, "/team-role": self._handle_team_role}
         handler = routes.get(self.path)
         if handler is None:
             self._reply(404)

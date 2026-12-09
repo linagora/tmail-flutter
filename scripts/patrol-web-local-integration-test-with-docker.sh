@@ -61,6 +61,7 @@ patrol test -v \
     --exclude-tags=memory \
     --device=chrome \
     --web-port=3000 \
+    --web-permissions='["clipboard-read","clipboard-write"]' \
     --web-browser-args='["--lang=en-US","--accept-lang=en-US,en"]' \
     --dart-define=USERNAME="$BOB" \
     --dart-define=PASSWORD="$BOB" \
