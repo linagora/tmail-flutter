@@ -10,13 +10,13 @@ import 'package:tmail_ui_user/features/email/presentation/model/composer_argumen
 extension SetupEmailAttachmentsExtension on ComposerController {
 
   void setupEmailAttachments(ComposerArguments arguments) {
-    if (currentEmailActionType == EmailActionType.composeFromFileShared) {
-      final sharedFiles = arguments.listSharedMediaFile;
-      if (sharedFiles != null && sharedFiles.isNotEmpty) {
-        _uploadAttachmentFromFileShare(sharedFiles);
-      }
+    // A text share can carry files too, so shared files decide, not the action type.
+    final sharedFiles = arguments.listSharedMediaFile;
+    if (sharedFiles != null && sharedFiles.isNotEmpty) {
+      _uploadAttachmentFromFileShare(sharedFiles);
       return;
     }
+    if (currentEmailActionType == EmailActionType.composeFromFileShared) return;
 
     final resolved = _resolveAttachmentsFromArguments(arguments);
     initAttachmentsAndInlineImages(

@@ -2082,8 +2082,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "871522932827b5716d7906551cf5000a61106584"
-      resolved-ref: "871522932827b5716d7906551cf5000a61106584"
+      ref: e1ede96c3fbc39f86bb9f935dcef794617adb226
+      resolved-ref: e1ede96c3fbc39f86bb9f935dcef794617adb226
       url: "https://github.com/linagora/receive_sharing_intent.git"
     source: git
     version: "1.8.1"

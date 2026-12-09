@@ -1,8 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:tmail_ui_user/main/utils/email_receive_manager.dart';
 
@@ -25,13 +29,54 @@ void main() {
     await messenger.handlePlatformMessage(mediaEventChannel.name, envelope, (_) {});
   }
 
+  late Directory sandbox;
+  late Directory temporaryRoot;
+  late Directory shareCache;
+  late PathProviderPlatform previousPathProvider;
+  late _FakePathProviderPlatform pathProvider;
+
   setUp(() {
     messenger.setMockMethodCallHandler(messagesChannel, (call) async => null);
+    sandbox = Directory.systemTemp.createTempSync('email_receive_manager_test');
+    temporaryRoot = Directory('${sandbox.path}/cache')..createSync();
+    shareCache = Directory('${temporaryRoot.path}/${ReceiveSharingIntent.androidSharedFilesFolder}')..createSync();
+    previousPathProvider = PathProviderPlatform.instance;
+    pathProvider = _FakePathProviderPlatform(() async => temporaryRoot.path);
+    PathProviderPlatform.instance = pathProvider;
   });
 
   tearDown(() {
     messenger.setMockMethodCallHandler(messagesChannel, null);
+    PathProviderPlatform.instance = previousPathProvider;
+    debugDefaultTargetPlatformOverride = null;
+    sandbox.deleteSync(recursive: true);
   });
+
+  Map<String, dynamic> shareJson(String path, String type, [String? mimeType]) =>
+      {'path': path, 'type': type, 'mimeType': mimeType};
+
+  String cachedCopy(String name) => (File('${shareCache.path}/$name')..writeAsStringSync('shared')).path;
+
+  String appFile() => (File('${sandbox.path}/app_flutter/data.bin')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('app data'))
+      .path;
+
+  Future<List<SharedMediaFile>> receive(List<Map<String, dynamic>> mediaList) async {
+    final manager = EmailReceiveManager()..registerReceivingFileSharingStreamWhileAppClosed();
+    await Future<void>.delayed(Duration.zero);
+    await emitSharedMediaEvent(mediaList);
+    await Future<void>.delayed(Duration.zero);
+    return manager.pendingSharedFileInfo.value;
+  }
+
+  // The cache folder lookup stays pending until the test completes [lookup].
+  Future<EmailReceiveManager> receiverWaitingOn(Completer<String?> lookup) async {
+    pathProvider.temporaryPath = () => lookup.future;
+    final manager = EmailReceiveManager()..registerReceivingFileSharingStreamWhileAppClosed();
+    await Future<void>.delayed(Duration.zero);
+    return manager;
+  }
 
   group('EmailReceiveManager', () {
     test(
@@ -186,4 +231,165 @@ void main() {
       },
     );
   });
+
+  group('EmailReceiveManager on Android trusts only the share copies in the cache folder', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
+
+    test('a text share naming an existing app file stays literal text', () async {
+      final path = appFile();
+
+      final received = await receive([shareJson(path, 'text', 'text/plain')]);
+
+      expect(received.single.type, SharedMediaType.text);
+      expect(received.single.path, path);
+    });
+
+    test('a file share outside the cache folder becomes unreadable', () async {
+      final received = await receive([
+        shareJson(cachedCopy('report.pdf'), 'file', 'application/pdf'),
+        shareJson(appFile(), 'file', 'application/octet-stream'),
+      ]);
+
+      expect(received.map((file) => file.type), [SharedMediaType.file, SharedMediaType.unreadable]);
+    });
+
+    test('a file at the cache root, outside the shared files folder, becomes unreadable', () async {
+      final path = (File('${temporaryRoot.path}/archive.zip')..writeAsStringSync('app data')).path;
+
+      final received = await receive([shareJson(path, 'file', 'application/zip')]);
+
+      expect(received.single.type, SharedMediaType.unreadable);
+    });
+
+    test('a text share naming a copy in the cache folder stays literal text', () async {
+      final path = cachedCopy('invite.ics');
+
+      final received = await receive([shareJson(path, 'text', 'text/plain')]);
+
+      expect(received.single.type, SharedMediaType.text);
+      expect(received.single.path, path);
+    });
+
+    test('a text-format file copied into the cache folder stays a file', () async {
+      final path = cachedCopy('invite.ics');
+
+      final received = await receive([shareJson(path, 'file', 'text/calendar')]);
+
+      expect(received.single.type, SharedMediaType.file);
+      expect(received.single.path, path);
+    });
+
+    test('a failed cache folder lookup trusts no file', () async {
+      pathProvider.temporaryPath = () async => throw const FileSystemException('no cache');
+
+      final received = await receive([shareJson(cachedCopy('report.pdf'), 'file', 'application/pdf')]);
+
+      expect(received.single.type, SharedMediaType.unreadable);
+    });
+
+    test('a share after a failed cache folder lookup looks it up again', () async {
+      pathProvider.temporaryPath = () async => throw const FileSystemException('no cache');
+      final manager = EmailReceiveManager()..registerReceivingFileSharingStreamWhileAppClosed();
+      await Future<void>.delayed(Duration.zero);
+      final path = cachedCopy('report.pdf');
+
+      await emitSharedMediaEvent([shareJson(path, 'file', 'application/pdf')]);
+      await Future<void>.delayed(Duration.zero);
+      expect(manager.pendingSharedFileInfo.value.single.type, SharedMediaType.unreadable);
+
+      pathProvider.temporaryPath = () async => temporaryRoot.path;
+      await emitSharedMediaEvent([shareJson(path, 'file', 'application/pdf')]);
+      await Future<void>.delayed(Duration.zero);
+      expect(manager.pendingSharedFileInfo.value.single.type, SharedMediaType.file);
+    });
+
+    test('shares arriving while the cache folder is looked up keep their order', () async {
+      final lookup = Completer<String?>();
+      final manager = await receiverWaitingOn(lookup);
+
+      await emitSharedMediaEvent([shareJson('mailto:first@example.com', 'url')]);
+      await emitSharedMediaEvent([shareJson('mailto:second@example.com', 'url')]);
+      lookup.complete(temporaryRoot.path);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(manager.pendingSharedFileInfo.value.single.path, 'mailto:second@example.com');
+    });
+  });
+
+  group('EmailReceiveManager.discardPendingShares', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
+
+    test('drops a share whose cache folder lookup is still running', () async {
+      final lookup = Completer<String?>();
+      final manager = await receiverWaitingOn(lookup);
+
+      await emitSharedMediaEvent([shareJson(cachedCopy('report.pdf'), 'file', 'application/pdf')]);
+      manager.discardPendingShares();
+      lookup.complete(temporaryRoot.path);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(await manager.pendingSharedFileInfo.first, isEmpty);
+    });
+
+    test('drops a cold-start share that resolves after the discard', () async {
+      final initialMedia = Completer<void>();
+      messenger.setMockMethodCallHandler(messagesChannel, (call) async {
+        if (call.method != 'getInitialMedia') return null;
+        await initialMedia.future;
+        return jsonEncode([shareJson('mailto:cold@example.com', 'url')]);
+      });
+      final manager = EmailReceiveManager()..registerReceivingFileSharingStreamWhileAppClosed();
+
+      manager.discardPendingShares();
+      initialMedia.complete();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(manager.pendingSharedFileInfo.value, isEmpty);
+    });
+
+    test('keeps delivering a share that arrives after the discard', () async {
+      final manager = EmailReceiveManager()..registerReceivingFileSharingStreamWhileAppClosed();
+      await Future<void>.delayed(Duration.zero);
+
+      manager.discardPendingShares();
+      await emitSharedMediaEvent([shareJson(cachedCopy('report.pdf'), 'file', 'application/pdf')]);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(manager.pendingSharedFileInfo.value.single.type, SharedMediaType.file);
+    });
+
+    test('clearPendingFileInfo does not drop a share still being checked', () async {
+      final lookup = Completer<String?>();
+      final manager = await receiverWaitingOn(lookup);
+
+      await emitSharedMediaEvent([shareJson('mailto:kept@example.com', 'url')]);
+      manager.clearPendingFileInfo();
+      lookup.complete(temporaryRoot.path);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(manager.pendingSharedFileInfo.value.single.path, 'mailto:kept@example.com');
+    });
+  });
+
+  test('EmailReceiveManager on iOS delivers shares unchanged', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    final path = appFile();
+
+    final received = await receive([shareJson(path, 'file', 'application/octet-stream')]);
+
+    expect(received.single.type, SharedMediaType.file);
+    expect(received.single.path, path);
+  });
+}
+
+typedef _TemporaryPathLookup = Future<String?> Function();
+
+class _FakePathProviderPlatform extends Fake with MockPlatformInterfaceMixin implements PathProviderPlatform {
+  _FakePathProviderPlatform(this.temporaryPath);
+
+  _TemporaryPathLookup temporaryPath;
+
+  @override
+  Future<String?> getTemporaryPath() => temporaryPath();
 }
