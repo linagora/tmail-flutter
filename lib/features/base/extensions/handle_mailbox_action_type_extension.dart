@@ -2,6 +2,8 @@ import 'package:core/presentation/views/bottom_popup/confirmation_dialog_action_
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
+import 'package:model/extensions/presentation_mailbox_extension.dart';
+import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:tmail_ui_user/features/base/base_mailbox_controller.dart';
 import 'package:tmail_ui_user/features/base/mixin/message_dialog_action_manager.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/exceptions/empty_folder_name_exception.dart';
@@ -33,6 +35,20 @@ extension HandleMailboxActionTypeExtension on BaseMailboxController {
     }
 
     return '<${userEmail.substring(0, atIndex)}+$folderName@${userEmail.substring(atIndex + 1)}>';
+  }
+
+  /// A team folder takes the team mailbox's address, a personal folder the user's.
+  /// Throws when the folder path is unknown, so callers show an error instead of a wrong address.
+  String getMailboxSubAddress(PresentationMailbox mailbox, String userEmail) {
+    if (mailbox.isPersonal) {
+      final detail = defaultMailboxTree.value.getSubaddressDetail(mailbox)
+          ?? personalMailboxTree.value.getSubaddressDetail(mailbox);
+      return getSubAddress(userEmail, detail!);
+    }
+    return getSubAddress(
+      mailbox.emailTeamMailBoxes,
+      teamMailboxesTree.value.getSubaddressDetailUnderTeamRoot(mailbox)!,
+    );
   }
 
   void openConfirmationDialogSubAddressingAction(

@@ -11,4 +11,11 @@ abstract class AbstractMailboxAssertionRobot {
   );
   Future<void> expectMailboxSelected(PatrolFinder mailbox);
   Future<void> expectLabelSelected(PatrolFinder label);
+  Future<void> expectContextMenuActions({
+    Set<String> shown = const {},
+    Set<String> hidden = const {},
+  });
+  Future<void> expectTextShown(String text);
+  Future<void> expectSubaddressingAllowed(String folderName);
+  Future<void> expectClipboardText(String text);
 }

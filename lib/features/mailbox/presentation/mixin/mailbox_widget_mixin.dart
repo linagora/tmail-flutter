@@ -5,6 +5,7 @@ import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:tmail_ui_user/features/base/model/popup_menu_item_action.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/context_item_mailbox_action.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_actions.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/model/subaddressing_access.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/popup_menu_item_mailbox_action.dart';
 
@@ -62,7 +63,29 @@ mixin MailboxWidgetMixin {
     ];
   }
 
-  List<MailboxActions> _listActionForPersonalMailbox(PresentationMailbox mailbox, bool subaddressingSupported) {
+  List<MailboxActions> _listSubaddressingAction(
+    PresentationMailbox mailbox,
+    SubaddressingAccess subaddressingAccess,
+  ) {
+    final isAllowed = mailbox.isSubaddressingAllowed;
+    switch (subaddressingAccess) {
+      case SubaddressingAccess.none:
+        return [];
+      case SubaddressingAccess.copyOnly:
+        return [if (isAllowed) MailboxActions.copySubaddress];
+      case SubaddressingAccess.disallowOnly:
+        return [if (isAllowed) MailboxActions.disallowSubaddressing];
+      case SubaddressingAccess.manage:
+        return isAllowed
+            ? [MailboxActions.disallowSubaddressing, MailboxActions.copySubaddress]
+            : [MailboxActions.allowSubaddressing];
+    }
+  }
+
+  List<MailboxActions> _listActionForPersonalMailbox(
+    PresentationMailbox mailbox,
+    SubaddressingAccess subaddressingAccess,
+  ) {
     return [
       if (PlatformInfo.isWeb && mailbox.isSubscribedMailbox)
         MailboxActions.openInNewTab,
@@ -73,14 +96,7 @@ mixin MailboxWidgetMixin {
       MailboxActions.move,
       MailboxActions.moveFolderContent,
       MailboxActions.rename,
-      if (subaddressingSupported) ...[
-        if (mailbox.isSubaddressingAllowed)
-          MailboxActions.disallowSubaddressing
-        else
-          MailboxActions.allowSubaddressing,
-        if (mailbox.isSubaddressingAllowed)
-          MailboxActions.copySubaddress,
-      ],
+      ..._listSubaddressingAction(mailbox, subaddressingAccess),
       if (mailbox.isSubscribedMailbox)
         MailboxActions.disableMailbox
       else
@@ -89,7 +105,10 @@ mixin MailboxWidgetMixin {
     ];
   }
 
-  List<MailboxActions> _listActionForTeamMailbox(PresentationMailbox mailbox) {
+  List<MailboxActions> _listActionForTeamMailbox(
+    PresentationMailbox mailbox,
+    SubaddressingAccess subaddressingAccess,
+  ) {
     return [
       if (PlatformInfo.isWeb &&
           mailbox.isSubscribedMailbox &&
@@ -101,6 +120,7 @@ mixin MailboxWidgetMixin {
         MailboxActions.markAsRead,
       if (mailbox.myRights?.mayRename == true)
         MailboxActions.rename,
+      ..._listSubaddressingAction(mailbox, subaddressingAccess),
       if (mailbox.isTeamMailboxes)
         if (mailbox.isSubscribedMailbox)
           MailboxActions.disableMailbox
@@ -117,13 +137,13 @@ mixin MailboxWidgetMixin {
     PresentationMailbox mailbox,
     bool spamReportEnabled,
     bool deletedMessageVaultSupported,
-    bool isSubAddressingSupported,
+    SubaddressingAccess subaddressingAccess,
   ) {
     final actions = _listActionForMailboxType(
       mailbox,
       spamReportEnabled,
       deletedMessageVaultSupported,
-      isSubAddressingSupported,
+      subaddressingAccess,
     );
     if (canCreateFilter) return actions;
 
@@ -134,7 +154,7 @@ mixin MailboxWidgetMixin {
     PresentationMailbox mailbox,
     bool spamReportEnabled,
     bool deletedMessageVaultSupported,
-    bool isSubAddressingSupported,
+    SubaddressingAccess subaddressingAccess,
   ) {
     if (mailbox.isDefault) {
       return _listActionForDefaultMailbox(
@@ -143,9 +163,9 @@ mixin MailboxWidgetMixin {
         deletedMessageVaultSupported,
       );
     } else if (mailbox.isPersonal) {
-      return _listActionForPersonalMailbox(mailbox, isSubAddressingSupported);
+      return _listActionForPersonalMailbox(mailbox, subaddressingAccess);
     } else {
-      return _listActionForTeamMailbox(mailbox);
+      return _listActionForTeamMailbox(mailbox, subaddressingAccess);
     }
   }
 
@@ -153,7 +173,7 @@ mixin MailboxWidgetMixin {
     PresentationMailbox mailbox,
     bool spamReportEnabled,
     bool deletedMessageVaultSupported,
-    bool isSubAddressingSupported,
+    SubaddressingAccess subaddressingAccess,
     ImagePaths imagePaths,
     AppLocalizations appLocalizations,
   ) {
@@ -161,7 +181,7 @@ mixin MailboxWidgetMixin {
       mailbox,
       spamReportEnabled,
       deletedMessageVaultSupported,
-      isSubAddressingSupported,
+      subaddressingAccess,
     );
 
     final listContextMenuItemAction = mailboxActionsSupported
@@ -181,13 +201,13 @@ mixin MailboxWidgetMixin {
     PresentationMailbox presentationMailbox,
     bool spamReportEnabled,
     bool deletedMessageVaultSupported,
-    bool isSubAddressingSupported,
+    SubaddressingAccess subaddressingAccess,
   ) {
     final mailboxActionsSupported = _listActionForAllMailboxType(
       presentationMailbox,
       spamReportEnabled,
       deletedMessageVaultSupported,
-      isSubAddressingSupported,
+      subaddressingAccess,
     );
 
     final popupMenuActions = mailboxActionsSupported

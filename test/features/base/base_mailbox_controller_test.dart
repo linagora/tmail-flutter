@@ -9,10 +9,12 @@ import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:model/mailbox/expand_mode.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:model/mailbox/select_mode.dart';
 import 'package:tmail_ui_user/features/base/base_mailbox_controller.dart';
+import 'package:tmail_ui_user/features/base/extensions/handle_mailbox_action_type_extension.dart';
 import 'package:tmail_ui_user/features/base/extensions/toggle_mailbox_expand_with_scroll_extension.dart';
 import 'package:tmail_ui_user/features/caching/caching_manager.dart';
 import 'package:tmail_ui_user/features/home/data/exceptions/session_exceptions.dart';
@@ -564,6 +566,98 @@ void main() {
 
       expect(controller.destinationMailboxAction, MailboxActions.moveFolderContent);
       expect(callbackCalls, 0);
+    });
+  });
+
+  group('HandleMailboxActionTypeExtension::getMailboxSubAddress', () {
+    final teamNamespace = Namespace('TeamMailbox[team@example.com]');
+    final teamRoot = PresentationMailbox(
+      MailboxId(Id('team-root')),
+      name: MailboxName('team'),
+      namespace: teamNamespace,
+    );
+    final project = PresentationMailbox(
+      MailboxId(Id('project')),
+      name: MailboxName('Project'),
+      parentId: teamRoot.id,
+      namespace: teamNamespace,
+    );
+    final archive = PresentationMailbox(
+      MailboxId(Id('archive')),
+      name: MailboxName('Archive'),
+      parentId: project.id,
+      namespace: teamNamespace,
+    );
+    final work = PresentationMailbox(
+      MailboxId(Id('work')),
+      name: MailboxName('Work'),
+    );
+
+    setUp(() {
+      controller.teamMailboxesTree.value = MailboxTree(MailboxNode.root()
+        ..childrenItems = [teamRoot, project, archive].map(MailboxNode.new).toList());
+      controller.personalMailboxTree.value = _buildTreeWith(MailboxNode(work));
+    });
+
+    test('should build a team folder sub-address on the team address, not the user one', () {
+      expect(
+        controller.getMailboxSubAddress(archive, 'bob@example.com'),
+        '<team+Project.Archive@example.com>',
+      );
+    });
+
+    test('should build a personal folder sub-address on the user address', () {
+      expect(
+        controller.getMailboxSubAddress(work, 'bob@example.com'),
+        '<bob+Work@example.com>',
+      );
+    });
+
+    test('should throw instead of building a wrong address when the folder path is unknown', () {
+      final unknownTeamFolder = PresentationMailbox(
+        MailboxId(Id('unknown')),
+        name: MailboxName('Unknown'),
+        parentId: teamRoot.id,
+        namespace: teamNamespace,
+      );
+      final unknownPersonalFolder = PresentationMailbox(
+        MailboxId(Id('unknown-personal')),
+        name: MailboxName('Unknown'),
+      );
+
+      expect(() => controller.getMailboxSubAddress(unknownTeamFolder, 'bob@example.com'), throwsA(anything));
+      expect(() => controller.getMailboxSubAddress(unknownPersonalFolder, 'bob@example.com'), throwsA(anything));
+    });
+
+    test('should join server folder names from INBOX down for a personal subfolder of INBOX', () {
+      final inbox = PresentationMailbox(
+        MailboxId(Id('inbox')),
+        name: MailboxName('INBOX'),
+        role: PresentationMailbox.roleInbox,
+      );
+      final reports = PresentationMailbox(
+        MailboxId(Id('reports')),
+        name: MailboxName('Reports'),
+        parentId: inbox.id,
+      );
+      controller.defaultMailboxTree.value =
+          _buildTreeWith(MailboxNode(inbox)..addChildNode(MailboxNode(reports)));
+
+      expect(
+        controller.getMailboxSubAddress(reports, 'bob@example.com'),
+        '<bob+INBOX.Reports@example.com>',
+      );
+    });
+
+    test('should throw instead of building a truncated address when a personal ancestor is unknown', () {
+      final orphan = PresentationMailbox(
+        MailboxId(Id('orphan')),
+        name: MailboxName('Reports'),
+        parentId: MailboxId(Id('missing-parent')),
+      );
+      controller.personalMailboxTree.value = _buildTreeWith(MailboxNode(orphan));
+
+      expect(() => controller.getMailboxSubAddress(orphan, 'bob@example.com'), throwsA(anything));
     });
   });
 }

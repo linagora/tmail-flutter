@@ -1,6 +1,10 @@
 import 'dart:async';
 import 'package:contact/contact/model/autocomplete_capability.dart';
+import 'package:flutter/services.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:server_settings/server_settings/tmail_server_settings.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_node.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_tree.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/ai_scribe/setup_ai_needs_action_setting_extension.dart';
 import 'package:tmail_ui_user/main/utils/app_config.dart';
 import 'package:core/presentation/state/failure.dart';
@@ -470,6 +474,31 @@ void main() {
       );
 
       verify(subaddressingInteractor.execute(any, DelegationFixtures.bobAccountId, any)).called(1);
+    });
+
+    testWidgets('copying the subaddress of a team folder copies the team address, not mine', (tester) async {
+      final copied = <String?>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String?);
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+      startMailboxController();
+      await pumpLocalizedApp(tester);
+
+      mailboxController.handleMailboxAction(Get.context!, MailboxActions.copySubaddress, _putTeamProject(mailboxController));
+
+      expect(copied, ['<team+Project@example.com>']);
+    });
+
+    testWidgets('allowing subaddressing on a team folder confirms with the team address, not mine', (tester) async {
+      startMailboxController();
+      await pumpLocalizedApp(tester);
+
+      mailboxController.handleMailboxAction(Get.context!, MailboxActions.allowSubaddressing, _putTeamProject(mailboxController));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('<team+Project@example.com>', findRichText: true), findsOneWidget);
     });
 
     group('default folders missing after the folders load:', () {
@@ -1958,4 +1987,19 @@ class _GatedLoadSwitchView implements AccountSwitchView {
 
   @override
   void catchUpAccount(account, int switchAttemptId) {}
+}
+
+/// Puts Team/Project in the controller's team tree and returns Project.
+PresentationMailbox _putTeamProject(MailboxController controller) {
+  final teamNamespace = Namespace('TeamMailbox[team@example.com]');
+  final teamRoot = PresentationMailbox(MailboxId(Id('team-root')), name: MailboxName('team'), namespace: teamNamespace);
+  final project = PresentationMailbox(
+    MailboxId(Id('project')),
+    name: MailboxName('Project'),
+    parentId: teamRoot.id,
+    namespace: teamNamespace,
+  );
+  controller.teamMailboxesTree.value = MailboxTree(MailboxNode.root()
+    ..addChildNode(MailboxNode(teamRoot)..addChildNode(MailboxNode(project))));
+  return project;
 }

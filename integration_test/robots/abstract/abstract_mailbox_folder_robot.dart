@@ -14,4 +14,5 @@ abstract class AbstractMailboxFolderRobot {
   Future<void> confirmDeleteMailbox();
   Future<void> tapHideMailbox();
   Future<void> tapMoveFolderContentAction(PatrolFinder targetMailbox);
+  Future<void> confirmAllowSubaddressing();
 }
