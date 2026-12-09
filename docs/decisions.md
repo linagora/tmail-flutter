@@ -138,7 +138,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: `bore.pub` has been down since 2026-12-01 and its maintainer powered the server off (ekzhang/bore #206); it was already browned out to fight abuse (ekzhang/bore #150) and has no uptime promise, so the mobile Patrol build failed on every run. The credentials are bound only around that step, after the `Authorize fork` stage.
 - Scope: `JenkinsfileMobile`, `docs/dev/ci-mobile-tunnels.md`.
 
-## 2026-12-08, [Architecture] Save to Drive ships on Android and iOS; each WebView delivers its intent messages to its own host
+## 2026-12-09, [Architecture] Save to Drive ships on Android and iOS; each WebView delivers its intent messages to its own host
 
 - Decision: replaces "2026-12-02, Every Drive intent message goes through one shared router". Save to Drive is offered on Android and iOS, not on web. Each UPLOAD, LOOKUP and MOVE WebView on mobile calls its host's `onMessage`, and `DriveIntentProtocol` checks the origin and the intent id. The composer's Drive picker keeps its JS handler. Mobile WebViews accept only the Drive origin and are cleared on logout. Details in ADR-0119.
 - Decided by: Dang Dat, in linagora/tmail-flutter#4791.
