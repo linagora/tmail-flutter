@@ -141,7 +141,7 @@ Specified in detail in **[ADR-0096](0096-postmessage-handshake-for-drive-intent-
 
 Summary:
 - Mobile/tablet: inject a `window.parent` shim via `UserScript` at `AT_DOCUMENT_START` (see `DriveIntentShims.parentPostMessageShim`) to route `postMessage` calls to Flutter via `callHandler('driveIntentMessage', ...)`. Reply by dispatching a `MessageEvent` into the window via `evaluateJavascript`.
-- Web: `DrivePickerWebStateMixin` registers `window.addEventListener('message', ...)` once when the composer opens (via `startWindowMessageListener`), not at modal open. The listener forwards messages to the modal via an `onRegisterExternalHandler` callback. Use `addEventListener` — never `window.onmessage =` — because `WebEditorWidget` already holds its own `message` listener; property assignment would clobber it. Reply via `IFrameElement.contentWindow?.postMessage(...)`.
+- Web: the picker modal registers `window.addEventListener('message', ...)` in `initState` (via `startWindowMessageListener`) and removes it in `onCleanup` and `dispose`. Use `addEventListener` — never `window.onmessage =` — because `WebEditorWidget` already holds its own `message` listener; property assignment would clobber it. Reply via `IFrameElement.contentWindow?.postMessage(...)`.
 - Three-message protocol: `intent-{id}:ready` → `{}` ack → `intent-{id}:done|error|cancel`.
 - Security: origin validation on every message, intent ID binding, `targetOrigin` never `"*"` (except for data: URIs whose origin is opaque `'null'`).
 
