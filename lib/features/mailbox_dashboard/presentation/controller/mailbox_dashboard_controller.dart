@@ -32,7 +32,6 @@ import 'package:model/model.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:rxdart/transformers.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
-import 'package:server_settings/server_settings/tmail_server_settings_extension.dart';
 import 'package:tmail_ui_user/features/base/action/ui_action.dart';
 import 'package:tmail_ui_user/features/base/base_controller.dart';
 import 'package:tmail_ui_user/features/base/mixin/ai_scribe_mixin.dart';
@@ -615,8 +614,7 @@ class MailboxDashBoardController extends ReloadableController
         markStarAction: success.markStarAction,
       );
     } else if (success is GetServerSettingSuccess) {
-      isSenderImportantFlagEnabled.value = success.settingOption.isDisplaySenderPriority;
-      setupAINeedsActionSetting(options: success.settingOption);
+      applyServerSettings(success.settingOption);
       initializeAppLanguage(success);
       applySentryReportingConsent(_sentryEcosystem, success.settingOption.sentryUserOptIn);
     } else if (success is ClearMailboxSuccess) {

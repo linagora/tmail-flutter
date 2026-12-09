@@ -144,3 +144,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#4791.
 - Why: on mobile every WebView has its own message channel, so the messages of different intents never mix. Web is left out because Twake Mail React already saves attachments to Drive on web.
 - Scope: `workplace` module, `docs/adr/0118-save-attachment-to-drive.md`, `docs/adr/0119-drive-intent-messages-on-mobile.md`, amends ADR-0096.
+
+## 2026-12-09, [Architecture] The server settings of the signed-in user are read once and shared through a 5-minute cache
+
+- Decision: the dashboard, Preferences and the composer share one `ServerSettingsCacheNotifier`. A reader reuses settings younger than 5 minutes for the same account and fetches them otherwise. Saving the language clears the cache.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5279.
+- Why: the composer needs the settings for its read receipt and anonymity defaults, and fetching them for every new composition costs a round trip on mobile. Five minutes lets a change made on another device show up without a reload. GetX controllers reach the cache through one bridge, the second exception to the frozen `appProviderContainer` rule.
+- Scope: `server_settings_cache_notifier.dart`, `server_settings_cache.dart`, `server_settings_cache_bindings.dart`, `docs/adr/0122-shared-server-settings-cache.md`, `docs/adr/0092-upgrade-flutter-riverpod-3.md`.
