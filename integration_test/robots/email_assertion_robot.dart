@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:labels/extensions/label_extension.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_subject_widget.dart';
@@ -23,5 +24,13 @@ class EmailAssertionRobot extends CoreRobot
       (widget) => widget.label.safeDisplayName == labelDisplayName,
     );
     await waitForCondition(() => labelOnSubject.evaluate().isNotEmpty);
+  }
+
+  @override
+  Future<void> expectSentByLineVisible(String senderEmail) async {
+    final sentByLine = $(const Key(UiKeys.emailSentByLine)).$(
+      find.textContaining(senderEmail),
+    );
+    await waitForCondition(() => sentByLine.evaluate().isNotEmpty);
   }
 }
