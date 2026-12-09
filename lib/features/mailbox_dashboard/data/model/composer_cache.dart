@@ -19,6 +19,7 @@ class ComposerCache with EquatableMixin {
   final Email? email;
   final bool? hasRequestReadReceipt;
   final bool? isMarkAsImportant;
+  final bool? isSendingAnonymously;
   final ScreenDisplayMode displayMode;
   final int? composerIndex;
   final String? composerId;
@@ -31,6 +32,7 @@ class ComposerCache with EquatableMixin {
     this.email,
     this.hasRequestReadReceipt,
     this.isMarkAsImportant,
+    this.isSendingAnonymously,
     this.displayMode = ScreenDisplayMode.normal,
     this.composerIndex,
     this.composerId,
@@ -49,6 +51,7 @@ class ComposerCache with EquatableMixin {
     email,
     hasRequestReadReceipt,
     isMarkAsImportant,
+    isSendingAnonymously,
     displayMode,
     composerIndex,
     composerId,

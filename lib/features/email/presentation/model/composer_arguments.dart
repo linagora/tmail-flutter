@@ -32,6 +32,7 @@ class ComposerArguments extends RouterArguments {
   final List<Attachment>? inlineImages;
   final bool? hasRequestReadReceipt;
   final bool? isMarkAsImportant;
+  final bool? isSendingAnonymously;
   final ScreenDisplayMode displayMode;
   final List<EmailAddress>? cc;
   final List<EmailAddress>? bcc;
@@ -67,6 +68,7 @@ class ComposerArguments extends RouterArguments {
     this.bcc,
     this.listPost,
     this.isMarkAsImportant,
+    this.isSendingAnonymously,
     this.composerId,
     this.savedDraftHash,
     this.savedActionType,
@@ -151,6 +153,7 @@ class ComposerArguments extends RouterArguments {
       hasRequestReadReceipt: composerCache.hasRequestReadReceipt,
       displayMode: composerCache.displayMode,
       isMarkAsImportant: composerCache.isMarkAsImportant,
+      isSendingAnonymously: composerCache.isSendingAnonymously,
       composerId: composerCache.composerId,
       savedDraftHash: composerCache.draftHash,
       savedActionType: composerCache.actionType,
@@ -257,6 +260,7 @@ class ComposerArguments extends RouterArguments {
       inlineImages: classified?.inlineImages,
       hasRequestReadReceipt: cache.hasRequestReadReceipt,
       isMarkAsImportant: cache.isMarkAsImportant,
+      isSendingAnonymously: cache.isSendingAnonymously,
       composerId: cache.composerId,
       displayMode: cache.displayMode,
       savedDraftHash: cache.draftHash,
@@ -301,6 +305,7 @@ class ComposerArguments extends RouterArguments {
     inlineImages,
     hasRequestReadReceipt,
     isMarkAsImportant,
+    isSendingAnonymously,
     displayMode,
     cc,
     bcc,
@@ -332,6 +337,7 @@ class ComposerArguments extends RouterArguments {
     List<Attachment>? inlineImages,
     bool? hasRequestReadReceipt,
     bool? isMarkAsImportant,
+    bool? isSendingAnonymously,
     ScreenDisplayMode? displayMode,
     List<EmailAddress>? cc,
     List<EmailAddress>? bcc,
@@ -362,6 +368,7 @@ class ComposerArguments extends RouterArguments {
       inlineImages: inlineImages ?? this.inlineImages,
       hasRequestReadReceipt: hasRequestReadReceipt ?? this.hasRequestReadReceipt,
       isMarkAsImportant: isMarkAsImportant ?? this.isMarkAsImportant,
+      isSendingAnonymously: isSendingAnonymously ?? this.isSendingAnonymously,
       displayMode: displayMode ?? this.displayMode,
       cc: cc ?? this.cc,
       bcc: bcc ?? this.bcc,

@@ -17,6 +17,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_o
 import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_recipients_collapsed_extensions.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/mark_as_important_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/remove_draggable_email_address_between_recipient_fields_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/composer_style.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/mobile_app_bar_composer_widget_style.dart';
@@ -34,6 +35,7 @@ import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/mobi
 import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tablet_app_bar_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tablet_bottom_bar_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/sent_by_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/from_composer_drop_down_widget.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/view_entire_message_with_message_clipped_widget.dart';
@@ -121,20 +123,8 @@ class ComposerView extends GetWidget<ComposerController> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Obx(() {
-                                if (controller.fromRecipientState.value == PrefixRecipientState.enabled) {
-                                  return FromComposerMobileWidget(
-                                      selectedIdentity: controller.identitySelected.value,
-                                      imagePaths: controller.imagePaths,
-                                      responsiveUtils: controller.responsiveUtils,
-                                      margin: ComposerStyle.mobileRecipientMargin,
-                                      padding: ComposerStyle.mobileRecipientPadding,
-                                      onTap: () => controller.openSelectIdentityBottomSheet(context)
-                                  );
-                                } else {
-                                  return const SizedBox.shrink();
-                                }
-                              }),
+                              Obx(() => _buildMobileFromRow(context)),
+                              Obx(_buildSentByRow),
                               Obx(() {
                                 if (controller.recipientsCollapsedState.value == PrefixRecipientState.enabled) {
                                   return RecipientsCollapsedComposerWidget(
@@ -315,7 +305,7 @@ class ComposerView extends GetWidget<ComposerController> {
                     children: [
                       Obx(() => Column(
                         children: [
-                          if (controller.fromRecipientState.value == PrefixRecipientState.enabled)
+                          if (controller.fromRowState == PrefixRecipientState.enabled)
                             FromComposerDropDownWidget(
                               items: controller.listFromIdentities,
                               itemSelected: controller.identitySelected.value,
@@ -325,6 +315,7 @@ class ComposerView extends GetWidget<ComposerController> {
                               margin: ComposerStyle.mobileRecipientMargin,
                               onChangeIdentity: controller.onChangeIdentity,
                             ),
+                          _buildSentByRow(),
                           Obx(() {
                             if (controller.recipientsCollapsedState.value == PrefixRecipientState.enabled) {
                               return RecipientsCollapsedComposerWidget(
@@ -538,7 +529,7 @@ class ComposerView extends GetWidget<ComposerController> {
     return Obx(() => RecipientComposerWidget(
       prefix: prefix,
       prefixRootState: controller.prefixRootState.value,
-      fromState: controller.fromRecipientState.value,
+      fromState: controller.fromRowState,
       toState: controller.toRecipientState.value,
       ccState: controller.ccRecipientState.value,
       bccState: controller.bccRecipientState.value,
@@ -571,5 +562,32 @@ class ComposerView extends GetWidget<ComposerController> {
       onDeleteEmailAddressTypeAction: controller.deleteEmailAddressType,
       onEnableAllRecipientsInputAction: controller.handleEnableRecipientsInputOnMobileAction,
     ));
+  }
+
+  Widget _buildMobileFromRow(BuildContext context) {
+    if (controller.fromRowState == PrefixRecipientState.enabled) {
+      return FromComposerMobileWidget(
+          selectedIdentity: controller.identitySelected.value,
+          imagePaths: controller.imagePaths,
+          responsiveUtils: controller.responsiveUtils,
+          margin: ComposerStyle.mobileRecipientMargin,
+          padding: ComposerStyle.mobileRecipientPadding,
+          onTap: () => controller.openSelectIdentityBottomSheet(context)
+      );
+    } else {
+      return const SizedBox.shrink();
+    }
+  }
+
+  Widget _buildSentByRow() {
+    final sender = controller.teamMailboxSender?.first;
+    if (sender == null) return const SizedBox.shrink();
+    return SentByComposerWidget(
+      sender: sender,
+      imagePaths: controller.imagePaths,
+      margin: ComposerStyle.mobileRecipientMargin,
+      padding: ComposerStyle.mobileRecipientPadding,
+      onSendAnonymously: controller.toggleSendAnonymously,
+    );
   }
 }

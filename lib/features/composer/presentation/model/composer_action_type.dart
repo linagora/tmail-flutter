@@ -7,6 +7,7 @@ import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 enum ComposerActionType {
   markAsImportant,
   requestReadReceipt,
+  sendAnonymously,
   saveAsDraft,
   saveAsTemplate,
   delete;
@@ -17,6 +18,8 @@ enum ComposerActionType {
         return appLocalizations.markAsImportant;
       case ComposerActionType.requestReadReceipt:
         return appLocalizations.requestReadReceipt;
+      case ComposerActionType.sendAnonymously:
+        return appLocalizations.sendAnonymously;
       case ComposerActionType.saveAsDraft:
         return appLocalizations.saveAsDraft;
       case ComposerActionType.saveAsTemplate:
@@ -32,6 +35,8 @@ enum ComposerActionType {
         return imagePath.icMarkAsImportant;
       case ComposerActionType.requestReadReceipt:
         return imagePath.icReadReceipt;
+      case ComposerActionType.sendAnonymously:
+        return imagePath.icEyeOff;
       case ComposerActionType.saveAsDraft:
         return imagePath.icSaveToDraft;
       case ComposerActionType.saveAsTemplate:
@@ -65,6 +70,8 @@ enum ComposerActionType {
         return const Key('mark_as_important_popup_item');
       case ComposerActionType.requestReadReceipt:
         return const Key('read_receipt_popup_item');
+      case ComposerActionType.sendAnonymously:
+        return const Key(UiKeys.sendAnonymouslyPopupItem);
       case ComposerActionType.saveAsDraft:
         return const Key(UiKeys.saveDraftPopupItem);
       case ComposerActionType.saveAsTemplate:
@@ -80,6 +87,7 @@ enum ComposerActionType {
     switch (this) {
       case ComposerActionType.markAsImportant:
       case ComposerActionType.requestReadReceipt:
+      case ComposerActionType.sendAnonymously:
         return true;
       case ComposerActionType.saveAsDraft:
       case ComposerActionType.saveAsTemplate:

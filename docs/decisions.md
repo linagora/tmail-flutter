@@ -195,6 +195,13 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: the viewer can only reach their own Workplace. Mail React does the same (`PlatformProvider` resolves the Workplace from the signed-in session while `accountId` follows the delegated view).
 - Scope: Save to Drive (#4791), `save_to_drive_availability_provider.dart`, ADR-0118.
 
+## 2026-12-09, [Architecture] The composer keeps the "Send anonymously" flag in GetX Rx, next to its other send options
+
+- Decision: `ComposerController.isSendingAnonymously` is an `RxBool`, like `hasRequestReadReceipt` and `isMarkAsImportant`. Its logic lives in `team_mailbox_sender_extension.dart`. The three send options move to Riverpod together when the composer is migrated.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5279.
+- Why: the controller reads and writes the flag outside the widget tree, where it has no `ref`: the default from server settings, restoring a draft, a reload snapshot or a queued email, the reset on an identity change, and building the request for every send, draft save, auto-save and reload snapshot. A Riverpod family per composer would make the controller read a container, which ADR-0092 forbids outside its recorded exceptions. A third exception for one flag would only move the debt.
+- Scope: `composer_controller.dart`, `team_mailbox_sender_extension.dart`, `setup_email_request_read_receipt_flag_extension.dart`, `setup_email_content_extension.dart`.
+
 ## 2026-12-09, [Architecture] The server settings of the signed-in user are read once and shared through a 5-minute cache
 
 - Decision: the dashboard, Preferences and the composer share one `ServerSettingsCacheNotifier`. A reader reuses settings younger than 5 minutes for the same account and fetches them otherwise. Saving the language clears the cache.
@@ -208,3 +215,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat and Dat H. Pham, in linagora/tmail-flutter#5294.
 - Why: an email can sit in several mailboxes with different rights, and the email shown in thread detail carries none, so a client check would skip writes the server accepts.
 - Scope: `drive_save_session_notifier.dart` (`_markEmailSaved`).
+
+## 2026-12-09, [Product] In a delegated view, "Send anonymously" and its default follow the signed-in user
+
+- Decision: the composer offers "Send anonymously" whenever the selected identity is a team mailbox of the shown account, delegated or not. Its default comes from the signed-in user's own `team-mailbox.send.anonymously` setting. The read receipt default still applies only in the user's own view.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5279.
+- Why: James accepts only the signed-in user as Sender, in every view, so the choice to hide that name belongs to that user. The preference stays in Settings, which a delegated view hides.
+- Scope: `setup_email_request_read_receipt_flag_extension.dart`, `team_mailbox_sender_extension.dart`.

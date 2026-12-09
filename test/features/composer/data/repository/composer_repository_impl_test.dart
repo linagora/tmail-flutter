@@ -91,6 +91,7 @@ void main() {
       when(mockCreateEmailRequest.uploadUri).thenReturn(Uri.parse('https://example.com/upload'));
       when(mockCreateEmailRequest.attachments).thenReturn(attachments);
       when(mockCreateEmailRequest.toRecipients).thenReturn({});
+      when(mockCreateEmailRequest.sender).thenReturn(null);
       when(mockCreateEmailRequest.ccRecipients).thenReturn(null);
       when(mockCreateEmailRequest.bccRecipients).thenReturn(null);
       when(mockCreateEmailRequest.subject).thenReturn('Test Subject');
@@ -145,6 +146,7 @@ void main() {
       when(mockCreateEmailRequest.uploadUri).thenReturn(Uri.parse('https://example.com/upload'));
       when(mockCreateEmailRequest.attachments).thenReturn(attachments);
       when(mockCreateEmailRequest.toRecipients).thenReturn({});
+      when(mockCreateEmailRequest.sender).thenReturn(null);
       when(mockCreateEmailRequest.ccRecipients).thenReturn(null);
       when(mockCreateEmailRequest.bccRecipients).thenReturn(null);
       when(mockCreateEmailRequest.subject).thenReturn('Test Subject');
@@ -196,6 +198,7 @@ void main() {
       when(mockCreateEmailRequest.uploadUri).thenReturn(Uri.parse('https://example.com/upload'));
       when(mockCreateEmailRequest.attachments).thenReturn(attachments);
       when(mockCreateEmailRequest.toRecipients).thenReturn({});
+      when(mockCreateEmailRequest.sender).thenReturn(null);
       when(mockCreateEmailRequest.ccRecipients).thenReturn(null);
       when(mockCreateEmailRequest.bccRecipients).thenReturn(null);
       when(mockCreateEmailRequest.subject).thenReturn('Test Subject');
@@ -232,6 +235,7 @@ void main() {
       when(mockCreateEmailRequest.uploadUri).thenReturn(null);
       when(mockCreateEmailRequest.attachments).thenReturn([]);
       when(mockCreateEmailRequest.toRecipients).thenReturn({});
+      when(mockCreateEmailRequest.sender).thenReturn(null);
       when(mockCreateEmailRequest.ccRecipients).thenReturn(null);
       when(mockCreateEmailRequest.bccRecipients).thenReturn(null);
       when(mockCreateEmailRequest.subject).thenReturn('Test Subject');

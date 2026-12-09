@@ -1,0 +1,47 @@
+import 'package:get/get.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
+import 'package:model/extensions/email_extension.dart';
+import 'package:model/extensions/list_presentation_mailbox_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
+import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
+
+extension TeamMailboxSenderExtension on ComposerController {
+
+  // shortcut: mapMailboxById is not reactive, so a composer opened before the mailboxes load shows the team rows on its next rebuild, read a Riverpod mailbox provider once one exists.
+  bool get isTeamIdentitySelected => mailboxDashBoardController.mapMailboxById.values
+      .isTeamMailboxAddress(identitySelected.value?.email);
+
+  bool get isSentByShown => isTeamIdentitySelected && !isSendingAnonymously.value;
+
+  // A team identity can come from a default or a reply while From is collapsed, and the user must see who sends.
+  PrefixRecipientState get fromRowState => isTeamIdentitySelected
+      ? PrefixRecipientState.enabled
+      : fromRecipientState.value;
+
+  /// The signed-in user, the only `Sender` the server accepts, even in a delegated view.
+  EmailAddress? get writerAddress {
+    final username = mailboxDashBoardController.sessionCurrent?.username.value ?? '';
+    if (username.isEmpty) return null;
+    final ownIdentity = listFromIdentities.firstWhereOrNull((identity) =>
+        identity.email?.trim().toLowerCase() == username.toLowerCase());
+    final name = ownIdentity?.name?.trim() ?? '';
+    return EmailAddress(name.isEmpty ? null : name, username);
+  }
+
+  Set<EmailAddress>? get teamMailboxSender {
+    if (!isSentByShown) return null;
+    final writer = writerAddress;
+    return writer == null ? null : {writer};
+  }
+
+  // An own-identity email has no Sender either, so only a team From shows it was sent anonymously.
+  bool isSentAnonymouslyFromTeam(Email? email) {
+    if (email == null || !email.hasNoSender) return false;
+    final mailboxes = mailboxDashBoardController.mapMailboxById.values;
+    // Before the mailboxes load the From cannot be checked, so keep the writer hidden.
+    return mailboxes.isEmpty || mailboxes.isTeamMailboxAddress(email.from?.firstOrNull?.email);
+  }
+
+  void toggleSendAnonymously() => isSendingAnonymously.toggle();
+}
