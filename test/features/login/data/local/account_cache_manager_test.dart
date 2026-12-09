@@ -426,5 +426,58 @@ void main() {
       final keptOther = await accountCacheClient.getItem('other-hash');
       expect(keptOther?.isSelected, false);
     });
+
+    test('WHEN the same basic-auth user signs in again several times \n'
+        'AND each sign-in is followed by the session update that stores the accountId \n'
+        'THEN every reload finds that user selected with its accountId \n'
+        'AND the other user account is kept unselected', () async {
+      final accountId = AccountId(Id(
+        'bbbb894262fbc5c2e278644f9517aaf25e8246ae08b34da40b48f30ec0b94db0'));
+      final otherUser = PersonalAccount(
+        'other-hash',
+        AuthenticationType.oidc,
+        isSelected: true,
+        accountId: AccountId(Id(
+          'cccc894262fbc5c2e278644f9517aaf25e8246ae08b34da40b48f30ec0b94db0')),
+        apiUrl: 'https://jmap.domain.com/oidc/jmap',
+        userName: UserName('other@domain.com'),
+      );
+      await accountCacheManager.setCurrentAccount(otherUser);
+
+      for (var signIn = 1; signIn <= 3; signIn++) {
+        // act: basic-auth sign-in, row id = username, no accountId yet
+        await accountCacheManager.setCurrentAccount(PersonalAccount(
+          'basic@domain.com',
+          AuthenticationType.basic,
+          isSelected: true,
+        ));
+
+        // act: session update stores the accountId on the current account
+        final signedIn = await accountCacheManager.getCurrentAccount();
+        expect(signedIn.id, 'basic@domain.com', reason: 'sign-in $signIn');
+        await accountCacheManager.setCurrentAccount(PersonalAccount(
+          signedIn.id,
+          signedIn.authenticationType,
+          isSelected: true,
+          accountId: accountId,
+          apiUrl: 'https://jmap.domain.com/jmap',
+          userName: UserName('basic@domain.com'),
+        ));
+
+        // assert: what a page reload reads
+        final reloaded = await accountCacheManager.getCurrentAccount();
+        expect(reloaded.id, 'basic@domain.com', reason: 'sign-in $signIn');
+        expect(reloaded.accountId, accountId, reason: 'sign-in $signIn');
+        final allAccounts = await accountCacheClient.getAll();
+        expect(allAccounts.length, 2, reason: 'sign-in $signIn');
+        expect(
+          allAccounts.where((account) => account.isSelected).length,
+          1,
+          reason: 'sign-in $signIn',
+        );
+        final keptOther = await accountCacheClient.getItem('other-hash');
+        expect(keptOther?.isSelected, false, reason: 'sign-in $signIn');
+      }
+    });
   });
 }
