@@ -14,7 +14,11 @@ import 'package:tmail_ui_user/features/manage_account/domain/state/log_out_oidc_
 import 'package:core/presentation/utils/app_toast.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
 import 'package:core/utils/platform_info.dart';
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart' hide State;
+// The platform interface is reached through `workplace`, which owns the dependency.
+// ignore: depend_on_referenced_packages
+import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -624,6 +628,18 @@ void main() {
       expect(Get.isRegistered<ActiveAccountWriter>(), isFalse);
       verify(mockCachingManager.clearAll()).called(1);
     });
+
+    test('clears WebView cookies and storage, so the next account has no Drive session', () async {
+      final webViewPlatform = _RecordingWebViewDataPlatform();
+      InAppWebViewPlatform.instance = webViewPlatform;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      when(mockAuthorizationInterceptors.authenticationType).thenReturn(AuthenticationType.basic);
+
+      await mockBaseController.clearAllData();
+
+      expect(webViewPlatform.calls, ['cookies', 'storage']);
+    });
   });
 
   group('BaseController::getMinInputLengthAutocomplete::test', () {
@@ -1113,4 +1129,37 @@ void main() {
       expect(isSignInEmailLinkKept(), isFalse, reason: 'the next user to sign in on this tab takes it');
     });
   });
+}
+
+class _RecordingWebViewDataPlatform extends InAppWebViewPlatform {
+  final calls = <String>[];
+
+  @override
+  PlatformCookieManager createPlatformCookieManager(PlatformCookieManagerCreationParams params) =>
+      _RecordingCookieManager(params, calls);
+
+  @override
+  PlatformWebStorageManager createPlatformWebStorageManager(PlatformWebStorageManagerCreationParams params) =>
+      _RecordingWebStorageManager(params, calls);
+}
+
+class _RecordingCookieManager extends PlatformCookieManager {
+  _RecordingCookieManager(super.params, this.calls) : super.implementation();
+
+  final List<String> calls;
+
+  @override
+  Future<bool> deleteAllCookies() async {
+    calls.add('cookies');
+    return true;
+  }
+}
+
+class _RecordingWebStorageManager extends PlatformWebStorageManager {
+  _RecordingWebStorageManager(super.params, this.calls) : super.implementation();
+
+  final List<String> calls;
+
+  @override
+  Future<void> deleteAllData() async => calls.add('storage');
 }

@@ -4,6 +4,9 @@ class WorkplaceExchangeTokenException implements Exception {}
 
 class DriveIntentErrorException implements Exception {}
 
+/// `POST /intents` named no Drive service: this stack cannot serve the intent.
+class WorkplaceIntentUnsupportedException implements Exception {}
+
 class DriveIntentPageLoadException implements Exception {
   final String reason;
 

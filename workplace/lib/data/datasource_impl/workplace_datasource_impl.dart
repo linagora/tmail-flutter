@@ -14,10 +14,13 @@ import 'workplace_request_executor.dart';
 import '../../domain/entity/workplace_intent.dart';
 import '../../domain/entity/workplace_access_mode.dart';
 import '../../domain/entity/workplace_intent_config.dart';
+import '../../domain/exceptions/workplace_exceptions.dart';
 
 class WorkplaceDataSourceImpl implements WorkplaceDataSource {
   WorkplaceDataSourceImpl({WorkplaceRequestExecutor? executor})
       : _executor = executor ?? const WorkplaceRequestExecutor();
+
+  static const _driveSlug = 'drive';
 
   final WorkplaceRequestExecutor _executor;
 
@@ -54,15 +57,20 @@ class WorkplaceDataSourceImpl implements WorkplaceDataSource {
     bool requireHttps = kReleaseMode,
   }) {
     final parsed = WorkplaceIntentResponse.fromJson(_asJsonMap(data));
-    final services = parsed.data.attributes.services;
-    if (services.isEmpty) {
-      throw StateError('Drive response contains no services');
+    final service = parsed.data.attributes.services
+        .where((service) => service.slug == _driveSlug)
+        .firstOrNull;
+    if (service == null) {
+      throw WorkplaceIntentUnsupportedException();
     }
 
-    final href = services.first.href;
-    final intentUrl = Uri.parse(href);
+    // The href carries session_code, so errors never include it.
+    final intentUrl = Uri.tryParse(service.href);
+    if (intentUrl == null) {
+      throw ArgumentError('Intent URL is not a valid URL');
+    }
     if (requireHttps && intentUrl.scheme != 'https') {
-      throw ArgumentError('Intent URL must use HTTPS, got: $href');
+      throw ArgumentError('Intent URL must use HTTPS, got scheme: ${intentUrl.scheme}');
     }
 
     return WorkplaceIntent(

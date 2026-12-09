@@ -28,8 +28,9 @@ final class WorkplaceIntentAttributesResponse {
 @JsonSerializable(createToJson: false)
 final class WorkplaceIntentServiceResponse {
   final String href;
+  final String? slug;
 
-  const WorkplaceIntentServiceResponse({required this.href});
+  const WorkplaceIntentServiceResponse({required this.href, this.slug});
 
   factory WorkplaceIntentServiceResponse.fromJson(Map<String, dynamic> json) =>
       _$WorkplaceIntentServiceResponseFromJson(json);
