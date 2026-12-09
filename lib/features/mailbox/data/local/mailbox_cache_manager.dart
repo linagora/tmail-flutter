@@ -63,7 +63,7 @@ class MailboxCacheManager extends CacheManagerInteraction {
     await _mailboxCacheClient.clearAllDataContainKey(nestedKey);
   }
 
-  Future<void> clear() => _mailboxCacheClient.clearAllData();
+  Future<void> clear() => _mailboxCacheClient.clearAllDataOrDeleteBox();
 
   @override
   Future<void> migrateHiveToIsolatedHive() async {}

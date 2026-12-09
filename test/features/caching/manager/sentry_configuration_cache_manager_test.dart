@@ -86,7 +86,7 @@ void main() {
 
     expect(result?.isReportingAllowed, isFalse);
     expect(writeAttempts, 2);
-    verifyNever(configurationClient.clearAllData());
+    verifyNever(configurationClient.clearAllDataOrDeleteBox());
   });
 
   test('clears both caches when an opt-out cannot be saved', () async {
@@ -94,17 +94,17 @@ void main() {
         .thenAnswer((_) async => current);
     when(configurationClient.insertItem(configKey, any))
         .thenThrow(StateError('write failed'));
-    when(configurationClient.clearAllData())
+    when(configurationClient.clearAllDataOrDeleteBox())
         .thenAnswer((_) async {});
-    when(userClient.clearAllData())
+    when(userClient.clearAllDataOrDeleteBox())
         .thenAnswer((_) async {});
 
     final result = await manager.updateSentryReportingAllowed(false);
 
     expect(result, isNull);
     verify(configurationClient.insertItem(configKey, any)).called(2);
-    verify(configurationClient.clearAllData()).called(1);
-    verify(userClient.clearAllData()).called(1);
+    verify(configurationClient.clearAllDataOrDeleteBox()).called(1);
+    verify(userClient.clearAllDataOrDeleteBox()).called(1);
   });
 
   test('surfaces failed invalidation and still clears the user cache', () async {
@@ -112,9 +112,9 @@ void main() {
         .thenAnswer((_) async => current);
     when(configurationClient.insertItem(configKey, any))
         .thenThrow(StateError('write failed'));
-    when(configurationClient.clearAllData())
+    when(configurationClient.clearAllDataOrDeleteBox())
         .thenThrow(StateError('config clear failed'));
-    when(userClient.clearAllData())
+    when(userClient.clearAllDataOrDeleteBox())
         .thenAnswer((_) async {});
 
     await expectLater(
@@ -123,8 +123,8 @@ void main() {
     );
 
     verify(configurationClient.insertItem(configKey, any)).called(2);
-    verify(configurationClient.clearAllData()).called(1);
-    verify(userClient.clearAllData()).called(1);
+    verify(configurationClient.clearAllDataOrDeleteBox()).called(1);
+    verify(userClient.clearAllDataOrDeleteBox()).called(1);
   });
 
   test('keeps the existing caches when an opt-in cannot be saved', () async {
@@ -135,7 +135,7 @@ void main() {
 
     expect(result, isNull);
     verify(configurationClient.getItem(configKey)).called(2);
-    verifyNever(configurationClient.clearAllData());
-    verifyNever(userClient.clearAllData());
+    verifyNever(configurationClient.clearAllDataOrDeleteBox());
+    verifyNever(userClient.clearAllDataOrDeleteBox());
   });
 }

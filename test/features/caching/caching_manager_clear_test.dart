@@ -1,0 +1,257 @@
+import 'dart:async';
+
+import 'package:core/utils/file_utils.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mockito/annotations.dart';
+import 'package:mockito/mockito.dart';
+import 'package:tmail_ui_user/features/caching/caching_manager.dart';
+import 'package:tmail_ui_user/features/caching/clients/hive_cache_version_client.dart';
+import 'package:tmail_ui_user/features/caching/manager/sentry_configuration_cache_manager.dart';
+import 'package:tmail_ui_user/features/caching/manager/session_cache_manger.dart';
+import 'package:tmail_ui_user/features/cleanup/data/local/recent_login_url_cache_manager.dart';
+import 'package:tmail_ui_user/features/cleanup/data/local/recent_login_username_cache_manager.dart';
+import 'package:tmail_ui_user/features/cleanup/data/local/recent_search_cache_manager.dart';
+import 'package:tmail_ui_user/features/login/data/local/account_cache_manager.dart';
+import 'package:tmail_ui_user/features/login/data/local/authentication_info_cache_manager.dart';
+import 'package:tmail_ui_user/features/login/data/local/encryption_key_cache_manager.dart';
+import 'package:tmail_ui_user/features/login/data/local/oidc_configuration_cache_manager.dart';
+import 'package:tmail_ui_user/features/login/data/local/token_oidc_cache_manager.dart';
+import 'package:tmail_ui_user/features/mailbox/data/local/mailbox_cache_manager.dart';
+import 'package:tmail_ui_user/features/mailbox/data/local/state_cache_manager.dart';
+import 'package:tmail_ui_user/features/offline_mode/manager/new_email_cache_manager.dart';
+import 'package:tmail_ui_user/features/offline_mode/manager/opened_email_cache_manager.dart';
+import 'package:tmail_ui_user/features/offline_mode/manager/sending_email_cache_manager.dart';
+import 'package:tmail_ui_user/features/push_notification/data/keychain/keychain_sharing_manager.dart';
+import 'package:tmail_ui_user/features/push_notification/data/local/fcm_cache_manager.dart';
+import 'package:tmail_ui_user/features/thread/data/local/email_cache_manager.dart';
+
+import 'caching_manager_clear_test.mocks.dart';
+
+@GenerateNiceMocks([
+  MockSpec<MailboxCacheManager>(),
+  MockSpec<StateCacheManager>(),
+  MockSpec<EmailCacheManager>(),
+  MockSpec<RecentSearchCacheManager>(),
+  MockSpec<RecentLoginUrlCacheManager>(),
+  MockSpec<RecentLoginUsernameCacheManager>(),
+  MockSpec<AccountCacheManager>(),
+  MockSpec<FCMCacheManager>(),
+  MockSpec<HiveCacheVersionClient>(),
+  MockSpec<NewEmailCacheManager>(),
+  MockSpec<OpenedEmailCacheManager>(),
+  MockSpec<FileUtils>(),
+  MockSpec<SendingEmailCacheManager>(),
+  MockSpec<SessionCacheManager>(),
+  MockSpec<KeychainSharingManager>(),
+  MockSpec<TokenOidcCacheManager>(),
+  MockSpec<OidcConfigurationCacheManager>(),
+  MockSpec<EncryptionKeyCacheManager>(),
+  MockSpec<AuthenticationInfoCacheManager>(),
+  MockSpec<SentryConfigurationCacheManager>(),
+])
+void main() {
+  late MockMailboxCacheManager mailbox;
+  late MockStateCacheManager state;
+  late MockEmailCacheManager email;
+  late MockAccountCacheManager account;
+  late MockFCMCacheManager fcm;
+  late MockNewEmailCacheManager newEmail;
+  late MockOpenedEmailCacheManager openedEmail;
+  late MockFileUtils fileUtils;
+  late MockSendingEmailCacheManager sendingEmail;
+  late MockSessionCacheManager session;
+  late MockTokenOidcCacheManager tokenOidc;
+  late MockOidcConfigurationCacheManager oidcConfiguration;
+  late MockAuthenticationInfoCacheManager authenticationInfo;
+  late MockSentryConfigurationCacheManager sentryConfiguration;
+  late CachingManager cachingManager;
+
+  /// Every Hive-backed clear the manager runs on a web or desktop logout.
+  List<Future<void> Function()> webClears() => [
+        state.clear,
+        mailbox.clear,
+        email.clear,
+        fcm.clear,
+        account.clear,
+        oidcConfiguration.clear,
+        tokenOidc.clear,
+        authenticationInfo.clear,
+      ];
+
+  setUp(() {
+    mailbox = MockMailboxCacheManager();
+    state = MockStateCacheManager();
+    email = MockEmailCacheManager();
+    account = MockAccountCacheManager();
+    fcm = MockFCMCacheManager();
+    newEmail = MockNewEmailCacheManager();
+    openedEmail = MockOpenedEmailCacheManager();
+    fileUtils = MockFileUtils();
+    sendingEmail = MockSendingEmailCacheManager();
+    session = MockSessionCacheManager();
+    tokenOidc = MockTokenOidcCacheManager();
+    oidcConfiguration = MockOidcConfigurationCacheManager();
+    authenticationInfo = MockAuthenticationInfoCacheManager();
+    sentryConfiguration = MockSentryConfigurationCacheManager();
+
+    for (final clear in webClears()) {
+      when(clear()).thenAnswer((_) async {});
+    }
+
+    cachingManager = CachingManager(
+      mailbox,
+      state,
+      email,
+      MockRecentSearchCacheManager(),
+      MockRecentLoginUrlCacheManager(),
+      MockRecentLoginUsernameCacheManager(),
+      account,
+      fcm,
+      MockHiveCacheVersionClient(),
+      newEmail,
+      openedEmail,
+      fileUtils,
+      sendingEmail,
+      session,
+      MockKeychainSharingManager(),
+      tokenOidc,
+      oidcConfiguration,
+      MockEncryptionKeyCacheManager(),
+      authenticationInfo,
+      sentryConfigurationCacheManager: sentryConfiguration,
+    );
+  });
+
+  tearDown(() {
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  group('clearAllOrThrow', () {
+    test('clears every mail and account cache', () async {
+      await cachingManager.clearAllOrThrow();
+
+      for (final clear in webClears()) {
+        verify(clear()).called(1);
+      }
+    });
+
+    test('fails when a cache could be neither cleared nor deleted', () async {
+      final boxError = StateError('mailbox box left on disk');
+      when(mailbox.clear()).thenAnswer((_) => Future.error(boxError));
+
+      await expectLater(
+        cachingManager.clearAllOrThrow(),
+        throwsA(isA<ParallelWaitError>().having(
+          (error) => (error.errors as List).whereType<AsyncError>().map((e) => e.error),
+          'errors',
+          [boxError],
+        )),
+      );
+    });
+
+    test('still clears the other caches when one fails', () async {
+      when(mailbox.clear()).thenAnswer((_) => Future.error(StateError('broken')));
+
+      await expectLater(cachingManager.clearAllOrThrow(), throwsA(anything));
+
+      for (final clear in webClears()) {
+        verify(clear()).called(1);
+      }
+    });
+
+    test('settles only after every clear settled, even once one has failed, '
+        'so closing Hive next never lands on a clear still running', () async {
+      final slowTokenClear = Completer<void>();
+      when(mailbox.clear()).thenAnswer((_) => Future.error(StateError('broken')));
+      when(tokenOidc.clear()).thenAnswer((_) => slowTokenClear.future);
+
+      var settled = false;
+      final result = cachingManager.clearAllOrThrow()
+        ..then((_) {}, onError: (_) {})
+        ..whenComplete(() => settled = true).ignore();
+      await pumpEventQueue();
+
+      expect(settled, isFalse,
+          reason: 'the token box is still being cleared');
+
+      slowTokenClear.complete();
+      await expectLater(result, throwsA(anything));
+      expect(settled, isTrue);
+    });
+
+    test('also clears the mobile-only caches and files on Android', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      for (final clear in [
+        newEmail.clear,
+        openedEmail.clear,
+        sendingEmail.clear,
+        session.clear,
+        sentryConfiguration.clearSentryConfiguration,
+      ]) {
+        when(clear()).thenAnswer((_) async {});
+      }
+
+      await cachingManager.clearAllOrThrow();
+
+      verify(newEmail.clear()).called(1);
+      verify(openedEmail.clear()).called(1);
+      verify(sendingEmail.clear()).called(1);
+      verify(session.clear()).called(1);
+      verify(sentryConfiguration.clearSentryConfiguration()).called(1);
+      verify(fileUtils.removeFolder(any)).called(2);
+    });
+
+    test('fails on Android when a mobile-only cache is left on disk', () async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      when(sendingEmail.clear())
+          .thenAnswer((_) => Future.error(StateError('outbox left on disk')));
+
+      await expectLater(cachingManager.clearAllOrThrow(), throwsA(anything));
+    });
+  });
+
+  group('clearAll', () {
+    test('logs instead of throwing when a cache is left on disk', () async {
+      when(account.clear()).thenAnswer((_) => Future.error(StateError('broken')));
+
+      await expectLater(cachingManager.clearAll(), completes);
+
+      for (final clear in webClears()) {
+        verify(clear()).called(1);
+      }
+    });
+  });
+
+  group('clearMailDataCached', () {
+    test('clears the mail caches only, keeping the credentials', () async {
+      await cachingManager.clearMailDataCached();
+
+      verify(state.clear()).called(1);
+      verify(mailbox.clear()).called(1);
+      verify(email.clear()).called(1);
+      verify(fcm.clear()).called(1);
+      verifyNever(account.clear());
+      verifyNever(tokenOidc.clear());
+      verifyNever(authenticationInfo.clear());
+      verifyNever(oidcConfiguration.clear());
+    });
+
+    test('waits for the other clears after one failed, then logs it', () async {
+      final slowEmailClear = Completer<void>();
+      when(state.clear()).thenAnswer((_) => Future.error(StateError('broken')));
+      when(email.clear()).thenAnswer((_) => slowEmailClear.future);
+
+      var settled = false;
+      final result = cachingManager.clearMailDataCached()
+        ..whenComplete(() => settled = true).ignore();
+      await pumpEventQueue();
+
+      expect(settled, isFalse);
+
+      slowEmailClear.complete();
+      await expectLater(result, completes);
+      expect(settled, isTrue);
+    });
+  });
+}

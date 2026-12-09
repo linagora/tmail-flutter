@@ -36,7 +36,7 @@ class StateCacheManager extends CacheManagerInteraction {
   Future<void> deleteContainKey(String key) =>
       _stateCacheClient.clearAllDataContainKey(key);
 
-  Future<void> clear() => _stateCacheClient.clearAllData();
+  Future<void> clear() => _stateCacheClient.clearAllDataOrDeleteBox();
 
   @override
   Future<void> migrateHiveToIsolatedHive() async {}

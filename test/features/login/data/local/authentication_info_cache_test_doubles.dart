@@ -14,7 +14,8 @@ import 'authentication_info_cache_test_doubles.mocks.dart';
 @GenerateNiceMocks([
   MockSpec<AuthenticationInfoCacheClient>(),
 ])
-// Hive login box: one item, counts inserts and clears; clearFailures makes the next clears throw.
+// Hive login box: one item, counts inserts and clears; clearFailures makes the next clears throw
+// (a logout clear then deletes the box file instead).
 class FakeHiveLoginBox {
   final mock = MockAuthenticationInfoCacheClient();
   AuthenticationInfoCache? item;
@@ -38,6 +39,15 @@ class FakeHiveLoginBox {
       if (clearFailures > 0) {
         clearFailures--;
         throw Exception('clear failed');
+      }
+      item = null;
+    });
+    // Same as the real client: a box that cannot be cleared has its file
+    // deleted, so it is empty either way.
+    when(mock.clearAllDataOrDeleteBox(isolated: anyNamed('isolated'))).thenAnswer((_) async {
+      clearCalls++;
+      if (clearFailures > 0) {
+        clearFailures--;
       }
       item = null;
     });

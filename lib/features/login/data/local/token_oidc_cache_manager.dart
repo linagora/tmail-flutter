@@ -96,20 +96,13 @@ class TokenOidcCacheManager extends CacheManagerInteraction {
     return _tokenOidcCacheClient.deleteItem(tokenIdHash);
   }
 
-  Future<void> clear() async {
-    await _tokenOidcCacheClient.clearAllData();
-  }
+  Future<void> clear() => _tokenOidcCacheClient.clearAllDataOrDeleteBox();
 
   Future<void> _safelyClearBox() async {
     try {
-      await _tokenOidcCacheClient.clearAllData();
+      await clear();
     } catch (e) {
-      logWarning('TokenOidcCacheManager::_safelyClearBox(): clear failed, deleting box from disk | $e');
-      try {
-        await _tokenOidcCacheClient.deleteBox();
-      } catch (e2) {
-        logWarning('TokenOidcCacheManager::_safelyClearBox(): deleteBox also failed | $e2');
-      }
+      logWarning('TokenOidcCacheManager::_safelyClearBox(): box neither cleared nor deleted | $e');
     }
   }
 

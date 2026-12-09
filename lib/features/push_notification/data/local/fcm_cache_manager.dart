@@ -43,7 +43,7 @@ class FCMCacheManager extends CacheManagerInteraction {
   }
 
   Future<void> clearAllStateToRefresh() async {
-    return _fcmCacheClient.clearAllData();
+    return _fcmCacheClient.clearAllDataOrDeleteBox();
   }
 
   Future<void> storeFirebaseRegistration(FirebaseRegistrationCache firebaseRegistrationCache) {
@@ -84,8 +84,8 @@ class FCMCacheManager extends CacheManagerInteraction {
 
   Future<void> clear() async {
     await Future.wait([
-      _fcmCacheClient.clearAllData(),
-      _firebaseRegistrationCacheClient.clearAllData(),
+      _fcmCacheClient.clearAllDataOrDeleteBox(),
+      _firebaseRegistrationCacheClient.clearAllDataOrDeleteBox(),
     ]);
   }
 
