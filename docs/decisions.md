@@ -123,10 +123,17 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5162.
 - Why: the error carries no account, so a late failure of the mailbox shown before is taken for the new one. Holding the new mailbox back on it would hide its revocation until the next resume. Carrying the account on every failure would touch every interactor.
 - Scope: `session_reload_notifier.dart`, `docs/adr/0114-delegated-mailbox-access.md`.
-
+  
 ## 2026-12-08, [Architecture] On Android, a shared item is read as a file only when the share plugin copied it into its shared files folder
 
 - Decision: `EmailReceiveManager` checks every Android share before the dashboard sees it. An image, video or file item is kept only when its resolved path is a file directly inside `shared_files`, the cache sub-folder where the share plugin copies shared content. Any other one is marked unreadable. A text item is always literal text and goes into the email body, never looked up on disk, and the plugin reports shared text as text whatever its mime type. The plugin reports its copy of a shared text-format file (.vcf, .ics, ...) as a file. A multi-item share attaches only its files and puts its text and link items, one per line, into the body. Two shared files with the same name get two copies, the second suffixed ` (1)`, and a file shared with a caption brings both. A share still being checked when the dashboard closes is dropped, so a later dashboard never opens a composer for it. When the cache folder cannot be looked up, no file of that share is trusted, and the next share looks it up again. The share plugin reads only `content://` URIs and copies them into `shared_files`. It rejects URIs of the app's own providers, so a share from Twake Mail to itself is unreadable. On Android 15 and later, `MainActivity` sets `requireContentUriPermissionFromCaller` to `read`, so the system refuses a share whose sender cannot read a content URI it passes. iOS shares are unchanged.
 - Decided by: Dat Vu.
 - Why: the plugin hands over a copy it made of the shared content, so that copy is the only file a share should attach. A path pointing anywhere else, or text that happens to name a file, is not shared content.
 - Scope: `email_receive_manager.dart`, `shared_media_file_extension.dart`, `list_shared_media_file_extension.dart`, `handle_receiving_file_sharing_extension.dart`, `setup_email_attachments_extension.dart`, `ComposerArguments.fromContentShared`, the `receive_sharing_intent` ref in `pubspec.yaml`, `MainActivity` in `AndroidManifest.xml`.
+
+## 2026-12-09, [Infra] Mobile CI tunnels go through a self-hosted bore relay
+
+- Decision: the `Run Patrol Mobile Integration Tests` stage of `JenkinsfileMobile` binds the Jenkins secret-text credentials `bore-host` as `BORE_HOST` and `bore-secret` as `BORE_SECRET`, so the bore tunnels from Firebase Test Lab to the agent go through our own `bore server` instead of the public `bore.pub`. `scripts/ci-bore-tunnels.sh` keeps `bore.pub` as its default for local runs.
+- Decided by: Rene Cordier.
+- Why: `bore.pub` has been down since 2026-12-01 and its maintainer powered the server off (ekzhang/bore #206); it was already browned out to fight abuse (ekzhang/bore #150) and has no uptime promise, so the mobile Patrol build failed on every run. The credentials are bound only around that step, after the `Authorize fork` stage.
+- Scope: `JenkinsfileMobile`, `docs/dev/ci-mobile-tunnels.md`.
