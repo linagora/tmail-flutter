@@ -218,7 +218,6 @@ void main() {
     when(dashboard.sessionCurrent).thenReturn(_sessionWithFolderMenuCapabilitiesOn(DelegationFixtures.bobAccountId));
 
     when(dashboard.emailForSubaddress).thenReturn('bob@example.com');
-    when(dashboard.mapMailboxById).thenReturn({});
     final controller = _newController();
 
     expect(controller.isDeletedMessageVaultSupported, isTrue);
@@ -229,11 +228,21 @@ void main() {
     when(dashboard.sessionCurrent).thenReturn(_sessionWithFolderMenuCapabilitiesOn(DelegationFixtures.aliceAccountId));
 
     when(dashboard.emailForSubaddress).thenReturn('bob@example.com');
-    when(dashboard.mapMailboxById).thenReturn({});
     final controller = _newController();
 
     expect(controller.isDeletedMessageVaultSupported, isFalse);
     expect(controller.subaddressingAccessOf(_folder), SubaddressingAccess.none);
+  });
+
+  test('the folder menu offers subaddressing on a searched folder under an unsubscribed folder', () {
+    when(dashboard.sessionCurrent).thenReturn(_sessionWithFolderMenuCapabilitiesOn(DelegationFixtures.bobAccountId));
+    when(dashboard.emailForSubaddress).thenReturn('bob@example.com');
+    final work = PresentationMailbox(MailboxId(Id('work')), name: MailboxName('Work'), isSubscribed: IsSubscribed(false));
+    final reports = PresentationMailbox(MailboxId(Id('reports')), name: MailboxName('Reports'), parentId: work.id);
+    when(dashboard.mapMailboxById).thenReturn({reports.id: reports});
+    final controller = _newController()..allMailboxes = [work, reports];
+
+    expect(controller.subaddressingAccessOf(reports), SubaddressingAccess.manage);
   });
 
   test('the folder menu offers no filter while a delegated account is shown', () {

@@ -126,6 +126,7 @@ class PresentationMailbox with EquatableMixin {
     MailboxState? state,
     Namespace? namespace,
     String? displayName,
+    Map<String, List<String>?>? rights,
   }) {
     return PresentationMailbox(
       id ?? this.id,
@@ -144,6 +145,7 @@ class PresentationMailbox with EquatableMixin {
       state: state ?? this.state,
       namespace: namespace ?? this.namespace,
       displayName: displayName ?? this.displayName,
+      rights: rights ?? this.rights,
     );
   }
 }
