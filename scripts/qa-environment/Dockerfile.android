@@ -26,7 +26,11 @@ USER flutter
 # are root-owned 0755 otherwise, so pub get / gradle fail as flutter.
 # Do not cache-mount the NDK path: an empty mount would hide the image's
 # preinstalled NDK and force a large re-download on first build.
-RUN --mount=type=cache,uid=1001,gid=1001,target=/home/flutter/.pub-cache \
+# The pub cache is the project's and the Flutter version's own (id): a cache shared with other
+# builds of the host, or left by another Flutter version, broke `flutter pub get`
+# ("flutter_tools depends on test 1.31.1 which doesn't match any versions").
+ARG FLUTTER_VERSION
+RUN --mount=type=cache,id=tmail-flutter-pub-${FLUTTER_VERSION},uid=1001,gid=1001,target=/home/flutter/.pub-cache \
     --mount=type=cache,uid=1001,gid=1001,target=/home/flutter/.gradle \
     ./scripts/prebuild.sh && \
     flutter build apk --release && \
