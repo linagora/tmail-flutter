@@ -8,12 +8,22 @@ import 'package:tmail_ui_user/features/base/mixin/popup_context_menu_action_mixi
 import 'package:tmail_ui_user/features/base/widget/popup_menu/popup_menu_item_action_widget.dart';
 import 'package:tmail_ui_user/features/home/domain/extensions/session_extensions.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/mailbox_controller.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/model/subaddressing_access.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/utils/mailbox_utils.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/handle_open_context_menu_extension.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 
 extension HandleMailboxActionExtension on MailboxController {
+
+  SubaddressingAccess _subaddressingAccessOf(PresentationMailbox mailbox) {
+    return SubaddressingAccess.of(
+      mailbox,
+      isSupported: session?.isSubAddressingSupported(accountId) ?? false,
+      userEmail: mailboxDashBoardController.emailForSubaddress,
+      mailboxMap: mailboxDashBoardController.mapMailboxById,
+    );
+  }
 
   void handleLongPressMailboxNodeAction(
     BuildContext context,
@@ -22,14 +32,11 @@ extension HandleMailboxActionExtension on MailboxController {
     final deletedMessageVaultSupported =
       MailboxUtils.isDeletedMessageVaultSupported(session, accountId);
 
-    final isSubAddressingSupported =
-      session?.isSubAddressingSupported(accountId) ?? false;
-
     final contextMenuActions = listContextMenuItemAction(
       mailbox,
       mailboxDashBoardController.enableSpamReport,
       deletedMessageVaultSupported,
-      isSubAddressingSupported,
+      _subaddressingAccessOf(mailbox),
       imagePaths,
       AppLocalizations.of(context),
     );
@@ -77,16 +84,13 @@ extension HandleMailboxActionExtension on MailboxController {
     final deletedMessageVaultSupported =
       MailboxUtils.isDeletedMessageVaultSupported(session, accountId);
 
-    final isSubAddressingSupported =
-      session?.isSubAddressingSupported(accountId) ?? false;
-
     final popupMenuActions = getListPopupMenuItemAction(
       AppLocalizations.of(context),
       imagePaths,
       mailbox,
       mailboxDashBoardController.enableSpamReport,
       deletedMessageVaultSupported,
-      isSubAddressingSupported,
+      _subaddressingAccessOf(mailbox),
     );
 
     if (popupMenuActions.isEmpty) return Future.value();

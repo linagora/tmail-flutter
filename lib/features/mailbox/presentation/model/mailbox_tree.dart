@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:equatable/equatable.dart';
 import 'package:jmap_dart_client/jmap/core/unsigned_int.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
+import 'package:model/extensions/presentation_mailbox_extension.dart' as model_mailbox;
 import 'package:model/mailbox/expand_mode.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:model/mailbox/select_mode.dart';
@@ -148,6 +149,43 @@ class MailboxTree with EquatableMixin {
       parentId = parentNode.item.parentId;
     }
     return path;
+  }
+
+  /// Server names (not translated) from under the team root, joined with `.`.
+  String? getSubaddressDetailUnderTeamRoot(PresentationMailbox mailbox) {
+    final chain = _ancestorChainToTop(mailbox);
+    if (chain == null || !chain.last.isTeamMailboxRoot) return null;
+    return _joinServerNames(chain.take(chain.length - 1));
+  }
+
+  /// Server names (not translated) from the top-level folder down, joined with `.`.
+  String? getSubaddressDetail(PresentationMailbox mailbox) {
+    final chain = _ancestorChainToTop(mailbox);
+    return chain == null ? null : _joinServerNames(chain);
+  }
+
+  /// The folder then its ancestors, matched by namespace too since two namespaces may share an id.
+  /// Null when one is unknown or the parent chain loops, so no wrong address is built.
+  List<PresentationMailbox>? _ancestorChainToTop(PresentationMailbox mailbox) {
+    final namespace = mailbox.namespace?.value;
+    final chain = <PresentationMailbox>[];
+    final visitedIds = <MailboxId>{};
+    MailboxId? currentId = mailbox.id;
+    while (currentId != null) {
+      if (!visitedIds.add(currentId)) return null;
+      final current = findNode((node) =>
+          node.item.id == currentId && node.item.namespace?.value == namespace)?.item;
+      if (current == null) return null;
+      chain.add(current);
+      currentId = current.parentId;
+    }
+    return chain;
+  }
+
+  static String? _joinServerNames(Iterable<PresentationMailbox> childToTop) {
+    final names = childToTop.map((mailbox) => mailbox.name?.name ?? '').toList().reversed;
+    if (names.isEmpty || !names.every(model_mailbox.PresentationMailboxExtension.isSubaddressSafeName)) return null;
+    return names.join('.');
   }
 
   List<MailboxNode>? getAncestorList(MailboxNode mailboxNode) {

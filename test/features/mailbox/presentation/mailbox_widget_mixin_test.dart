@@ -15,6 +15,7 @@ import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:tmail_ui_user/features/home/domain/extensions/session_extensions.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/mixin/mailbox_widget_mixin.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_actions.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/model/subaddressing_access.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 class _MailboxWidgetMixinHolder with MailboxWidgetMixin {}
@@ -98,7 +99,7 @@ void main() {
               mailbox,
               false,
               false,
-              false,
+              SubaddressingAccess.none,
               ImagePaths(),
               AppLocalizations(),
             )
@@ -168,7 +169,7 @@ void main() {
               mailbox,
               false,
               false,
-              false,
+              SubaddressingAccess.none,
               ImagePaths(),
               AppLocalizations(),
             )
@@ -183,7 +184,7 @@ void main() {
               mailbox,
               false,
               false,
-              false,
+              SubaddressingAccess.none,
             )
             .map((item) => item.action)
             .whereType<MailboxActions>()
@@ -215,13 +216,13 @@ void main() {
 
     List<MailboxActions> contextMenuActionsOf(MailboxWidgetMixin mixinHolder, {required bool vaultSupported}) =>
         mixinHolder
-            .listContextMenuItemAction(trash, false, vaultSupported, false, ImagePaths(), AppLocalizations())
+            .listContextMenuItemAction(trash, false, vaultSupported, SubaddressingAccess.none, ImagePaths(), AppLocalizations())
             .map((item) => item.action)
             .toList();
 
     List<MailboxActions> popupMenuActionsOf(MailboxWidgetMixin mixinHolder, {required bool vaultSupported}) =>
         mixinHolder
-            .getListPopupMenuItemAction(AppLocalizations(), ImagePaths(), trash, false, vaultSupported, false)
+            .getListPopupMenuItemAction(AppLocalizations(), ImagePaths(), trash, false, vaultSupported, SubaddressingAccess.none)
             .map((item) => item.action)
             .whereType<MailboxActions>()
             .toList();
@@ -245,6 +246,90 @@ void main() {
 
       expect(contextMenuActionsOf(holder, vaultSupported: true), isNot(contains(MailboxActions.recoverDeletedMessages)));
       expect(popupMenuActionsOf(holder, vaultSupported: true), isNot(contains(MailboxActions.recoverDeletedMessages)));
+    });
+  });
+
+  group('MailboxWidgetMixin::subaddressing', () {
+    final holder = _MailboxWidgetMixinHolder();
+    final teamNamespace = Namespace('TeamMailbox[team@example.com]');
+
+    PresentationMailbox teamFolder({bool isAllowed = false}) => PresentationMailbox(
+          MailboxId(Id('team-project')),
+          name: MailboxName('Project'),
+          parentId: MailboxId(Id('team-root')),
+          namespace: teamNamespace,
+          isSubscribed: IsSubscribed(true),
+          rights: {
+            if (isAllowed) 'anyone': ['p'],
+          },
+        );
+
+    List<MailboxActions> subaddressingActionsOf(
+      PresentationMailbox mailbox,
+      SubaddressingAccess access,
+    ) =>
+        holder
+            .getListPopupMenuItemAction(AppLocalizations(), ImagePaths(), mailbox, false, false, access)
+            .map((item) => item.action)
+            .whereType<MailboxActions>()
+            .where((action) => const [
+                  MailboxActions.allowSubaddressing,
+                  MailboxActions.disallowSubaddressing,
+                  MailboxActions.copySubaddress,
+                ].contains(action))
+            .toList();
+
+    test('should offer allow to a team manager when subaddressing is off', () {
+      expect(
+        subaddressingActionsOf(teamFolder(), SubaddressingAccess.manage),
+        [MailboxActions.allowSubaddressing],
+      );
+    });
+
+    test('should offer disallow and copy to a team manager when subaddressing is on', () {
+      expect(
+        subaddressingActionsOf(teamFolder(isAllowed: true), SubaddressingAccess.manage),
+        [MailboxActions.disallowSubaddressing, MailboxActions.copySubaddress],
+      );
+    });
+
+    test('should offer only copy to a team member when subaddressing is on', () {
+      expect(
+        subaddressingActionsOf(teamFolder(isAllowed: true), SubaddressingAccess.copyOnly),
+        [MailboxActions.copySubaddress],
+      );
+    });
+
+    test('should offer nothing to a team member when subaddressing is off', () {
+      expect(subaddressingActionsOf(teamFolder(), SubaddressingAccess.copyOnly), isEmpty);
+    });
+
+    test('should offer only disallow on an allowed folder whose sub-address cannot be delivered', () {
+      expect(
+        subaddressingActionsOf(teamFolder(isAllowed: true), SubaddressingAccess.disallowOnly),
+        [MailboxActions.disallowSubaddressing],
+      );
+      expect(subaddressingActionsOf(teamFolder(), SubaddressingAccess.disallowOnly), isEmpty);
+    });
+
+    test('should offer nothing when subaddressing is not available', () {
+      expect(subaddressingActionsOf(teamFolder(isAllowed: true), SubaddressingAccess.none), isEmpty);
+    });
+
+    test('should keep allow, disallow and copy on a personal folder', () {
+      final personalFolder = PresentationMailbox(
+        MailboxId(Id('personal-folder')),
+        rights: {'anyone': ['p']},
+      );
+
+      expect(
+        subaddressingActionsOf(personalFolder, SubaddressingAccess.manage),
+        [MailboxActions.disallowSubaddressing, MailboxActions.copySubaddress],
+      );
+      expect(
+        subaddressingActionsOf(PresentationMailbox(MailboxId(Id('personal-folder'))), SubaddressingAccess.manage),
+        [MailboxActions.allowSubaddressing],
+      );
     });
   });
 }

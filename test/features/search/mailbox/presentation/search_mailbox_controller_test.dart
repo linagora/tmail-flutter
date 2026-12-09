@@ -6,6 +6,7 @@ import 'package:dartz/dartz.dart';
 import 'package:email_recovery/email_recovery/capability_deleted_messages_vault.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/account/account.dart';
@@ -15,6 +16,7 @@ import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/core/state.dart' as jmap;
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
@@ -36,6 +38,9 @@ import 'package:tmail_ui_user/features/mailbox/domain/usecases/subaddressing_int
 import 'package:tmail_ui_user/features/mailbox/domain/usecases/subscribe_mailbox_interactor.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/usecases/subscribe_multiple_mailbox_interactor.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_actions.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/model/subaddressing_access.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_node.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_tree.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_tree_builder.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/utils/mailbox_action_reactor.dart';
 import 'package:tmail_ui_user/features/mailbox_creator/domain/usecases/verify_name_interactor.dart';
@@ -182,22 +187,53 @@ void main() {
     verify(subaddressingInteractor.execute(any, DelegationFixtures.bobAccountId, any)).called(1);
   });
 
+  testWidgets('copying the subaddress of a team folder copies the team address, not mine', (tester) async {
+    final copied = <String?>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied.add((call.arguments as Map)['text'] as String?);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    when(dashboard.emailForSubaddress).thenReturn('bob@example.com');
+    final context = await _pumpContext(tester);
+    final controller = _newController();
+
+    controller.handleMailboxAction(context, MailboxActions.copySubaddress, _putTeamProject(controller));
+
+    expect(copied, ['<team+Project@example.com>']);
+  });
+
+  testWidgets('allowing subaddressing on a team folder confirms with the team address, not mine', (tester) async {
+    when(dashboard.emailForSubaddress).thenReturn('bob@example.com');
+    final context = await _pumpContext(tester);
+    final controller = _newController();
+
+    controller.handleMailboxAction(context, MailboxActions.allowSubaddressing, _putTeamProject(controller));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('<team+Project@example.com>', findRichText: true), findsOneWidget);
+  });
+
   test('the folder menu offers the deleted messages vault and subaddressing of the shown account', () {
     when(dashboard.sessionCurrent).thenReturn(_sessionWithFolderMenuCapabilitiesOn(DelegationFixtures.bobAccountId));
 
+    when(dashboard.emailForSubaddress).thenReturn('bob@example.com');
+    when(dashboard.mapMailboxById).thenReturn({});
     final controller = _newController();
 
     expect(controller.isDeletedMessageVaultSupported, isTrue);
-    expect(controller.isSubAddressingSupported, isTrue);
+    expect(controller.subaddressingAccessOf(_folder), SubaddressingAccess.manage);
   });
 
   test('the folder menu hides the deleted messages vault and subaddressing that only my own account has', () {
     when(dashboard.sessionCurrent).thenReturn(_sessionWithFolderMenuCapabilitiesOn(DelegationFixtures.aliceAccountId));
 
+    when(dashboard.emailForSubaddress).thenReturn('bob@example.com');
+    when(dashboard.mapMailboxById).thenReturn({});
     final controller = _newController();
 
     expect(controller.isDeletedMessageVaultSupported, isFalse);
-    expect(controller.isSubAddressingSupported, isFalse);
+    expect(controller.subaddressingAccessOf(_folder), SubaddressingAccess.none);
   });
 
   test('the folder menu offers no filter while a delegated account is shown', () {
@@ -306,7 +342,22 @@ Session _sessionWithFolderMenuCapabilitiesOn(AccountId accountId) {
   );
 }
 
-final _folder = PresentationMailbox(MailboxId(Id('folder-1')));
+final _folder = PresentationMailbox(MailboxId(Id('folder-1')), name: MailboxName('Folder'));
+
+/// Puts Team/Project in the controller's team tree and returns Project.
+PresentationMailbox _putTeamProject(SearchMailboxController controller) {
+  final teamNamespace = Namespace('TeamMailbox[team@example.com]');
+  final teamRoot = PresentationMailbox(MailboxId(Id('team-root')), name: MailboxName('team'), namespace: teamNamespace);
+  final project = PresentationMailbox(
+    MailboxId(Id('project')),
+    name: MailboxName('Project'),
+    parentId: teamRoot.id,
+    namespace: teamNamespace,
+  );
+  controller.teamMailboxesTree.value = MailboxTree(MailboxNode.root()
+    ..addChildNode(MailboxNode(teamRoot)..addChildNode(MailboxNode(project))));
+  return project;
+}
 
 SearchMailboxController _newController({
   SubaddressingInteractor? subaddressingInteractor,

@@ -208,4 +208,123 @@ void main() {
       expect(createMailbox().isTeamMailboxRoot, isFalse);
     });
   });
+
+  group('PresentationMailboxExtension - isSubaddressableTeamFolder', () {
+    final teamNamespace = Namespace('TeamMailbox[team@example.com]');
+    final teamRoot = PresentationMailbox(
+      MailboxId(Id('team-root')),
+      name: MailboxName('team'),
+      namespace: teamNamespace,
+    );
+
+    PresentationMailbox teamChild(String id, String name, {String parent = 'team-root'}) =>
+        PresentationMailbox(
+          MailboxId(Id(id)),
+          name: MailboxName(name),
+          parentId: MailboxId(Id(parent)),
+          namespace: teamNamespace,
+        );
+
+    final teamInbox = teamChild('team-inbox', 'INBOX');
+    final teamProject = teamChild('team-project', 'Project');
+    final nestedTrash = teamChild('team-project-trash', 'Trash', parent: 'team-project');
+    final nestedTemplates = teamChild('team-project-templates', 'Templates', parent: 'team-project');
+    final mailboxMap = {
+      for (final mailbox in [teamRoot, teamInbox, teamProject, nestedTrash, nestedTemplates])
+        mailbox.id: mailbox,
+    };
+
+    test('should accept a team folder and a nested folder named like a system one', () {
+      expect(teamProject.isSubaddressableTeamFolder(mailboxMap), isTrue);
+      expect(nestedTrash.isSubaddressableTeamFolder(mailboxMap), isTrue);
+    });
+
+    test('should refuse the team root, a first-level system folder and any Templates folder', () {
+      expect(teamRoot.isSubaddressableTeamFolder(mailboxMap), isFalse);
+      expect(teamInbox.isSubaddressableTeamFolder(mailboxMap), isFalse);
+      expect(nestedTemplates.isSubaddressableTeamFolder(mailboxMap), isFalse);
+    });
+
+    test('should refuse a personal folder and a folder shared through ACL', () {
+      final personalFolder = PresentationMailbox(
+        MailboxId(Id('personal')),
+        name: MailboxName('Project'),
+        parentId: MailboxId(Id('personal-parent')),
+      );
+      final sharedFolder = PresentationMailbox(
+        MailboxId(Id('shared')),
+        name: MailboxName('Project'),
+        parentId: MailboxId(Id('shared-parent')),
+        namespace: Namespace('Delegated[bob@example.com]'),
+      );
+
+      expect(personalFolder.isSubaddressableTeamFolder(mailboxMap), isFalse);
+      expect(sharedFolder.isSubaddressableTeamFolder(mailboxMap), isFalse);
+    });
+  });
+
+  group('PresentationMailboxExtension - mayAdministerRights', () {
+    PresentationMailbox withRights(Map<String, List<String>?>? rights) =>
+        PresentationMailbox(MailboxId(Id('folder')), rights: rights);
+
+    test('should be true when the user entry holds the administer right, ignoring case', () {
+      expect(
+        withRights({'Alice@Example.com': ['l', 'r', 'a']}).mayAdministerRights('alice@example.com'),
+        isTrue,
+      );
+    });
+
+    test('should be false without the administer right, for another user or without rights', () {
+      expect(withRights({'alice@example.com': ['l', 'r']}).mayAdministerRights('alice@example.com'), isFalse);
+      expect(withRights({'bob@example.com': ['a']}).mayAdministerRights('alice@example.com'), isFalse);
+      expect(withRights({'anyone': ['a']}).mayAdministerRights('alice@example.com'), isFalse);
+      expect(withRights(null).mayAdministerRights('alice@example.com'), isFalse);
+    });
+  });
+
+  group('PresentationMailboxExtension - hasSubaddressSafePath', () {
+    final teamNamespace = Namespace('TeamMailbox[team@example.com]');
+    final teamRoot = PresentationMailbox(
+      MailboxId(Id('root')),
+      name: MailboxName('Team With Space'),
+      namespace: teamNamespace,
+    );
+
+    PresentationMailbox folder(String id, String name, {MailboxId? parentId, Namespace? namespace}) =>
+        PresentationMailbox(MailboxId(Id(id)), name: MailboxName(name), parentId: parentId, namespace: namespace);
+
+    test('should accept ASCII letters, digits and the atext symbols James delivers, ignoring the team root name', () {
+      final project = folder('project', 'Sub#Hash!Bang_Under-Dash9', parentId: teamRoot.id, namespace: teamNamespace);
+      final mailboxMap = {for (final mailbox in [teamRoot, project]) mailbox.id: mailbox};
+
+      expect(project.hasSubaddressSafePath(mailboxMap), isTrue);
+    });
+
+    test('should reject a name James refuses, misroutes or cannot carry without SMTPUTF8', () {
+      for (final name in ['Sub Space', 'Sub+Plus', 'Sub@At', 'Báo', 'Clients-été', 'a.b', '"q"', 'a,b', '(c)', '50%', 'Q%41', '']) {
+        final mailbox = folder('unsafe', name);
+        expect(mailbox.hasSubaddressSafePath({mailbox.id: mailbox}), isFalse, reason: name);
+      }
+    });
+
+    test('should reject a safe folder under an unsafe ancestor', () {
+      final parent = folder('parent', 'My Projects');
+      final child = folder('child', 'Alpha', parentId: parent.id);
+
+      expect(child.hasSubaddressSafePath({parent.id: parent, child.id: child}), isFalse);
+    });
+
+    test('should reject a parent chain that loops, as no address can be built for it', () {
+      final a = folder('a', 'A', parentId: MailboxId(Id('b')));
+      final b = folder('b', 'B', parentId: a.id);
+
+      expect(a.hasSubaddressSafePath({a.id: a, b.id: b}), isFalse);
+    });
+
+    test('should reject a folder whose parent is unknown, as no address can be built for it', () {
+      final orphan = folder('orphan', 'Alpha', parentId: MailboxId(Id('missing')));
+
+      expect(orphan.hasSubaddressSafePath({orphan.id: orphan}), isFalse);
+    });
+  });
 }
