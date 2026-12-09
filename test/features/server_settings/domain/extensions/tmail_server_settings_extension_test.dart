@@ -70,6 +70,7 @@ void main() {
           displaySenderPriority: false,
           aiLabelCategorizationEnabled: true,
           sentryUserOptIn: true,
+          sendAnonymouslyAsTeam: true,
         ),
       );
 
@@ -83,6 +84,8 @@ void main() {
       expect(normalized.settings?.aiLabelCategorizationEnabled, isTrue);
       expect(normalized.settings?.sentryUserOptIn, isTrue,
           reason: 'a read-only language must not erase the Sentry opt-in');
+      expect(normalized.settings?.sendAnonymouslyAsTeam, isTrue,
+          reason: 'a read-only language must not erase the team anonymity choice');
     });
 
     test('preserves the settings id so the update targets the same singleton', () {
