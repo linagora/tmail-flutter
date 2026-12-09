@@ -140,7 +140,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-08, [Architecture] Save to Drive ships on Android and iOS; each WebView delivers its intent messages to its own host
 
-- Decision: replaces "2026-12-02, Every Drive intent message goes through one shared router". Save to Drive is offered on Android and iOS, not on web. Each mobile WebView calls its host's `onMessage`, and `DriveIntentProtocol` checks the origin and the intent id. Mobile WebViews accept only the Drive origin and are cleared on logout. Details in ADR-0119.
+- Decision: replaces "2026-12-02, Every Drive intent message goes through one shared router". Save to Drive is offered on Android and iOS, not on web. Each UPLOAD, LOOKUP and MOVE WebView on mobile calls its host's `onMessage`, and `DriveIntentProtocol` checks the origin and the intent id. The composer's Drive picker keeps its JS handler. Mobile WebViews accept only the Drive origin and are cleared on logout. Details in ADR-0119.
 - Decided by: Dang Dat, in linagora/tmail-flutter#4791.
 - Why: on mobile every WebView has its own message channel, so the messages of different intents never mix. Web is left out because Twake Mail React already saves attachments to Drive on web.
 - Scope: `workplace` module, `docs/adr/0118-save-attachment-to-drive.md`, `docs/adr/0119-drive-intent-messages-on-mobile.md`, amends ADR-0096.
