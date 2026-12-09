@@ -87,7 +87,7 @@ class OpenedEmailCacheManager extends CacheManagerInteraction {
     await _fileUtils.deleteFile(pathFile);
   }
 
-  Future<void> clear() => _cacheClient.clearAllData();
+  Future<void> clear() => _cacheClient.clearAllDataOrDeleteBox();
 
   Future<void> deleteContainKey(String key) =>
       _cacheClient.clearAllDataContainKey(key);

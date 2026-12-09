@@ -2,7 +2,8 @@ import 'package:get/get.dart';
 import 'package:tmail_ui_user/features/base/session_end/session_end_handler.dart';
 import 'package:tmail_ui_user/features/caching/caching_manager.dart';
 
-/// Empties every cache of the account.
+/// Empties every cache of the account. A box that could be neither cleared nor
+/// deleted fails the handler, so the registry reports the data left on disk.
 class CacheSessionTeardown implements SessionTeardownHandler {
   const CacheSessionTeardown();
 
@@ -13,7 +14,7 @@ class CacheSessionTeardown implements SessionTeardownHandler {
   SessionTeardownStage get stage => SessionTeardownStage.storage;
 
   @override
-  Future<void> onTeardown() => Get.find<CachingManager>().clearAll();
+  Future<void> onTeardown() => Get.find<CachingManager>().clearAllOrThrow();
 }
 
 /// Closes Hive once every storage handler finished with it.

@@ -69,7 +69,7 @@ class AccountCacheManager extends CacheManagerInteraction {
     return _accountCacheClient.deleteItem(hashId);
   }
 
-  Future<void> clear() => _accountCacheClient.clearAllData();
+  Future<void> clear() => _accountCacheClient.clearAllDataOrDeleteBox();
 
   @override
   Future<void> migrateHiveToIsolatedHive() async {

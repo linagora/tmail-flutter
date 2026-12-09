@@ -60,6 +60,10 @@ Proposed
 
 - A logout ends the account switch session and clears the ecosystem state with or without a context or dashboard.
 - `closeHive` now runs even when a storage handler failed; before, one failure skipped it.
+- A cache box that cannot be cleared at logout has its file deleted instead, so a corrupt box no longer keeps the
+  previous account's data on disk. If the file cannot be deleted either, the cache handler fails and the registry logs it.
+- The logout cache clear waits for every box before it returns, even after one failed, so `closeHive` never runs under a
+  clear still in progress.
 - Deleting the stored credentials now completes before the caches are cleared, instead of alongside them.
 - An error in a prepare step no longer fails `logoutToSignInNewAccount`; it is logged and the switch goes on.
 - `endDelegationSession` takes a `ProviderContainer` instead of a `BuildContext`.

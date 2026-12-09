@@ -548,13 +548,13 @@ void main() {
 
       expect(sentrySessionCleanup.calls, 1);
       verifyNever(mockDeleteCredentialInteractor.execute());
-      verifyNever(mockCachingManager.clearAll());
+      verifyNever(mockCachingManager.clearAllOrThrow());
 
       cleanupCompleter.complete();
       await clearAllData;
 
       verify(mockDeleteCredentialInteractor.execute()).called(1);
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
     });
 
     test('continues clearing account data when Sentry cleanup fails', () async {
@@ -566,7 +566,7 @@ void main() {
 
       expect(sentrySessionCleanup.calls, 1);
       verify(mockDeleteCredentialInteractor.execute()).called(1);
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
     });
 
     test('basic session: deletes via deleteCredentialInteractor, not deleteAuthorityOidcInteractor', () async {
@@ -597,7 +597,7 @@ void main() {
       await mockBaseController.clearAllData();
 
       expect(Get.isRegistered<ActiveAccountWriter>(), isFalse);
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
     });
 
     test('tears down in order: session, Sentry, credentials, storage, then closes Hive', () async {
@@ -613,7 +613,7 @@ void main() {
         events.add('credentials');
         return Right(UIState.idle);
       });
-      when(mockCachingManager.clearAll()).thenAnswer((_) async => events.add('hive'));
+      when(mockCachingManager.clearAllOrThrow()).thenAnswer((_) async => events.add('hive'));
       when(mockLanguageCacheManager.removeLanguage()).thenAnswer((_) async => events.add('language'));
       when(mockCachingManager.closeHive()).thenAnswer((_) async => events.add('closeHive'));
       addTearDown(() {
@@ -1039,7 +1039,7 @@ void main() {
       ).then((_) => isDone = true);
       await pumpEventQueue();
 
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
       expect(isDone, isFalse);
 
       signIn.complete();
@@ -1062,7 +1062,7 @@ void main() {
       ).then((_) => isDone = true);
       await pumpEventQueue();
 
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
       expect(isDone, isFalse);
 
       signIn.complete();
@@ -1089,7 +1089,7 @@ void main() {
       ).then((_) => isDone = true);
       await pumpEventQueue();
 
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
       expect(reported, isA<UserCancelledLogoutOIDCFlowException>());
       expect(isDone, isFalse);
 
@@ -1113,7 +1113,7 @@ void main() {
         },
       );
 
-      verifyNever(mockCachingManager.clearAll());
+      verifyNever(mockCachingManager.clearAllOrThrow());
       expect(failures, 1);
       expect(reported, isNull);
     });
