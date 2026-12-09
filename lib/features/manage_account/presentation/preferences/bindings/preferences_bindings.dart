@@ -1,5 +1,8 @@
 import 'package:core/utils/platform_info.dart';
 import 'package:get/get.dart';
+import 'package:tmail_ui_user/features/mailbox/domain/usecases/get_cached_mailboxes_interactor.dart';
+import 'package:tmail_ui_user/features/server_settings/presentation/bridge/server_settings_cache.dart';
+import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/repository/manage_account_repository.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_local_settings_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/update_local_settings_interactor.dart';
@@ -34,6 +37,7 @@ class PreferencesBindings extends Bindings {
       return PreferenceOptionRegistry([
         ReadReceiptPreferenceOption(updateServer),
         SenderPriorityPreferenceOption(updateServer),
+        TeamMailboxAnonymousPreferenceOption(updateServer),
         ThreadPreferenceOption(updateLocal),
         SpamReportPreferenceOption(updateLocal),
         AIScribePreferenceOption(updateLocal),
@@ -52,6 +56,8 @@ class PreferencesBindings extends Bindings {
               Get.isRegistered<SentryEcosystem>()
           ? Get.find<SentryEcosystem>()
           : null,
+      serverSettingsCache: getBinding<ServerSettingsCache>(),
+      getCachedMailboxesInteractor: getBinding<GetCachedMailboxesInteractor>(),
     ));
   }
 }

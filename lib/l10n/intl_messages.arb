@@ -6229,5 +6229,23 @@
     "placeholders": {
       "delegate": {}
     }
+  },
+  "teamMailboxSending": "Team mailboxes",
+  "@teamMailboxSending": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSendingSettingExplanation": "When you send from a team mailbox, recipients see that you wrote the email on behalf of the team.",
+  "@teamMailboxSendingSettingExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSendingToggleDescription": "Send anonymously from team mailboxes by default",
+  "@teamMailboxSendingToggleDescription": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

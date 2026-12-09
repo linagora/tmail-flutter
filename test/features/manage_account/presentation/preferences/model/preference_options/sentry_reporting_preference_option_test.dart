@@ -44,6 +44,7 @@ PreferencesContext _context({TMailServerSettingOptions? serverOptions}) => (
       isAIScribeAvailable: false,
       isAICapabilitySupported: false,
       isLabelVisibilityEnabled: false,
+      hasTeamMailbox: false,
     );
 
 void main() {
