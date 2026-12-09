@@ -138,7 +138,7 @@ pipeline {
                   // Not `buildx rm`: another job may be building with it, and prune keeps the cache in use by a running build.
                   sh '''
                       docker buildx inspect "$PR_IMAGE_BUILDER" >/dev/null 2>&1 || exit 0
-                      docker buildx prune --builder "$PR_IMAGE_BUILDER" --all --force || true
+                      docker buildx prune --builder "$PR_IMAGE_BUILDER" --all --force || echo "PR image cache prune failed for $PR_IMAGE_BUILDER"
                   '''
                 }
             }
