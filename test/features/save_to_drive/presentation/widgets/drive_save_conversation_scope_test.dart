@@ -117,13 +117,11 @@ void main() {
   testWidgets('switching the shown account changes the key', (tester) async {
     dashboard.selectedEmail.value = _email('e1');
     await pump(tester);
-    container.read(activeAccountProvider.notifier).applySession(
-          DelegationFixtures.sessionWithBobCapabilities(const {}),
-        );
+    expect(container.read(activeAccountProvider.notifier).select(DelegationFixtures.bobAccountId), isTrue);
     await tester.pump();
 
+    expect(seen?.accountId, DelegationFixtures.bobAccountId);
     expect(seen?.anchorId, 'e1');
-    expect(seen?.accountId, DelegationFixtures.aliceAccountId);
   });
 
   testWidgets('remounting the scope keeps a key for the same email', (tester) async {
