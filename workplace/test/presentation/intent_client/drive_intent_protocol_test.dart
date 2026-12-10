@@ -67,6 +67,8 @@ void main() {
 
     expect(await future, isA<DriveIntentDone>());
     expect(host.posted, [{'k': 'v'}]);
+    await pumpEventQueue();
+    expectClean();
   });
 
   test('maps error and cancel messages', () async {
@@ -75,12 +77,16 @@ void main() {
     send(host, message('error', extra: {'error': {'message': 'm', 'status': 413}}));
     final errored = await future as DriveIntentErrored;
     expect((errored.message, errored.status), ('m', 413));
+    await pumpEventQueue();
+    expectClean();
 
     host = FakeHost();
     future = run();
     await pumpEventQueue();
     send(host, message('cancel'));
     expect(await future, isA<DriveIntentCancelledByDrive>());
+    await pumpEventQueue();
+    expectClean();
   });
 
   test('drops messages from a foreign origin and late messages', () async {
@@ -99,6 +105,8 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
     expect(first, isA<DriveIntentUnsent>()
         .having((result) => result.cut, 'cut', DriveIntentCut.timeout));
+    await tester.pump();
+    expectClean();
 
     host = FakeHost();
     DriveIntentResult? second;
@@ -109,6 +117,8 @@ void main() {
     expect(second, isNull);
     await tester.pump(const Duration(seconds: 1));
     expectUnanswered(second, DriveIntentCut.timeout);
+    await tester.pump();
+    expectClean();
   });
 
   testWidgets('has no result deadline when resultTimeout is null', (tester) async {
@@ -123,6 +133,8 @@ void main() {
     cancel.cancel();
     await tester.pump();
     expectUnanswered(result, DriveIntentCut.stopped);
+    await tester.pump();
+    expectClean();
   });
 
   test('a post failure keeps the post time', () async {
@@ -139,6 +151,8 @@ void main() {
     await pumpEventQueue();
     host.onPageLoadFailed!(StateError('x'));
     expect(await future, isA<DriveIntentPageFailed>());
+    await pumpEventQueue();
+    expectClean();
 
     host = FakeHost();
     future = run();
