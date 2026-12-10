@@ -54,14 +54,14 @@ void main() {
   late ProviderContainer container;
   late FakeDriveIntentClient client;
   late FakeUnauthenticatedBlobAccessApi blobAccess;
-  late FakeSavedToDriveKeywordApi keywordApi;
+  late FakeKeywordEmailRepository keywordRepository;
   late DriveSaveSession session;
   late ProviderSubscription<Map<String, BlobActivity>> subscription;
 
   setUp(() {
     client = FakeDriveIntentClient();
     blobAccess = FakeUnauthenticatedBlobAccessApi();
-    keywordApi = FakeSavedToDriveKeywordApi();
+    keywordRepository = FakeKeywordEmailRepository();
     container = ProviderContainer.test(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
@@ -69,7 +69,7 @@ void main() {
           FakeWorkplaceAccessModeRunner(),
         ),
         blobAccessOverride(blobAccess),
-        savedToDriveKeywordApiProvider.overrideWithValue(keywordApi),
+        savedToDriveKeywordRepositoryProvider.overrideWithValue(keywordRepository),
         saveToDriveAvailabilityProvider.overrideWithValue(
           SaveToDriveAvailability(
             account: account,
@@ -338,7 +338,7 @@ void main() {
       await flushSaveQueue();
       await flushSaveQueue();
 
-      expect(keywordApi.markedEmailIds, [first.emailId]);
+      expect(keywordRepository.markedEmailIds, [first.emailId]);
     });
 
     test('is not set when the email already has it', () async {
@@ -347,7 +347,7 @@ void main() {
       session.saveOne(makeSaveTarget(account, 'blob-1', keywords: {savedToDriveKeyword: true}));
       await flushSaveQueue();
 
-      expect(keywordApi.markedEmailIds, isEmpty);
+      expect(keywordRepository.markedEmailIds, isEmpty);
     });
 
     test('is not set when the mailbox keywords are read-only', () async {
@@ -357,7 +357,7 @@ void main() {
       session.saveOne(makeSaveTarget(account, 'blob-1', mailboxRights: rights));
       await flushSaveQueue();
 
-      expect(keywordApi.markedEmailIds, isEmpty);
+      expect(keywordRepository.markedEmailIds, isEmpty);
     });
 
     test('is not set after a failed save', () async {
@@ -368,17 +368,17 @@ void main() {
       session.saveOne(first);
       await flushSaveQueue();
 
-      expect(keywordApi.markedEmailIds, isEmpty);
+      expect(keywordRepository.markedEmailIds, isEmpty);
     });
 
     test('a failed write keeps the save result', () async {
       client.outcomes['blob-1'] = Future.value(saved);
-      keywordApi.error = StateError('rejected');
+      keywordRepository.error = StateError('rejected');
 
       session.saveOne(first);
       await flushSaveQueue();
 
-      expect(keywordApi.markedEmailIds, [first.emailId]);
+      expect(keywordRepository.markedEmailIds, [first.emailId]);
       expect(resultOf(first), isA<BlobSavedResult>());
     });
   });
