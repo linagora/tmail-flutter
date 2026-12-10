@@ -99,7 +99,10 @@ class EmailAttachmentsWidget extends StatelessWidget {
               padding: const EdgeInsetsDirectional.only(top: 4),
               child: Column(
                 children: displayedAttachments.map((attachment) {
-                  return _buildMobileAttachment(attachment);
+                  return _buildDriveAwareAttachment(
+                    attachment,
+                    margin: const EdgeInsets.only(top: EmailUtils.attachmentItemSpacing),
+                  );
                 }).toList(),
               ),
             ),
@@ -197,13 +200,9 @@ class EmailAttachmentsWidget extends StatelessWidget {
                               singleEmailControllerTag: singleEmailControllerTag,
                             );
                           } else {
-                            return AttachmentItemWidget(
-                              attachment: attachment,
-                              imagePaths: imagePaths,
-                              width: EmailUtils.desktopItemMaxWidth,
-                              downloadAttachmentAction: downloadAttachmentAction,
-                              viewAttachmentAction: viewAttachmentAction,
-                              singleEmailControllerTag: singleEmailControllerTag,
+                            return _buildDriveAwareAttachment(
+                              attachment,
+                              chipWidth: EmailUtils.desktopItemMaxWidth,
                             );
                           }
                         }).toList(),
@@ -252,8 +251,11 @@ class EmailAttachmentsWidget extends StatelessWidget {
     }
   }
 
-  Widget _buildMobileAttachment(Attachment attachment) {
-    const margin = EdgeInsets.only(top: EmailUtils.attachmentItemSpacing);
+  Widget _buildDriveAwareAttachment(
+    Attachment attachment, {
+    EdgeInsets? margin,
+    double? chipWidth,
+  }) {
     final item = AttachmentItemWidget(
       attachment: attachment,
       imagePaths: imagePaths,
@@ -273,14 +275,17 @@ class EmailAttachmentsWidget extends StatelessWidget {
         if (!showsDriveChip) return item;
 
         return Padding(
-          padding: margin,
-          child: SaveToDriveAttachmentChip(
-            attachment: attachment,
-            emailId: id,
-            imagePaths: imagePaths,
-            downloadAttachmentAction: downloadAttachmentAction,
-            viewAttachmentAction: viewAttachmentAction,
-            singleEmailControllerTag: singleEmailControllerTag,
+          padding: margin ?? EdgeInsets.zero,
+          child: SizedBox(
+            width: chipWidth,
+            child: SaveToDriveAttachmentChip(
+              attachment: attachment,
+              emailId: id,
+              imagePaths: imagePaths,
+              downloadAttachmentAction: downloadAttachmentAction,
+              viewAttachmentAction: viewAttachmentAction,
+              singleEmailControllerTag: singleEmailControllerTag,
+            ),
           ),
         );
       },
