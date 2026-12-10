@@ -91,7 +91,7 @@ class _DriveIntentRun {
         onRendererGone: () => _finish(_cut(DriveIntentCut.rendererGone)),
       );
     } catch (error) {
-      _finish(DriveIntentPageFailed(error));
+      _onPageFailed(error);
     }
   }
 

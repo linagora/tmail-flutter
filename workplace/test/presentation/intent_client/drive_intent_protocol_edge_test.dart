@@ -59,6 +59,33 @@ void main() {
       expect(result, unanswered());
       expect(host.closeCount, 1);
     });
+
+    test('an open that fails after the data was posted', () async {
+      final opened = Completer<void>();
+      host.onOpen = () async {
+        await opened.future;
+        throw StateError('open failed');
+      };
+      final future = run();
+      await pumpEventQueue();
+      send(host, message('ready'));
+      await pumpEventQueue();
+      opened.complete();
+      final result = await future;
+      await pumpEventQueue();
+      expect(host.posted, [{'k': 'v'}]);
+      expect(result, unanswered(DriveIntentCut.pageFailed));
+      expect(host.closeCount, 1);
+    });
+
+    test('an open that fails before the data was posted', () async {
+      host.onOpen = () async => throw StateError('open failed');
+      final result = await run();
+      await pumpEventQueue();
+      expect(result, isA<DriveIntentPageFailed>());
+      expect(host.posted, isEmpty);
+      expect(host.closeCount, 1);
+    });
   });
 
   group('the host is closed only after open has settled', () {
