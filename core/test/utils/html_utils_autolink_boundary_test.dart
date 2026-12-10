@@ -55,6 +55,21 @@ void main() {
         input: '<p>https://x.com/a%22b</p>',
         url: 'https://x.com/a%22b',
       ),
+      (
+        name: 'a double quote ends a mailto link',
+        input: '<p>mailto:alice@example.com"foo</p>',
+        url: 'mailto:alice@example.com',
+      ),
+      (
+        name: 'a backtick ends an ftp link',
+        input: '<p>ftp://files.example/a`b</p>',
+        url: 'ftp://files.example/a',
+      ),
+      (
+        name: 'a double quote ends a file link',
+        input: '<p>file:///path/to/file"junk</p>',
+        url: 'file:///path/to/file',
+      ),
     ];
 
     for (final c in cases) {
