@@ -258,6 +258,22 @@ void main() {
       expect(transformCalls, 2);
     });
 
+    test('on mobile, fetches from the server when nothing is stored, even with a loaded email', () async {
+      PlatformInfo.isTestingForWeb = false;
+      when(mockEmailRepository.getStoredEmail(session, accountId, emailId)).thenThrow(Exception('not stored'));
+      when(mockEmailRepository.getEmailContent(session, accountId, emailId))
+          .thenAnswer((_) async => makeEmail(htmlContent: '<p>server</p>'));
+      stubTransform();
+
+      final results = await interactor
+          .execute(session, accountId, emailId, baseDownloadUrl, transformConfig, loadedEmail: makeEmail(htmlContent: '<p>loaded</p>'))
+          .toList();
+      final success = results.map((result) => result.fold((_) => null, (state) => state)).whereType<GetEmailContentSuccess>().single;
+
+      verify(mockEmailRepository.getEmailContent(session, accountId, emailId)).called(1);
+      expect(success.emailCurrent?.emailContentList.single.content, '<p>server</p>');
+    });
+
     test('fetches the email when none was loaded', () async {
       when(mockEmailRepository.getEmailContent(session, accountId, emailId)).thenAnswer((_) async => makeEmail());
       stubTransform();

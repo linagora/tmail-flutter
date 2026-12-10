@@ -1012,7 +1012,7 @@ void main() {
         expect(emailLoadedCache().get(testAccountId, emailId), isNull);
       }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
 
-      testWidgets('on mobile, SHOULD NOT ask again for a receipt sent while the stored email loaded', (tester) async {
+      testWidgets('on mobile, SHOULD NOT ask again for a receipt sent while the email loaded from the server', (tester) async {
         PlatformInfo.isTestingForWeb = false;
         when(storeOpenedEmailInteractor.execute(any, any, any)).thenAnswer((_) => const Stream.empty());
         await openEmail(tester);
@@ -1049,6 +1049,20 @@ void main() {
         pendingLoad.add(Right(GetEmailContentSuccess(htmlEmailContent: '<p>body</p>', emailCurrent: email)));
         await tester.pump();
       }
+
+      testWidgets('SHOULD NOT cache anything when the load fails, and keeps the email cached before', (tester) async {
+        final otherEmailId = EmailId(Id('other'));
+        final otherEmail = Email(id: otherEmailId, preview: 'other');
+        emailLoadedCache().put(testAccountId, otherEmailId, otherEmail);
+        await openEmail(tester);
+
+        pendingLoad.add(Left(GetEmailContentFailure(Exception('network'))));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 4));
+
+        expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+        expect(emailLoadedCache().get(testAccountId, otherEmailId), otherEmail);
+      });
 
       testWidgets('SHOULD NOT cache an email other than the shown one', (tester) async {
         final otherEmailId = EmailId(Id('other'));
