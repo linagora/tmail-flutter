@@ -11,7 +11,7 @@ class DriveIntentErrorException implements Exception {
   DriveIntentErrorException({this.message, this.status});
 
   @override
-  String toString() => 'DriveIntentErrorException: status=$status';
+  String toString() => 'DriveIntentErrorException: status=$status message=$message';
 }
 
 /// `POST /intents` named no Drive service: this stack cannot serve the intent.
