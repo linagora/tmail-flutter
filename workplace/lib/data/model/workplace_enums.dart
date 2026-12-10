@@ -6,9 +6,7 @@ enum WorkplaceAction {
   @JsonValue('UPLOAD')
   upload,
   @JsonValue('LOOKUP')
-  lookup,
-  @JsonValue('MOVE')
-  move;
+  lookup;
 }
 
 enum WorkplacePermission {
