@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,6 +96,25 @@ void main() {
     expect(_created.last.disposed, isFalse);
   });
 
+  test('Should keep a closing WebView registered until it is disposed', () async {
+    await open();
+    final webView = _created.single;
+    final gate = Completer<void>();
+    webView.disposeGate = gate.future;
+
+    final closing = host.close();
+    var closedAll = false;
+    final closeAll = LiveDriveWebViews.closeAll().then((_) => closedAll = true);
+    await pumpEventQueue();
+    expect(closedAll, isFalse);
+
+    gate.complete();
+    await closing;
+    await closeAll;
+    expect(webView.disposed, isTrue);
+    expect(closedAll, isTrue);
+  });
+
   test('Should cancel a main-frame navigation off the intent origin', () async {
     await open();
 
@@ -153,6 +174,7 @@ class _FakeHeadless extends PlatformHeadlessInAppWebView {
 
   final controller = _FakeController();
   bool disposed = false;
+  Future<void>? disposeGate;
 
   @override
   PlatformInAppWebViewController? get webViewController => controller;
@@ -161,7 +183,10 @@ class _FakeHeadless extends PlatformHeadlessInAppWebView {
   Future<void> run() async => params.onWebViewCreated?.call(controllerOf());
 
   @override
-  Future<void> dispose() async => disposed = true;
+  Future<void> dispose() async {
+    await disposeGate;
+    disposed = true;
+  }
 
   InAppWebViewController controllerOf() => InAppWebViewController.fromPlatform(platform: controller);
 }

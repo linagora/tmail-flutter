@@ -20,6 +20,7 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
   late final Future<void> Function() _closer = close;
   HeadlessInAppWebView? _webView;
   Future<void>? _running;
+  Future<void>? _closing;
   DriveWebViewGuard? _guard;
 
   @override
@@ -121,8 +122,9 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
   }
 
   @override
-  Future<void> close() async {
-    LiveDriveWebViews.remove(_closer);
+  Future<void> close() => _closing ??= _close().whenComplete(() => _closing = null);
+
+  Future<void> _close() async {
     final webView = _webView;
     final running = _running;
     _webView = null;
@@ -137,6 +139,9 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
       await webView?.dispose();
     } catch (error) {
       log('HeadlessDriveIntentHost: dispose failed: ${error.runtimeType}');
+    } finally {
+      // Registered until disposed, so a logout mid-close waits for it.
+      LiveDriveWebViews.remove(_closer);
     }
   }
 }
