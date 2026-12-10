@@ -125,16 +125,16 @@ void main() {
     expectUnanswered(result, DriveIntentCut.stopped);
   });
 
-  test('a post failure is a page failure', () async {
+  test('a post failure keeps the post time', () async {
     host.postError = StateError('x');
     final future = run();
     await pumpEventQueue();
     send(host, message('ready'));
-    expect(await future, isA<DriveIntentPageFailed>());
+    expectUnanswered(await future, DriveIntentCut.pageFailed);
     expectClean();
   });
 
-  test('page failure counts only before dispatch; renderer loss always', () async {
+  test('page failure before the post fails; after it keeps the post time', () async {
     var future = run();
     await pumpEventQueue();
     host.onPageLoadFailed!(StateError('x'));
@@ -146,8 +146,7 @@ void main() {
     send(host, message('ready'));
     await pumpEventQueue();
     host.onPageLoadFailed!(StateError('late'));
-    host.onRendererGone!();
-    expectUnanswered(await future, DriveIntentCut.rendererGone);
+    expectUnanswered(await future, DriveIntentCut.pageFailed);
     expectClean();
   });
 

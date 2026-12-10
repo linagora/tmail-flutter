@@ -27,7 +27,7 @@ final class DriveIntentPageFailed extends DriveIntentResult {
   const DriveIntentPageFailed(this.error);
 }
 
-enum DriveIntentCut { timeout, rendererGone, stopped }
+enum DriveIntentCut { timeout, rendererGone, stopped, pageFailed }
 
 /// Cut before the data could reach Drive: nothing happened.
 final class DriveIntentUnsent extends DriveIntentResult {

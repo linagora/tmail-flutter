@@ -91,8 +91,13 @@ class _DriveIntentRun {
   }
 
   void _onPageFailed(Object error) {
-    // Once dispatched, only Drive's own answer or a timeout decides.
-    if (_stage != _Stage.sent) _finish(DriveIntentPageFailed(error));
+    // Once the post started, Drive may hold the data: keep its post time.
+    if (_sentAt == null) {
+      _finish(DriveIntentPageFailed(error));
+      return;
+    }
+    log('DriveIntentProtocol: page failed after the post: ${error.runtimeType}');
+    _finish(_cut(DriveIntentCut.pageFailed));
   }
 
   void _onMessage(String raw, String origin) {
@@ -148,11 +153,10 @@ class _DriveIntentRun {
         client: _intent.client,
       );
     } catch (error) {
-      _finish(DriveIntentPageFailed(error));
-      return;
+      // The host does not promise a rejected post never reached Drive.
+      log('DriveIntentProtocol: posting the data failed: ${error.runtimeType}');
+      _finish(_cut(DriveIntentCut.pageFailed));
     }
-    if (_completer.isCompleted) return;
-    _stage = _Stage.sent;
   }
 
   void _finish(DriveIntentResult result) {
@@ -171,4 +175,4 @@ class _DriveIntentRun {
   }
 }
 
-enum _Stage { loading, posting, sent }
+enum _Stage { loading, posting }
