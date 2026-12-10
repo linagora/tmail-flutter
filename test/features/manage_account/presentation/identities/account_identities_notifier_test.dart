@@ -145,6 +145,27 @@ void main() {
 
       expect((await failing).isLeft(), isTrue);
       expect(source.cachedOf(alice), [first]);
+
+      final retry = source.load(session, alice).last;
+      await pumpEventQueue();
+      interactor.answer(2, [second]);
+
+      expect(((await retry).toIterable().single as GetAllIdentitiesSuccess).identities, [second]);
+      expect(source.cachedOf(alice), [second]);
+    });
+
+    test('gives the cached identities WHEN the read after a failed refresh fails too', () async {
+      await answeredLoad(0, [first]);
+      final failing = source.refresh(session, alice).last;
+      await pumpEventQueue();
+      interactor.requests[1].answer.complete(Left(GetAllIdentitiesFailure(Exception('offline'))));
+      await failing;
+
+      final retry = source.load(session, alice).last;
+      await pumpEventQueue();
+      interactor.requests[2].answer.complete(Left(GetAllIdentitiesFailure(Exception('offline'))));
+
+      expect(((await retry).toIterable().single as GetAllIdentitiesSuccess).identities, [first]);
     });
 
     test('gives a reader that loads during a failing refresh the cached identities', () async {

@@ -20,6 +20,7 @@ typedef IdentitiesLoadResult = Either<Failure, Success>;
 class AccountIdentitiesNotifier extends _$AccountIdentitiesNotifier {
   int _latestLoadId = 0;
   Future<IdentitiesLoadResult>? _pendingLoad;
+  bool _lastLoadFailed = false;
 
   /// Found on each load: the binding is replaced when the user signs in again.
   GetAllIdentitiesInteractor get _getAllIdentitiesInteractor => Get.find<GetAllIdentitiesInteractor>();
@@ -28,17 +29,20 @@ class AccountIdentitiesNotifier extends _$AccountIdentitiesNotifier {
   GetAllIdentitiesSuccess? build(AccountId accountId) {
     // Invalidation keeps this instance, so a load started before it must not answer later readers.
     _pendingLoad = null;
+    _lastLoadFailed = false;
     _latestLoadId++;
     return null;
   }
 
-  /// The load already running (the cached answer if it fails), else the cached answer, else a new load.
+  /// The load already running, else the cached answer, else a new load. A load after a failed one
+  /// runs again, so a refresh that failed after a change never leaves the old list for good.
   Future<IdentitiesLoadResult> load(Session session) {
     final pending = _pendingLoad;
     if (pending != null) return pending.then(_cachedWhenFailed);
     final cached = state;
-    if (cached != null) return Future.value(Right(cached));
-    return refresh(session);
+    if (cached == null) return refresh(session);
+    if (_lastLoadFailed) return refresh(session).then(_cachedWhenFailed);
+    return Future.value(Right(cached));
   }
 
   /// A new load whose answer replaces the cached one, also while an older load runs.
@@ -71,6 +75,7 @@ class AccountIdentitiesNotifier extends _$AccountIdentitiesNotifier {
       return _pendingLoad ?? (cached != null ? Right(cached) : result);
     }
     _pendingLoad = null;
+    _lastLoadFailed = result.isLeft();
     return result.map((success) {
       if (success is! GetAllIdentitiesSuccess) return success;
       // Unmodifiable: a reader that edits its list must copy it first, so it never changes another's.
