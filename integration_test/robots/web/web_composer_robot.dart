@@ -63,6 +63,14 @@ class WebComposerRobot extends MobileComposerRobot {
   }
 
   @override
+  Future<void> waitForBodyContaining(String text) {
+    return waitForCondition(
+      () => findComposerController()?.textEditorWeb?.contains(text) ?? false,
+      reason: 'typed body to reach the composer',
+    );
+  }
+
+  @override
   Future<void> tapSaveAsDraftButton() async {
     await $(const Key(UiKeys.saveDraftButton)).tap();
     await $.pumpAndSettle();
