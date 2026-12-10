@@ -118,7 +118,6 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
                   emailId: emailId,
                   attachment: attachment,
                   keywords: email.keywords,
-                  mailboxRights: email.mailboxContain?.myRights,
                 ),
               )
           : null,

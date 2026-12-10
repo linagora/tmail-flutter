@@ -96,8 +96,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
   /// Best effort: a failed write is logged and the save result stays.
   void _markEmailSaved(EmailRepository repository, SaveToDriveTarget target) {
     final alreadySet = target.keywords?[savedToDriveKeyword] == true;
-    final readOnly = target.mailboxRights?.maySetKeywords == false;
-    if (alreadySet || readOnly || !_keywordRequested.add(target.emailKey)) return;
+    if (alreadySet || !_keywordRequested.add(target.emailKey)) return;
     unawaited(
       repository
           .addLabelToEmail(target.session, target.accountId, target.emailId, savedToDriveKeyword)

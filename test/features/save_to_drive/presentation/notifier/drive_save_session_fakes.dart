@@ -5,7 +5,6 @@ import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
-import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox_rights.dart';
 import 'package:model/email/attachment.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/save_to_drive/data/datasource_impl/blob_access_datasource_impl.dart';
@@ -29,7 +28,6 @@ SaveToDriveTarget makeSaveTarget(
   ActiveAccount account,
   String blobId, {
   Map<KeyWordIdentifier, bool>? keywords,
-  MailboxRights? mailboxRights,
 }) =>
     SaveToDriveTarget(
       session: account.session,
@@ -37,7 +35,6 @@ SaveToDriveTarget makeSaveTarget(
       emailId: EmailId(Id('email-1')),
       attachment: Attachment(blobId: Id(blobId), name: '$blobId.pdf'),
       keywords: keywords,
-      mailboxRights: mailboxRights,
     );
 
 class FakeKeywordEmailRepository extends Fake implements EmailRepository {
