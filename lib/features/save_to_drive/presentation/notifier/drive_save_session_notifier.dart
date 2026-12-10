@@ -7,6 +7,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/base/handle_urgent_exception.dart';
 import 'package:tmail_ui_user/features/base/interactor_consumer.dart';
 import 'package:tmail_ui_user/features/save_to_drive/data/network/saved_to_drive_keyword_api.dart';
+import 'package:tmail_ui_user/features/email/domain/repository/email_repository.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_access_exceptions.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
@@ -58,8 +59,8 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     if (results.resultOf(target.emailKey, blobId.value) != null) return;
     state = {...state, target.blobKey: BlobActivity.queued};
     final support = ref.read(saveToDriveSupportProvider.notifier);
-    final keywordApi = ref.read(savedToDriveKeywordApiProvider);
-    _tail = _tail.then((_) => _run(target, results, support, keywordApi));
+    final emailRepository = ref.read(savedToDriveKeywordRepositoryProvider);
+    _tail = _tail.then((_) => _run(target, results, support, emailRepository));
   }
 
   /// Never throws, so one failed save cannot stop the saves queued behind it.
@@ -67,7 +68,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     SaveToDriveTarget target,
     SaveToDriveResultsNotifier results,
     SaveToDriveSupportNotifier support,
-    SavedToDriveKeywordApi keywordApi,
+    EmailRepository emailRepository,
   ) async {
     if (!ref.mounted || _stop.isCancelled) return;
     try {
@@ -78,7 +79,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       if (end.marksUnsupported) support.markUnsupported(WorkplaceAction.upload);
       if (outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced) {
         _writeSaved(results, target, outcome!);
-        _markEmailSaved(keywordApi, target);
+        _markEmailSaved(emailRepository, target);
       }
       if (!ref.mounted) return;
       final context = currentOverlayContext;
@@ -93,13 +94,13 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
   }
 
   /// Best effort: a failed write is logged and the save result stays.
-  void _markEmailSaved(SavedToDriveKeywordApi api, SaveToDriveTarget target) {
+  void _markEmailSaved(EmailRepository repository, SaveToDriveTarget target) {
     final alreadySet = target.keywords?[savedToDriveKeyword] == true;
     final readOnly = target.mailboxRights?.maySetKeywords == false;
     if (alreadySet || readOnly || !_keywordRequested.add(target.emailKey)) return;
     unawaited(
-      api
-          .markSavedToDrive(target.session, target.accountId, target.emailId)
+      repository
+          .addLabelToEmail(target.session, target.accountId, target.emailId, savedToDriveKeyword)
           .catchError((Object error, StackTrace stack) {
         logError('DriveSaveSession::markSavedToDrive: failed', exception: error, stackTrace: stack);
       }),

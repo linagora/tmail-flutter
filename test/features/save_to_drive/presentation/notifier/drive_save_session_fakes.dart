@@ -10,6 +10,7 @@ import 'package:model/email/attachment.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/save_to_drive/data/datasource_impl/blob_access_datasource_impl.dart';
 import 'package:tmail_ui_user/features/save_to_drive/data/network/saved_to_drive_keyword_api.dart';
+import 'package:tmail_ui_user/features/email/domain/repository/email_repository.dart';
 import 'package:tmail_ui_user/features/save_to_drive/data/network/unauthenticated_blob_access_api.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
@@ -39,15 +40,16 @@ SaveToDriveTarget makeSaveTarget(
       mailboxRights: mailboxRights,
     );
 
-class FakeSavedToDriveKeywordApi extends Fake implements SavedToDriveKeywordApi {
+class FakeKeywordEmailRepository extends Fake implements EmailRepository {
   final markedEmailIds = <EmailId>[];
   Object? error;
 
   @override
-  Future<void> markSavedToDrive(
+  Future<void> addLabelToEmail(
     Session session,
     AccountId accountId,
     EmailId emailId,
+    KeyWordIdentifier labelKeyword,
   ) async {
     markedEmailIds.add(emailId);
     final failure = error;
