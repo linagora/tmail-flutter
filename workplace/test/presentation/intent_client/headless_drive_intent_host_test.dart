@@ -7,6 +7,7 @@ import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/intent_client/headless_drive_intent_host.dart';
 import 'package:workplace/presentation/intent_client/live_drive_web_views.dart';
 
+Object? _loadError;
 final _created = <_FakeHeadless>[];
 final _href = Uri.parse('https://drive.example/intent');
 
@@ -19,6 +20,7 @@ void main() {
   setUpAll(() => InAppWebViewPlatform.instance = _FakeWebViewPlatform());
 
   setUp(() {
+    _loadError = null;
     _created.clear();
     messages.clear();
     failures.clear();
@@ -210,6 +212,14 @@ void main() {
     expect(controller.evaluatedSources, isEmpty);
   });
 
+  test('Should report a page load failure without the raw plugin message', () async {
+    _loadError = StateError('raw plugin message');
+    await open();
+
+    expect(failures.single, isA<DriveIntentPageLoadException>());
+    expect((failures.single as DriveIntentPageLoadException).reason, 'StateError');
+  });
+
   test('Should cancel a main-frame navigation off the intent origin', () async {
     await open();
 
@@ -305,6 +315,8 @@ class _FakeController extends Fake implements PlatformInAppWebViewController {
 
   @override
   Future<void> loadUrl({required URLRequest urlRequest, @Deprecated('Use allowingReadAccessTo instead') Uri? iosAllowingReadAccessTo, WebUri? allowingReadAccessTo}) async {
+    final error = _loadError;
+    if (error != null) throw error;
     loadedUrl = urlRequest.url;
   }
 

@@ -95,7 +95,7 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
     } catch (error) {
       log('HeadlessDriveIntentHost: attach failed: ${error.runtimeType}');
       onPageLoadFailed(
-        error is DriveIntentPageLoadException ? error : DriveIntentPageLoadException('$error'),
+        error is DriveIntentPageLoadException ? error : DriveIntentPageLoadException('${error.runtimeType}'),
       );
     }
   }
