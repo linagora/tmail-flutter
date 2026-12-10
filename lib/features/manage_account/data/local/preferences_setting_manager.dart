@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/d
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/label_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/preferences_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/preferences_setting.dart';
+import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/save_to_drive_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/spam_report_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/text_formatting_menu_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/thread_detail_config.dart';
@@ -28,6 +29,7 @@ class PreferencesSettingManager {
     _storageKey(LabelConfig.keySuffix): LabelConfig.fromJson,
     _storageKey(DriveAttachmentConfig.keySuffix): DriveAttachmentConfig.fromJson,
     _storageKey(DelegationConfig.keySuffix): DelegationConfig.fromJson,
+    _storageKey(SaveToDriveConfig.keySuffix): SaveToDriveConfig.fromJson,
   });
 
   const PreferencesSettingManager(this._sharedPreferences);

@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/manage_account/presentation/preferences/p
 import 'package:tmail_ui_user/features/manage_account/presentation/preferences/widgets/preferences_option_item.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/providers/experimental_preferences_revealed_provider.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/widgets/setting_header_widget.dart';
+import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_provider.dart';
 
 class PreferencesView extends GetWidget<PreferencesController> with AppLoaderMixin {
   const PreferencesView({super.key});
@@ -61,6 +62,8 @@ class PreferencesView extends GetWidget<PreferencesController> with AppLoaderMix
                     final preferencesContext = controller.preferencesContext;
                     return Consumer(
                       builder: (context, ref, _) {
+                        // Options read the Workplace FQDN; rebuild when discovery lands.
+                        ref.watch(workplaceFqdnProvider);
                         final experimentalRevealed = ref
                                 .watch(experimentalPreferencesRevealedProvider)
                                 .asData

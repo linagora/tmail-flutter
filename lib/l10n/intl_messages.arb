@@ -1,5 +1,5 @@
 {
-  "@@last_modified": "2026-12-01T17:29:46.386420",
+  "@@last_modified": "2026-12-05T19:04:15.186520",
   "initializing_data": "Initializing data...",
   "@initializing_data": {
     "type": "text",
@@ -5398,6 +5398,27 @@
   },
   "driveAttachmentToggleDescription": "Enable Drive attachment button",
   "@driveAttachmentToggleDescription": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDrive": "Save to Drive",
+  "@saveToDrive": {
+    "description": "Title of the Save to Drive preference",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveSettingExplanation": "Save email attachments to your Twake Drive.",
+  "@saveToDriveSettingExplanation": {
+    "description": "Explanation of the Save to Drive preference",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveToggleDescription": "Enable Save to Drive",
+  "@saveToDriveToggleDescription": {
+    "description": "Label for the Save to Drive toggle",
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

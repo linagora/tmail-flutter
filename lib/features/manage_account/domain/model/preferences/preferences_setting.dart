@@ -4,6 +4,7 @@ import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/d
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/drive_attachment_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/label_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/preferences_config.dart';
+import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/save_to_drive_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/spam_report_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/text_formatting_menu_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/thread_detail_config.dart';
@@ -47,6 +48,9 @@ class PreferencesSetting with EquatableMixin {
 
   DelegationConfig get delegationConfig =>
       getConfigOrDefault(DelegationConfig.initial());
+
+  SaveToDriveConfig get saveToDriveConfig =>
+      getConfigOrDefault(SaveToDriveConfig.initial());
 
   @override
   List<Object?> get props => [configs];
