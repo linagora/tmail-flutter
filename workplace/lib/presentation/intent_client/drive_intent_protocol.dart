@@ -59,6 +59,10 @@ class _DriveIntentRun {
   }
 
   Future<DriveIntentResult> start() {
+    // A stopped caller gets no page at all.
+    if (_request.cancel.isCancelled) {
+      return Future.value(const DriveIntentUnsent(DriveIntentCut.stopped));
+    }
     _timer = Timer(
       _protocol.readyTimeout,
       () => _finish(_cut(DriveIntentCut.timeout)),
