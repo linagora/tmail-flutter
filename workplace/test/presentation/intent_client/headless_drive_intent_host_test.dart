@@ -79,6 +79,10 @@ void main() {
 
     await host.close();
     expect(webView.disposed, isTrue);
+
+    await open();
+    expect(_created, hasLength(2));
+    expect(_created.last.disposed, isFalse);
   });
 
   test('Should report renderer loss and start a new WebView on the next open', () async {
@@ -113,6 +117,70 @@ void main() {
     await closeAll;
     expect(webView.disposed, isTrue);
     expect(closedAll, isTrue);
+  });
+
+  test('Should report iOS renderer termination as renderer gone', () async {
+    await open();
+    final webView = _created.single;
+
+    webView.params.onWebContentProcessDidTerminate!(controllerOf(webView));
+    expect(rendererGone, 1);
+
+    await host.close();
+  });
+
+  test('Should report a main-frame HTTP error as a page load failure', () async {
+    await open();
+    final webView = _created.single;
+
+    webView.params.onReceivedHttpError!(
+      controllerOf(webView),
+      WebResourceRequest(url: WebUri('https://drive.example/'), isForMainFrame: false),
+      WebResourceResponse(statusCode: 500),
+    );
+    expect(failures, isEmpty);
+
+    webView.params.onReceivedHttpError!(
+      controllerOf(webView),
+      WebResourceRequest(url: WebUri('https://drive.example/'), isForMainFrame: true),
+      WebResourceResponse(statusCode: 500),
+    );
+    expect(failures.single, isA<DriveIntentPageLoadException>());
+
+    await host.close();
+  });
+
+  test('Should dispatch the intent data to the page on the intent origin', () async {
+    await open();
+    final controller = _created.single.controller;
+
+    await host.postData({'type': 'ready'}, href: _href, client: 'drive');
+
+    expect(controller.evaluatedSources, hasLength(1));
+    expect(controller.evaluatedSources.single, contains("window.dispatchEvent(new MessageEvent('message'"));
+    expect(controller.evaluatedSources.single, contains('"type":"ready"'));
+    expect(controller.evaluatedSources.single, contains('"drive"'));
+  });
+
+  test('Should refuse to post data for an invalid client, an off-origin page or no WebView', () async {
+    await open();
+
+    await expectLater(
+      host.postData({'type': 'ready'}, href: _href, client: '*'),
+      throwsA(isA<WorkplaceNoIntentClientException>()),
+    );
+
+    _created.single.controller.currentUrl = WebUri('https://evil.example/');
+    await expectLater(
+      host.postData({'type': 'ready'}, href: _href, client: 'drive'),
+      throwsA(isA<DriveIntentPageLoadException>()),
+    );
+
+    await host.close();
+    await expectLater(
+      host.postData({'type': 'ready'}, href: _href, client: 'drive'),
+      throwsA(isA<DriveIntentPageLoadException>()),
+    );
   });
 
   test('Should cancel a main-frame navigation off the intent origin', () async {
@@ -195,6 +263,13 @@ class _FakeController extends Fake implements PlatformInAppWebViewController {
   PlatformWebMessageListener? listener;
   WebUri? currentUrl = WebUri.uri(_href);
   WebUri? loadedUrl;
+  final evaluatedSources = <String>[];
+
+  @override
+  Future<dynamic> evaluateJavascript({required String source, ContentWorld? contentWorld}) async {
+    evaluatedSources.add(source);
+    return null;
+  }
 
   @override
   Future<void> addWebMessageListener(PlatformWebMessageListener webMessageListener) async {
