@@ -11,6 +11,7 @@ import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/entity/workplace_request_context.dart';
 import 'package:workplace/domain/entity/workplace_upload_transfer.dart';
 import 'package:workplace/domain/entity/workplace_upload_file_spec.dart';
+import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/domain/repository/workplace_repository.dart';
 import 'package:workplace/domain/state/workplace_intent_state.dart';
 import 'package:workplace/domain/usecase/exchange_drive_token_interactor.dart';
@@ -75,10 +76,9 @@ class _RecordingCall extends WorkplaceCall<String> {
   final List<WorkplaceAccessMode> calls = [];
 
   _RecordingCall({
-    BridgePolicy bridgePolicy = BridgePolicy.noBearerReplay,
-    required Future<String> Function(WorkplaceAccessMode accessMode) onCall,
-  })  : _bridgePolicy = bridgePolicy,
-        _onCall = onCall;
+    this._bridgePolicy = BridgePolicy.noBearerReplay,
+    required this._onCall,
+  });
 
   @override
   BridgePolicy get bridgePolicy => _bridgePolicy;
@@ -390,6 +390,54 @@ void main() {
         throwsA(isA<DioException>().having((e) => e.response?.statusCode, 'status', 500)),
       );
       expect(call.calls, [isA<BridgeAccessMode>()]);
+    });
+  });
+
+  group('WorkplaceAccessModeRunner::runSession::', () {
+    test('renew swaps in a freshly exchanged bearer token', () async {
+      final runner = makeRunner(
+        repository: _FakeWorkplaceRepository(['token-1', 'token-2']),
+      );
+
+      final tokens = await runner.runSession(platformUrl, BridgePolicy.never, (session) async {
+        final before = (session.mode as BearerTokenAccessMode).accessToken;
+        await session.renew();
+        return [before, (session.mode as BearerTokenAccessMode).accessToken];
+      });
+
+      expect(tokens, ['token-1', 'token-2']);
+    });
+
+    test('renew under the bridge throws forbidden', () async {
+      final runner = makeRunner(
+        repository: _FakeWorkplaceRepository([]),
+        isBridgeAvailable: () => true,
+      );
+
+      await expectLater(
+        runner.runSession(
+          platformUrl,
+          BridgePolicy.noBearerReplay,
+          (session) => session.renew(),
+        ),
+        throwsA(isA<WorkplaceIntentForbiddenException>()),
+      );
+    });
+
+    test('renew without an OIDC token is a state error', () async {
+      var tokenAvailable = true;
+      final runner = makeRunner(
+        repository: _FakeWorkplaceRepository(['token-1']),
+        oidcTokenGetter: () => tokenAvailable ? 'oidc-token' : null,
+      );
+
+      await expectLater(
+        runner.runSession(platformUrl, BridgePolicy.never, (session) {
+          tokenAvailable = false;
+          return session.renew();
+        }),
+        throwsStateError,
+      );
     });
   });
 }

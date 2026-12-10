@@ -7,6 +7,10 @@ class DriveIntentErrorException implements Exception {}
 /// `POST /intents` named no Drive service: this stack cannot serve the intent.
 class WorkplaceIntentUnsupportedException implements Exception {}
 
+/// Drive refused the intent request twice (403), or the session cannot be
+/// renewed because it runs under the bridge. A failed token exchange throws `StateError`.
+class WorkplaceIntentForbiddenException implements Exception {}
+
 class DriveIntentPageLoadException implements Exception {
   final String reason;
 
