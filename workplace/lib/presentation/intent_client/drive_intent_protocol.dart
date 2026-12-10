@@ -129,6 +129,12 @@ class _DriveIntentRun {
   void _onReady() {
     if (_stage != _Stage.loading) return;
     _stage = _Stage.posting;
+    // The ready deadline ends here; the result deadline also covers the post.
+    _timer?.cancel();
+    final timeout = _request.resultTimeout;
+    _timer = timeout == null
+        ? null
+        : Timer(timeout, () => _finish(_cut(DriveIntentCut.timeout)));
     unawaited(_postData());
   }
 
@@ -147,11 +153,6 @@ class _DriveIntentRun {
     }
     if (_completer.isCompleted) return;
     _stage = _Stage.sent;
-    _timer?.cancel();
-    final timeout = _request.resultTimeout;
-    _timer = timeout == null
-        ? null
-        : Timer(timeout, () => _finish(_cut(DriveIntentCut.timeout)));
   }
 
   void _finish(DriveIntentResult result) {
