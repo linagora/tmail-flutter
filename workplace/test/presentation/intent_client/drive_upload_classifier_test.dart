@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/presentation/intent_client/drive_upload_classifier.dart';
 
@@ -34,7 +35,10 @@ void main() {
       'relationships': referencedBy(refId),
     });
 
-    expect((flat as DriveUploadSavedUnreferenced).file.dirId, 'd');
+    expect(
+      (flat as DriveUploadSavedUnreferenced).file,
+      const DriveStoredFile(fileId: 'f', name: 'a.pdf', dirId: 'd', path: '/p', size: 10),
+    );
     expect((nested as DriveUploadSaved).file.size, 10);
   });
 
@@ -84,5 +88,7 @@ void main() {
 
     expect(referenced, isA<DriveUploadSaved>());
     expect((bare as DriveUploadUnconfirmed).reason, DriveUnconfirmedReason.unverifiable);
+    expect(bare.file?.fileId, 'f');
+    expect(bare.dispatchedAt, at);
   });
 }

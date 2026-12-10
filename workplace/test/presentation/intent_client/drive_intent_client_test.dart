@@ -96,8 +96,23 @@ void main() {
       ]) {
         answer = (id, _) => message('error', id: id, extra: {'error': {'status': status}});
         final outcome = await client.upload(fakeSession(), url, fakeUploadRequest());
-        expect((outcome as DriveUploadNotSaved).reason, reason);
+        final notSaved = outcome as DriveUploadNotSaved;
+        expect(notSaved.reason, reason);
+        expect((notSaved.error as DriveIntentErrorException).status, status);
       }
+    });
+
+    test('runs the UPLOAD with a 60 second result deadline', () async {
+      final protocol = _FixedResultProtocol(result: const DriveIntentUnsent(DriveIntentCut.timeout));
+      final client = DriveIntentClient(
+        creator: DriveIntentCreator(repository),
+        protocol: protocol,
+        hostFactory: FakeHost.new,
+      );
+
+      await client.upload(fakeSession(), url, fakeUploadRequest());
+
+      expect(protocol.requests.single.resultTimeout, const Duration(seconds: 60));
     });
 
     test('an invalid reference is not saved and creates no intent', () async {
@@ -180,8 +195,13 @@ void main() {
 class _FixedResultProtocol extends DriveIntentProtocol {
   final DriveIntentResult result;
 
+  final List<DriveIntentRunRequest> requests = [];
+
   _FixedResultProtocol({required this.result});
 
   @override
-  Future<DriveIntentResult> run(DriveIntentRunRequest request) async => result;
+  Future<DriveIntentResult> run(DriveIntentRunRequest request) async {
+    requests.add(request);
+    return result;
+  }
 }
