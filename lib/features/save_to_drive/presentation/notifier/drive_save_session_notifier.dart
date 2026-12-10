@@ -101,6 +101,8 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       repository
           .addLabelToEmail(target.session, target.accountId, target.emailId, savedToDriveKeyword)
           .catchError((Object error, StackTrace stack) {
+        // A transient failure must not block the keyword on the next save.
+        _keywordRequested.remove(target.emailKey);
         logError('DriveSaveSession::markSavedToDrive: failed', exception: error, stackTrace: stack);
       }),
     );

@@ -370,6 +370,21 @@ void main() {
       expect(keywordRepository.markedEmailIds, [first.emailId]);
       expect(resultOf(first), isA<BlobSavedResult>());
     });
+
+    test('a failed write is retried on the next save of the same email', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+      client.outcomes['blob-2'] = Future.value(saved);
+      keywordRepository.error = StateError('rejected');
+
+      session.saveOne(first);
+      await flushSaveQueue();
+      keywordRepository.error = null;
+      session.saveOne(second);
+      await flushSaveQueue();
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, [first.emailId, first.emailId]);
+    });
   });
 }
 
