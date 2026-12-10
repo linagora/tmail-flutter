@@ -10,6 +10,7 @@ import 'package:tmail_ui_user/features/delegation/domain/model/active_account.da
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_conversation_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
@@ -131,5 +132,44 @@ void main() {
     await pump(tester);
 
     expect(seen?.anchorId, 'e1');
+  });
+
+  testWidgets('the scope keeps the session of the shown email alive', (tester) async {
+    dashboard.selectedEmail.value = _email('e1');
+    await pump(tester);
+    await tester.pump();
+
+    expect(container.exists(driveSaveSessionProvider(seen!)), isTrue);
+  });
+
+  testWidgets('a selection changed while a frame builds is applied after it', (tester) async {
+    dashboard.selectedEmail.value = _email('e1');
+    container = ProviderContainer(
+      overrides: [saveToDriveAvailabilityProvider.overrideWithValue(_available)],
+    );
+    addTearDown(container.dispose);
+    container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
+    var changed = false;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: DriveSaveConversationScope(
+            child: Builder(builder: (context) {
+              seen = DriveSaveScope.maybeOf(context);
+              if (!changed) {
+                changed = true;
+                dashboard.selectedEmail.value = _email('e2');
+              }
+              return const SizedBox();
+            }),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(seen?.anchorId, 'e2');
   });
 }
