@@ -156,6 +156,7 @@ class GetEmailContentInteractor {
           }(),
           references: detailedEmail.references,
           messageId: detailedEmail.messageId,
+          sender: detailedEmail.sender,
         )
       ));
     } catch (e) {
@@ -204,6 +205,7 @@ class GetEmailContentInteractor {
           }(),
           references: detailedEmail.references,
           messageId: detailedEmail.messageId,
+          sender: detailedEmail.sender,
         )
       ));
     } catch (e) {

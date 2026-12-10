@@ -10,6 +10,7 @@ import 'package:tmail_ui_user/features/composer/presentation/composer_controller
 import 'package:tmail_ui_user/features/composer/presentation/extensions/auto_create_tag_for_recipients_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/create_email_request_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/get_draft_mailbox_id_for_composer_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/manager/web_composer_reload_cache_handler.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/create_email_request.dart';
 import 'package:tmail_ui_user/features/email/domain/exceptions/email_exceptions.dart';
@@ -126,12 +127,14 @@ class WebComposerReloadSnapshotBuilder {
       subject: _controller.subjectEmail.value ?? '',
       emailContent: source.content.removeEditorStartTag(),
       fromSender: arguments.presentationEmail?.from,
+      sender: _controller.teamMailboxSender,
       toRecipients: _controller.listToEmailAddress.toSet(),
       ccRecipients: _controller.listCcEmailAddress.toSet(),
       bccRecipients: _controller.listBccEmailAddress.toSet(),
       replyToRecipients: _controller.listReplyToEmailAddress.toSet(),
       hasRequestReadReceipt: _controller.hasRequestReadReceipt.value,
       isMarkAsImportant: _controller.isMarkAsImportant.value,
+      isSendingAnonymously: _controller.sendAnonymouslyToCache,
       identity: _resolveIdentity(arguments),
       attachments: _controller.uploadController.attachmentsUploaded,
       draftsMailboxId: _controller.getDraftMailboxIdForComposer(),

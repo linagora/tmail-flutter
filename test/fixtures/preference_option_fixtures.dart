@@ -43,6 +43,7 @@ PreferencesContext preferencesContext({
   bool isAIScribeAvailable = false,
   bool isAICapabilitySupported = false,
   bool isLabelVisibilityEnabled = false,
+  bool hasTeamMailbox = false,
 }) =>
     (
       session: session,
@@ -52,4 +53,5 @@ PreferencesContext preferencesContext({
       isAIScribeAvailable: isAIScribeAvailable,
       isAICapabilitySupported: isAICapabilitySupported,
       isLabelVisibilityEnabled: isLabelVisibilityEnabled,
+      hasTeamMailbox: hasTeamMailbox,
     );

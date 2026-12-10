@@ -49,12 +49,16 @@ class TMailServerSettingOptions with EquatableMixin {
   @JsonKey(name: 'sentry.user-opt-in')
   final bool? sentryUserOptIn;
 
+  @JsonKey(name: 'team-mailbox.send.anonymously')
+  final bool? sendAnonymouslyAsTeam;
+
   TMailServerSettingOptions({
     this.alwaysReadReceipts,
     this.displaySenderPriority,
     this.language,
     this.aiLabelCategorizationEnabled,
     this.sentryUserOptIn,
+    this.sendAnonymouslyAsTeam,
   });
 
   factory TMailServerSettingOptions.fromJson(Map<String, dynamic> json) =>
@@ -74,6 +78,7 @@ class TMailServerSettingOptions with EquatableMixin {
       language: language ?? this.language,
       aiLabelCategorizationEnabled: aiLabelCategorizationEnabled ?? this.aiLabelCategorizationEnabled,
       sentryUserOptIn: sentryUserOptIn,
+      sendAnonymouslyAsTeam: sendAnonymouslyAsTeam,
     );
   }
 
@@ -84,6 +89,7 @@ class TMailServerSettingOptions with EquatableMixin {
       language: language,
       aiLabelCategorizationEnabled: aiLabelCategorizationEnabled,
       sentryUserOptIn: value,
+      sendAnonymouslyAsTeam: sendAnonymouslyAsTeam,
     );
   }
 
@@ -94,5 +100,6 @@ class TMailServerSettingOptions with EquatableMixin {
     language,
     aiLabelCategorizationEnabled,
     sentryUserOptIn,
+    sendAnonymouslyAsTeam,
   ];
 }

@@ -80,6 +80,8 @@ void main() {
     WidgetTester tester,
     double width, {
     bool isCodeViewEnabled = false,
+    bool isSendingAnonymously = false,
+    VoidCallback? toggleSendAnonymouslyAction,
   }) {
     return WidgetFixtures.pumpResponsiveWidget(
       tester,
@@ -107,6 +109,8 @@ void main() {
           deleteComposerAction: () {},
           toggleMarkAsImportantAction: () {},
           composerId: 'composer-1',
+          isSendingAnonymously: isSendingAnonymously,
+          toggleSendAnonymouslyAction: toggleSendAnonymouslyAction,
         ),
       ),
       logicalSize: Size(width, 640),
@@ -241,5 +245,31 @@ void main() {
 
     expect(find.text(_fakePlugin), findsOneWidget);
     expect(find.text('Fake plugin 2'), findsNothing);
+  });
+
+  group('Send anonymously item:', () {
+    testWidgets('SHOULD NOT list the item WHEN no team identity is selected', (tester) async {
+      addTearDown(() => WidgetFixtures.resetResponsive(tester));
+      await pumpBar(tester, 1024);
+
+      await tester.tap(find.byType(PopupMenuOverlayWidget));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key(UiKeys.saveDraftPopupItem)), findsOneWidget);
+      expect(find.byKey(const Key(UiKeys.sendAnonymouslyPopupItem)), findsNothing);
+    });
+
+    testWidgets('SHOULD toggle sending anonymously WHEN a team identity is selected and the item is tapped', (tester) async {
+      addTearDown(() => WidgetFixtures.resetResponsive(tester));
+      var toggles = 0;
+      await pumpBar(tester, 1024, toggleSendAnonymouslyAction: () => toggles++);
+
+      await tester.tap(find.byType(PopupMenuOverlayWidget));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key(UiKeys.sendAnonymouslyPopupItem)));
+      await tester.pumpAndSettle();
+
+      expect(toggles, 1);
+    });
   });
 }

@@ -39,6 +39,9 @@ class MobileResponsiveAppBarComposerWidget extends ConsumerWidget {
   final VoidCallback toggleMarkAsImportantAction;
   final OnOpenAiAssistantModal? onOpenAiAssistantModal;
   final String? composerId;
+  final bool isSendingAnonymously;
+  // Null hides the item: only a team identity can send anonymously.
+  final VoidCallback? toggleSendAnonymouslyAction;
 
   const MobileResponsiveAppBarComposerWidget({
     super.key,
@@ -64,6 +67,8 @@ class MobileResponsiveAppBarComposerWidget extends ConsumerWidget {
     required this.toggleMarkAsImportantAction,
     this.onOpenAiAssistantModal,
     this.composerId,
+    this.isSendingAnonymously = false,
+    this.toggleSendAnonymouslyAction,
   });
 
   @override
@@ -127,6 +132,8 @@ class MobileResponsiveAppBarComposerWidget extends ConsumerWidget {
                         saveToTemplateAction: saveToTemplateAction,
                         deleteComposerAction: deleteComposerAction,
                         toggleMarkAsImportantAction: toggleMarkAsImportantAction,
+                        isSendingAnonymously: isSendingAnonymously,
+                        toggleSendAnonymouslyAction: toggleSendAnonymouslyAction,
                       ),
                     ],
                   ),

@@ -2,6 +2,7 @@
 
 Date: 2026-05-28
 Updated: 2026-10-28
+Updated: 2026-12-09
 
 ## Status
 
@@ -204,7 +205,9 @@ notifier = container.read(composerAutoSaveProvider('test-id').notifier);
 
 `appProviderContainer` is frozen. No new `.read()` / `.listen()` / `.invalidate()` calls may be added to it. New features that need Riverpod state must use `ConsumerWidget` + `ref.watch/read` against the widget tree scope.
 
-One exception is recorded by [ADR-0114](./0114-delegated-mailbox-access.md). `DelegationBindings` hands the container once to `RiverpodActiveAccountSource`, registered as `ActiveAccountSource`, `ActiveAccountWriter` and `ShownAccountLoadReporter`, the only GetX access to the shown account and to the account switch. Its readers are GetX controllers with no `WidgetRef`, and the dashboard must write each session synchronously before any of them runs, which a delegate mounted by a view cannot guarantee.
+The first exception is recorded by [ADR-0114](./0114-delegated-mailbox-access.md). `DelegationBindings` hands the container once to `RiverpodActiveAccountSource`, registered as `ActiveAccountSource`, `ActiveAccountWriter` and `ShownAccountLoadReporter`, the only GetX access to the shown account and to the account switch. Its readers are GetX controllers with no `WidgetRef`, and the dashboard must write each session synchronously before any of them runs, which a delegate mounted by a view cannot guarantee.
+
+A second exception is recorded by [ADR-0122](./0122-shared-server-settings-cache.md). `ServerSettingsCacheBindings` hands the container once to `RiverpodServerSettingsCache`, registered as `ServerSettingsCache`, the only GetX access to the server settings shared by the dashboard, Preferences and the composer.
 
 ### Existing call sites to migrate
 

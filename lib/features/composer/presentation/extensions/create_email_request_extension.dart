@@ -162,6 +162,7 @@ extension CreateEmailRequestExtension on CreateEmailRequest {
     return Email(
       mailboxIds: createMailboxIds(),
       from: createSenders(),
+      sender: isTemplate ? null : sender,
       to: toRecipients,
       cc: ccRecipients,
       bcc: bccRecipients,
@@ -253,6 +254,7 @@ extension CreateEmailRequestExtension on CreateEmailRequest {
         email: emailCreated,
         hasRequestReadReceipt: hasRequestReadReceipt,
         isMarkAsImportant: isMarkAsImportant,
+        isSendingAnonymously: isSendingAnonymously,
         actionType: EmailActionType.restoreComposerFromPersistentCache,
         draftEmailId: draftsEmailId,
         composerId: composerId,
@@ -264,6 +266,7 @@ extension CreateEmailRequestExtension on CreateEmailRequest {
       email: emailCreated,
       hasRequestReadReceipt: hasRequestReadReceipt,
       isMarkAsImportant: isMarkAsImportant,
+      isSendingAnonymously: isSendingAnonymously,
       displayMode: displayMode,
       composerIndex: composerIndex,
       composerId: composerId,

@@ -19,8 +19,10 @@ import '../abstract/abstract_composer_recipient_robot.dart';
 import '../abstract/abstract_composer_reload_robot.dart';
 import '../abstract/abstract_composer_robot.dart';
 import '../abstract/abstract_composer_signature_robot.dart';
+import '../abstract/abstract_composer_team_sender_robot.dart';
 import '../composer_recipient_robot.dart';
 import '../composer_robot.dart';
+import '../composer_team_sender_robot.dart';
 import '../../utils/wait_for_condition.dart';
 
 class MobileComposerRobot extends ComposerRobot implements AbstractComposerRobot {
@@ -52,6 +54,10 @@ class MobileComposerRobot extends ComposerRobot implements AbstractComposerRobot
     this.editorLinks,
   })  : recipient = recipientRobot ?? ComposerRecipientRobot($),
         super($);
+
+  @override
+  AbstractComposerTeamSenderRobot get teamSender =>
+      ComposerTeamSenderRobot($, findComposerController);
 
   @override
   Future<void> expectComposerViewVisible() async {

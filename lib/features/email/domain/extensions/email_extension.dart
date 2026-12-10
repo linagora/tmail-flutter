@@ -18,6 +18,7 @@ extension EmailExtension on Email {
       inlineImages: classified.inlineImages,
       sMimeStatusHeader: sMimeStatusHeader,
       identityHeader: identityHeader,
+      sender: sender,
     );
   }
 }

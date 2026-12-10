@@ -7,6 +7,7 @@ import 'package:tmail_ui_user/features/base/mixin/popup_context_menu_action_mixi
 import 'package:tmail_ui_user/features/base/widget/popup_menu/popup_menu_item_action_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/mark_as_important_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/composer_action_type.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/popup_menu_item_composer_type_action.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -67,6 +68,11 @@ extension HandleOpenContextMenuExtension on ComposerController {
     return selectedActionType;
   }
 
+  // Anonymity only hides a team member, so a personal identity has nothing to hide.
+  Iterable<ComposerActionType> get contextMenuActionTypes => isTeamIdentitySelected
+      ? ComposerActionType.values
+      : ComposerActionType.values.where((actionType) => actionType != ComposerActionType.sendAnonymously);
+
   Future<ComposerActionType?> _showComposerContextMenu(
     BuildContext context,
     RelativeRect position, {
@@ -77,10 +83,12 @@ extension HandleOpenContextMenuExtension on ComposerController {
         ComposerActionType.markAsImportant,
       if (hasRequestReadReceipt.isTrue)
         ComposerActionType.requestReadReceipt,
+      if (isSendingAnonymously.isTrue)
+        ComposerActionType.sendAnonymously,
     ];
 
     ComposerActionType? selectedActionType;
-    final popupMenuItems = ComposerActionType.values.map((actionType) {
+    final popupMenuItems = contextMenuActionTypes.map((actionType) {
       return PopupMenuItem(
         padding: EdgeInsets.zero,
         child: PopupMenuItemActionWidget(
@@ -128,6 +136,9 @@ extension HandleOpenContextMenuExtension on ComposerController {
         break;
       case ComposerActionType.requestReadReceipt:
         toggleRequestReadReceipt(context);
+        break;
+      case ComposerActionType.sendAnonymously:
+        toggleSendAnonymously();
         break;
       case ComposerActionType.saveAsDraft:
         handleClickSaveAsDraftsButton(context);

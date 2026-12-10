@@ -14,6 +14,7 @@ import 'package:model/extensions/list_attachment_extension.dart';
 import 'package:model/extensions/list_email_content_extension.dart';
 import 'package:tmail_ui_user/features/composer/domain/state/restore_email_inline_images_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_request_read_receipt_flag_for_edit_draft_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_selected_identity_extension.dart';
 import 'package:tmail_ui_user/features/email/domain/exceptions/email_exceptions.dart';
@@ -268,12 +269,14 @@ extension SetupEmailContentExtension on ComposerController {
     ).last;
 
     final uiState = resultState.fold((f) => f, (s) => s);
+    final knownFrom = arguments.presentationEmail?.from;
 
     if (uiState is GetEmailContentSuccess) {
       _setupEmailContentState(
         attachments: uiState.attachments,
         inlineImages: uiState.inlineImages,
         hasRequestReadReceipt: uiState.emailCurrent?.hasRequestReadReceipt,
+        isSendingAnonymously: isSentAnonymouslyFromTeam(uiState.emailCurrent, knownFrom: knownFrom),
         identityIdFromHeader: uiState.emailCurrent?.identityIdFromHeader,
       );
       emailContentsViewState.value = Right(uiState);
@@ -282,6 +285,7 @@ extension SetupEmailContentExtension on ComposerController {
         attachments: uiState.attachments,
         inlineImages: uiState.inlineImages,
         hasRequestReadReceipt: uiState.emailCurrent.hasRequestReadReceipt,
+        isSendingAnonymously: isSentAnonymouslyFromTeam(uiState.emailCurrent, knownFrom: knownFrom),
         identityIdFromHeader: uiState.emailCurrent.identityIdFromHeader,
       );
       emailContentsViewState.value = Right(uiState);
@@ -296,6 +300,7 @@ extension SetupEmailContentExtension on ComposerController {
     required List<Attachment>? attachments,
     required List<Attachment>? inlineImages,
     bool? hasRequestReadReceipt,
+    bool isSendingAnonymously = false,
     IdentityId? identityIdFromHeader,
   }) {
     initAttachmentsAndInlineImages(
@@ -305,6 +310,9 @@ extension SetupEmailContentExtension on ComposerController {
     if (_isEditDraftContentAction) {
       if (hasRequestReadReceipt != null) {
         setupEmailRequestReadReceiptFlag(hasRequestReadReceipt);
+      }
+      if (currentEmailActionType == EmailActionType.editDraft) {
+        restoreSendAnonymously(isSendingAnonymously);
       }
       setupSelectedIdentityForEditDraft(identityIdFromHeader);
     }

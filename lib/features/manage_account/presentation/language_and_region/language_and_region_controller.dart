@@ -6,10 +6,12 @@ import 'package:server_settings/server_settings/capability_server_settings.dart'
 import 'package:tmail_ui_user/features/base/base_controller.dart';
 import 'package:tmail_ui_user/features/home/domain/extensions/session_extensions.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/save_language_state.dart';
+import 'package:tmail_ui_user/features/manage_account/domain/state/save_language_to_server_settings_state.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/save_language_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/save_language_to_server_settings_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/manage_account_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/model/language/context_item_language_action.dart';
+import 'package:tmail_ui_user/features/server_settings/presentation/bridge/server_settings_cache.dart';
 import 'package:tmail_ui_user/main/error/capability_validator.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/localizations/localization_service.dart';
@@ -25,10 +27,13 @@ class LanguageAndRegionController extends BaseController {
 
   final manageAccountDashBoardController = Get.find<ManageAccountDashBoardController>();
 
+  final ServerSettingsCache? _serverSettingsCache;
+
   LanguageAndRegionController(
     this._saveLanguageInteractor,
-    this.saveLanguageToServerSettingsInteractor,
-  );
+    this.saveLanguageToServerSettingsInteractor, {
+    this._serverSettingsCache,
+  });
 
   @override
   void onReady() {
@@ -40,6 +45,9 @@ class LanguageAndRegionController extends BaseController {
   void handleSuccessViewState(Success success) {
     if (success is SaveLanguageSuccess) {
       LocalizationService.changeLocale(success.localeStored);
+    } else if (success is SaveLanguageToServerSettingsSuccess) {
+      // The cached copy still holds the old language, so the next reader fetches again.
+      _serverSettingsCache?.clear();
     } else {
       super.handleSuccessViewState(success);
     }
