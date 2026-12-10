@@ -18,6 +18,8 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
   final VoidCallback requestReadReceiptAction;
   final VoidCallback toggleMarkAsImportantAction;
   final OnOpenAiAssistantModal? onOpenAiAssistantModal;
+  final bool isSendingAnonymously;
+  final VoidCallback? toggleSendAnonymouslyAction;
 
   const TabletBottomBarComposerWidget({
     super.key,
@@ -30,6 +32,8 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
     required this.requestReadReceiptAction,
     required this.toggleMarkAsImportantAction,
     this.onOpenAiAssistantModal,
+    this.isSendingAnonymously = false,
+    this.toggleSendAnonymouslyAction,
   });
 
   @override
@@ -87,6 +91,21 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
                 : AppLocalizations.of(context).turnOnRequestReadReceipt,
               onTapActionCallback: requestReadReceiptAction,
             ),
+            if (toggleSendAnonymouslyAction != null) ...[
+              const SizedBox(width: TabletBottomBarComposerWidgetStyle.space),
+              TMailButtonWidget.fromIcon(
+                key: const ValueKey(UiKeys.sendAnonymouslyButton),
+                icon: imagePaths.icEyeOff,
+                borderRadius: TabletBottomBarComposerWidgetStyle.iconRadius,
+                padding: TabletBottomBarComposerWidgetStyle.iconPadding,
+                iconSize: TabletBottomBarComposerWidgetStyle.iconSize,
+                iconColor: isSendingAnonymously
+                  ? TabletBottomBarComposerWidgetStyle.selectedIconColor
+                  : TabletBottomBarComposerWidgetStyle.iconColor,
+                tooltipMessage: AppLocalizations.of(context).sendAnonymously,
+                onTapActionCallback: toggleSendAnonymouslyAction,
+              ),
+            ],
             const SizedBox(width: TabletBottomBarComposerWidgetStyle.space),
             TMailButtonWidget.fromIcon(
               icon: imagePaths.icSaveToDraft,

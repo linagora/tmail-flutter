@@ -134,7 +134,7 @@ class WebComposerReloadSnapshotBuilder {
       replyToRecipients: _controller.listReplyToEmailAddress.toSet(),
       hasRequestReadReceipt: _controller.hasRequestReadReceipt.value,
       isMarkAsImportant: _controller.isMarkAsImportant.value,
-      isSendingAnonymously: _controller.isSendingAnonymously.value,
+      isSendingAnonymously: _controller.sendAnonymouslyToCache,
       identity: _resolveIdentity(arguments),
       attachments: _controller.uploadController.attachmentsUploaded,
       draftsMailboxId: _controller.getDraftMailboxIdForComposer(),

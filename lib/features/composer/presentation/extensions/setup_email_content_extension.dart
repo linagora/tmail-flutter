@@ -269,13 +269,14 @@ extension SetupEmailContentExtension on ComposerController {
     ).last;
 
     final uiState = resultState.fold((f) => f, (s) => s);
+    final knownFrom = arguments.presentationEmail?.from;
 
     if (uiState is GetEmailContentSuccess) {
       _setupEmailContentState(
         attachments: uiState.attachments,
         inlineImages: uiState.inlineImages,
         hasRequestReadReceipt: uiState.emailCurrent?.hasRequestReadReceipt,
-        isSendingAnonymously: isSentAnonymouslyFromTeam(uiState.emailCurrent),
+        isSendingAnonymously: isSentAnonymouslyFromTeam(uiState.emailCurrent, knownFrom: knownFrom),
         identityIdFromHeader: uiState.emailCurrent?.identityIdFromHeader,
       );
       emailContentsViewState.value = Right(uiState);
@@ -284,7 +285,7 @@ extension SetupEmailContentExtension on ComposerController {
         attachments: uiState.attachments,
         inlineImages: uiState.inlineImages,
         hasRequestReadReceipt: uiState.emailCurrent.hasRequestReadReceipt,
-        isSendingAnonymously: isSentAnonymouslyFromTeam(uiState.emailCurrent),
+        isSendingAnonymously: isSentAnonymouslyFromTeam(uiState.emailCurrent, knownFrom: knownFrom),
         identityIdFromHeader: uiState.emailCurrent.identityIdFromHeader,
       );
       emailContentsViewState.value = Right(uiState);
@@ -311,7 +312,7 @@ extension SetupEmailContentExtension on ComposerController {
         setupEmailRequestReadReceiptFlag(hasRequestReadReceipt);
       }
       if (currentEmailActionType == EmailActionType.editDraft) {
-        this.isSendingAnonymously.value = isSendingAnonymously;
+        restoreSendAnonymously(isSendingAnonymously);
       }
       setupSelectedIdentityForEditDraft(identityIdFromHeader);
     }

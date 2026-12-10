@@ -3,6 +3,6 @@ abstract class AbstractComposerTeamSenderRobot {
   /// Selects the composer identity named [identityName].
   Future<void> selectIdentity(String identityName);
 
-  /// Toggles "Send anonymously" from the composer more-options menu.
-  Future<void> toggleSendAnonymously();
+  /// Sets "Send anonymously" to [anonymously] from the composer more-options menu, whatever the server default is.
+  Future<void> setSendAnonymously(bool anonymously);
 }

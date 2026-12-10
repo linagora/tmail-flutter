@@ -202,8 +202,10 @@ class ComposerController extends BaseController
   final isEmailChanged = Rx<bool>(false);
   final isMarkAsImportant = Rx<bool>(false);
   final isSendingAnonymously = false.obs;
-  /// The user's "Send anonymously" preference, applied again on every identity change.
-  bool isSendingAnonymouslyByDefault = false;
+  /// The user's "Send anonymously" preference, applied again on every identity change, null until loaded.
+  bool? isSendingAnonymouslyByDefault;
+  /// True once the anonymity comes from the user or the email, so a late default no longer replaces it.
+  bool hasChosenSendAnonymously = false;
   final isContentHeightExceeded = Rx<bool>(false);
   final editorTextSelection = Rxn<TextSelectionModel>();
 
@@ -630,7 +632,7 @@ class ComposerController extends BaseController
       replyToRecipients: listReplyToEmailAddress.toSet(),
       hasRequestReadReceipt: hasRequestReadReceipt.value,
       isMarkAsImportant: isMarkAsImportant.value,
-      isSendingAnonymously: isSendingAnonymously.value,
+      isSendingAnonymously: sendAnonymouslyToCache,
       identity: identitySelected.value,
       attachments: uploadController.attachmentsUploaded,
       inlineAttachments: uploadController.mapInlineAttachments,
@@ -1295,7 +1297,7 @@ class ComposerController extends BaseController
           replyToRecipients: listReplyToEmailAddress.toSet(),
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
-          isSendingAnonymously: isSendingAnonymously.value,
+          isSendingAnonymously: sendAnonymouslyToCache,
           identity: identitySelected.value,
           attachments: uploadController.attachmentsUploaded,
           inlineAttachments: uploadController.mapInlineAttachments,
@@ -1568,7 +1570,7 @@ class ComposerController extends BaseController
     return draftAsHasCode;
   }
 
-  Future<void> _updateSavedEmailDraftHash() async {
+  Future<void> updateSavedEmailDraftHash() async {
     _savedEmailDraftHash = await _hashComposingEmail();
   }
 
@@ -1639,13 +1641,13 @@ class ComposerController extends BaseController
       _saveToDraftButtonState = ButtonState.enabled;
       emailIdEditing = resultState.emailId;
       mailboxDashBoardController.consumeState(Stream.value(Right<Failure, Success>(resultState)));
-      _updateSavedEmailDraftHash();
+      updateSavedEmailDraftHash();
     } else if (resultState is UpdateEmailDraftsSuccess) {
       _saveToDraftButtonState = ButtonState.enabled;
       emailIdEditing = resultState.emailId;
       mailboxDashBoardController.consumeState(Stream.value(Right<Failure, Success>(resultState)));
       autoRefreshAllAttachments(resultState.attachments, resultState.htmlBodyAttachments);
-      _updateSavedEmailDraftHash();
+      updateSavedEmailDraftHash();
     } else if ((resultState is SaveEmailAsDraftsFailure && resultState.exception is SavingEmailToDraftsCanceledException) ||
         (resultState is UpdateEmailDraftsFailure && resultState.exception is SavingEmailToDraftsCanceledException)) {
       _saveToDraftButtonState = ButtonState.enabled;
@@ -2348,7 +2350,8 @@ class ComposerController extends BaseController
   }
 
   Future<void> onChangeIdentity(Identity? newIdentity) async {
-    isSendingAnonymously.value = isSendingAnonymouslyByDefault;
+    isSendingAnonymously.value = isSendingAnonymouslyByDefault ?? false;
+    hasChosenSendAnonymously = false;
     await selectIdentity(newIdentity);
   }
 
@@ -2607,7 +2610,7 @@ class ComposerController extends BaseController
           replyToRecipients: listReplyToEmailAddress.toSet(),
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
-          isSendingAnonymously: isSendingAnonymously.value,
+          isSendingAnonymously: sendAnonymouslyToCache,
           identity: identitySelected.value,
           attachments: uploadController.attachmentsUploaded,
           inlineAttachments: uploadController.mapInlineAttachments,

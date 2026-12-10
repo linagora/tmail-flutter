@@ -9,7 +9,7 @@ import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_sender_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
-/// Names the writer of a team mailbox email when `Sender` differs from `From`.
+/// Shows `Sender` when it differs from `From`: the writer of a team mailbox email, a mailing list, or a delegate.
 class EmailSentByLine extends StatelessWidget {
   final Email? email;
   final Set<EmailAddress>? from;

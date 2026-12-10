@@ -2728,7 +2728,7 @@ void main() {
         controller.hasRequestReadReceipt.value = true;
         controller.isMarkAsImportant.value = true;
         // An own-identity draft has no Sender header, so the choice must survive the reload as is.
-        controller.isSendingAnonymously.value = false;
+        controller.restoreSendAnonymously(false);
         controller.screenDisplayMode.value = ScreenDisplayMode.minimize;
         controller.emailIdEditing = EmailId(Id('saved-draft'));
         controller.currentTemplateEmailId = EmailId(Id('template'));
@@ -2775,12 +2775,20 @@ void main() {
         expect(restored.savedDraftHash, 123);
         expect(restored.savedActionType, EmailActionType.compose);
 
-        controller.isSendingAnonymously.value = true;
-        controller.onBeforeUnloadBrowserListener(html.Event('beforeunload'));
-        final anonymousCache = ComposerCache.fromJson(
-          jsonDecode(browser_html.window.sessionStorage[cacheKeyFor(composerId)]!),
-        );
-        expect(ComposerArguments.fromSessionStorageBrowser(anonymousCache).isSendingAnonymously, isTrue);
+        ComposerArguments reloadedArguments() {
+          controller.onBeforeUnloadBrowserListener(html.Event('beforeunload'));
+          return ComposerArguments.fromSessionStorageBrowser(ComposerCache.fromJson(
+            jsonDecode(browser_html.window.sessionStorage[cacheKeyFor(composerId)]!),
+          ));
+        }
+
+        controller.restoreSendAnonymously(true);
+        expect(reloadedArguments().isSendingAnonymously, isTrue);
+
+        // Neither the user nor the settings decided yet, so the restore applies the default once it loads.
+        controller.hasChosenSendAnonymously = false;
+        controller.isSendingAnonymouslyByDefault = null;
+        expect(reloadedArguments().isSendingAnonymously, isNull);
       });
 
       group('inline images:', () {
@@ -3649,13 +3657,15 @@ void main() {
         MailboxId(Id('team-root')),
         namespace: Namespace('TeamMailbox[$team]'),
       );
-      final cases = <({String name, EmailActionType action, String from, Set<EmailAddress>? sender, bool fromCache, bool before, bool expected, bool mailboxesLoaded})>[
-        (name: 'reopening a team draft without a Sender header', action: EmailActionType.editDraft, from: team, sender: null, fromCache: false, before: false, expected: true, mailboxesLoaded: true),
-        (name: 'reopening a cached team draft without a Sender header', action: EmailActionType.editDraft, from: team, sender: null, fromCache: true, before: false, expected: true, mailboxesLoaded: true),
-        (name: 'reopening a team draft with a Sender header', action: EmailActionType.editDraft, from: team, sender: sender, fromCache: false, before: true, expected: false, mailboxesLoaded: true),
-        (name: 'reopening an own draft, which never has a Sender header', action: EmailActionType.editDraft, from: own, sender: null, fromCache: false, before: false, expected: false, mailboxesLoaded: true),
-        (name: 'reopening a draft without a Sender header before the mailboxes load', action: EmailActionType.editDraft, from: team, sender: null, fromCache: false, before: false, expected: true, mailboxesLoaded: false),
-        (name: 'editing a team email without a Sender header as new', action: EmailActionType.editAsNewEmail, from: team, sender: null, fromCache: false, before: false, expected: false, mailboxesLoaded: true),
+      final cases = <({String name, EmailActionType action, String from, Set<EmailAddress>? sender, bool fromCache, bool before, bool expected, bool mailboxesLoaded, bool contentHasFrom})>[
+        (name: 'reopening a team draft without a Sender header', action: EmailActionType.editDraft, from: team, sender: null, fromCache: false, before: false, expected: true, mailboxesLoaded: true, contentHasFrom: true),
+        (name: 'reopening a cached team draft without a Sender header', action: EmailActionType.editDraft, from: team, sender: null, fromCache: true, before: false, expected: true, mailboxesLoaded: true, contentHasFrom: true),
+        (name: 'reopening a team draft with a Sender header', action: EmailActionType.editDraft, from: team, sender: sender, fromCache: false, before: true, expected: false, mailboxesLoaded: true, contentHasFrom: true),
+        (name: 'reopening an own draft, which never has a Sender header', action: EmailActionType.editDraft, from: own, sender: null, fromCache: false, before: false, expected: false, mailboxesLoaded: true, contentHasFrom: true),
+        (name: 'reopening a draft without a Sender header before the mailboxes load', action: EmailActionType.editDraft, from: team, sender: null, fromCache: false, before: false, expected: true, mailboxesLoaded: false, contentHasFrom: true),
+        (name: 'editing a team email without a Sender header as new', action: EmailActionType.editAsNewEmail, from: team, sender: null, fromCache: false, before: false, expected: false, mailboxesLoaded: true, contentHasFrom: true),
+        (name: 'reopening a team draft whose content was fetched without From', action: EmailActionType.editDraft, from: team, sender: null, fromCache: false, before: false, expected: true, mailboxesLoaded: true, contentHasFrom: false),
+        (name: 'reopening a cached own draft whose content holds no From', action: EmailActionType.editDraft, from: own, sender: null, fromCache: true, before: false, expected: false, mailboxesLoaded: true, contentHasFrom: false),
       ];
 
       setUp(() => mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot});
@@ -3666,9 +3676,10 @@ void main() {
           if (!testCase.mailboxesLoaded) mockMailboxDashBoardController.mailboxesOverride = {};
           composerController?.currentEmailActionType = testCase.action;
           composerController?.isSendingAnonymously.value = testCase.before;
+          final from = {EmailAddress(null, testCase.from)};
           final email = Email(
             id: EmailId(Id('e1')),
-            from: {EmailAddress(null, testCase.from)},
+            from: testCase.contentHasFrom ? from : null,
             sender: testCase.sender,
           );
           when(mockGetEmailContentInteractor.execute(
@@ -3681,7 +3692,7 @@ void main() {
           await composerController?.setupEmailContent(ComposerArguments(
             emailActionType: testCase.action,
             displayMode: ScreenDisplayMode.normal,
-            presentationEmail: PresentationEmail(id: EmailId(Id('e1'))),
+            presentationEmail: PresentationEmail(id: EmailId(Id('e1')), from: from),
           ));
 
           expect(composerController?.isSendingAnonymously.value, testCase.expected);
@@ -4430,11 +4441,93 @@ void main() {
           composerController!.setupEmailRequestReadReceiptFlag(
             ComposerArguments(emailActionType: EmailActionType.compose),
           );
-          composerController!.isSendingAnonymously.value = true;
+          composerController!.toggleSendAnonymously();
           await pumpEventQueue();
 
           expect(composerController!.isSendingAnonymously.value, isTrue);
           expect(composerController!.isSendingAnonymouslyByDefault, isFalse);
+        },
+      );
+
+      test(
+        'SHOULD keep sending with my name '
+        'WHEN the user turns anonymity on then off while my settings load with anonymity on',
+        () async {
+          stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          composerController!.toggleSendAnonymously();
+          composerController!.toggleSendAnonymously();
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isFalse);
+        },
+      );
+
+      for (final actionType in [
+        EmailActionType.reopenComposerBrowser,
+        EmailActionType.restoreComposerFromPersistentCache,
+      ]) {
+        test(
+          'SHOULD keep the anonymity the user chose '
+          'WHEN the composer restored by $actionType without an anonymity choice gets my settings later',
+          () async {
+            composerController!.currentEmailActionType = actionType;
+            stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: false));
+
+            composerController!.setupEmailRequestReadReceiptFlag(
+              ComposerArguments(emailActionType: actionType, hasRequestReadReceipt: false),
+            );
+            composerController!.toggleSendAnonymously();
+            await pumpEventQueue();
+
+            expect(composerController!.isSendingAnonymously.value, isTrue);
+          },
+        );
+      }
+
+      test(
+        'SHOULD NOT count the anonymity default as an edit '
+        'WHEN a composer restored without an anonymity choice gets my settings',
+        () async {
+          composerController!.currentEmailActionType = EmailActionType.restoreComposerFromPersistentCache;
+          await composerController!.updateSavedEmailDraftHash();
+          stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(
+              emailActionType: EmailActionType.restoreComposerFromPersistentCache,
+              hasRequestReadReceipt: false,
+            ),
+          );
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+          expect(await composerController!.hasUserChangedComposingEmail(), isFalse);
+        },
+      );
+
+      test(
+        'SHOULD apply the anonymity default saved in Preferences '
+        'WHEN it is stored while the composer fetches the server settings',
+        () async {
+          when(mockGetServerSettingInteractor.execute(any)).thenAnswer((_) async* {
+            serverSettingsCache.store(
+              DelegationFixtures.aliceAccountId,
+              TMailServerSettingOptions(sendAnonymouslyAsTeam: true),
+            );
+            yield Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: false)));
+          });
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+          expect(composerController!.isSendingAnonymouslyByDefault, isTrue);
         },
       );
 

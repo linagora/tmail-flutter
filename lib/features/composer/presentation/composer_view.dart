@@ -474,6 +474,10 @@ class ComposerView extends GetWidget<ComposerController> {
                 onOpenAiAssistantModal: controller.isAIScribeAvailable
                     ? controller.openAIAssistantModal
                     : null,
+                isSendingAnonymously: controller.isSendingAnonymously.value,
+                toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                    ? controller.toggleSendAnonymously
+                    : null,
               )),
             ]
           )

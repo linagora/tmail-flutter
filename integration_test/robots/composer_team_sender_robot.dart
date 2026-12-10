@@ -25,7 +25,10 @@ class ComposerTeamSenderRobot extends CoreRobot
   }
 
   @override
-  Future<void> toggleSendAnonymously() async {
+  Future<void> setSendAnonymously(bool anonymously) async {
+    final controller = _findComposerController();
+    if (controller == null) throw StateError('No composer controller');
+    if (controller.isSendingAnonymously.value == anonymously) return;
     await $(const Key(UiKeys.composerMoreButton)).tap();
     await $.pumpAndSettle();
     await $(const Key(UiKeys.sendAnonymouslyPopupItem)).tap();

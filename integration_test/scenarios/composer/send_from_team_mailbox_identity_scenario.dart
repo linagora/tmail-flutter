@@ -21,10 +21,11 @@ class SendFromTeamMailboxIdentityScenario extends BaseTestScenario {
   static final _anonymousSubject = 'Team mailbox anonymous email $_runId';
 
   @override
-  Future<void> runTestLogic() async {
+  Future<void> prepare() async {
+    await super.prepare();
     if (_email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
     final domain = _email.split('@').last;
-
+    // Before the app mounts, so the first identity load already holds the team identity.
     await provisionIdentities([
       ProvisioningIdentity(
         identity: Identity(
@@ -34,6 +35,10 @@ class SendFromTeamMailboxIdentityScenario extends BaseTestScenario {
         ),
       ),
     ]);
+  }
+
+  @override
+  Future<void> runTestLogic() async {
     await robots.commonRobot().waitForMailboxReady();
 
     await _sendFromTeamIdentity(_signedSubject);
@@ -56,7 +61,7 @@ class SendFromTeamMailboxIdentityScenario extends BaseTestScenario {
     await composerRobot.grantContactPermission();
 
     await composerRobot.teamSender.selectIdentity(_teamIdentityName);
-    if (anonymously) await composerRobot.teamSender.toggleSendAnonymously();
+    await composerRobot.teamSender.setSendAnonymously(anonymously);
 
     await composerRobot.addRecipient(PrefixEmailAddress.to, _email);
     await composerRobot.addSubject(subject);
@@ -65,7 +70,6 @@ class SendFromTeamMailboxIdentityScenario extends BaseTestScenario {
   }
 
   Future<void> _openReceivedEmail(String subject) async {
-    await waitForCondition(() => $(subject).exists);
     await robots.threadRobot().openEmailWithSubject(subject);
   }
 

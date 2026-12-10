@@ -22,7 +22,8 @@ class CreateEmailRequest with EquatableMixin {
   final String emailContent;
   final bool hasRequestReadReceipt;
   final bool isMarkAsImportant;
-  final bool isSendingAnonymously;
+  /// Null while neither the user nor the settings decided it, so a restore applies the default again.
+  final bool? isSendingAnonymously;
   final Set<EmailAddress>? fromSender;
   final Set<EmailAddress>? sender;
   final Set<EmailAddress>? toRecipients;
@@ -68,7 +69,7 @@ class CreateEmailRequest with EquatableMixin {
     this.replyToRecipients,
     this.hasRequestReadReceipt = true,
     this.isMarkAsImportant = false,
-    this.isSendingAnonymously = false,
+    this.isSendingAnonymously,
     this.identity,
     this.attachments,
     this.inlineAttachments,
