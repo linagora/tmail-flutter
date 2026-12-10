@@ -444,9 +444,10 @@ class SingleEmailController extends BaseController
   }
 
   void _getAllIdentities() {
-    if (accountId != null && session != null) {
-      consumeState(accountIdentities.load(session!, accountId!));
-    }
+    final requestedAccountId = accountId;
+    if (requestedAccountId == null || session == null) return;
+    // A load that ends after an account switch never selects the previous account's identity.
+    consumeState(accountIdentities.load(session!, requestedAccountId).where((_) => accountId == requestedAccountId));
   }
 
   void _getAllIdentitiesSuccess(GetAllIdentitiesSuccess success) {

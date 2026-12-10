@@ -861,6 +861,34 @@ void main() {
 
       expect(request.identityId, teamIdentity.id);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('SHOULD NOT send a read receipt from the previous account identity WHEN it arrives after a switch',
+        (tester) async {
+      final sendReceiptInteractor = MockSendReceiptToSenderInteractor();
+      Get.put<SendReceiptToSenderInteractor>(sendReceiptInteractor);
+      addTearDown(() => Get.delete<SendReceiptToSenderInteractor>());
+      when(mailboxDashboardController.sessionCurrent).thenReturn(DelegationFixtures.sessionWithBobCapabilities(
+        {CapabilityIdentifier.jmapMail, CapabilityIdentifier.jmapMdn},
+        myExtraCapabilities: {CapabilityIdentifier.jmapMdn},
+      ));
+      final aliceIdentities = StreamController<Either<Failure, Success>>();
+      when(getAllIdentitiesInteractor.execute(any, DelegationFixtures.aliceAccountId))
+          .thenAnswer((_) => aliceIdentities.stream);
+      when(uuid.v1()).thenReturn('send-id');
+      when(sendReceiptInteractor.execute(any, any)).thenAnswer((_) => const Stream.empty());
+      ActiveAccountSourceFixtures.showForThisTest(DelegationFixtures.aliceAccountId);
+      final recorder = await RouteArgumentsRecorder.pump(tester, AppRoutes.rulesFilterCreator);
+
+      singleEmailController.onInit();
+      await tester.pump();
+      ActiveAccountSourceFixtures.showForThisTest(DelegationFixtures.bobAccountId);
+      aliceIdentities.add(Right(GetAllIdentitiesSuccess([serverDefaultIdentity], null)));
+      await aliceIdentities.close();
+      await tester.pump();
+      singleEmailController.handleSendReceiptToSenderAction(recorder.context);
+
+      verifyNever(sendReceiptInteractor.execute(any, any));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   });
 
   group('read receipt of the shown account:', () {
