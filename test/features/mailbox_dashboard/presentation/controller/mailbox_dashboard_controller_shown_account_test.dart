@@ -735,12 +735,19 @@ void main() {
         Get.put(mailboxDashboardController);
         mailboxDashboardController.sessionCurrent = DelegationFixtures.session();
         mailboxDashboardController.accountId.value = DelegationFixtures.aliceAccountId;
-        when(getAllIdentitiesInteractor.execute(any, any))
-            .thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess([serverDefault], null))));
+        final aliceIdentity = Identity(
+          id: IdentityId(Id('alice-identity')),
+          email: 'alice.alias@domain.tld',
+          mayDelete: true,
+        );
+        when(getAllIdentitiesInteractor.execute(any, DelegationFixtures.aliceAccountId))
+            .thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess([aliceIdentity], null))));
+        final bobIdentities = StreamController<Either<Failure, Success>>();
+        when(getAllIdentitiesInteractor.execute(any, DelegationFixtures.bobAccountId))
+            .thenAnswer((_) => bobIdentities.stream);
         source.show(DelegationFixtures.aliceAccountId, ActiveAccount.personal(DelegationFixtures.session()));
         await pumpEventQueue();
-        clearInteractions(getAllIdentitiesInteractor);
-        when(getAllIdentitiesInteractor.execute(any, any)).thenAnswer((_) => const Stream.empty());
+        expect(mailboxDashboardController.listIdentities, [aliceIdentity]);
 
         source.show(
           DelegationFixtures.bobAccountId,
@@ -750,6 +757,12 @@ void main() {
 
         verify(getAllIdentitiesInteractor.execute(any, DelegationFixtures.bobAccountId)).called(1);
         expect(mailboxDashboardController.listIdentities, isEmpty);
+
+        bobIdentities.add(Right(GetAllIdentitiesSuccess([serverDefault], null)));
+        await bobIdentities.close();
+        await pumpEventQueue();
+
+        expect(mailboxDashboardController.listIdentities, [serverDefault]);
       });
 
       testWidgets('are loaded again WHEN Settings closes, so a failed refresh there leaves no stale list', (tester) async {
