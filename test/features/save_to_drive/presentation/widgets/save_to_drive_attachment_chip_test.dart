@@ -142,4 +142,10 @@ void main() {
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
+
+  testWidgets('a reference over 256 characters hides Save', (tester) async {
+    await _pump(tester, _attachment(blob: 'b' * 250));
+
+    expect(find.bySemanticsLabel('Save to Drive'), findsNothing);
+  });
 }

@@ -16,6 +16,7 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_chip_state_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 
 /// Attachment chip with a Save to Drive action; the file keeps its normal
 /// view and download actions.
@@ -68,7 +69,12 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
         account != null &&
         blobId != null &&
         availability.canSave &&
-        isEligible(attachment);
+        isEligible(attachment) &&
+        DriveAttachmentReference(
+          accountId: account.accountId.id.value,
+          emailId: emailId.id.value,
+          blobId: blobId,
+        ).isValid;
     final driveState = canSave
         ? ref.watch(saveToDriveChipStateProvider(
             scopeKey,
