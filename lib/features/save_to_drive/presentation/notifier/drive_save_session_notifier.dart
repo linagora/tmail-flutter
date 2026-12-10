@@ -133,7 +133,7 @@ class DriveSaveSession extends _$DriveSaveSession {
           );
       return (outcome: outcome, cause: causeOf(outcome));
     } on BlobAccessTimeout {
-      return (outcome: null, cause: SaveToDriveFailureCause.unreachable);
+      return (outcome: null, cause: SaveToDriveFailureCause.blobAccess);
     } catch (error, stack) {
       logError('DriveSaveSession::save: failed', exception: error, stackTrace: stack);
       return (outcome: null, cause: SaveToDriveFailureCause.unreachable);
