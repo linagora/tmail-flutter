@@ -64,6 +64,8 @@ import 'package:tmail_ui_user/main/bindings/session_end/session_end_bindings.dar
 import 'package:tmail_ui_user/features/mailbox_dashboard/domain/linagora_ecosystem/linagora_ecosystem.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/domain/linagora_ecosystem/linagora_ecosystem_handler.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/linagora_ecosystem_handler_registry.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/drive_attachment_ecosystem_handler.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/workplace_fqdn_ecosystem_handler.dart';
 import 'package:tmail_ui_user/main/utils/app_config.dart';
 import 'package:tmail_ui_user/main/utils/toast_manager.dart';
 import 'package:tmail_ui_user/main/utils/twake_app_manager.dart';
@@ -523,6 +525,25 @@ void main() {
     test('clears the Workplace user info', () async {
       when(mockAuthorizationInterceptors.authenticationType)
           .thenReturn(AuthenticationType.basic);
+
+      await mockBaseController.clearAllData();
+
+      verify(mockTwakeAppManager.clearOidcUserInfo()).called(1);
+    });
+
+    test('resets the Drive flag and the Workplace FQDN fallback '
+        'that the ecosystem handlers set', () async {
+      when(mockAuthorizationInterceptors.authenticationType)
+          .thenReturn(AuthenticationType.basic);
+      // These handlers are the only writers of both values, registered by the
+      // dashboard before the ecosystem first loads.
+      final registry = appProviderContainer.read(linagoraEcosystemHandlerRegistryProvider);
+      registry
+        ..register(DriveAttachmentEcosystemHandler())
+        ..register(WorkplaceFqdnEcosystemHandler(
+          ref: registry.ref,
+          resolveOwnerEmail: () => null,
+        ));
       appProviderContainer
           .read(driveAttachmentEnabledProvider.notifier)
           .setEnabled(false);
@@ -534,7 +555,6 @@ void main() {
 
       expect(appProviderContainer.read(workplaceFqdnEcosystemProvider), isNull);
       expect(appProviderContainer.read(driveAttachmentEnabledProvider), isTrue);
-      verify(mockTwakeAppManager.clearOidcUserInfo()).called(1);
     });
 
     test('waits for Sentry session cleanup before clearing account data', () async {
