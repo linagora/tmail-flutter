@@ -80,11 +80,17 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
     return LinagoraAttachmentChip(
       data: LinagoraAttachmentChipData(
         name: attachment.generateFileName(),
-        fileIcon: SvgPicture.asset(
-          attachment.getIcon(imagePaths),
-          width: 16,
-          height: 16,
-        ),
+        fileIcon: isLoading
+            ? const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : SvgPicture.asset(
+                attachment.getIcon(imagePaths),
+                width: 16,
+                height: 16,
+              ),
         driveState: driveState,
       ),
       saveLabel: l.saveToDrive,
