@@ -1,3 +1,4 @@
+import 'package:core/utils/app_logger.dart';
 import 'package:dio/dio.dart';
 
 import '../../data/transport/workplace_access_session.dart';
@@ -25,9 +26,16 @@ class DriveIntentCreator {
     for (var attempt = 0;; attempt++) {
       try {
         return await CreateDriveIntentCall(_interactor, platformUrl, config)(session.mode);
-      } on DioException catch (error) {
+      } on DioException catch (error, stackTrace) {
         if (error.response?.statusCode != 403) rethrow;
-        if (attempt >= 1) throw WorkplaceIntentForbiddenException();
+        if (attempt >= 1) {
+          Error.throwWithStackTrace(WorkplaceIntentForbiddenException(), stackTrace);
+        }
+        // Trace level: rides into Sentry as a breadcrumb, no event.
+        logTrace(
+          'DriveIntentCreator::create: Drive refused the intent (403), renewing the token',
+          webConsoleEnabled: true,
+        );
         await session.renew();
       }
     }
