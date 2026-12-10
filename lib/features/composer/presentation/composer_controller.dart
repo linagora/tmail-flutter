@@ -336,6 +336,8 @@ class ComposerController extends BaseController
 
   late Worker uploadInlineImageWorker;
   late bool _isEmailBodyLoaded;
+  // The editor can finish loading first, so it selects the identity only once the From list is set.
+  Future<void> _fromIdentitiesReady = Future.value();
   // Recipient FocusScopes keep focus when a chip menu takes it from their text field.
   final Set<PrefixEmailAddress> _focusedRecipientScopes = {};
 
@@ -697,6 +699,7 @@ class ComposerController extends BaseController
 
   Future<void> onLoadCompletedMobileEditorAction(HtmlEditorApi editorApi, WebUri? url) async {
     _isEmailBodyLoaded = true;
+    await _fromIdentitiesReady;
     await setupSelectedIdentity();
     _autoFocusFieldWhenLauncher();
     if (PlatformInfo.isAndroid) unawaited(restoreIfEditorBlank());
@@ -730,7 +733,8 @@ class ComposerController extends BaseController
     setupEmailRequestReadReceiptFlag(arguments);
     setupEmailTemplateId(arguments);
 
-    await setupListIdentities();
+    _fromIdentitiesReady = setupListIdentities();
+    await _fromIdentitiesReady;
     await setupEmailContent(arguments);
 
     if (screenDisplayMode.value.isNotContentVisible() &&
@@ -2205,6 +2209,7 @@ class ComposerController extends BaseController
 
   Future<void> onInitialContentLoadCompleteWeb(String? initContent) async {
     await restoreCollapsibleSignatureButton(initContent);
+    await _fromIdentitiesReady;
     await setupSelectedIdentity();
     _autoFocusFieldWhenLauncher();
   }

@@ -2600,6 +2600,24 @@ void main() {
         expect(secondComposer.listFromIdentities, [editableIdentity]);
       });
 
+      test('selects the default identity WHEN the editor loads before the identities', () async {
+        final answer = StreamController<Either<Failure, Success>>();
+        when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId))
+            .thenAnswer((_) => answer.stream);
+        Get.routing.args = arguments;
+        addTearDown(() => Get.routing.args = null);
+
+        final setup = composerController!.setupComposer();
+        await pumpEventQueue();
+        final editorLoaded = composerController!.onLoadCompletedMobileEditorAction(mockHtmlEditorApi, null);
+        await pumpEventQueue();
+        answer.add(Right(GetAllIdentitiesSuccess([editableIdentity], null)));
+        await answer.close();
+        await Future.wait([setup, editorLoaded]);
+
+        expect(composerController?.identitySelected.value, editableIdentity);
+      });
+
       test('offers only the editable identities WHEN the cache holds server defaults among them', () async {
         await cacheIdentitiesOf(AccountFixtures.aliceAccountId, [serverDefaultIdentity, editableIdentity]);
 
