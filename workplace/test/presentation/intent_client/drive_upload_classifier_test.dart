@@ -38,11 +38,21 @@ void main() {
     expect((nested as DriveUploadSaved).file.size, 10);
   });
 
-  test('a size different from the expected one, or none, is not saved', () {
-    for (final size in [11, null]) {
-      final outcome = classify({'_id': 'f', 'size': size, 'relationships': referencedBy(refId)})
-          as DriveUploadNotSaved;
-      expect(outcome.reason, DriveNotSavedReason.sizeMismatch);
+  test('a size different from the expected one is not saved', () {
+    final outcome = classify({'_id': 'f', 'size': 11, 'relationships': referencedBy(refId)})
+        as DriveUploadNotSaved;
+
+    expect(outcome.reason, DriveNotSavedReason.sizeMismatch);
+  });
+
+  test('no size with a known expected size is not confirmed', () {
+    for (final reference in [refId, 'other']) {
+      final outcome = classify({'_id': 'f', 'relationships': referencedBy(reference)})
+          as DriveUploadUnconfirmed;
+
+      expect(outcome.reason, DriveUnconfirmedReason.unverifiable);
+      expect(outcome.file?.fileId, 'f');
+      expect(outcome.dispatchedAt, at);
     }
   });
 

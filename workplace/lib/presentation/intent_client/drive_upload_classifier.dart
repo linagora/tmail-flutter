@@ -13,6 +13,14 @@ DriveUploadOutcome classifyUploadDone(
   final file = parseStoredFile(document);
   if (file == null) return _malformed(dispatchedAt);
   final expected = request.expectedSize;
+  // No size from Drive is no proof of a wrong file; a LOOKUP can tell later.
+  if (expected != null && file.size == null) {
+    return DriveUploadUnconfirmed(
+      DriveUnconfirmedReason.unverifiable,
+      file: file,
+      dispatchedAt: dispatchedAt,
+    );
+  }
   if (expected != null && expected != file.size) {
     return const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch);
   }
