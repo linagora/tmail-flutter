@@ -18,8 +18,9 @@ typedef OidcRefreshTrigger = Future<String?> Function();
 
 typedef WorkplaceSessionBody<T> = Future<T> Function(WorkplaceAccessSession session);
 
-/// Runs one Workplace call over bridge or bearer token, resolved once so
-/// every request the call sends shares it: one exchange, plus one retry after an OIDC refresh.
+/// Runs one Workplace call over bridge or bearer token, resolved once per call:
+/// one exchange, plus one retry after an OIDC refresh. [runSession] may renew a
+/// refused bearer token once, so its body can run under two tokens.
 class WorkplaceAccessModeRunner {
   WorkplaceAccessModeRunner({
     required this._exchangeTokenInteractor,
@@ -55,6 +56,9 @@ class WorkplaceAccessModeRunner {
 
   /// Like [run], for a body that may need to renew a refused bearer token
   /// through its [WorkplaceAccessSession].
+  ///
+  /// A renewal re-resolves the mode mid-call, so the body can run under two
+  /// bearer tokens and the call can cost two exchanges.
   Future<T> runSession<T>(
     Uri platformUrl,
     BridgePolicy bridgePolicy,
