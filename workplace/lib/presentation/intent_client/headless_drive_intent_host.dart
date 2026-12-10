@@ -141,7 +141,8 @@ class HeadlessDriveIntentHost implements DriveIntentHost {
       log('HeadlessDriveIntentHost: dispose failed: ${error.runtimeType}');
     } finally {
       // Registered until disposed, so a logout mid-close waits for it.
-      LiveDriveWebViews.remove(_closer);
+      // A re-open during the close owns the registration now.
+      if (_webView == null) LiveDriveWebViews.remove(_closer);
     }
   }
 }
