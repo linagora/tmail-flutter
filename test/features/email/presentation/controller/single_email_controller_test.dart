@@ -1001,6 +1001,29 @@ void main() {
         expect(receiptDialogTitle(tester), findsNothing);
       });
 
+      testWidgets('on mobile, asks for the receipt when none was sent', (tester) async {
+        PlatformInfo.isTestingForWeb = false;
+        when(storeOpenedEmailInteractor.execute(any, any, any)).thenAnswer((_) => const Stream.empty());
+        await openEmail(tester);
+
+        await endLoad(tester, emailAskingReceipt);
+
+        expect(receiptDialogTitle(tester), findsOneWidget);
+        expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+      }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+
+      testWidgets('on mobile, SHOULD NOT ask again for a receipt sent while the stored email loaded', (tester) async {
+        PlatformInfo.isTestingForWeb = false;
+        when(storeOpenedEmailInteractor.execute(any, any, any)).thenAnswer((_) => const Stream.empty());
+        await openEmail(tester);
+        sendReceipt();
+
+        await endLoad(tester, emailAskingReceipt);
+
+        expect(receiptDialogTitle(tester), findsNothing);
+        expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+      }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+
       testWidgets('caches the copy the server marked with \$MDNSent', (tester) async {
         final emailWithMdnSent = emailAskingReceipt.updatedEmail(newKeywords: {KeyWordIdentifier.mdnSent: true});
         await openEmail(tester);
@@ -1009,6 +1032,31 @@ void main() {
         await endLoad(tester, emailWithMdnSent);
 
         expect(emailLoadedCache().get(testAccountId, emailId), emailWithMdnSent);
+      });
+    });
+
+    group('a load that ends late', () {
+      late StreamController<Either<Failure, Success>> pendingLoad;
+
+      setUp(() {
+        pendingLoad = StreamController<Either<Failure, Success>>();
+        addTearDown(pendingLoad.close);
+        when(getEmailContentInteractor.execute(any, any, any, any, any, loadedEmail: anyNamed('loadedEmail')))
+          .thenAnswer((_) => pendingLoad.stream);
+      });
+
+      Future<void> endLoad(WidgetTester tester, Email email) async {
+        pendingLoad.add(Right(GetEmailContentSuccess(htmlEmailContent: '<p>body</p>', emailCurrent: email)));
+        await tester.pump();
+      }
+
+      testWidgets('SHOULD NOT cache an email other than the shown one', (tester) async {
+        final otherEmailId = EmailId(Id('other'));
+        await openEmail(tester);
+
+        await endLoad(tester, Email(id: otherEmailId, preview: 'other'));
+
+        expect(emailLoadedCache().get(testAccountId, otherEmailId), isNull);
       });
     });
   });

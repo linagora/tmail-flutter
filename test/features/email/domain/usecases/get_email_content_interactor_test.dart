@@ -237,6 +237,27 @@ void main() {
       verifyNever(mockEmailRepository.transformEmailContent(any, any, any));
     });
 
+    test('retries a failed transform on the loaded email without fetching it', () async {
+      final loadedEmail = makeEmail(htmlContent: '<p>loaded</p>');
+      var transformCalls = 0;
+      when(mockEmailRepository.transformEmailContent(any, any, any)).thenAnswer((_) async {
+        transformCalls++;
+        if (transformCalls == 1) throw Exception('image download failed');
+        return [];
+      });
+
+      final results = await interactor
+          .execute(session, accountId, emailId, baseDownloadUrl, transformConfig, loadedEmail: loadedEmail)
+          .toList();
+      final failure = results.map((result) => result.fold((failure) => failure, (_) => null)).whereType<GetEmailContentFailure>().single;
+      final retried = await failure.onRetry!.toList();
+      final success = retried.map((result) => result.fold((_) => null, (state) => state)).whereType<GetEmailContentSuccess>().single;
+
+      verifyNever(mockEmailRepository.getEmailContent(any, any, any, additionalProperties: anyNamed('additionalProperties')));
+      expect(success.emailCurrent, loadedEmail);
+      expect(transformCalls, 2);
+    });
+
     test('fetches the email when none was loaded', () async {
       when(mockEmailRepository.getEmailContent(session, accountId, emailId)).thenAnswer((_) async => makeEmail());
       stubTransform();

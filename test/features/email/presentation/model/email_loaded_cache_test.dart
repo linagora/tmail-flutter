@@ -38,6 +38,14 @@ void main() {
       expect(cache.get(carol, emailIdOf(1)), isNull);
     });
 
+    test('SHOULD NOT drop the bodies of the shown account when another account reads', () {
+      cache.put(bob, emailIdOf(1), emailOf(1));
+
+      expect(cache.get(carol, emailIdOf(1)), isNull);
+
+      expect(cache.get(bob, emailIdOf(1)), emailOf(1));
+    });
+
     test('drops the bodies of the previous account when another account puts one', () {
       cache.put(bob, emailIdOf(1), emailOf(1));
       cache.put(carol, emailIdOf(2), emailOf(2));
