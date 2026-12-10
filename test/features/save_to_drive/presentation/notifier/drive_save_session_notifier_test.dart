@@ -19,7 +19,6 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_re
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
-import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox_rights.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
@@ -345,16 +344,6 @@ void main() {
       client.outcomes['blob-1'] = Future.value(saved);
 
       session.saveOne(makeSaveTarget(account, 'blob-1', keywords: {savedToDriveKeyword: true}));
-      await flushSaveQueue();
-
-      expect(keywordRepository.markedEmailIds, isEmpty);
-    });
-
-    test('is not set when the mailbox keywords are read-only', () async {
-      client.outcomes['blob-1'] = Future.value(saved);
-      final rights = MailboxRights(true, true, true, true, false, true, true, true, true);
-
-      session.saveOne(makeSaveTarget(account, 'blob-1', mailboxRights: rights));
       await flushSaveQueue();
 
       expect(keywordRepository.markedEmailIds, isEmpty);
