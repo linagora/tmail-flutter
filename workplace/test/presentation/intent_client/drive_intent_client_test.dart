@@ -118,6 +118,12 @@ void main() {
         DriveIntentPageFailed(pageError),
         unreachable.having((value) => value.error, 'error', same(pageError)),
       ),
+      ('page failure cut before posting is unreachable', const DriveIntentUnsent(DriveIntentCut.pageFailed), unreachable),
+      (
+        'page failure after posting is unconfirmed with the dispatch time',
+        DriveIntentUnanswered(DriveIntentCut.pageFailed, sentAt),
+        unconfirmed.having((value) => value.reason, 'reason', DriveUnconfirmedReason.unverifiable),
+      ),
       ('stop before posting is stopped', const DriveIntentUnsent(DriveIntentCut.stopped), stopped),
       (
         'timeout after posting is unconfirmed',

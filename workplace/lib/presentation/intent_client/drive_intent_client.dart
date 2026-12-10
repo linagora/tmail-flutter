@@ -82,5 +82,7 @@ class DriveIntentClient {
         DriveIntentCut.timeout => DriveUnconfirmedReason.timeout,
         DriveIntentCut.rendererGone => DriveUnconfirmedReason.rendererGone,
         DriveIntentCut.stopped => DriveUnconfirmedReason.stopped,
+        // The data was posted, so the page failing says nothing about Drive's work.
+        DriveIntentCut.pageFailed => DriveUnconfirmedReason.unverifiable,
       };
 }
