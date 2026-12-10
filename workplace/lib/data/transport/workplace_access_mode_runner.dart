@@ -9,23 +9,25 @@ import '../../domain/exceptions/workplace_exceptions.dart';
 import '../../domain/state/workplace_intent_state.dart';
 import '../../domain/usecase/exchange_drive_token_interactor.dart';
 import '../../domain/usecase/workplace_call.dart';
+import '../../domain/usecase/workplace_closure_call.dart';
 import '../bridge/cozy_bridge.dart';
+import 'workplace_access_session.dart';
 
 /// Triggers the host app's OIDC refresh; returns the refreshed id token.
 typedef OidcRefreshTrigger = Future<String?> Function();
 
-/// Runs one Workplace call over bridge or bearer token, resolved once so
-/// every request the call sends shares it: one exchange, plus one retry after an OIDC refresh.
+typedef WorkplaceSessionBody<T> = Future<T> Function(WorkplaceAccessSession session);
+
+/// Runs one Workplace call over bridge or bearer token, resolved once per call:
+/// one exchange, plus one retry after an OIDC refresh. [runSession] may renew a
+/// refused bearer token once, so its body can run under two tokens.
 class WorkplaceAccessModeRunner {
   WorkplaceAccessModeRunner({
-    required ExchangeDriveTokenInteractor exchangeTokenInteractor,
-    required String? Function() oidcTokenGetter,
-    required OidcRefreshTrigger oidcRefreshTrigger,
+    required this._exchangeTokenInteractor,
+    required this._oidcTokenGetter,
+    required this._oidcRefreshTrigger,
     bool Function()? isBridgeAvailable,
-  })  : _exchangeTokenInteractor = exchangeTokenInteractor,
-        _oidcTokenGetter = oidcTokenGetter,
-        _oidcRefreshTrigger = oidcRefreshTrigger,
-        _isBridgeAvailable = isBridgeAvailable ?? _cozyBridgeAvailable;
+  }) : _isBridgeAvailable = isBridgeAvailable ?? _cozyBridgeAvailable;
 
   final ExchangeDriveTokenInteractor _exchangeTokenInteractor;
   final String? Function() _oidcTokenGetter;
@@ -49,11 +51,45 @@ class WorkplaceAccessModeRunner {
         );
       }
     }
+    return workplaceCall(await _exchangeBearerMode(platformUrl));
+  }
+
+  /// Like [run], for a body that may need to renew a refused bearer token
+  /// through its [WorkplaceAccessSession].
+  ///
+  /// A renewal re-resolves the mode mid-call, so the body can run under two
+  /// bearer tokens and the call can cost two exchanges.
+  Future<T> runSession<T>(
+    Uri platformUrl,
+    BridgePolicy bridgePolicy,
+    WorkplaceSessionBody<T> body,
+  ) => run(
+        platformUrl,
+        WorkplaceClosureCall<T>(
+          bridgePolicy,
+          (mode) => body(WorkplaceAccessSession(
+            mode,
+            (current) => _renewMode(platformUrl, current),
+          )),
+        ),
+      );
+
+  Future<WorkplaceAccessMode> _renewMode(
+    Uri platformUrl,
+    WorkplaceAccessMode current,
+  ) async {
+    if (current is! BearerTokenAccessMode) {
+      throw WorkplaceIntentForbiddenException();
+    }
+    return _exchangeBearerMode(platformUrl);
+  }
+
+  Future<BearerTokenAccessMode> _exchangeBearerMode(Uri platformUrl) async {
     final oidcToken = _oidcTokenGetter();
     if (oidcToken == null) throw StateError('OIDC token is unavailable');
     final accessToken = await _exchangeAccessToken(platformUrl, oidcToken);
     if (accessToken == null) throw StateError('Drive access token exchange failed');
-    return workplaceCall(BearerTokenAccessMode(accessToken));
+    return BearerTokenAccessMode(accessToken);
   }
 
   bool _canUseBridge(WorkplaceCall<Object?> workplaceCall) =>
