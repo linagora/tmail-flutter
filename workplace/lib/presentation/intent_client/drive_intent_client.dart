@@ -38,6 +38,10 @@ class DriveIntentClient {
     if (cancel?.isCancelled ?? false) {
       return const DriveUploadNotSaved(DriveNotSavedReason.stopped);
     }
+    // ADR-0118: an invalid reference is a save failure, never sent to Drive.
+    if (!request.reference.isValid) {
+      return const DriveUploadNotSaved(DriveNotSavedReason.uploadError);
+    }
     final config = WorkplaceUploadIntentConfig(request);
     final WorkplaceIntent intent;
     try {

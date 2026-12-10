@@ -95,6 +95,14 @@ void main() {
       }
     });
 
+    test('an invalid reference is not saved and creates no intent', () async {
+      final outcome = await client.upload(fakeSession(), url, fakeUploadRequest(blob: 'x:y'));
+
+      expect((outcome as DriveUploadNotSaved).reason, DriveNotSavedReason.uploadError);
+      expect(hosts, isEmpty);
+      expect(repository.counter, 0);
+    });
+
     test('a cancel from Drive is cancelled', () async {
       answer = (id, _) => message('cancel', id: id);
 
