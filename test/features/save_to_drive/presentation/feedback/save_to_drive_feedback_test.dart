@@ -10,39 +10,20 @@ import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 
 class _RecordingToast extends Fake implements AppToast {
+  static const _kinds = {
+    #showToastSuccessMessage: 'success',
+    #showToastWarningMessage: 'warning',
+    #showToastErrorMessage: 'error',
+  };
+
   final messages = <String>[];
 
+  // Records calls by name so the fake skips the wide AppToast signatures.
   @override
-  void showToastSuccessMessage(
-    BuildContext context,
-    String message, {
-    Color? leadingSVGIconColor,
-    String? leadingSVGIcon,
-    Duration? duration,
-  }) {
-    messages.add('success:$message');
-  }
-
-  @override
-  void showToastWarningMessage(
-    BuildContext context,
-    String message, {
-    Color? leadingSVGIconColor,
-    String? leadingSVGIcon,
-    Duration? duration,
-  }) {
-    messages.add('warning:$message');
-  }
-
-  @override
-  void showToastErrorMessage(
-    BuildContext context,
-    String message, {
-    Color? leadingSVGIconColor,
-    String? leadingSVGIcon,
-    Duration? duration,
-  }) {
-    messages.add('error:$message');
+  dynamic noSuchMethod(Invocation invocation) {
+    final kind = _kinds[invocation.memberName];
+    if (kind == null) return super.noSuchMethod(invocation);
+    messages.add('$kind:${invocation.positionalArguments[1]}');
   }
 }
 
