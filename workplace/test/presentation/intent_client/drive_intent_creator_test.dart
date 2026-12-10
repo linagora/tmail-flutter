@@ -46,7 +46,7 @@ void main() {
     expect(repository.tokens, hasLength(2));
   });
 
-  test('a renewal failure under the bridge is forbidden', () async {
+  test('a renewal that throws forbidden is rethrown', () async {
     repository.createErrors.add(_status(403));
     final session = WorkplaceAccessSession(
       const BearerTokenAccessMode('t0'),

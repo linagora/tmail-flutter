@@ -7,7 +7,7 @@ class DriveIntentErrorException implements Exception {}
 /// `POST /intents` named no Drive service: this stack cannot serve the intent.
 class WorkplaceIntentUnsupportedException implements Exception {}
 
-/// Drive refused the intent request (403) even after a renewed token.
+/// Drive refused the intent request (403) and the token could not be renewed, or was renewed and refused again.
 class WorkplaceIntentForbiddenException implements Exception {}
 
 class DriveIntentPageLoadException implements Exception {
