@@ -183,6 +183,33 @@ void main() {
     );
   });
 
+  test('Should put the data in the event data and the client in its origin, JSON-escaped', () async {
+    await open();
+
+    await host.postData({'name': '</script>"x'}, href: _href, client: 'https://mail.example');
+
+    final source = _created.single.controller.evaluatedSources.single;
+    expect(source, contains(r'data: {"name":"</script>\"x"}'));
+    expect(source, contains('origin: "https://mail.example"'));
+  });
+
+  test('Should run no script in the page when a post is refused', () async {
+    await open();
+    final controller = _created.single.controller;
+
+    await expectLater(
+      host.postData({'type': 'ready'}, href: _href, client: '*'),
+      throwsA(isA<WorkplaceNoIntentClientException>()),
+    );
+    controller.currentUrl = WebUri('https://evil.example/');
+    await expectLater(
+      host.postData({'type': 'ready'}, href: _href, client: 'drive'),
+      throwsA(isA<DriveIntentPageLoadException>()),
+    );
+
+    expect(controller.evaluatedSources, isEmpty);
+  });
+
   test('Should cancel a main-frame navigation off the intent origin', () async {
     await open();
 
