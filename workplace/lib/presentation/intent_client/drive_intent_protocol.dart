@@ -121,7 +121,7 @@ class _DriveIntentRun {
       case WorkplaceIntentReadyMessage():
         _onReady();
       case WorkplaceIntentDoneMessage(:final document):
-        _finish(DriveIntentDone(document, _sentAt ?? _protocol.now()));
+        _onDone(document);
       case WorkplaceIntentErrorMessage(:final message, :final status):
         _finish(DriveIntentErrored(message: message, status: status));
       case WorkplaceIntentCancelMessage():
@@ -129,6 +129,16 @@ class _DriveIntentRun {
       default:
         break;
     }
+  }
+
+  void _onDone(Object? document) {
+    final sentAt = _sentAt;
+    // A done before the post cannot answer this data.
+    if (sentAt == null) {
+      log('DriveIntentProtocol: dropped a done before the data was posted');
+      return;
+    }
+    _finish(DriveIntentDone(document, sentAt));
   }
 
   void _onReady() {
