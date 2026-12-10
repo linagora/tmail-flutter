@@ -44,6 +44,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../../../fixtures/session_fixtures.dart';
 import 'identities_controller_test.mocks.dart';
+import '../../../../../fixtures/account_identities_fixtures.dart';
 
 mockControllerCallback() => InternalFinalCallback<void>(callback: () {});
 const fallbackGenerators = {
@@ -172,8 +173,10 @@ void main() {
 
     Get.testMode = true;
 
+    Get.put<GetAllIdentitiesInteractor>(mockGetAllIdentitiesInteractor);
+    putAccountIdentitiesSource();
+
     identitiesController = IdentitiesController(
-      mockGetAllIdentitiesInteractor,
       mockDeleteIdentityInteractor,
       mockCreateNewIdentityInteractor,
       mockEditIdentityInteractor,
@@ -249,6 +252,7 @@ void main() {
       identitiesController.onInit();
       mockManageAccountDashBoardController.accountId.value = AccountId(Id('value'));
       await untilCalled(mockGetAllIdentitiesInteractor.execute(any, any, properties: anyNamed('properties')));
+      await pumpEventQueue();
       
       // assert
       await expectLater(identitiesController.listAllIdentities, [identity3]);

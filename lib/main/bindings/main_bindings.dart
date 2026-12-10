@@ -7,6 +7,7 @@ import 'package:tmail_ui_user/main/bindings/core/core_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/credential/credential_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/deep_link/deep_link_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/delegation/delegation_bindings.dart';
+import 'package:tmail_ui_user/main/bindings/identity/account_identities_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/local/local_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/local/local_isolate_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/network/network_bindings.dart';
@@ -27,6 +28,7 @@ class MainBindings extends Bindings {
     CredentialBindings().dependencies();
     SessionBindings().dependencies();
     DelegationBindings().dependencies();
+    AccountIdentitiesBindings().dependencies();
     NetWorkConnectionBindings().dependencies();
     if (PlatformInfo.isMobile) {
       CompanyServerLoginInteractorBindings().dependencies();

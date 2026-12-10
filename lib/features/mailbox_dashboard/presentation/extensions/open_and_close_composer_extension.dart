@@ -9,7 +9,6 @@ import 'package:tmail_ui_user/features/composer/domain/state/update_email_drafts
 import 'package:tmail_ui_user/features/composer/presentation/composer_bindings.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_view.dart';
 import 'package:tmail_ui_user/features/email/presentation/action/email_ui_action.dart';
-import 'package:tmail_ui_user/features/email/presentation/extensions/composer_arguments_extension.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/composer_arguments.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/action/dashboard_action.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
@@ -21,27 +20,15 @@ import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 
 extension OpenAndCloseComposerExtension on MailboxDashBoardController {
   void openComposer(ComposerArguments arguments) {
-    final argumentsWithIdentity = arguments.withIdentity(
-      identities: List.from(listIdentities),
-      selectedIdentityId: arguments.selectedIdentityId,
-    );
-
     if (PlatformInfo.isWeb) {
-      _openComposerOnWeb(argumentsWithIdentity);
+      _openComposerOnWeb(arguments);
     } else {
-      _openComposerOnMobile(argumentsWithIdentity);
+      _openComposerOnMobile(arguments);
     }
   }
 
   void openListComposer(List<ComposerArguments> listArguments) {
-    final newListArguments = listArguments
-      .map((argument) => argument.withIdentity(
-        identities: List.from(listIdentities),
-        selectedIdentityId: argument.selectedIdentityId,
-      ))
-      .toList();
-
-    composerManager.addListComposer(newListArguments);
+    composerManager.addListComposer(listArguments);
     if (!twakeAppManager.hasComposer) {
       twakeAppManager.setHasComposer(true);
     }

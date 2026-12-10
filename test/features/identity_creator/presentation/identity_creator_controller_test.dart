@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' as io;
 import 'dart:typed_data';
 
@@ -10,6 +11,8 @@ import 'package:core/presentation/utils/responsive_utils.dart';
 import 'package:core/utils/file_utils.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:cross_file/cross_file.dart';
+import 'package:core/presentation/state/failure.dart';
+import 'package:core/presentation/state/success.dart';
 import 'package:dartz/dartz.dart' hide State;
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_picker/file_picker.dart';
@@ -67,6 +70,7 @@ import 'package:tmail_ui_user/main/utils/twake_app_manager.dart';
 import 'package:uuid/uuid.dart';
 
 import 'identity_creator_controller_test.mocks.dart';
+import '../../../fixtures/account_identities_fixtures.dart';
 
 /// A picked file that cannot report its size.
 base class _NoSizePlatformFile extends PlatformFile {
@@ -175,6 +179,13 @@ void main() {
   late MockToastManager mockToastManager;
   late MockTwakeAppManager mockTwakeAppManager;
 
+  setUp(() {
+    putAccountIdentitiesSource();
+    // Identities stay loading unless a test answers them.
+    when(mockGetAllIdentitiesInteractor.execute(any, any, properties: anyNamed('properties')))
+        .thenAnswer((_) => StreamController<Either<Failure, Success>>().stream);
+  });
+
   setUpAll(() {
     //mock base controller
     mockCachingManager = MockCachingManager();
@@ -229,11 +240,11 @@ void main() {
     Get.put<HtmlDataSourceImpl>(MockHtmlDataSourceImpl(), tag: BindingTag.publicAssetBindingsTag);
     Get.put<BeforeReconnectManager>(MockBeforeReconnectManager());
 
+    Get.put<GetAllIdentitiesInteractor>(mockGetAllIdentitiesInteractor);
     Get.testMode = true;
 
     identityCreatorController = IdentityCreatorController(
       mockVerifyNameInteractor,
-      mockGetAllIdentitiesInteractor,
       mockSaveIdentityCacheOnWebInteractor,
       mockIdentityUtils);
   });
@@ -818,7 +829,6 @@ void main() {
       // first build, which happens before onReady sanitizes the stored copy.
       final controller = IdentityCreatorController(
         mockVerifyNameInteractor,
-        mockGetAllIdentitiesInteractor,
         mockSaveIdentityCacheOnWebInteractor,
         mockIdentityUtils);
       controller.arguments = IdentityCreatorArguments(
@@ -884,7 +894,6 @@ void main() {
       addTearDown(() => PlatformInfo.isTestingForWeb = false);
       final controller = IdentityCreatorController(
         mockVerifyNameInteractor,
-        mockGetAllIdentitiesInteractor,
         mockSaveIdentityCacheOnWebInteractor,
         mockIdentityUtils);
       addTearDown(controller.onClose);

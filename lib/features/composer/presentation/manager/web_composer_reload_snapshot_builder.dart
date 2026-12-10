@@ -153,9 +153,7 @@ class WebComposerReloadSnapshotBuilder {
     final selected = _controller.identitySelected.value;
     if (selected != null) return selected;
 
-    final availableIdentities = _controller.listFromIdentities.isNotEmpty
-        ? _controller.listFromIdentities
-        : arguments.identities ?? const <Identity>[];
+    final availableIdentities = _controller.listFromIdentities;
     final selectedId = arguments.selectedIdentityId;
     if (selectedId != null) {
       return availableIdentities.firstWhereOrNull(

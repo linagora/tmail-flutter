@@ -165,3 +165,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5217.
 - Why: thread detail cleared the loaded bodies on close, so each reopening fetched the email again, and the kept HTML carried every inline image as base64.
 - Scope: `email_loaded_cache.dart`, `email_loaded_cache_provider.dart`, `get_email_content_interactor.dart`, `single_email_controller.dart`, `thread_detail_controller.dart`.
+
+## 2026-12-10, [Architecture] One shared cache of identities per account, in Riverpod
+
+- Decision: an account's identities live in `accountIdentitiesProvider`, a keep-alive Riverpod family keyed by account. The dashboard, the email view, the composer, the identity creator and Settings › Identities read it through the `AccountIdentitiesSource` bridge registered in GetX. A read reuses the cached answer or the load already running, so each account's identities are requested once. Settings refreshes the cache after it changes an identity, and the dashboard refreshes it again when Settings closes, so a failed refresh there leaves no stale list. A failed load keeps the last answer, and a reader that joins a failing load gets that answer. A new dashboard clears the cache. The bridge is the second exception to the frozen `appProviderContainer` rule of ADR-0092. The composer no longer receives identities through `ComposerArguments`.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5266.
+- Why: every opened email and every composer requested `Identity/get` again, and the dashboard kept its own copy of the list. One cache per account removes the repeated requests and keeps this state out of `MailboxDashBoardController`.
+- Scope: `account_identities_notifier.dart`, `riverpod_account_identities_source.dart`, `mailbox_dashboard_controller.dart`, `single_email_controller.dart`, `setup_list_identities_extension.dart`, `identities_controller.dart`, `identity_creator_controller.dart`.

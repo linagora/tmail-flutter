@@ -24,7 +24,6 @@ import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/capability/capability_identifier.dart';
 import 'package:jmap_dart_client/jmap/core/capability/core_capability.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
-import 'package:jmap_dart_client/jmap/core/properties/properties.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/core/unsigned_int.dart';
 import 'package:jmap_dart_client/jmap/identities/identity.dart';
@@ -57,7 +56,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/drag
 import 'package:tmail_ui_user/features/manage_account/domain/model/create_new_identity_request.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/edit_identity_request.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_identities_state.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_all_identities_interactor.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/identities/bridge/account_identities_source.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/extensions/identity_extension.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/identities/utils/identity_utils.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/model/identity_action_type.dart';
@@ -75,10 +74,9 @@ import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:tmail_ui_user/main/universal_import/html_stub.dart' as html hide File;
 
-class IdentityCreatorController extends BaseController with DragDropFileMixin implements BeforeReconnectHandler {
+class IdentityCreatorController extends BaseController with DragDropFileMixin, AccountIdentitiesReader implements BeforeReconnectHandler {
 
   final VerifyNameInteractor _verifyNameInteractor;
-  final GetAllIdentitiesInteractor _getAllIdentitiesInteractor;
   final SaveIdentityCacheOnWebInteractor _saveIdentityCacheOnWebInteractor;
   final IdentityUtils _identityUtils;
 
@@ -163,7 +161,6 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
 
   IdentityCreatorController(
       this._verifyNameInteractor,
-      this._getAllIdentitiesInteractor,
       this._saveIdentityCacheOnWebInteractor,
       this._identityUtils
   );
@@ -358,11 +355,7 @@ class IdentityCreatorController extends BaseController with DragDropFileMixin im
 
   void _getAllIdentities() {
     if (accountId != null && session != null) {
-      final propertiesRequired = isDefaultIdentitySupported.isTrue
-        ? Properties({'email', 'sortOrder'})
-        : Properties({'email'});
-
-      consumeState(_getAllIdentitiesInteractor.execute(session!, accountId!, properties: propertiesRequired));
+      consumeState(accountIdentities.load(session!, accountId!));
     }
   }
 

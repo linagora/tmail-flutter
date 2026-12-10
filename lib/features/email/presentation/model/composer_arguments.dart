@@ -28,7 +28,6 @@ class ComposerArguments extends RouterArguments {
   final MessageIdsHeaderValue? messageId;
   final MessageIdsHeaderValue? references;
   final EmailId? previousEmailId;
-  final List<Identity>? identities;
   final IdentityId? selectedIdentityId;
   final List<Attachment>? inlineImages;
   final bool? hasRequestReadReceipt;
@@ -60,7 +59,6 @@ class ComposerArguments extends RouterArguments {
     this.messageId,
     this.references,
     this.previousEmailId,
-    this.identities,
     this.selectedIdentityId,
     this.inlineImages,
     this.hasRequestReadReceipt,
@@ -299,7 +297,6 @@ class ComposerArguments extends RouterArguments {
     messageId,
     references,
     previousEmailId,
-    identities,
     selectedIdentityId,
     inlineImages,
     hasRequestReadReceipt,
@@ -331,7 +328,6 @@ class ComposerArguments extends RouterArguments {
     MessageIdsHeaderValue? messageId,
     MessageIdsHeaderValue? references,
     EmailId? previousEmailId,
-    List<Identity>? identities,
     IdentityId? selectedIdentityId,
     List<Attachment>? inlineImages,
     bool? hasRequestReadReceipt,
@@ -362,7 +358,6 @@ class ComposerArguments extends RouterArguments {
       messageId: messageId ?? this.messageId,
       references: references ?? this.references,
       previousEmailId: previousEmailId ?? this.previousEmailId,
-      identities: identities ?? this.identities,
       selectedIdentityId: selectedIdentityId ?? this.selectedIdentityId,
       inlineImages: inlineImages ?? this.inlineImages,
       hasRequestReadReceipt: hasRequestReadReceipt ?? this.hasRequestReadReceipt,
