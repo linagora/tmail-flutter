@@ -11,7 +11,7 @@ const _personalAccountReaders = <String, int>{
   'lib/features/mailbox/presentation/base_mailbox_view.dart': 1,
   'lib/features/mailbox_dashboard/presentation/widgets/navigation_bar/dashboard_navigation_bar.dart': 1,
   'lib/features/mailbox_dashboard/presentation/extensions/handle_create_new_rule_filter.dart': 1,
-  'lib/features/mailbox_dashboard/presentation/extensions/handle_preferences_setting_extension.dart': 4,
+  'lib/features/mailbox_dashboard/presentation/extensions/handle_preferences_setting_extension.dart': 5,
   'lib/features/mailbox_dashboard/presentation/extensions/handle_profile_setting_action_type_click_extension.dart': 1,
   'lib/features/mailbox_dashboard/presentation/extensions/premium_cta_context_extension.dart': 2,
   'lib/features/manage_account/presentation/menu/manage_account_menu_controller.dart': 1,
