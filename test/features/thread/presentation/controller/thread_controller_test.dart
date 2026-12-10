@@ -1388,6 +1388,9 @@ void main() {
             Left(GetAllEmailFailure(Exception('boom')));
 
         threadController.onDone();
+        WidgetsBinding.instance
+          ..handleBeginFrame(null)
+          ..handleDrawFrame();
 
         expect(threadController.canLoadMore, isFalse);
       });
@@ -3066,6 +3069,140 @@ void main() {
       });
 
       tearDown(() => reset(mockResponsiveUtils));
+
+      for (final keepsOwnership in [true, false]) {
+        testWidgets(
+          'GIVEN desktop owns a search result that can load more on a short list '
+          'WHEN ${keepsOwnership ? 'the list is laid out' : 'mobile takes the results over before the list is laid out'} '
+          'THEN the thread ${keepsOwnership ? 'SHOULD' : 'SHOULD NOT'} search more',
+        (tester) async {
+          PlatformInfo.isTestingForWeb = true;
+          addTearDown(() {
+            PlatformInfo.isTestingForWeb = false;
+            appProviderContainer
+                .read(searchEmailPresentationProvider.notifier)
+                .setCanSearchMore(false);
+          });
+          when(mockResponsiveUtils.isWebDesktop(any)).thenReturn(true);
+          when(mockMailboxDashBoardController.selectedMailbox)
+              .thenReturn(Rxn(PresentationMailbox(mailboxId)));
+          when(mockMailboxDashBoardController.emailsInCurrentMailbox)
+              .thenReturn(RxList([PresentationEmail(id: EmailId(Id('found')))]));
+          when(mockMailboxDashBoardController.searchController)
+              .thenReturn(mockSearchController);
+          when(mockSearchController.isSearchEmailRunning).thenReturn(true);
+          await tester.pumpWidget(GetMaterialApp(
+            home: SizedBox(
+              height: 600,
+              child: ListView(controller: threadController.listEmailController),
+            ),
+          ));
+
+          observer.onSearchResult(
+            const SearchEmailResult(emails: [], canLoadMore: true),
+            isFreshResult: false,
+          );
+          if (!keepsOwnership) {
+            when(mockResponsiveUtils.isWebDesktop(any)).thenReturn(false);
+          }
+          clearInteractions(mockMailboxDashBoardController);
+          await tester.pump();
+
+          // Search-more builds its dispatch context from the session, and stops
+          // there as the test session is null.
+          if (keepsOwnership) {
+            verify(mockMailboxDashBoardController.sessionCurrent).called(1);
+          } else {
+            verifyNever(mockMailboxDashBoardController.sessionCurrent);
+          }
+        });
+      }
+
+      for (final keepsOwnership in [true, false]) {
+        testWidgets(
+          'GIVEN desktop shows a search result that can load more on a short list '
+          'WHEN the browser is resized ${keepsOwnership ? 'within the desktop layout' : 'into the mobile layout'} '
+          'THEN the thread ${keepsOwnership ? 'SHOULD' : 'SHOULD NOT'} search more',
+        (tester) async {
+          PlatformInfo.isTestingForWeb = true;
+          addTearDown(() {
+            PlatformInfo.isTestingForWeb = false;
+            appProviderContainer
+                .read(searchEmailPresentationProvider.notifier)
+                .setCanSearchMore(false);
+          });
+          when(mockResponsiveUtils.isWebDesktop(any)).thenReturn(keepsOwnership);
+          when(mockMailboxDashBoardController.selectedMailbox)
+              .thenReturn(Rxn(PresentationMailbox(mailboxId)));
+          when(mockMailboxDashBoardController.emailsInCurrentMailbox)
+              .thenReturn(RxList([PresentationEmail(id: EmailId(Id('found')))]));
+          when(mockMailboxDashBoardController.searchController)
+              .thenReturn(mockSearchController);
+          when(mockSearchController.isSearchEmailRunning).thenReturn(true);
+          appProviderContainer
+              .read(searchEmailPresentationProvider.notifier)
+              .setCanSearchMore(true);
+          await tester.pumpWidget(GetMaterialApp(
+            home: SizedBox(
+              height: 600,
+              child: ListView(controller: threadController.listEmailController),
+            ),
+          ));
+          clearInteractions(mockMailboxDashBoardController);
+
+          threadController.handleBrowserResize();
+          await tester.pump();
+
+          // Search-more builds its dispatch context from the session, and stops
+          // there as the test session is null.
+          if (keepsOwnership) {
+            verify(mockMailboxDashBoardController.sessionCurrent).called(1);
+          } else {
+            verifyNever(mockMailboxDashBoardController.sessionCurrent);
+          }
+        });
+      }
+
+      testWidgets(
+        'GIVEN desktop owns a search result that can load more '
+        'WHEN the laid-out list already scrolls '
+        'THEN the thread SHOULD NOT search more',
+      (tester) async {
+        PlatformInfo.isTestingForWeb = true;
+        addTearDown(() {
+          PlatformInfo.isTestingForWeb = false;
+          appProviderContainer
+              .read(searchEmailPresentationProvider.notifier)
+              .setCanSearchMore(false);
+        });
+        when(mockResponsiveUtils.isWebDesktop(any)).thenReturn(true);
+        when(mockMailboxDashBoardController.selectedMailbox)
+            .thenReturn(Rxn(PresentationMailbox(mailboxId)));
+        when(mockMailboxDashBoardController.emailsInCurrentMailbox)
+            .thenReturn(RxList([PresentationEmail(id: EmailId(Id('found')))]));
+        when(mockMailboxDashBoardController.searchController)
+            .thenReturn(mockSearchController);
+        when(mockSearchController.isSearchEmailRunning).thenReturn(true);
+        await tester.pumpWidget(GetMaterialApp(
+          home: SizedBox(
+            height: 600,
+            child: ListView(
+              controller: threadController.listEmailController,
+              children: const [SizedBox(height: 1200)],
+            ),
+          ),
+        ));
+        clearInteractions(mockMailboxDashBoardController);
+
+        observer.onSearchResult(
+          const SearchEmailResult(emails: [], canLoadMore: true),
+          isFreshResult: false,
+        );
+        await tester.pump();
+
+        // Search-more would build its dispatch context from the session.
+        verifyNever(mockMailboxDashBoardController.sessionCurrent);
+      });
 
       testWidgets(
         'GIVEN the layout is not web desktop (small screen) '
