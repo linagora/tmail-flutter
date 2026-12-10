@@ -78,6 +78,22 @@ void main() {
       expect(host.closeCount, 1);
     });
 
+    test('a failure fired synchronously by open waits for the open to settle',
+        () async {
+      final settled = Completer<void>();
+      host.onOpen = () {
+        host.onPageLoadFailed!(StateError('sync'));
+        return settled.future;
+      };
+      final result = await run();
+      await pumpEventQueue();
+      expect(result, isA<DriveIntentPageFailed>());
+      expect(host.closeCount, 0);
+      settled.complete();
+      await pumpEventQueue();
+      expect(host.closeCount, 1);
+    });
+
     test('an open that fails before the data was posted', () async {
       host.onOpen = () async => throw StateError('open failed');
       final result = await run();

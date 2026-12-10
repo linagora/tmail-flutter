@@ -48,7 +48,8 @@ class _DriveIntentRun {
   final DriveIntentRunRequest _request;
   final Completer<DriveIntentResult> _completer = Completer<DriveIntentResult>();
   Timer? _timer;
-  Future<void>? _opening;
+  // Completes when host.open settles, so a close never overtakes the open.
+  final Completer<void> _openSettled = Completer<void>();
   _Stage _stage = _Stage.loading;
   DateTime? _sentAt;
 
@@ -71,7 +72,7 @@ class _DriveIntentRun {
     unawaited(_request.cancel.whenCancelled.then(
       (_) => _finish(_cut(DriveIntentCut.stopped)),
     ));
-    _opening = _open();
+    unawaited(_open());
     return _completer.future;
   }
 
@@ -92,6 +93,8 @@ class _DriveIntentRun {
       );
     } catch (error) {
       _onPageFailed(error);
+    } finally {
+      _openSettled.complete();
     }
   }
 
@@ -183,7 +186,7 @@ class _DriveIntentRun {
 
   Future<void> _closeHost() async {
     // Closing before open settles could let the WebView appear after close.
-    await _opening;
+    await _openSettled.future;
     try {
       await _request.host.close();
     } catch (error) {
