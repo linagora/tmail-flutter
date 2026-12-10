@@ -288,7 +288,7 @@ void main() {
       mockCleanAndGetEmailsInMailboxInteractor,
     );
     addTearDown(() {
-      controller.onClose();
+      if (!controller.isClosed) controller.onClose();
       PlatformInfo.isTestingForWeb = false;
     });
     return controller;
@@ -916,29 +916,116 @@ void main() {
           Label(id: Id('label-work'), displayName: 'Work'),
         ),
       };
-      for (final MapEntry(key: name, value: folder) in specialFolders.entries) {
-        for (final (rowHeight, loadsMore) in [(10.0, true), (40.0, false)]) {
-          testWidgets('on web, in the $name folder, ${loadsMore ? 'loads more when the first page leaves the screen unfilled' : 'does not load more when the first page already scrolls'}',
-              (tester) async {
-            final controller = createController(mailbox: folder);
-            PlatformInfo.isTestingForWeb = true;
-            await mountRows(tester, controller, rowHeight: rowHeight);
-            answerPagesThenEnd(0);
+      for (final isWeb in [true, false]) {
+        final platform = isWeb ? 'on web' : 'on mobile';
 
-            completeFirstPage(controller, makeEmails(pageSize));
-            await tester.pumpAndSettle();
+        for (final MapEntry(key: name, value: folder) in specialFolders.entries) {
+          for (final (rowHeight, loadsMore) in [(10.0, true), (40.0, false)]) {
+            testWidgets('$platform, in the $name folder, ${loadsMore ? 'loads more when the first page leaves the screen unfilled' : 'does not load more when the first page already scrolls'}',
+                (tester) async {
+              final controller = createController(mailbox: folder);
+              PlatformInfo.isTestingForWeb = isWeb;
+              await mountRows(tester, controller, rowHeight: rowHeight);
+              answerPagesThenEnd(0);
 
-            if (loadsMore) {
-              verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
-            } else {
-              verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
-            }
-          });
+              completeFirstPage(controller, makeEmails(pageSize));
+              await tester.pumpAndSettle();
+
+              if (loadsMore) {
+                verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
+              } else {
+                verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+              }
+            });
+          }
         }
+
+        testWidgets('$platform, does not load more when the first page already scrolls',
+            (tester) async {
+          final controller = createController();
+          PlatformInfo.isTestingForWeb = isWeb;
+          await mountRows(tester, controller, rowHeight: 40);
+          answerPagesThenEnd(5);
+
+          completeFirstPage(controller, makeEmails(pageSize));
+          await tester.pumpAndSettle();
+
+          expect(controller.canLoadMore, isTrue);
+          verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+        });
+
+        testWidgets('$platform, does not load more after a short first page, even when the list does not fill the screen',
+            (tester) async {
+          final controller = createController();
+          PlatformInfo.isTestingForWeb = isWeb;
+          await mountRows(tester, controller, rowHeight: 10);
+          answerPagesThenEnd(5);
+
+          completeFirstPage(controller, makeEmails(pageSize - 1));
+          await tester.pumpAndSettle();
+
+          expect(controller.canLoadMore, isFalse);
+          verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+        });
+
+        testWidgets('$platform, sends one page request when several checks land in the same frame',
+            (tester) async {
+          final controller = createController();
+          PlatformInfo.isTestingForWeb = isWeb;
+          await mountRows(tester, controller, rowHeight: 10);
+          final pendingPage = StreamController<Either<Failure, Success>>();
+          addTearDown(pendingPage.close);
+          answerLoadMore(() => pendingPage.stream);
+
+          completeFirstPage(controller, makeEmails(pageSize));
+          controller.onDone();
+          if (isWeb) controller.handleBrowserResize();
+          await tester.pump();
+
+          verify(mockLoadMoreEmailsInMailboxInteractor.execute(any)).called(1);
+          expect(controller.loadingMoreStatus.value, LoadingMoreStatus.running);
+        });
+
+        testWidgets('$platform, turns load-more off after a failed first read when the list already scrolls',
+            (tester) async {
+          final controller = createController(listed: makeEmails(pageSize));
+          PlatformInfo.isTestingForWeb = isWeb;
+          controller.browserInnerHeightReader = () => 2000;
+          await mountRows(tester, controller, rowHeight: 40);
+          answerPagesThenEnd(5);
+          controller.canLoadMore = true;
+          controller.loadingMoreStatus.value = LoadingMoreStatus.completed;
+
+          controller.viewState.value = Left(GetAllEmailFailure(Exception('network')));
+          controller.onDone();
+          await tester.pumpAndSettle();
+
+          expect(controller.canLoadMore, isFalse);
+          expect(controller.loadingMoreStatus.value, LoadingMoreStatus.idle);
+          verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+        });
       }
 
+      // Web falls back to the row estimate once the list is gone, so without the
+      // closed guard a closed controller would still send a page request.
+      testWidgets('on web, drops a check queued before the controller closed',
+          (tester) async {
+        final controller = createController();
+        PlatformInfo.isTestingForWeb = true;
+        controller.browserInnerHeightReader = () => 2000;
+        await mountRows(tester, controller, rowHeight: 10);
+
+        completeFirstPage(controller, makeEmails(pageSize));
+        controller.onDelete();
+        await tester.pumpWidget(const MaterialApp(home: SizedBox.shrink()));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        verifyNever(mockLoadMoreEmailsInMailboxInteractor.execute(any));
+      });
+
       for (final (rowHeight, loadsMore) in [(10.0, true), (40.0, false)]) {
-        testWidgets('with FORCE_EMAIL_QUERY on, ${loadsMore ? 'loads more after a forced first query that leaves the screen unfilled' : 'does not load more after a forced first query that already scrolls'}',
+        testWidgets('with FORCE_EMAIL_QUERY on,${loadsMore ? 'loads more after a forced first query that leaves the screen unfilled' : 'does not load more after a forced first query that already scrolls'}',
             (tester) async {
           dotenv.testLoad(mergeWith: {'FORCE_EMAIL_QUERY': 'true'});
           addTearDown(() => dotenv.testLoad());

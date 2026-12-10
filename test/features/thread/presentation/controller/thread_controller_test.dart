@@ -3164,6 +3164,47 @@ void main() {
       }
 
       testWidgets(
+        'GIVEN desktop owns a search result that can load more '
+        'WHEN the laid-out list already scrolls '
+        'THEN the thread SHOULD NOT search more',
+      (tester) async {
+        PlatformInfo.isTestingForWeb = true;
+        addTearDown(() {
+          PlatformInfo.isTestingForWeb = false;
+          appProviderContainer
+              .read(searchEmailPresentationProvider.notifier)
+              .setCanSearchMore(false);
+        });
+        when(mockResponsiveUtils.isWebDesktop(any)).thenReturn(true);
+        when(mockMailboxDashBoardController.selectedMailbox)
+            .thenReturn(Rxn(PresentationMailbox(mailboxId)));
+        when(mockMailboxDashBoardController.emailsInCurrentMailbox)
+            .thenReturn(RxList([PresentationEmail(id: EmailId(Id('found')))]));
+        when(mockMailboxDashBoardController.searchController)
+            .thenReturn(mockSearchController);
+        when(mockSearchController.isSearchEmailRunning).thenReturn(true);
+        await tester.pumpWidget(GetMaterialApp(
+          home: SizedBox(
+            height: 600,
+            child: ListView(
+              controller: threadController.listEmailController,
+              children: const [SizedBox(height: 1200)],
+            ),
+          ),
+        ));
+        clearInteractions(mockMailboxDashBoardController);
+
+        observer.onSearchResult(
+          const SearchEmailResult(emails: [], canLoadMore: true),
+          isFreshResult: false,
+        );
+        await tester.pump();
+
+        // Search-more would build its dispatch context from the session.
+        verifyNever(mockMailboxDashBoardController.sessionCurrent);
+      });
+
+      testWidgets(
         'GIVEN the layout is not web desktop (small screen) '
         'WHEN a search result is dispatched by the executor '
         'THEN the thread SHOULD ignore it — no mutation of the off-screen list',
