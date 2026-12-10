@@ -57,6 +57,7 @@ import 'package:tmail_ui_user/features/push_notification/presentation/bindings/f
 import 'package:tmail_ui_user/features/push_notification/presentation/notifier/fcm_bindings_registration_notifier.dart';
 import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
 import 'package:tmail_ui_user/main/providers/workplace/drive_attachment_enabled_notifier.dart';
+import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_ecosystem_notifier.dart';
 import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_user_info_notifier.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/bindings/web_socket_interactor_bindings.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/config/fcm_configuration.dart';
@@ -733,6 +734,7 @@ abstract class BaseController extends GetxController
     // The next sign-in may be a basic-auth user with no Workplace of its own.
     twakeAppManager.clearOidcUserInfo();
     appProviderContainer.read(workplaceFqdnUserInfoProvider.notifier).setFqdn(null);
+    appProviderContainer.read(workplaceFqdnEcosystemProvider.notifier).setFqdn(null);
     appProviderContainer.read(driveAttachmentEnabledProvider.notifier).setEnabled(null);
     await _clearSentryForSessionEnd();
     try {
