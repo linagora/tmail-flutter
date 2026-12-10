@@ -58,6 +58,10 @@ import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/remote_exception.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/localizations/localization_service.dart';
+import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
+import 'package:tmail_ui_user/main/providers/workplace/drive_attachment_enabled_notifier.dart';
+import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_ecosystem_notifier.dart';
+import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_user_info_notifier.dart';
 import 'package:tmail_ui_user/main/utils/app_config.dart';
 import 'package:tmail_ui_user/main/utils/toast_manager.dart';
 import 'package:tmail_ui_user/main/utils/twake_app_manager.dart';
@@ -498,6 +502,27 @@ void main() {
 
       verify(mockDeleteAuthorityOidcInteractor.execute()).called(1);
       verifyNever(mockDeleteCredentialInteractor.execute());
+    });
+
+    test('clears the Workplace user info', () async {
+      when(mockAuthorizationInterceptors.authenticationType)
+          .thenReturn(AuthenticationType.basic);
+      appProviderContainer
+          .read(workplaceFqdnUserInfoProvider.notifier)
+          .setFqdn('workplace.example.com');
+      appProviderContainer
+          .read(driveAttachmentEnabledProvider.notifier)
+          .setEnabled(false);
+      appProviderContainer
+          .read(workplaceFqdnEcosystemProvider.notifier)
+          .setFqdn('ecosystem.example.com');
+
+      await mockBaseController.clearAllData();
+
+      expect(appProviderContainer.read(workplaceFqdnUserInfoProvider), isNull);
+      expect(appProviderContainer.read(workplaceFqdnEcosystemProvider), isNull);
+      expect(appProviderContainer.read(driveAttachmentEnabledProvider), isTrue);
+      verify(mockTwakeAppManager.clearOidcUserInfo()).called(1);
     });
 
     test('waits for Sentry session cleanup before clearing account data', () async {

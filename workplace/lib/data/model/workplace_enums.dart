@@ -2,7 +2,11 @@ import 'package:json_annotation/json_annotation.dart';
 
 enum WorkplaceAction {
   @JsonValue('PICK')
-  pick;
+  pick,
+  @JsonValue('UPLOAD')
+  upload,
+  @JsonValue('LOOKUP')
+  lookup;
 }
 
 enum WorkplacePermission {

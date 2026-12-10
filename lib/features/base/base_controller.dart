@@ -56,6 +56,9 @@ import 'package:tmail_ui_user/features/composer/presentation/manager/attachment_
 import 'package:tmail_ui_user/features/push_notification/presentation/bindings/fcm_interactor_bindings.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/notifier/fcm_bindings_registration_notifier.dart';
 import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
+import 'package:tmail_ui_user/main/providers/workplace/drive_attachment_enabled_notifier.dart';
+import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_ecosystem_notifier.dart';
+import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_user_info_notifier.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/bindings/web_socket_interactor_bindings.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/config/fcm_configuration.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/controller/fcm_message_controller.dart';
@@ -728,6 +731,11 @@ abstract class BaseController extends GetxController
     }
     // Also covers a logout without context, where endDelegationSession never runs.
     getBinding<ActiveAccountWriter>()?.clear();
+    // The next sign-in may be a basic-auth user with no Workplace of its own.
+    twakeAppManager.clearOidcUserInfo();
+    appProviderContainer.read(workplaceFqdnUserInfoProvider.notifier).setFqdn(null);
+    appProviderContainer.read(workplaceFqdnEcosystemProvider.notifier).setFqdn(null);
+    appProviderContainer.read(driveAttachmentEnabledProvider.notifier).setEnabled(null);
     await _clearSentryForSessionEnd();
     try {
       // Read before clear() flips it to none.

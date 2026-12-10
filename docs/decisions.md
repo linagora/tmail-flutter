@@ -158,3 +158,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5273.
 - Why: reading the session capability first would offer minting on a delegated account the server does not serve (ADR-0114). The endpoint template carries `{accountId}`, so the session entry is server-wide, like `downloadUrl`.
 - Scope: `unauthenticated_blob_access_api.dart`, `blob_access_datasource_impl.dart`, `blob_access_providers.dart`.
+
+## 2026-12-09, [Product] Save to Drive from a delegated mailbox saves to the viewer's Drive
+
+- Decision: in a delegated mailbox, Save to Drive is gated on the delegated account's blob access capability, but the files go to the Drive of the signed-in user: the Workplace FQDN comes from the viewer's OIDC claim or the ecosystem fallback for the viewer's address, never from the mailbox owner.
+- Decided by: PM, in linagora/tmail-flutter#5287.
+- Why: the viewer can only reach their own Workplace. Mail React does the same (`PlatformProvider` resolves the Workplace from the signed-in session while `accountId` follows the delegated view).
+- Scope: Save to Drive (#4791), `save_to_drive_availability_provider.dart`, ADR-0118.

@@ -7,6 +7,7 @@ import 'package:tmail_ui_user/features/manage_account/presentation/preferences/b
 import 'package:tmail_ui_user/features/manage_account/presentation/preferences/model/preference_option_registry.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/preferences/model/preference_options.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/preferences/model/preference_options/drive_attachment_preference_option.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/preferences/model/preference_options/save_to_drive_preference_option.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/preferences/model/preference_options/sentry_reporting_preference_option.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/preferences/preferences_controller.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/sentry_ecosystem.dart';
@@ -40,6 +41,7 @@ class PreferencesBindings extends Bindings {
         AILabelCategorizationPreferenceOption(updateServer),
         LabelPreferenceOption(updateLocal),
         DriveAttachmentPreferenceOption(updateLocal),
+        SaveToDrivePreferenceOption(updateLocal),
         SentryReportingPreferenceOption(updateServer),
       ]);
     });
