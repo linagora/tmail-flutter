@@ -46,6 +46,11 @@ void main() {
 
       expect((outcome as DriveUploadSavedUnreferenced).file.fileId, 'f');
       expect(hosts.single.posted.single, containsPair('name', 'a.pdf'));
+      expect(hosts.single.posted.single, containsPair('folderId', 'io.cozy.apps/mail'));
+      expect(
+        hosts.single.posted.single,
+        containsPair('url', fakeUploadRequest().url.toString()),
+      );
       expect(hosts.single.posted.single['reference'], {
         'type': 'io.cozy.mails.attachments',
         'id': fakeReference().id,
