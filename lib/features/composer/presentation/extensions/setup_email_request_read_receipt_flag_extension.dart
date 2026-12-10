@@ -17,10 +17,11 @@ extension SetupEmailRequestReadReceiptFlagExtension on ComposerController {
   void setupEmailRequestReadReceiptFlag(ComposerArguments arguments) {
     if (_restoresComposerCache) {
       hasRequestReadReceipt.value = arguments.hasRequestReadReceipt ?? false;
-      isSendingAnonymously.value = arguments.isSendingAnonymously ?? false;
+      final restoredAnonymity = arguments.isSendingAnonymously;
+      if (restoredAnonymity != null) restoreSendAnonymously(restoredAnonymity);
     } else if (currentEmailActionType == EmailActionType.editSendingEmail) {
       hasRequestReadReceipt.value = arguments.sendingEmail?.email.hasRequestReadReceipt ?? false;
-      isSendingAnonymously.value = isSentAnonymouslyFromTeam(arguments.sendingEmail?.email);
+      restoreSendAnonymously(isSentAnonymouslyFromTeam(arguments.sendingEmail?.email));
     }
 
     if (!mailboxDashBoardController.isServerSettingsCapabilitySupported) {
@@ -40,23 +41,34 @@ extension SetupEmailRequestReadReceiptFlagExtension on ComposerController {
     final settingOption = await _readServerSettingOption(accountId);
     if (settingOption == null) return;
 
-    isSendingAnonymouslyByDefault = settingOption.isSendingAnonymouslyAsTeam;
+    final anonymityDefault = settingOption.isSendingAnonymouslyAsTeam;
+    isSendingAnonymouslyByDefault = anonymityDefault;
     if (_keepsRestoredOptions) {
-      // A composer cached by an older version holds no anonymity choice to keep.
-      if (hasUnknownRestoredAnonymity) isSendingAnonymously.value = isSendingAnonymouslyByDefault;
+      // A composer cached without an anonymity choice (older version, reload before the settings loaded) takes the default.
+      if (hasUnknownRestoredAnonymity) await _applyRestoredAnonymityDefault(anonymityDefault);
       return;
     }
 
     final userChangedEmail = await hasUserChangedComposingEmail();
     // The signed-in user is the Sender in every view, so this preference applies to a delegated account too.
-    // A late default may hide the user's name, never reveal it against an anonymity choice made meanwhile.
-    if (!isSendingAnonymously.value) {
-      isSendingAnonymously.value = isSendingAnonymouslyByDefault;
-    }
+    _applyAnonymityDefault(anonymityDefault);
     if (_appliesMyReadReceiptPreference) {
       hasRequestReadReceipt.value = settingOption.isAlwaysReadReceipts;
     }
     if (!userChangedEmail) initEmailDraftHash();
+  }
+
+  // The default is not an edit, so an unchanged restored composer must not ask to save on close.
+  Future<void> _applyRestoredAnonymityDefault(bool anonymityDefault) async {
+    if (hasChosenSendAnonymously) return;
+    final userChangedEmail = await hasUserChangedComposingEmail();
+    _applyAnonymityDefault(anonymityDefault);
+    if (!userChangedEmail) await updateSavedEmailDraftHash();
+  }
+
+  // A choice the user made while the settings loaded always wins over the late default.
+  void _applyAnonymityDefault(bool anonymityDefault) {
+    if (!hasChosenSendAnonymously) isSendingAnonymously.value = anonymityDefault;
   }
 
   bool get _restoresComposerCache =>
@@ -85,6 +97,7 @@ extension SetupEmailRequestReadReceiptFlagExtension on ComposerController {
     if (uiState is! GetServerSettingSuccess) return null;
 
     cache?.storeUnlessFresh(accountId, uiState.settingOption);
-    return uiState.settingOption;
+    // A Preferences save that landed during the fetch is fresher than the fetched value.
+    return cache?.freshOptionsOf(accountId) ?? uiState.settingOption;
   }
 }

@@ -36,12 +36,27 @@ extension TeamMailboxSenderExtension on ComposerController {
   }
 
   // An own-identity email has no Sender either, so only a team From shows it was sent anonymously.
-  bool isSentAnonymouslyFromTeam(Email? email) {
+  // The content request does not fetch From, so the caller passes the From it already knows.
+  bool isSentAnonymouslyFromTeam(Email? email, {Set<EmailAddress>? knownFrom}) {
     if (email == null || !email.hasNoSender) return false;
     final mailboxes = mailboxDashBoardController.mapMailboxById.values;
+    final from = email.from ?? knownFrom;
     // Before the mailboxes load the From cannot be checked, so keep the writer hidden.
-    return mailboxes.isEmpty || mailboxes.isTeamMailboxAddress(email.from?.firstOrNull?.email);
+    return mailboxes.isEmpty || mailboxes.isTeamMailboxAddress(from?.firstOrNull?.email);
   }
 
-  void toggleSendAnonymously() => isSendingAnonymously.toggle();
+  bool? get sendAnonymouslyToCache =>
+      hasChosenSendAnonymously || isSendingAnonymouslyByDefault != null
+          ? isSendingAnonymously.value
+          : null;
+
+  void toggleSendAnonymously() {
+    hasChosenSendAnonymously = true;
+    isSendingAnonymously.toggle();
+  }
+
+  void restoreSendAnonymously(bool isAnonymous) {
+    hasChosenSendAnonymously = true;
+    isSendingAnonymously.value = isAnonymous;
+  }
 }
