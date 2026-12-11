@@ -24,8 +24,11 @@ class HtmlUtils {
   static final _htmlStartTagRegex = RegExp(r'<[a-zA-Z][^>\s]*[^>]*>');
   static final _htmlEndTagRegex = RegExp(r'</[a-zA-Z][^>]{0,128}>');
   static final _whitespaceNormalizationRegex = RegExp(r'\s+');
+  // `"`, backtick and `>` end a URL: they never belong to a bare link in
+  // text, and keeping them would turn `https://a/b"x` or `<https://a/b>`
+  // into one wrong link in the sent mail.
   static final _urlRegex = RegExp(
-    r'''(?:https?://|ftp://|mailto:|file://|www\.)[^\s<.]+(?:\.[^\s<.]+)*(?<![.,:;!?"')\]])''',
+    r'''(?:https?://|ftp://|mailto:|file://|www\.)[^\s<>"`.]+(?:\.[^\s<>"`.]+)*(?<![.,:;!?"')\]])''',
     caseSensitive: false,
     multiLine: true,
   );

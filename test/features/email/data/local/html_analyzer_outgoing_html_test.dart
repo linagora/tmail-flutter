@@ -5,6 +5,7 @@ import 'package:core/presentation/utils/html_transformer/html_transform.dart';
 import 'package:core/utils/html/active_html_content_stripper.dart';
 import 'package:core/utils/html/html_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/parser.dart' as html_parser;
 import 'package:http_parser/http_parser.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:mockito/annotations.dart';
@@ -114,6 +115,33 @@ void main() {
 
       expect(content, contains('<style>p.mark{color:blue}</style>'));
       expect(content, contains('<p class="mark">direct</p>'));
+    });
+
+    test(
+      'the send pipeline SHOULD stop a quoted-reply link at a double quote',
+    () async {
+      // Same steps, in the same order, as ComposerRepositoryImpl.generateEmail.
+      const quotedReply = '<p>Reply</p><blockquote><p>'
+          'https://example.com/a&quot;onmouseover=&quot;x&quot;'
+          '</p></blockquote>';
+      final withInlineImages = await htmlAnalyzer.replaceImageBase64ToImageCID(
+        emailContent: quotedReply,
+        inlineAttachments: {},
+        uploadUri: null,
+      );
+      var content = withInlineImages.value1;
+      content = await htmlAnalyzer.removeCollapsedExpandedSignatureEffect(
+        emailContent: content,
+      );
+      content = ActiveHtmlContentStripper.strip(content);
+      content = HtmlUtils.wrapPlainTextLinks(content);
+
+      final fragment = html_parser.parseFragment(content);
+      final anchors = fragment.querySelectorAll('a');
+      expect(anchors, hasLength(1));
+      expect(anchors.single.attributes, {'href': 'https://example.com/a'});
+      expect(anchors.single.text, 'https://example.com/a');
+      expect(fragment.text, 'Replyhttps://example.com/a"onmouseover="x"');
     });
   });
 }

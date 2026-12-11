@@ -84,6 +84,16 @@ class ComposerRobot extends CoreRobot {
     await composerController?.htmlEditorApi?.insertHtml('$content <br><br>');
   }
 
+  Future<void> waitForBodyContaining(String text) {
+    return waitForCondition(
+      () async {
+        final body = await findComposerController()?.htmlEditorApi?.getText();
+        return body?.contains(text) ?? false;
+      },
+      reason: 'typed body to reach the composer',
+    );
+  }
+
   Future<void> sendEmail(ImagePaths imagePaths) async {
     await $(const ValueKey(UiKeys.sendEmailButton)).tap();
   }

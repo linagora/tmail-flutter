@@ -39,6 +39,9 @@ abstract class AbstractComposerRobot {
   Future<void> addRecipient(PrefixEmailAddress prefix, String email);
   Future<void> addSubject(String subject);
   Future<void> addContent(String content);
+  /// Waits until the composer's editor body contains [text], so a send right
+  /// after typing does not race the editor sync.
+  Future<void> waitForBodyContaining(String text);
   Future<void> send();
   Future<void> focusEditorAboveReplyBody();
   Future<void> addInlineAtCursorPosition(File file);
