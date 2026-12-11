@@ -355,3 +355,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5342.
 - Why: Drive's MOVE page draws its own cross and Cancel, and its move-intent docs ask hosts not to add a close that bypasses its `hideCross` guard while a move runs. A host Close would duplicate the cross and could cancel a move Drive has not finished.
 - Scope: `drive_intent_web_view_modal_mobile.dart`, ADR-0118, #5261.
+
+## 2026-12-11, [UX] The retry toast names the cause of the failure
+
+- Decision: the retry toast names the cause: "No internet connection" for `NoNetworkError`, "Connection error" for `ConnectionError`, the server message for a method-level error, "Unknown error" otherwise.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5305.
+- Why: every retry toast said "Unknown error", even offline, so an offline start gave no hint that the network was the problem.
+- Scope: `BaseController.showRetryToast`.

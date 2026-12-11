@@ -119,6 +119,31 @@ void main() {
     expect(mailboxDashboardController.selectedMailbox.value?.id, _inbox.id);
   });
 
+  final failureMessages = {
+    'there is no internet connection when Mailbox/get fails offline':
+        (exception: const NoNetworkError(), message: 'No internet connection'),
+    'the connection failed when Mailbox/get cannot reach the server':
+        (exception: const ConnectionError(), message: 'Connection error'),
+  };
+  failureMessages.forEach((reason, failure) {
+    testWidgets('says $reason', (tester) async {
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(failure.exception)),
+          ));
+
+      await launch(tester);
+
+      verify(appToast.showToastMessageWithMultipleActions(
+        any,
+        failure.message,
+        actions: anyNamed('actions'),
+        backgroundColor: anyNamed('backgroundColor'),
+        textColor: anyNamed('textColor'),
+        infinityToast: true,
+      )).called(1);
+    });
+  });
+
   testWidgets('keeps the sending queue open when a later folder load fails', (tester) async {
     when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
           Right(GetAllMailboxSuccess(mailboxList: [_inbox], currentMailboxState: State('server'))),
