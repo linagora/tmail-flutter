@@ -1,5 +1,13 @@
 import 'dart:async';
 
+import 'package:core/presentation/state/failure.dart';
+import 'package:dio/dio.dart';
+import 'package:get/get.dart' hide Response;
+import 'package:tmail_ui_user/features/base/urgent_exception_handler.dart';
+import 'package:tmail_ui_user/features/save_to_drive/data/datasource_impl/blob_access_datasource_impl.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
+import 'package:tmail_ui_user/main/exceptions/thrower/exception_thrower.dart';
+import 'package:tmail_ui_user/main/exceptions/thrower/remote_exception_thrower.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
@@ -241,4 +249,81 @@ void main() {
 
     expect(resultOf(first), isNull);
   });
+
+  group('blob URL mint failure', () {
+    DioException httpFailure(int status) => DioException(
+          requestOptions: RequestOptions(),
+          response: Response(requestOptions: RequestOptions(), statusCode: status),
+        );
+
+    // The notifier as it would run with the app's blob access data source.
+    DriveSaveSession sessionWithSharedHandling(ExceptionThrower thrower) {
+      final shared = ProviderContainer.test(
+        overrides: [
+          driveIntentClientProvider.overrideWithValue(client),
+          workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+          unauthenticatedBlobAccessApiProvider.overrideWithValue(blobAccess),
+          blobAccessDataSourceProvider.overrideWithValue(BlobAccessDataSourceImpl(blobAccess, thrower)),
+          saveToDriveAvailabilityProvider.overrideWithValue(
+            SaveToDriveAvailability(
+              account: account,
+              platformUrl: Uri.https('drive.example.com'),
+              unsupported: const {},
+            ),
+          ),
+        ],
+      );
+      shared.read(activeAccountProvider.notifier).applySession(account.session);
+      shared.listen(sessionProvider, (_, _) {});
+      return shared.read(sessionProvider.notifier);
+    }
+
+    tearDown(Get.reset);
+
+    test('an HTTP failure reaches the shared exception handling', () async {
+      final thrower = _RecordingExceptionThrower();
+      blobAccess.error = httpFailure(500);
+
+      sessionWithSharedHandling(thrower).saveOne(first);
+      await flushSaveQueue();
+      await flushSaveQueue();
+
+      expect(thrower.errors, [blobAccess.error]);
+      expect(client.uploadedBlobIds, isEmpty);
+    });
+
+    test('a 401 is routed as an urgent exception, like other Riverpod calls', () async {
+      final urgent = _RecordingUrgentExceptionHandler();
+      Get.put<UrgentExceptionHandler>(urgent);
+      blobAccess.error = httpFailure(401);
+
+      sessionWithSharedHandling(RemoteExceptionThrower()).saveOne(first);
+      await flushSaveQueue();
+      await flushSaveQueue();
+
+      expect(urgent.handled, [isA<BadCredentialsException>()]);
+      expect(client.uploadedBlobIds, isEmpty);
+    });
+  });
+}
+
+class _RecordingExceptionThrower implements ExceptionThrower {
+  final errors = <Object?>[];
+
+  @override
+  Never throwException(dynamic error, dynamic stackTrace) {
+    errors.add(error);
+    throw error as Object;
+  }
+}
+
+class _RecordingUrgentExceptionHandler implements UrgentExceptionHandler {
+  final handled = <Object?>[];
+
+  @override
+  bool validateUrgentException(dynamic exception) => exception is BadCredentialsException;
+
+  @override
+  void handleUrgentException({Failure? failure, Exception? exception}) =>
+      handled.add(failure ?? exception);
 }
