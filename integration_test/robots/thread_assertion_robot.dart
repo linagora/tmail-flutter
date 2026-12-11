@@ -5,6 +5,7 @@ import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/base/widget/clean_messages_banner.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/dashboard_routes.dart';
+import 'package:tmail_ui_user/features/thread/presentation/thread_controller.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 import '../base/core_robot.dart';
@@ -106,6 +107,13 @@ class ThreadAssertionRobot extends CoreRobot implements AbstractThreadAssertionR
       greaterThan(n),
       reason: 'the list must load more on its own to fill the viewport',
     );
+  }
+
+  @override
+  Future<void> expectLoadMoreButtonHidden() async {
+    await $.pumpAndSettle();
+    expect(Get.find<ThreadController>().canLoadMore, isFalse);
+    expect($(find.text(AppLocalizations().loadMore)).evaluate(), isEmpty);
   }
 
   @override
