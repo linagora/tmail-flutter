@@ -8,6 +8,7 @@ import 'package:tmail_ui_user/features/save_to_drive/data/datasource_impl/blob_a
 import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
 import 'package:tmail_ui_user/main/exceptions/thrower/exception_thrower.dart';
 import 'package:tmail_ui_user/main/exceptions/thrower/remote_exception_thrower.dart';
+import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/state/mint_blob_url_state.dart';
@@ -34,6 +35,7 @@ import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 
+import '../../../../fixtures/capturing_log_handler.dart';
 import '../../../../fixtures/delegation_fixtures.dart';
 import 'drive_save_session_fakes.dart';
 
@@ -395,6 +397,19 @@ void main() {
       await flushSaveQueue();
 
       expect(keywordRepository.markedEmailIds, [first.emailId, first.emailId]);
+    });
+
+    test('a failed write is logged', () async {
+      final logHandler = CapturingLogHandler();
+      AppLoggerRegistry.instance.registerHandler(logHandler);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+      client.outcomes['blob-1'] = Future.value(saved);
+      keywordRepository.error = StateError('rejected');
+
+      session.saveOne(first);
+      await flushSaveQueue();
+
+      expect(logHandler.errorRecords.single.exception, keywordRepository.error);
     });
   });
 }
