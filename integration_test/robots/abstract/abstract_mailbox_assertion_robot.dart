@@ -19,4 +19,7 @@ abstract class AbstractMailboxAssertionRobot {
   Future<void> expectTextShown(String text);
   Future<void> expectSubaddressingAllowed(String folderName);
   Future<void> expectClipboardText(String text);
+
+  Future<void> expectRetryToastVisible();
+  Future<void> expectRetryToastGone();
 }
