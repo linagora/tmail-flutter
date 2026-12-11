@@ -6,7 +6,8 @@ import 'package:workplace/data/utils/drive_app_url_resolver.dart';
 
 Future<void> openFileInDrive(WidgetRef ref, Uri platformUrl, String fileId) async {
   final provider = driveAppRootProvider(platformUrl);
-  final context = ref.context;
+  // Taken before the awaits: the chip may be gone when the discovery fails.
+  final container = ProviderScope.containerOf(ref.context, listen: false);
   try {
     final root = await ref.read(provider.future);
     final uri = DriveAppUrlResolver.fileUrl(root, fileId);
@@ -14,6 +15,6 @@ Future<void> openFileInDrive(WidgetRef ref, Uri platformUrl, String fileId) asyn
     if (!launched) throw StateError('Drive link did not open');
   } catch (e) {
     logError('openFileInDrive: failed', exception: e);
-    if (context.mounted) ref.invalidate(provider);
+    container.invalidate(provider);
   }
 }
