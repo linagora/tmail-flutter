@@ -8,6 +8,7 @@ import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 import '../../utils/wait_for_condition.dart';
 import '../thread_selection_robot.dart';
+import 'web_selection_trace.dart';
 
 /// Web desktop selects through the tile checkbox and acts from the top bar,
 /// neither of which carries a key, so both are found by their tooltip.
@@ -18,11 +19,17 @@ class WebThreadSelectionRobot extends ThreadSelectionRobot {
   Future<void> selectEmailWithSubject(String subject) async {
     final tile = $(EmailTileBuilder)
         .which<EmailTileBuilder>((tile) => tile.presentationEmail.subject == subject);
+    final checkbox = tile.$(find.byTooltip(AppLocalizations().notSelected));
+    final trace = WebSelectionTrace($, subject);
     logSelectionState('before tap', subject);
     try {
-      await tile.$(find.byTooltip(AppLocalizations().notSelected)).tap();
+      trace.start();
+      trace.logController('before tap', tile: tile);
+      trace.logHitTest(checkbox);
+      await checkbox.tap();
       await $.pump();
       logSelectionState('after tap', subject);
+      trace.logController('after tap');
       await waitForCondition(
         () => tile.$(find.byTooltip(AppLocalizations().selected)).exists,
         reason: 'Email "$subject" was not selected',
@@ -30,7 +37,10 @@ class WebThreadSelectionRobot extends ThreadSelectionRobot {
     } catch (_) {
       logSelectionMiss(subject, 1);
       logSelectionState('timed out', subject);
+      trace.logController('timed out');
       rethrow;
+    } finally {
+      trace.stop();
     }
   }
 
