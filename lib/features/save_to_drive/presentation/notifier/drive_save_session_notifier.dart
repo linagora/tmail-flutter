@@ -43,7 +43,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
   final _stop = DriveIntentCancelSignal();
   Future<void> _tail = Future.value();
   final _keywordRequested = <String>{};
-  bool _askedDriveThisRun = false;
+  final _emailsAskedThisRun = <String>{};
 
   @override
   Map<String, BlobActivity> build(DriveSaveScopeKey key) {
@@ -103,7 +103,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     } finally {
       if (ref.mounted) {
         state = {...state}..remove(target.blobKey);
-        if (state.isEmpty) _askedDriveThisRun = false;
+        if (state.isEmpty) _emailsAskedThisRun.clear();
       }
     }
   }
@@ -174,8 +174,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
   ) async {
     final lookup = ref.read(driveLookupSessionProvider(key).notifier);
     await lookup.recoveryOf(target.blobKey);
-    if (!_askedDriveThisRun) {
-      _askedDriveThisRun = true;
+    if (_emailsAskedThisRun.add(target.emailKey)) {
       await lookup.ensure(target.emailKey);
     }
     if (!ref.mounted || _stop.isCancelled) return true;
