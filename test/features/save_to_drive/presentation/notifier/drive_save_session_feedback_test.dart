@@ -26,6 +26,7 @@ import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import 'drive_save_session_fakes.dart';
@@ -111,6 +112,7 @@ void main() {
     final container = ProviderContainer.test(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
+        savedToDriveKeywordRepositoryProvider.overrideWithValue(FakeKeywordEmailRepository()),
         workplaceAccessModeRunnerProvider.overrideWithValue(
           runner ?? FakeWorkplaceAccessModeRunner(),
         ),
