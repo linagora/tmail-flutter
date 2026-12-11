@@ -71,6 +71,10 @@ class NetworkConnectionController extends GetxController {
 
   bool isNetworkConnectionAvailable() => _connectivityResult.value != ConnectivityResult.none;
 
+  /// Emits each time the network comes back.
+  Stream<void> get internetRestored =>
+      _connectivityResult.stream.where((_) => isNetworkConnectionAvailable());
+
   void _handleNetworkConnectionState() {
     if (_isEnableShowToastDisconnection && !isNetworkConnectionAvailable()) {
       _showToastLostConnection();
