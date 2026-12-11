@@ -97,10 +97,15 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
   void _markEmailSaved(EmailRepository repository, SaveToDriveTarget target) {
     final alreadySet = target.keywords?[savedToDriveKeyword] == true;
     if (alreadySet || !_keywordRequested.add(target.emailKey)) return;
+    Future<void> write() => repository.addLabelToEmail(
+          target.session,
+          target.accountId,
+          target.emailId,
+          savedToDriveKeyword,
+        );
     unawaited(
-      repository
-          .addLabelToEmail(target.session, target.accountId, target.emailId, savedToDriveKeyword)
-          .catchError((Object error, StackTrace stack) {
+      // One immediate retry: a single-attachment email has no later save to retry on.
+      write().catchError((Object _) => write()).catchError((Object error, StackTrace stack) {
         // A transient failure must not block the keyword on the next save.
         _keywordRequested.remove(target.emailKey);
         logError('DriveSaveSession::markSavedToDrive: failed', exception: error, stackTrace: stack);
