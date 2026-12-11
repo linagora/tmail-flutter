@@ -135,6 +135,24 @@ void main() {
     expect(client.lookedUp, hasLength(1));
   });
 
+  test('a partial answer does not make the unanswered blob fresh', () async {
+    final prefix = '${account.accountId.id.value}:email-1:';
+    client.lookupAnswers
+      ..add(Future.value(DriveLookupAnswered(
+        {'${prefix}blob-1': null},
+        {'${prefix}blob-2': DriveLookupGap.timeout},
+      )))
+      ..add(Future.value(answered({'blob-2': 'file-2'})));
+    lookup.onOpen(targetOf());
+    await flush();
+
+    lookup.onOpen(targetOf());
+    await flush();
+
+    expect(client.lookedUp, hasLength(2));
+    expect(resultOf('blob-2'), isA<BlobFoundResult>());
+  });
+
   test('shares one running LOOKUP between callers', () async {
     final pending = Completer<DriveLookupAnswer>();
     client.lookupAnswers.add(pending.future);

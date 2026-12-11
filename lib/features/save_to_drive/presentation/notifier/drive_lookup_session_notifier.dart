@@ -120,8 +120,8 @@ class DriveLookupSession extends _$DriveLookupSession {
     switch (answer) {
       case DriveLookupUnsupported():
         ref.read(saveToDriveSupportProvider.notifier).markUnsupported(WorkplaceAction.lookup);
-      case DriveLookupAnswered(:final fileIdByRefId):
-        _store(target, results, generation, startedAt, {
+      case DriveLookupAnswered(:final fileIdByRefId, :final unanswered):
+        _store(target, results, generation, startedAt, unanswered.isEmpty, {
           for (final entry in fileIdByRefId.entries)
             if (blobIdByRefId[entry.key] case final blobId?) blobId: entry.value,
         });
@@ -133,6 +133,7 @@ class DriveLookupSession extends _$DriveLookupSession {
     SaveToDriveResultsNotifier results,
     int generation,
     DateTime startedAt,
+    bool complete,
     Map<String, String?> fileIdByBlobId,
   ) {
     // No answer keeps the stored state and leaves the LOOKUP stale.
@@ -148,6 +149,7 @@ class DriveLookupSession extends _$DriveLookupSession {
         fileIdByBlobId: fileIdByBlobId,
         startedAt: startedAt,
         answeredAt: DateTime.now(),
+        complete: complete,
         savingBlobIds: {
           for (final blobKey in ref.read(driveSaveSessionProvider(key)).keys)
             if (blobKey.startsWith(prefix)) blobKey.substring(prefix.length),

@@ -7,6 +7,9 @@ class LookupAnswerBatch {
   final DateTime startedAt;
   final DateTime answeredAt;
 
+  /// False when Drive left a blob out: the email then stays stale.
+  final bool complete;
+
   /// Blobs saving now: the answer leaves them alone.
   final Set<String> savingBlobIds;
 
@@ -14,6 +17,7 @@ class LookupAnswerBatch {
     required this.fileIdByBlobId,
     required this.startedAt,
     required this.answeredAt,
+    this.complete = true,
     this.savingBlobIds = const {},
   });
 

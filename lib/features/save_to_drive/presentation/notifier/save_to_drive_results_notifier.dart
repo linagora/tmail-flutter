@@ -74,7 +74,8 @@ class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
   void writeLookup(EmailResultsScope scope, LookupAnswerBatch batch) {
     if (!_accepts(scope)) return;
     final blobs = batch.applyTo(state[scope.emailKey]?.blobs ?? const {});
-    _put(scope.emailKey, EmailDriveResults(blobs: blobs, lookupAt: batch.answeredAt));
+    final lookupAt = batch.complete ? batch.answeredAt : state[scope.emailKey]?.lookupAt;
+    _put(scope.emailKey, EmailDriveResults(blobs: blobs, lookupAt: lookupAt));
   }
 
   bool _accepts(EmailResultsScope scope) =>
