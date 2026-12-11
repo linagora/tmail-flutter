@@ -25,10 +25,10 @@ class CredentialsSessionTeardown implements SessionTeardownHandler {
     interceptors.clear();
     Get.find<AuthorizationInterceptors>(tag: BindingTag.isolateTag).clear();
 
-    if (wasAuthenticatedWithOidc) {
-      await Get.find<DeleteAuthorityOidcInteractor>().execute();
-    } else {
-      await Get.find<DeleteCredentialInteractor>().execute();
-    }
+    final result = wasAuthenticatedWithOidc
+        ? await Get.find<DeleteAuthorityOidcInteractor>().execute()
+        : await Get.find<DeleteCredentialInteractor>().execute();
+    // Thrown so the registry logs the credentials left on disk.
+    result.fold((failure) => throw failure, (_) {});
   }
 }
