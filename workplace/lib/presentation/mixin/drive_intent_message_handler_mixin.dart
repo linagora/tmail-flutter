@@ -158,6 +158,11 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
       log('driveIntent: failed to parse message: $raw');
       return;
     }
+    // A PICK `done` carries a list; the message keeps any payload for UPLOAD.
+    if (msg is WorkplaceIntentDoneMessage && msg.document != null && msg.document is! List) {
+      log('driveIntent: failed to parse message: $raw');
+      return;
+    }
     unawaited(_dispatchWorkplaceMessage(msg));
   }
 

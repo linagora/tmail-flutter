@@ -4,14 +4,19 @@ import 'package:core/utils/app_logger.dart';
 
 import '../entity/drive_document.dart';
 
+/// Parses one raw intent message; throws [FormatException] when it is not a
+/// JSON object, so a caller can route it to its failure path.
 WorkplaceIntentMessage parseWorkplaceIntentMessage(String intentId, String raw) {
-  final map = jsonDecode(raw) as Map<String, dynamic>;
+  final map = jsonDecode(raw);
+  if (map is! Map<String, dynamic>) {
+    throw const FormatException('Intent message is not a JSON object');
+  }
   final type = map['type'] as String? ?? '';
   return switch (type) {
     _ when type == 'intent-$intentId:ready' => const WorkplaceIntentReadyMessage(),
     _ when type == 'intent-$intentId:readyToUse' => const WorkplaceIntentReadyToUseMessage(),
     _ when type == 'intent-$intentId:done' => WorkplaceIntentDoneMessage.fromJson(map),
-    _ when type == 'intent-$intentId:error' => const WorkplaceIntentErrorMessage(),
+    _ when type == 'intent-$intentId:error' => WorkplaceIntentErrorMessage.fromJson(map['error']),
     _ when type == 'intent-$intentId:cancel' => const WorkplaceIntentCancelMessage(),
     _ => WorkplaceIntentUnknownMessage(type),
   };
@@ -33,7 +38,23 @@ final class WorkplaceIntentReadyToUseMessage extends WorkplaceIntentMessage {
 }
 
 final class WorkplaceIntentErrorMessage extends WorkplaceIntentMessage {
-  const WorkplaceIntentErrorMessage();
+  final String? message;
+  final int? status;
+
+  const WorkplaceIntentErrorMessage({this.message, this.status});
+
+  /// Drive sends either a plain string or `{message, status}`; anything else
+  /// is an error with no detail.
+  factory WorkplaceIntentErrorMessage.fromJson(Object? error) {
+    if (error is String) return WorkplaceIntentErrorMessage(message: error);
+    if (error is! Map) return const WorkplaceIntentErrorMessage();
+    final status = error['status'];
+    final message = error['message'];
+    return WorkplaceIntentErrorMessage(
+      message: message is String ? message : null,
+      status: status is int ? status : int.tryParse('$status'),
+    );
+  }
 }
 
 final class WorkplaceIntentCancelMessage extends WorkplaceIntentMessage {
@@ -46,17 +67,23 @@ final class WorkplaceIntentUnknownMessage extends WorkplaceIntentMessage {
 }
 
 final class WorkplaceIntentDoneMessage extends WorkplaceIntentMessage {
+  /// Picked documents (PICK); empty when the payload is not a list.
   final List<DriveDocument> documents;
-  const WorkplaceIntentDoneMessage(this.documents);
+
+  /// The raw payload, parsed by whoever started a non-PICK intent.
+  final Object? document;
+
+  const WorkplaceIntentDoneMessage(this.documents, [this.document]);
 
   factory WorkplaceIntentDoneMessage.fromJson(Map<String, dynamic> json) {
-    final raw = json['document'] as List? ?? [];
+    final document = json['document'];
+    final raw = document is List ? document : const [];
     final documents = <DriveDocument>[];
     for (final e in raw) {
       final doc = _tryParseDocument(e);
       if (doc != null) documents.add(doc);
     }
-    return WorkplaceIntentDoneMessage(documents);
+    return WorkplaceIntentDoneMessage(documents, document);
   }
 
   static DriveDocument? _tryParseDocument(dynamic e) {
