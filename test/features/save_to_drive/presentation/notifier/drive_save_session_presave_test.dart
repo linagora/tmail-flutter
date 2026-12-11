@@ -4,12 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:model/email/attachment.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
@@ -164,6 +166,39 @@ void main() {
 
     expect(client.lookedUp, hasLength(1));
     expect(client.uploadedBlobIds, ['blob-1', 'blob-2']);
+  });
+
+  test('a run that moves to another email asks Drive for that email too', () async {
+    final otherTarget = SaveToDriveTarget(
+      session: account.session,
+      accountId: account.accountId,
+      emailId: EmailId(Id('email-2')),
+      attachment: Attachment(blobId: Id('blob-9'), name: 'blob-9.pdf'),
+    );
+    container.read(lookupProvider.notifier).register(DriveLookupTarget(
+          session: account.session,
+          accountId: account.accountId,
+          emailId: EmailId(Id('email-2')),
+          blobIds: [Id('blob-9')],
+        ));
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.lookupAnswers
+      ..add(Future.value(answered({'blob-1': null})))
+      ..add(Future.value(DriveLookupAnswered(
+        {'${account.accountId.id.value}:email-2:blob-9': 'file-9'},
+        const {},
+      )));
+    client.outcomes['blob-1'] = firstUpload.future;
+
+    save();
+    await flush();
+    container.read(saveProvider.notifier).saveOne(otherTarget);
+    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+    await flush();
+    await flush();
+
+    expect(client.lookedUp, hasLength(2));
+    expect(client.uploadedBlobIds, ['blob-1']);
   });
 
   test('the save waits for a pending LOOKUP before it mints or uploads', () async {
