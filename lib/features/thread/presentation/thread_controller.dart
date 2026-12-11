@@ -56,7 +56,6 @@ import 'package:tmail_ui_user/features/search/email/presentation/search_email_bi
 import 'package:tmail_ui_user/features/search/email/presentation/coordinator/get_search_email_layout_owner_registry.dart';
 import 'package:tmail_ui_user/features/search/email/presentation/coordinator/search_email_layout_owner_registry.dart';
 import 'package:tmail_ui_user/features/search/email/presentation/coordinator/search_layout_coordinator.dart';
-import 'package:tmail_ui_user/features/thread/data/extensions/email_change_response_extension.dart';
 import 'package:tmail_ui_user/features/thread/domain/constants/thread_constants.dart';
 import 'package:tmail_ui_user/features/thread/domain/model/filter_message_option.dart';
 import 'package:tmail_ui_user/features/thread/presentation/extensions/filter_message_option_style_extension.dart';
@@ -95,6 +94,7 @@ import 'package:tmail_ui_user/features/thread/presentation/model/delete_action_t
 import 'package:tmail_ui_user/features/thread/presentation/model/folder_load_more.dart';
 import 'package:tmail_ui_user/features/thread/presentation/model/loading_more_status.dart';
 import 'package:tmail_ui_user/features/thread/presentation/model/mail_list_shortcut_action_view_event.dart';
+import 'package:tmail_ui_user/features/thread/presentation/model/refresh_load_more_policy.dart';
 import 'package:tmail_ui_user/features/thread/presentation/model/search_status.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/method_level_exception.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -137,6 +137,8 @@ class ThreadController extends BaseController
   bool get canLoadMore => _folderLoadMore.hasMore;
 
   set canLoadMore(bool value) => _folderLoadMore.hasMore = value;
+
+  void stopLoadMoreUntilNextRead() => _folderLoadMore.stopUntilNextRead();
 
   ProviderSubscription<SearchStatus>? _searchStateSubscription;
   MailboxId? _currentMemoryMailboxId;
@@ -805,12 +807,15 @@ class ThreadController extends BaseController
     }
 
     _autoLoadMoreAfterLayout(onLoadMoreNotNeeded: () {
-      canLoadMore = false;
+      _folderLoadMore.stopUntilNextRead();
       loadingMoreStatus.value = LoadingMoreStatus.idle;
     });
   }
 
-  void _refreshChangesAllEmailSuccess(RefreshChangesAllEmailSuccess success) {
+  void _refreshChangesAllEmailSuccess(
+    RefreshChangesAllEmailSuccess success,
+    UnsignedInt requestedLimit,
+  ) {
     log('ThreadController::_refreshChangesAllEmailSuccess: RefreshedMailboxId = ${success.currentMailboxId?.asString} | SELECTED_MAILBOX_ID = ${selectedMailboxId?.asString} | SELECTED_MAILBOX_NAME = ${selectedMailbox?.name?.name}');
     final currentMailboxId = success.currentMailboxId;
 
@@ -820,7 +825,7 @@ class ThreadController extends BaseController
     }
     mailboxDashBoardController.setCurrentEmailState(success.currentEmailState);
     log('ThreadController::_refreshChangesAllEmailSuccess: COUNT = ${success.emailList.length}');
-    final emailsBeforeChanges = mailboxDashBoardController.emailsInCurrentMailbox;
+    final emailsBeforeChanges = mailboxDashBoardController.emailsInCurrentMailbox.toList();
     final emailsAfterChanges = success.emailList;
     final newListEmail = emailsAfterChanges.combine(emailsBeforeChanges);
     final emailListSynced = newListEmail.syncPresentationEmail(
@@ -834,7 +839,7 @@ class ThreadController extends BaseController
     if (mailboxDashBoardController.isSelectionEnabled()) {
       mailboxDashBoardController.listEmailSelected.value = listEmailSelected;
     }
-    _refreshLoadMoreState(success.emailChangeResponse);
+    _refreshLoadMoreState(success, emailsBeforeChanges, requestedLimit);
     logTrace(
       'ThreadController::_refreshChangesAllEmailSuccess():'
       'MailboxId = ${success.currentMailboxId?.asString}, '
@@ -848,10 +853,41 @@ class ThreadController extends BaseController
     _autoLoadMoreAfterLayout();
   }
 
-  void _refreshLoadMoreState(EmailChangeResponse? emailChangeResponse) {
-    if (emailChangeResponse.hasChanged && !canLoadMore) {
+  // A refresh shorter than its limit read the whole list, so a list known to end stays ended.
+  void _refreshLoadMoreState(
+    RefreshChangesAllEmailSuccess success,
+    List<PresentationEmail> listedBeforeChanges,
+    UnsignedInt requestedLimit,
+  ) {
+    if (canLoadMore) return;
+    final limit = requestedLimit.value.toInt();
+    // A limit below the listed count cut the rows past it.
+    if (!_folderLoadMore.endConfirmed || listedBeforeChanges.length > limit) {
       canLoadMore = true;
+      return;
     }
+    if (success.emailList.length < limit) return;
+    canLoadMore = RefreshLoadMorePolicy.hasRowsPastFullRefresh(
+      listed: listedBeforeChanges,
+      refreshed: success.emailList,
+      changedInList: _changedInSelectedList(success.emailChangeResponse),
+      collapseThreads: shouldCollapseThreads,
+    );
+  }
+
+  Iterable<PresentationEmail> _changedInSelectedList(EmailChangeResponse? changes) {
+    final filterOption = mailboxDashBoardController.filterMessageOption.value;
+    return [...?changes?.created, ...?changes?.updated]
+        .where((email) => filterOption.filterEmail(email) && _hasSelectedLabel(email))
+        .map((email) => email.toPresentationEmail())
+        .where(_belongsToSelectedList);
+  }
+
+  // A label list holds the emails carrying its keyword, whatever their mailbox.
+  bool _hasSelectedLabel(Email email) {
+    if (selectedMailbox?.isLabelMailbox != true) return true;
+    final keyword = selectedMailbox?.filterKeyword;
+    return keyword != null && email.keywords?[KeyWordIdentifier(keyword)] == true;
   }
 
   void getAllEmailAction({
@@ -907,9 +943,8 @@ class ThreadController extends BaseController
   }
 
   UnsignedInt get limitEmailFetched {
-    return _peakEmailCount == 0
-        ? ThreadConstants.defaultLimit
-        : UnsignedInt(_peakEmailCount);
+    // At least a page, so a new email in a short list does not cut its oldest row.
+    return UnsignedInt(max(_peakEmailCount, ThreadConstants.maxCountEmails));
   }
 
   /// [limitEmailFetched] for a read that goes to the server, which rejects
@@ -976,14 +1011,20 @@ class ThreadController extends BaseController
     _webSocketQueueHandler?.enqueue(WebSocketMessage(newState: cursor));
   }
 
-  Future<Either<Failure, Success>> _refreshChangeListEmailCache({bool collapseThreads = false}) async {
+  // A collapsed refresh reads the server, the others read the cache.
+  UnsignedInt _refreshLimit({required bool collapseThreads}) =>
+      collapseThreads ? _networkLimitEmailFetched : limitEmailFetched;
+
+  Future<Either<Failure, Success>> _refreshChangeListEmailCache({
+    bool collapseThreads = false,
+    UnsignedInt? limit,
+  }) async {
     final refreshState = await awaitShownAccountState(_refreshChangesEmailsInMailboxInteractor.execute(
       _session!,
       _accountId!,
       mailboxDashBoardController.currentEmailState!,
       sort: EmailSortOrderType.mostRecent.getSortOrder().toNullable(),
-      // A collapsed refresh reads the server; the others read the cache.
-      limit: collapseThreads ? _networkLimitEmailFetched : limitEmailFetched,
+      limit: limit ?? _refreshLimit(collapseThreads: collapseThreads),
       propertiesCreated: EmailUtils.getPropertiesForEmailGetMethod(
         _session!,
         _accountId!,
@@ -1027,8 +1068,10 @@ class ThreadController extends BaseController
     if (holdLoadMore) _holdLoadMoreForRefresh();
     try {
       final requestedState = mailboxDashBoardController.currentEmailState;
+      final requestedLimit = _refreshLimit(collapseThreads: collapseThreads);
       final refreshViewState = await _refreshChangeListEmailCache(
         collapseThreads: collapseThreads,
+        limit: requestedLimit,
       );
 
       // The cache is already synced, as in the web search branch of
@@ -1041,7 +1084,7 @@ class ThreadController extends BaseController
       dispatchState(refreshViewState);
 
       if (refreshState is RefreshChangesAllEmailSuccess) {
-        _refreshChangesAllEmailSuccess(refreshState);
+        _refreshChangesAllEmailSuccess(refreshState, requestedLimit);
         _stoppedDrainCursor = _advancedCursorWithMoreChanges(
           refreshState.emailChangeResponse,
           requestedState,

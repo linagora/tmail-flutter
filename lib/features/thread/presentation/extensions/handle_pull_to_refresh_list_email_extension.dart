@@ -18,7 +18,7 @@ extension HandlePullToRefreshListEmailExtension on ThreadController {
     log('HandlePullToRefreshListEmailExtension::onRefresh:Started');
     consumeState(Stream.value(Right(GetAllEmailLoading())));
     await Future.delayed(const Duration(milliseconds: 300)); // Create loading effect
-    canLoadMore = false;
+    stopLoadMoreUntilNextRead();
     loadingMoreStatus.value = LoadingMoreStatus.idle;
     // The server collapses threads only on a forced query.
     getAllEmailAction(forceEmailQuery: shouldCollapseThreads);

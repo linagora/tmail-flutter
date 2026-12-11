@@ -71,8 +71,25 @@ class FolderLoadMore {
 
   FolderLoadMoreState _state = const FolderLoadMoreIdle();
 
+  bool _hasMore = true;
+  bool _endUnconfirmed = false;
+
   /// Whether the folder may hold more emails than the list shows.
-  bool hasMore = true;
+  bool get hasMore => _hasMore;
+
+  set hasMore(bool value) {
+    _hasMore = value;
+    _endUnconfirmed = false;
+  }
+
+  /// Whether a read showed that the list holds the whole folder.
+  bool get endConfirmed => !_hasMore && !_endUnconfirmed;
+
+  /// Stops load-more until the next read, without showing that the list ended.
+  void stopUntilNextRead() {
+    _hasMore = false;
+    _endUnconfirmed = true;
+  }
 
   FolderLoadMoreState get state => _state;
 
