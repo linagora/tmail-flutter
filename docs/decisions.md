@@ -243,3 +243,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat and Dat H. Pham, in linagora/tmail-flutter#5321.
 - Why: without the stored mismatch, the LOOKUP that follows would show the wrong file as saved at once. Keeping it longer would need a persistent store, which ADR-0121 does not have.
 - Scope: `blob_drive_result.dart`, `lookup_answer_batch.dart`, `drive_save_session_notifier.dart`, ADR-0118, ADR-0121.
+
+## 2026-12-11, [UX] The retry toast names the cause of the failure
+
+- Decision: the retry toast names the cause: "No internet connection" for `NoNetworkError`, "Connection error" for `ConnectionError`, the server message for a method-level error, "Unknown error" otherwise.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5305.
+- Why: every retry toast said "Unknown error", even offline, so an offline start gave no hint that the network was the problem.
+- Scope: `BaseController.showRetryToast`.
