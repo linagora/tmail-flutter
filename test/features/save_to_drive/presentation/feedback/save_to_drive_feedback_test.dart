@@ -56,7 +56,7 @@ void main() {
     String name,
     DriveUploadOutcome? outcome,
     SaveToDriveFailureCause? cause,
-    String Function(AppLocalizations) message,
+    String Function(AppLocalizations)? message,
   })>[
     (
       name: 'shows success for a saved file',
@@ -88,7 +88,42 @@ void main() {
       cause: SaveToDriveFailureCause.driveFull,
       message: (l) => 'error:${l.yourDriveIsFull}',
     ),
+    (
+      name: 'shows an error when the upload failed',
+      outcome: null,
+      cause: SaveToDriveFailureCause.uploadFailed,
+      message: (l) => 'error:${l.couldNotSaveTheAttachment}',
+    ),
+    (
+      name: 'shows an error when Drive denied access',
+      outcome: null,
+      cause: SaveToDriveFailureCause.denied,
+      message: (l) => 'error:${l.driveAccessDenied}',
+    ),
+    (
+      name: 'shows an error when Save to Drive is not available',
+      outcome: null,
+      cause: SaveToDriveFailureCause.unavailable,
+      message: (l) => 'error:${l.saveToDriveNotAvailable}',
+    ),
+    (
+      name: 'asks to check Drive when the save is not confirmed',
+      outcome: const DriveUploadUnconfirmed(DriveUnconfirmedReason.timeout),
+      cause: SaveToDriveFailureCause.notConfirmed,
+      message: (l) => 'error:${l.couldNotConfirmTheSave}',
+    ),
+    (
+      name: 'shows no toast for a save the user stopped',
+      outcome: const DriveUploadNotSaved(DriveNotSavedReason.stopped),
+      cause: null,
+      message: null,
+    ),
   ];
+
+  test('every failure cause has a case above', () {
+    final covered = cases.map((scenario) => scenario.cause).whereType<SaveToDriveFailureCause>();
+    expect(covered.toSet(), SaveToDriveFailureCause.values.toSet());
+  });
 
   for (final scenario in cases) {
     testWidgets(scenario.name, (tester) async {
@@ -97,7 +132,8 @@ void main() {
 
       showSaveOneFeedback(context, outcome: scenario.outcome, cause: scenario.cause);
 
-      expect(toast.messages, [scenario.message(l)]);
+      final message = scenario.message;
+      expect(toast.messages, message == null ? isEmpty : [message(l)]);
     });
   }
 
