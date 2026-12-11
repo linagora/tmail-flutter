@@ -4,6 +4,7 @@ import 'package:core/presentation/utils/app_toast.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/identities/bridge/account_identities_source.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
@@ -256,6 +257,36 @@ void main() {
       
       // assert
       await expectLater(identitiesController.listAllIdentities, [identity3]);
+    });
+
+    test(
+      'shows the identities the server returns WHEN Settings opens, '
+      'not the ones another screen cached before',
+    () async {
+      // arrange
+      final accountId = AccountId(Id('value'));
+      final cachedIdentity = Identity(name: 'cached', mayDelete: true);
+      final createdElsewhere = Identity(name: 'created elsewhere', mayDelete: true);
+      when(mockGetAllIdentitiesInteractor.execute(any, any, properties: anyNamed('properties')))
+        .thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess([cachedIdentity], null))));
+      await Get.find<AccountIdentitiesSource>()
+        .load(SessionFixtures.aliceSession, accountId)
+        .last;
+      when(mockGetAllIdentitiesInteractor.execute(any, any, properties: anyNamed('properties')))
+        .thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess(
+          [cachedIdentity, createdElsewhere],
+          null))));
+      when(mockManageAccountDashBoardController.ownEmailAddress).thenReturn(RxString(''));
+      when(mockManageAccountDashBoardController.accountId).thenReturn(Rxn());
+      when(mockManageAccountDashBoardController.sessionCurrent).thenReturn(SessionFixtures.aliceSession);
+
+      // act
+      identitiesController.onInit();
+      mockManageAccountDashBoardController.accountId.value = accountId;
+      await pumpEventQueue();
+
+      // assert
+      expect(identitiesController.listAllIdentities, contains(createdElsewhere));
     });
   });
 }

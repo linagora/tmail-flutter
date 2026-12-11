@@ -768,6 +768,17 @@ void main() {
       verifyNever(getAllIdentitiesInteractor.execute(any, any));
     });
 
+    testWidgets('opens the email WHEN the account has no identity at all', (tester) async {
+      answerIdentities([]);
+
+      singleEmailController.onInit();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      verify(getAllIdentitiesInteractor.execute(any, any)).called(1);
+    });
+
     testWidgets('loads the identities once for every email opened, before and after they arrive', (tester) async {
       answerIdentities([serverDefaultIdentity]);
       SingleEmailController openEmail() => SingleEmailController(

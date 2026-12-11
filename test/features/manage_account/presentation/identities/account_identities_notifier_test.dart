@@ -196,6 +196,47 @@ void main() {
     });
   });
 
+  group('progress', () {
+    test('reports loading on the first load, not WHEN the identities are cached', () async {
+      final firstStates = source.load(session, alice).toList();
+      await pumpEventQueue();
+      interactor.answer(0, [first]);
+      expect((await firstStates).map((state) => state.fold((f) => f, (s) => s)).first, isA<GetAllIdentitiesLoading>());
+
+      final cachedStates = await source.load(session, alice).toList();
+
+      expect(cachedStates, hasLength(1));
+      expect(cachedStates.single.fold((f) => f, (s) => s), isA<GetAllIdentitiesSuccess>());
+    });
+
+    test('reports loading on every refresh, also WHEN the identities are cached', () async {
+      await answeredLoad(0, [first]);
+
+      final refreshStates = source.refresh(session, alice).toList();
+      await pumpEventQueue();
+      interactor.answer(1, [first, second]);
+      final states = (await refreshStates).map((state) => state.fold((f) => f, (s) => s)).toList();
+
+      expect(states.first, isA<GetAllIdentitiesLoading>());
+      expect(states.last, isA<GetAllIdentitiesSuccess>());
+    });
+
+    test('answers a failure WHEN the request throws, and loads again on the next read', () async {
+      final failing = source.load(session, alice).last;
+      await pumpEventQueue();
+      interactor.requests[0].answer.completeError(Exception('socket closed'));
+
+      final result = await failing;
+      expect(result.fold((f) => f, (s) => s), isA<GetAllIdentitiesFailure>());
+
+      final retry = source.load(session, alice).last;
+      await pumpEventQueue();
+      interactor.answer(1, [first]);
+      await retry;
+      expect(source.cachedOf(alice), [first]);
+    });
+  });
+
   group('clear', () {
     test('SHOULD NOT let an answer that arrives after it fill the cache again', () async {
       final load = source.load(session, alice).last;
