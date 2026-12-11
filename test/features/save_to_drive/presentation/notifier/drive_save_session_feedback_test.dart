@@ -10,6 +10,7 @@ import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_access_exceptions.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
@@ -246,5 +247,77 @@ void main() {
 
     expect(blobAccess.mintedBlobIds, [Id('blob-1')]);
     expect(client.requests, isEmpty);
+  });
+
+  testWidgets('an upload with no answer asks to check Drive', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadUnconfirmed(DriveUnconfirmedReason.timeout));
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(toast.messages, ['error:${l.couldNotConfirmTheSave}']);
+  });
+
+  testWidgets('a blob URL mint that times out says the attachment could not be got', (tester) async {
+    final l = await pumpApp(tester);
+    blobAccess.error = const BlobAccessTimeout();
+    final container = makeContainer();
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(client.requests, isEmpty);
+    expect(toast.messages, ['error:${l.couldNotGetTheAttachment}']);
+  });
+
+  testWidgets('an upload that throws says Drive could not be reached', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final upload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = upload.future;
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+    upload.completeError(StateError('host crashed'));
+    await flush(tester);
+
+    expect(toast.messages, ['error:${l.couldNotReachDrive}']);
+  });
+
+  testWidgets('a refused intent says Drive access was denied', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadNotSaved(DriveNotSavedReason.forbidden));
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(toast.messages, ['error:${l.driveAccessDenied}']);
+  });
+
+  testWidgets('two saves end with one toast each, in tap order', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = firstUpload.future;
+    client.outcomes['blob-2'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush(tester);
+    expect(client.uploadedBlobIds, ['blob-1']);
+    firstUpload.complete(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
+    await flush(tester);
+
+    expect(toast.messages, [
+      'error:${l.couldNotSaveTheAttachment}',
+      'success:${l.savedToTwakeDrive}',
+    ]);
   });
 }
