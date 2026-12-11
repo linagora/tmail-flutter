@@ -20,6 +20,7 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/save_to_drive_attachment_chip.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
+import 'package:model/email/presentation_email.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 
@@ -60,7 +61,7 @@ void main() {
   Future<void> pump(
     WidgetTester tester, {
     required Size size,
-    EmailId? emailId,
+    PresentationEmail? email,
     bool inScope = true,
     SaveToDriveAvailability? availability,
   }) async {
@@ -85,7 +86,7 @@ void main() {
                   attachments: [attachment],
                   responsiveUtils: ResponsiveUtils(),
                   imagePaths: ImagePaths(),
-                  emailId: emailId,
+                  email: email,
                 ),
               ),
             ),
@@ -97,12 +98,12 @@ void main() {
     await tester.pump();
   }
 
-  final email = EmailId(Id('email-1'));
+  final shownEmail = PresentationEmail(id: EmailId(Id('email-1')));
 
   for (final (name, size) in [('narrow', const Size(400, 800)), ('wide', const Size(1200, 800))]) {
     group('$name layout', () {
       testWidgets('an email with Drive available shows the Save chip', (tester) async {
-        await pump(tester, size: size, emailId: email);
+        await pump(tester, size: size, email: shownEmail);
 
         expect(find.byType(SaveToDriveAttachmentChip), findsOneWidget);
         expect(find.byType(AttachmentItemWidget), findsNothing);
@@ -116,14 +117,14 @@ void main() {
       });
 
       testWidgets('without Drive the plain item stays', (tester) async {
-        await pump(tester, size: size, emailId: email, availability: SaveToDriveAvailability.empty);
+        await pump(tester, size: size, email: shownEmail, availability: SaveToDriveAvailability.empty);
 
         expect(find.byType(SaveToDriveAttachmentChip), findsNothing);
         expect(find.byType(AttachmentItemWidget), findsOneWidget);
       });
 
       testWidgets('outside a conversation scope the plain item stays', (tester) async {
-        await pump(tester, size: size, emailId: email, inScope: false);
+        await pump(tester, size: size, email: shownEmail, inScope: false);
 
         expect(find.byType(SaveToDriveAttachmentChip), findsNothing);
         expect(find.byType(AttachmentItemWidget), findsOneWidget);

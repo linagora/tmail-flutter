@@ -25,6 +25,8 @@ import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
+import 'package:model/email/presentation_email.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import '../notifier/drive_save_session_fakes.dart';
@@ -66,6 +68,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
+        savedToDriveKeywordRepositoryProvider.overrideWithValue(FakeKeywordEmailRepository()),
         workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
         blobAccessOverride(FakeUnauthenticatedBlobAccessApi()),
         saveToDriveAvailabilityProvider.overrideWithValue(SaveToDriveAvailability(
@@ -88,7 +91,7 @@ void main() {
               scopeKey: DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1'),
               child: SaveToDriveAttachmentChip(
                 attachment: attachment,
-                emailId: EmailId(Id('email-1')),
+                email: PresentationEmail(id: EmailId(Id('email-1'))),
                 imagePaths: ImagePaths(),
                 viewAttachmentAction: viewed.add,
               ),
