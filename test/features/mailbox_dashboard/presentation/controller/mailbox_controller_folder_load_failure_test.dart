@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:core/presentation/views/toast/tmail_toast.dart';
 import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/state/success.dart';
 import 'package:dartz/dartz.dart' show Either, Left, Right;
@@ -39,6 +42,31 @@ Stream<Either<Failure, Success>> _cachedFoldersThen(Either<Failure, Success> ser
   await Future<void>(() {});
   yield Right(GetAllMailboxSuccess(mailboxList: [_inbox], currentMailboxState: State('cached')));
   yield serverAnswer;
+}
+
+/// The device goes back online each time the returned controller emits.
+StreamController<void> _stubBackOnline() {
+  final online = StreamController<void>.broadcast();
+  addTearDown(online.close);
+  when(networkConnectionController.internetRestored).thenAnswer((_) => online.stream);
+  return online;
+}
+
+/// A folder load that counts how many times it was retried.
+class _CountedReload {
+  _CountedReload({this.answers = true});
+
+  /// False keeps every reload running, as a slow server would.
+  final bool answers;
+  int count = 0;
+
+  late final Stream<Either<Failure, Success>> stream = Stream.multi((controller) {
+    count++;
+    if (!answers) return;
+    controller
+      ..add(Right(GetAllMailboxSuccess(mailboxList: [_inbox], currentMailboxState: State('server'))))
+      ..close();
+  });
 }
 
 void main() {
@@ -117,6 +145,227 @@ void main() {
         contains(_inbox.role));
     // The email list loads only once a mailbox is selected.
     expect(mailboxDashboardController.selectedMailbox.value?.id, _inbox.id);
+  });
+
+  final failureMessages = {
+    'there is no internet connection when Mailbox/get fails offline':
+        (exception: const NoNetworkError(), message: 'No internet connection'),
+    'the connection failed when Mailbox/get cannot reach the server':
+        (exception: const ConnectionError(), message: 'Connection error'),
+  };
+  failureMessages.forEach((reason, failure) {
+    testWidgets('says $reason', (tester) async {
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(failure.exception)),
+          ));
+
+      await launch(tester);
+
+      verify(appToast.showToastMessageWithMultipleActions(
+        any,
+        failure.message,
+        actions: anyNamed('actions'),
+        backgroundColor: anyNamed('backgroundColor'),
+        textColor: anyNamed('textColor'),
+        infinityToast: true,
+      )).called(1);
+    });
+  });
+
+  group('back online after an offline folder load:', () {
+    // The harness shares one network mock across tests.
+    setUp(() => clearInteractions(networkConnectionController));
+
+    testWidgets('reloads the folders once', (tester) async {
+      final online = _stubBackOnline();
+      final reload = _CountedReload();
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: reload.stream)),
+          ));
+      await launch(tester);
+      expect(reload.count, 0);
+      // The toast is mocked, so a real one stands in for the retry toast it shows.
+      TMailToast.showToast('Retry toast', tester.element(find.byType(SizedBox).first));
+      await tester.pumpAndSettle();
+      expect(find.text('Retry toast'), findsOneWidget);
+
+      online.add(null);
+      await tester.pumpAndSettle();
+      online.add(null);
+      await tester.pumpAndSettle();
+
+      expect(reload.count, 1);
+      expect(mailboxController.currentMailboxState, State('server'));
+      expect(find.text('Retry toast'), findsNothing);
+    });
+
+    testWidgets('should not reload again while the first reload is still running', (tester) async {
+      final online = _stubBackOnline();
+      final reload = _CountedReload(answers: false);
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: reload.stream)),
+          ));
+      await launch(tester);
+
+      online.add(null);
+      await tester.pump();
+      online.add(null);
+      await tester.pump();
+
+      expect(reload.count, 1);
+    });
+
+    testWidgets('reloads the folders when back online after a manual retry failed offline', (tester) async {
+      final online = _stubBackOnline();
+      final reload = _CountedReload();
+      final failedRetry = Stream<Either<Failure, Success>>.value(
+        Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: reload.stream)),
+      );
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: failedRetry)),
+          ));
+      await launch(tester);
+
+      mailboxController.retryActionOf(failedRetry)();
+      await tester.pumpAndSettle();
+      online.add(null);
+      await tester.pumpAndSettle();
+
+      expect(reload.count, 1);
+      expect(mailboxController.currentMailboxState, State('server'));
+    });
+
+    testWidgets('should not reload again when back online while a manual retry is still running',
+        (tester) async {
+      final online = _stubBackOnline();
+      final reload = _CountedReload(answers: false);
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: reload.stream)),
+          ));
+      await launch(tester);
+
+      mailboxController.retryActionOf(reload.stream)();
+      await tester.pump();
+      online.add(null);
+      await tester.pump();
+
+      expect(reload.count, 1);
+    });
+
+    testWidgets('should not wait for the network when the failure is not a lost connection',
+        (tester) async {
+      _stubBackOnline();
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const SocketError(), onRetry: _CountedReload().stream)),
+          ));
+
+      await launch(tester);
+
+      verifyNever(networkConnectionController.internetRestored);
+    });
+
+    testWidgets('should not wait for the network when the failure cannot be retried', (tester) async {
+      _stubBackOnline();
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const NoNetworkError())),
+          ));
+
+      await launch(tester);
+
+      verifyNever(networkConnectionController.internetRestored);
+    });
+
+    testWidgets('should not reload the folders of an account no longer shown', (tester) async {
+      final online = _stubBackOnline();
+      final reload = _CountedReload();
+      final accountSource = ActiveAccountSourceFixtures.putShowing(DelegationFixtures.aliceAccountId);
+      when(getAllMailboxInteractor.execute(any, DelegationFixtures.aliceAccountId))
+          .thenAnswer((_) => _cachedFoldersThen(
+                Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: reload.stream)),
+              ));
+      // The folders of the newly shown account are still loading when the network is back.
+      final pendingFolders = StreamController<Either<Failure, Success>>();
+      addTearDown(pendingFolders.close);
+      when(getAllMailboxInteractor.execute(any, DelegationFixtures.bobAccountId))
+          .thenAnswer((_) => pendingFolders.stream);
+      await launch(tester);
+
+      accountSource.show(DelegationFixtures.bobAccountId);
+      await tester.pump();
+      online.add(null);
+      await tester.pump();
+
+      expect(reload.count, 0);
+    });
+
+    testWidgets('should not reload the folders once the session ended', (tester) async {
+      final online = _stubBackOnline();
+      final reload = _CountedReload();
+      final accountSource = ActiveAccountSourceFixtures.putShowing(DelegationFixtures.aliceAccountId);
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: reload.stream)),
+          ));
+      await launch(tester);
+
+      // Ending the session starts a new switch attempt and shows no account.
+      accountSource.currentSwitchAttemptId++;
+      accountSource.clear();
+      online.add(null);
+      await tester.pumpAndSettle();
+
+      expect(reload.count, 0);
+    });
+
+    testWidgets('should not reload the folders once the server answered', (tester) async {
+      final online = _stubBackOnline();
+      final reload = _CountedReload();
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: reload.stream)),
+          ));
+      await launch(tester);
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Right(GetAllMailboxSuccess(mailboxList: [_inbox], currentMailboxState: State('server'))),
+          ));
+      await mailboxController.refreshAllMailbox();
+      await tester.pumpAndSettle();
+
+      online.add(null);
+      await tester.pumpAndSettle();
+
+      expect(reload.count, 0);
+    });
+
+    testWidgets('should not reload the folders again after a retry from the toast succeeded',
+        (tester) async {
+      final online = _stubBackOnline();
+      final reload = _CountedReload();
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: reload.stream)),
+          ));
+      await launch(tester);
+
+      mailboxController.retryActionOf(reload.stream)();
+      await tester.pumpAndSettle();
+      online.add(null);
+      await tester.pumpAndSettle();
+
+      expect(reload.count, 1);
+    });
+
+    testWidgets('should not reload the folders after the controller is closed', (tester) async {
+      final online = _stubBackOnline();
+      final reload = _CountedReload();
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: reload.stream)),
+          ));
+      await launch(tester);
+
+      mailboxController.onClose();
+      online.add(null);
+      await tester.pumpAndSettle();
+
+      expect(reload.count, 0);
+    });
   });
 
   testWidgets('keeps the sending queue open when a later folder load fails', (tester) async {

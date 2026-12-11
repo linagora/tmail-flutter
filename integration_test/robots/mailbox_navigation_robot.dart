@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:patrol/patrol.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 
@@ -38,5 +39,12 @@ class MailboxNavigationRobot extends CoreRobot implements AbstractMailboxNavigat
     await _ensureReady(finder);
     await finder.tap();
     await $.pumpAndSettle(duration: const Duration(seconds: 2));
+  }
+
+  @override
+  Future<void> pullToRefreshFolders(PatrolFinder topFolder) async {
+    await _ensureReady(topFolder);
+    await $.tester.drag(topFolder.first, const Offset(0, 400));
+    await $.pump(const Duration(seconds: 1));
   }
 }

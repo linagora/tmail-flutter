@@ -70,14 +70,20 @@ class ThreadRepositoryImpl extends ThreadRepository {
 
     if (!localEmailResponse.hasEmails()
         || (localEmailResponse.emailList?.length ?? 0) < ThreadConstants.defaultLimit.value) {
-      networkEmailResponse = await mapDataSource[DataSourceType.network]!.getAllEmail(
-        session,
-        accountId,
-        limit: limit,
-        position: position,
-        sort: sort,
-        filter: emailFilter?.filter,
-        properties: propertiesCreated);
+      try {
+        networkEmailResponse = await mapDataSource[DataSourceType.network]!.getAllEmail(
+          session,
+          accountId,
+          limit: limit,
+          position: position,
+          sort: sort,
+          filter: emailFilter?.filter,
+          properties: propertiesCreated);
+      } catch (_) {
+        // Offline start: show the cached emails before reporting the failed refresh.
+        if (localEmailResponse.hasEmails()) yield localEmailResponse;
+        rethrow;
+      }
       if (_isApproveFilterOption(emailFilter?.filterOption, networkEmailResponse.emailList)) {
         _getFirstPage(
           session,

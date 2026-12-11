@@ -11,4 +11,7 @@ abstract class AbstractMailboxAssertionRobot {
   );
   Future<void> expectMailboxSelected(PatrolFinder mailbox);
   Future<void> expectLabelSelected(PatrolFinder label);
+
+  Future<void> expectRetryToastVisible();
+  Future<void> expectRetryToastGone();
 }

@@ -781,9 +781,13 @@ abstract class BaseController extends GetxController
     if (currentOverlayContext == null || currentContext == null) return;
 
     final exception = failure.exception;
-    final errorMessage = exception is MethodLevelErrors && exception.message != null
-      ? AppLocalizations.of(currentContext!).unexpectedError(exception.message!)
-      : AppLocalizations.of(currentContext!).unknownError;
+    final appLocalizations = AppLocalizations.of(currentContext!);
+    final errorMessage = switch (exception) {
+      MethodLevelErrors(message: final message?) => appLocalizations.unexpectedError(message),
+      NoNetworkError() => appLocalizations.no_internet_connection,
+      ConnectionError() => appLocalizations.connectionError,
+      _ => appLocalizations.unknownError,
+    };
 
     appToast.showToastMessageWithMultipleActions(
       currentOverlayContext!,

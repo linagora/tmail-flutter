@@ -548,6 +548,102 @@ void main() {
         any,
       ));
     });
+
+    test('when local cache has fewer than default limit emails '
+         'and network errors '
+         'should return email from local then the network error', () async {
+      // Arrange
+      final localEmails =
+          List.generate(3, (index) => Email(id: EmailId(Id('local_$index'))));
+      final networkError = Exception('Network error');
+      when(threadDataSource.getAllEmailCache(
+        any,
+        any,
+        filterOption: anyNamed('filterOption'),
+        inMailboxId: anyNamed('inMailboxId'),
+        limit: anyNamed('limit'),
+        sort: anyNamed('sort'),
+      )).thenAnswer((_) => Future.value(localEmails));
+
+      when(stateDataSource.getState(any, any, any))
+          .thenAnswer((_) => Future.value(State('local_state')));
+
+      when(threadDataSource.getAllEmail(
+        any,
+        any,
+        limit: anyNamed('limit'),
+        position: anyNamed('position'),
+        sort: anyNamed('sort'),
+        filter: anyNamed('filter'),
+        properties: anyNamed('properties'),
+      )).thenThrow(networkError);
+
+      // Act
+      final stream = threadRepository.getAllEmail(
+        SessionFixtures.aliceSession,
+        AccountFixtures.aliceAccountId,
+      );
+
+      // Assert
+      await expectLater(
+        stream,
+        emitsInOrder([
+          isA<EmailsResponse>()
+              .having((response) => response.emailList, 'emailList', localEmails),
+          emitsError(networkError),
+          emitsDone,
+        ]),
+      );
+      verifyNever(threadDataSource.update(
+        any,
+        any,
+        created: anyNamed('created'),
+      ));
+      verifyNever(stateDataSource.saveState(
+        any,
+        any,
+        any,
+      ));
+    });
+
+    test('when local cache is empty and network errors '
+         'should return only the network error', () async {
+      // Arrange
+      final networkError = Exception('Network error');
+      when(threadDataSource.getAllEmailCache(
+        any,
+        any,
+        filterOption: anyNamed('filterOption'),
+        inMailboxId: anyNamed('inMailboxId'),
+        limit: anyNamed('limit'),
+        sort: anyNamed('sort'),
+      )).thenAnswer((_) => Future.value(<Email>[]));
+
+      when(stateDataSource.getState(any, any, any))
+          .thenAnswer((_) => Future.value(null));
+
+      when(threadDataSource.getAllEmail(
+        any,
+        any,
+        limit: anyNamed('limit'),
+        position: anyNamed('position'),
+        sort: anyNamed('sort'),
+        filter: anyNamed('filter'),
+        properties: anyNamed('properties'),
+      )).thenThrow(networkError);
+
+      // Act
+      final stream = threadRepository.getAllEmail(
+        SessionFixtures.aliceSession,
+        AccountFixtures.aliceAccountId,
+      );
+
+      // Assert
+      await expectLater(
+        stream,
+        emitsInOrder([emitsError(networkError), emitsDone]),
+      );
+    });
   });
 
   group('The functions regard to updateEmailCache:', () {

@@ -1,6 +1,7 @@
 import 'package:patrol/patrol.dart';
 
 import '../robots/abstract/abstract_hardware_keyboard_robot.dart';
+import '../robots/abstract/abstract_network_robot.dart';
 import '../robots/abstract/abstract_common_robot.dart';
 import '../robots/abstract/abstract_account_switcher_robot.dart';
 import '../robots/abstract/abstract_settings_robot.dart';
@@ -72,4 +73,7 @@ class WebRobotFactory implements RobotFactory {
   @override
   AbstractHardwareKeyboardRobot hardwareKeyboardRobot() =>
       WebHardwareKeyboardRobot($);
+
+  @override
+  AbstractNetworkRobot? networkRobot() => null;
 }
