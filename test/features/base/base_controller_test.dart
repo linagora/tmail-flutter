@@ -516,6 +516,12 @@ void main() {
       clearInteractions(mockLanguageCacheManager);
       clearInteractions(mockDeleteAuthorityOidcInteractor);
       clearInteractions(mockDeleteCredentialInteractor);
+      // Unstubbed, the nice mocks return a fake Either that the credentials
+      // teardown cannot fold, so every test would take its failure path.
+      when(mockDeleteCredentialInteractor.execute())
+          .thenAnswer((_) async => Right(DeleteCredentialSuccess()));
+      when(mockDeleteAuthorityOidcInteractor.execute())
+          .thenAnswer((_) async => Right(DeleteAuthorityOidcSuccess()));
       when(mockTwakeAppManager.runClearDataOnce(any)).thenAnswer(
         (invocation) => (invocation.positionalArguments[0] as Future<void> Function())());
     });
