@@ -412,6 +412,32 @@ void main() {
       expect(logHandler.errorRecords.single.exception, keywordRepository.error);
     });
   });
+
+  test('without an email repository a save does not start', () async {
+    final unbound = ProviderContainer.test(
+      overrides: [
+        driveIntentClientProvider.overrideWithValue(client),
+        workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+        unauthenticatedBlobAccessApiProvider.overrideWithValue(blobAccess),
+        saveToDriveAvailabilityProvider.overrideWithValue(
+          SaveToDriveAvailability(
+            account: account,
+            platformUrl: Uri.https('drive.example.com'),
+            unsupported: const {},
+          ),
+        ),
+      ],
+    );
+    unbound.read(activeAccountProvider.notifier).applySession(account.session);
+    unbound.listen(sessionProvider, (_, _) {});
+    client.outcomes['blob-1'] = Future.value(saved);
+
+    expect(() => unbound.read(sessionProvider.notifier).saveOne(first), returnsNormally);
+    await flushSaveQueue();
+
+    expect(unbound.read(sessionProvider), isEmpty);
+    expect(client.uploadedBlobIds, isEmpty);
+  });
 }
 
 class _RecordingExceptionThrower implements ExceptionThrower {
