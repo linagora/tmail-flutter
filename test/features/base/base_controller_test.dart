@@ -71,6 +71,12 @@ import 'package:tmail_ui_user/main/utils/toast_manager.dart';
 import 'package:tmail_ui_user/main/utils/twake_app_manager.dart';
 import 'package:uuid/uuid.dart';
 import 'package:tmail_ui_user/features/base/session_end/session_end_handler.dart';
+import 'package:core/utils/logging/app_logger_registry.dart';
+import 'package:tmail_ui_user/features/base/session_end/session_end_registry.dart';
+import 'package:tmail_ui_user/features/caching/session_end/cache_session_prepare.dart';
+import 'package:tmail_ui_user/features/login/domain/state/delete_authority_oidc_state.dart';
+import 'package:tmail_ui_user/features/login/domain/state/delete_credential_state.dart';
+import 'package:tmail_ui_user/features/login/presentation/session_end/credentials_session_teardown.dart';
 import 'package:tmail_ui_user/features/composer/presentation/session_end/web_composer_session_prepare.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_view_web.dart';
 import 'package:tmail_ui_user/features/composer/presentation/manager/composer_manager.dart';
@@ -78,6 +84,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/domain/repository/compo
 import 'package:tmail_ui_user/features/mailbox_dashboard/domain/usecases/remove_all_composer_cache_interactor.dart';
 
 import '../../fixtures/account_fixtures.dart';
+import '../../fixtures/capturing_log_handler.dart';
 import '../../fixtures/active_account_source_fixtures.dart';
 import '../../fixtures/delegation_fixtures.dart';
 import '../../fixtures/session_fixtures.dart';
@@ -690,6 +697,103 @@ void main() {
       await mockBaseController.clearAllData();
 
       expect(webViewPlatform.calls, ['cookies', 'storage']);
+    });
+  });
+
+  group('BaseController without a session-end registry', () {
+    late CapturingLogHandler logHandler;
+
+    setUp(() {
+      logHandler = CapturingLogHandler();
+      AppLoggerRegistry.instance.registerHandler(logHandler);
+      Get.delete<SessionEndRegistry>(force: true);
+      clearInteractions(mockCachingManager);
+      when(mockTwakeAppManager.runClearDataOnce(any)).thenAnswer(
+        (invocation) => (invocation.positionalArguments[0] as Future<void> Function())());
+      when(mockAuthorizationInterceptors.authenticationType).thenReturn(AuthenticationType.basic);
+      addTearDown(() {
+        AppLoggerRegistry.instance.resetForTesting();
+        SessionEndBindings().dependencies();
+      });
+    });
+
+    List<String> registryWarnings() => logHandler.warningRecords
+        .map((record) => record.rawMessage)
+        .where((message) => message.contains('SessionEndRegistry is not bound'))
+        .toList();
+
+    test('clearAllData clears nothing and logs that the registry is missing', () async {
+      await mockBaseController.clearAllData();
+
+      verifyNever(mockCachingManager.clearAllOrThrow());
+      expect(registryWarnings(), [contains('teardown')]);
+    });
+
+    test('an account switch logs that the registry is missing before it prepares', () async {
+      await mockBaseController.logoutToSignInNewAccount(
+        session: SessionFixtures.aliceSession,
+        accountId: AccountFixtures.aliceAccountId,
+        onSuccessCallback: () {},
+        onFailureCallback: ({exception}) {},
+      );
+
+      expect(registryWarnings(), contains(contains('prepare')));
+    });
+  });
+
+  group('CredentialsSessionTeardown', () {
+    tearDown(() {
+      reset(mockAuthorizationInterceptors);
+      reset(mockDeleteCredentialInteractor);
+      reset(mockDeleteAuthorityOidcInteractor);
+    });
+
+    test('basic: throws the failure when the credentials cannot be deleted', () async {
+      final failure = DeleteCredentialFailure(Exception('disk'));
+      when(mockAuthorizationInterceptors.authenticationType).thenReturn(AuthenticationType.basic);
+      when(mockDeleteCredentialInteractor.execute()).thenAnswer((_) async => Left(failure));
+
+      await expectLater(const CredentialsSessionTeardown().onTeardown(), throwsA(same(failure)));
+    });
+
+    test('OIDC: throws the failure when the authority cannot be deleted', () async {
+      final failure = DeleteAuthorityOidcFailure(Exception('disk'));
+      when(mockAuthorizationInterceptors.authenticationType).thenReturn(AuthenticationType.oidc);
+      when(mockDeleteAuthorityOidcInteractor.execute()).thenAnswer((_) async => Left(failure));
+
+      await expectLater(const CredentialsSessionTeardown().onTeardown(), throwsA(same(failure)));
+    });
+
+    test('completes when the credentials are deleted', () async {
+      when(mockAuthorizationInterceptors.authenticationType).thenReturn(AuthenticationType.basic);
+      when(mockDeleteCredentialInteractor.execute())
+          .thenAnswer((_) async => Right(DeleteCredentialSuccess()));
+
+      await const CredentialsSessionTeardown().onTeardown();
+
+      verify(mockDeleteCredentialInteractor.execute()).called(1);
+    });
+  });
+
+  group('MailCacheSessionPrepare', () {
+    setUp(() => clearInteractions(mockCachingManager));
+
+    test('clears the mail cache once when the session is present', () async {
+      await const MailCacheSessionPrepare().onPrepare(SessionEndContext(
+        trigger: SessionEndTrigger.userSignOut,
+        session: SessionFixtures.aliceSession,
+        accountId: AccountFixtures.aliceAccountId,
+      ));
+
+      verify(mockCachingManager.clearMailDataCached()).called(1);
+    });
+
+    test('clears nothing when the session is missing', () async {
+      await const MailCacheSessionPrepare().onPrepare(const SessionEndContext(
+        trigger: SessionEndTrigger.userSignOut,
+      ));
+
+      verifyNever(mockCachingManager.clearMailDataCached());
     });
   });
 

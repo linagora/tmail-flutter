@@ -546,7 +546,7 @@ abstract class BaseController extends GetxController
     Session? session,
     AccountId? accountId,
   ) async {
-    await getBinding<SessionEndRegistry>()?.prepare(SessionEndContext(
+    await _sessionEndRegistry('prepare')?.prepare(SessionEndContext(
       trigger: trigger,
       session: session,
       accountId: accountId,
@@ -699,8 +699,18 @@ abstract class BaseController extends GetxController
   ///
   /// What a session end clears is listed in `SessionEndBindings`.
   Future<void> clearAllData() => twakeAppManager.runClearDataOnce(
-        () async => getBinding<SessionEndRegistry>()?.teardown(),
+        () async => _sessionEndRegistry('teardown')?.teardown(),
       );
+
+  /// Logout must not fail for a missing binding, so it goes on, but says that
+  /// it cleared nothing.
+  SessionEndRegistry? _sessionEndRegistry(String step) {
+    final registry = getBinding<SessionEndRegistry>();
+    if (registry == null) {
+      logWarning('$runtimeType::$step: SessionEndRegistry is not bound, the session end clears nothing');
+    }
+    return registry;
+  }
 
   int getMinInputLengthAutocomplete({
     required Session session,
