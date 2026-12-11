@@ -19,4 +19,13 @@ abstract final class DriveIntentShims {
       }
     };
     ''';
+
+  // The listener stamps origin and frame, so targetOrigin is ignored.
+  static String get channelPostMessageShim => '''
+    window.parent = {
+      postMessage: function(data) {
+        $channelName.postMessage(typeof data === 'string' ? data : JSON.stringify(data));
+      }
+    };
+    ''';
 }

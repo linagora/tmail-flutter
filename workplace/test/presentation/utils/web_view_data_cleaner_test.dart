@@ -2,6 +2,7 @@ import 'package:core/utils/platform_info.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:workplace/presentation/intent_client/live_drive_web_views.dart';
 import 'package:workplace/presentation/utils/web_view_data_cleaner.dart';
 
 final _calls = <String>[];
@@ -25,6 +26,13 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     await clearAllWebViewData();
     expect(_calls, ['cookies', 'android storage']);
+  });
+
+  test('Should close live Drive WebViews before wiping cookies', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    LiveDriveWebViews.add(() async => _calls.add('webview closed'));
+    await clearAllWebViewData();
+    expect(_calls, ['webview closed', 'cookies', 'android storage']);
   });
 
   test('Should delete cookies and all website data since epoch on iOS', () async {
