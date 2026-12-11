@@ -18,12 +18,14 @@ void main() {
   late List<FakeHost> hosts;
   late _Answer answer;
   late DriveIntentClient client;
+  late bool driveSendsReady;
   final sentAt = DateTime.utc(2026);
   final url = Uri.parse(driveOrigin);
 
   setUp(() {
     repository = FakeRepository();
     hosts = [];
+    driveSendsReady = true;
     answer = (id, _) => message('done', id: id, extra: {'document': {'_id': 'f', 'size': 10}});
     client = DriveIntentClient(
       creator: DriveIntentCreator(repository),
@@ -32,7 +34,9 @@ void main() {
         final id = 'i${repository.counter}';
         final host = FakeHost();
         host
-          ..onOpen = (() => scheduleMicrotask(() => send(host, message('ready', id: id))))
+          ..onOpen = (() {
+            if (driveSendsReady) scheduleMicrotask(() => send(host, message('ready', id: id)));
+          })
           ..onPost = (data) => send(host, answer(id, data));
         hosts.add(host);
         return host;
@@ -188,6 +192,93 @@ void main() {
       expect(unconfirmed.dispatchedAt, sentAt);
       expect(retry, isA<DriveUploadSavedUnreferenced>());
       expect(hosts, hasLength(2));
+    });
+  });
+
+  group('upload over the real protocol', () {
+    String noReply(String id, Map<String, dynamic> data) => 'not a Drive message';
+
+    test('Drive echoing the sent reference with the right size is saved, and the host is closed', () async {
+      answer = (id, data) => message('done', id: id, extra: {
+            'document': {
+              '_id': 'f',
+              'size': 10,
+              'relationships': {
+                'referenced_by': {'data': [data['reference']]},
+              },
+            },
+          });
+
+      final outcome = await client.upload(fakeSession(), url, fakeUploadRequest());
+
+      expect((outcome as DriveUploadSaved).file.fileId, 'f');
+      await pumpEventQueue();
+      expect(hosts.single.closeCount, 1);
+    });
+
+    test('a stop before Drive is ready posts nothing and is not saved', () async {
+      driveSendsReady = false;
+      final cancel = DriveIntentCancelSignal();
+
+      final pending = client.upload(fakeSession(), url, fakeUploadRequest(), cancel: cancel);
+      await pumpEventQueue();
+      cancel.cancel();
+      final outcome = await pending;
+
+      expect((outcome as DriveUploadNotSaved).reason, DriveNotSavedReason.stopped);
+      expect(hosts.single.posted, isEmpty);
+      await pumpEventQueue();
+      expect(hosts.single.closeCount, 1);
+    });
+
+    test('a stop after the data was posted is unconfirmed with the post time', () async {
+      answer = noReply;
+      final cancel = DriveIntentCancelSignal();
+
+      final pending = client.upload(fakeSession(), url, fakeUploadRequest(), cancel: cancel);
+      await pumpEventQueue();
+      expect(hosts.single.posted, hasLength(1));
+      cancel.cancel();
+      final outcome = await pending as DriveUploadUnconfirmed;
+
+      expect(outcome.reason, DriveUnconfirmedReason.stopped);
+      expect(outcome.dispatchedAt, sentAt);
+      await pumpEventQueue();
+      expect(hosts.single.closeCount, 1);
+    });
+
+    testWidgets('no answer within 60 s of the post is unconfirmed, not earlier', (tester) async {
+      answer = noReply;
+      DriveUploadOutcome? outcome;
+      unawaited(client.upload(fakeSession(), url, fakeUploadRequest()).then((value) => outcome = value));
+
+      await tester.pump(const Duration(seconds: 59));
+      expect(hosts.single.posted, hasLength(1));
+      expect(outcome, isNull);
+      await tester.pump(const Duration(seconds: 1));
+
+      expect((outcome as DriveUploadUnconfirmed).reason, DriveUnconfirmedReason.timeout);
+      expect((outcome as DriveUploadUnconfirmed).dispatchedAt, sentAt);
+    });
+
+    testWidgets('Drive never ready within 20 s is not saved and nothing is posted', (tester) async {
+      driveSendsReady = false;
+      DriveUploadOutcome? outcome;
+      unawaited(client.upload(fakeSession(), url, fakeUploadRequest()).then((value) => outcome = value));
+
+      await tester.pump(const Duration(seconds: 20));
+
+      expect((outcome as DriveUploadNotSaved).reason, DriveNotSavedReason.unreachable);
+      expect(hosts.single.posted, isEmpty);
+    });
+
+    test('a Drive error after the post is not saved even though data was sent', () async {
+      answer = (id, _) => message('error', id: id, extra: {'error': {'status': 502, 'message': 'could not download SourceURL'}});
+
+      final outcome = await client.upload(fakeSession(), url, fakeUploadRequest()) as DriveUploadNotSaved;
+
+      expect(outcome.reason, DriveNotSavedReason.uploadError);
+      expect((outcome.error as DriveIntentErrorException).message, 'could not download SourceURL');
     });
   });
 }

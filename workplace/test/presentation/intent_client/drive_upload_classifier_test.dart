@@ -91,4 +91,32 @@ void main() {
     expect(bare.file?.fileId, 'f');
     expect(bare.dispatchedAt, at);
   });
+
+  test('the sent reference among others still proves the save', () {
+    final outcome = classify({
+      '_id': 'f',
+      'size': 10,
+      'relationships': {
+        'referenced_by': {
+          'data': [
+            {'type': 'io.cozy.mails.attachments', 'id': 'other'},
+            {'type': 'io.cozy.files', 'id': refId},
+            {'type': 'io.cozy.mails.attachments', 'id': refId},
+          ],
+        },
+      },
+    });
+
+    expect(outcome, isA<DriveUploadSaved>());
+  });
+
+  test('an empty attachment saved as an empty file is saved', () {
+    final outcome = classifyUploadDone(
+      {'_id': 'f', 'size': 0, 'relationships': referencedBy(refId)},
+      fakeUploadRequest(expectedSize: 0),
+      at,
+    );
+
+    expect(outcome, isA<DriveUploadSaved>());
+  });
 }
