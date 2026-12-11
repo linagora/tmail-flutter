@@ -1489,8 +1489,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: master
-      resolved-ref: "9a43aab8d0e804d6d3327a30c62f790af0eac4d1"
+      ref: "fix/TF-5247-attachment-chip-figma-width"
+      resolved-ref: "6a9bfd33e750d9098d6a65e0313042b15b90d203"
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
     version: "0.4.4"
