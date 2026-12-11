@@ -7,11 +7,20 @@ abstract final class WorkplaceIntentDataBuilder {
   static WorkplaceAction actionOf(WorkplaceIntentConfig config) =>
       switch (config) {
         WorkplacePickIntentConfig() => WorkplaceAction.pick,
+        WorkplaceUploadIntentConfig() => WorkplaceAction.upload,
       };
 
   static Map<String, dynamic> dataOf(WorkplaceIntentConfig config) =>
       switch (config) {
         WorkplacePickIntentConfig() => _pickData(config),
+        WorkplaceUploadIntentConfig() => _uploadData(config),
+      };
+
+  static Map<String, dynamic> _uploadData(WorkplaceUploadIntentConfig config) => {
+        'url': config.request.url.toString(),
+        'folderId': WorkplaceMagicFolder.mail.value,
+        'name': config.request.name,
+        'reference': config.request.reference.toJson(),
       };
 
   static Map<String, dynamic> _pickData(WorkplacePickIntentConfig config) =>

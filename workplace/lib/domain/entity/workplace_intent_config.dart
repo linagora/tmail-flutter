@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import 'drive_upload_request.dart';
 import 'workplace_action_config.dart';
 import 'workplace_theme.dart';
 
@@ -25,4 +26,14 @@ final class WorkplacePickIntentConfig extends WorkplaceIntentConfig {
 
   @override
   List<Object?> get props => [addAsLink, addAsAttachment, theme];
+}
+
+/// UPLOAD: Drive fetches [request] and stores it in the Mail folder.
+final class WorkplaceUploadIntentConfig extends WorkplaceIntentConfig {
+  final DriveUploadRequest request;
+
+  const WorkplaceUploadIntentConfig(this.request);
+
+  @override
+  List<Object?> get props => [request];
 }
