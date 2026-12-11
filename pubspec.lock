@@ -1490,7 +1490,7 @@ packages:
     description:
       path: "."
       ref: "feature/TF-5247-attachment-drive-chip"
-      resolved-ref: "67338a29f54fde573a1456cbdc7b5a956fdf5e9e"
+      resolved-ref: "6605bad471dbdc61a132b61017c8349c653111fc"
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
     version: "0.4.4"
