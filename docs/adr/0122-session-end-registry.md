@@ -60,8 +60,10 @@ Proposed
 
 - A logout ends the account switch session and clears the ecosystem state with or without a context or dashboard.
 - `closeHive` now runs even when a storage handler failed; before, one failure skipped it.
-- A cache box that cannot be cleared at logout has its file deleted instead, so a corrupt box no longer keeps the
-  previous account's data on disk. If the file cannot be deleted either, the cache handler fails and the registry logs it.
+- On mobile, a cache box that cannot be cleared has its file deleted instead, so a corrupt box no longer keeps the
+  previous account's data on disk. This holds for every cache manager `clear()`, not only logout. If the file cannot be
+  deleted either, the cache handler fails and the registry logs it. Web does not delete: an IndexedDB delete waits for
+  every other tab to close the database, which Hive never does, so the clear error is rethrown and logged instead.
 - The logout cache clear waits for every box before it returns, even after one failed, so `closeHive` never runs under a
   clear still in progress.
 - Deleting the stored credentials now completes before the caches are cleared, instead of alongside them.

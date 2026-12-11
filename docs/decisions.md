@@ -173,9 +173,9 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: logout cleared session state in four places, so a logout without a widget context never ended the account switch session, the ecosystem state was cleared only on dashboard dispose, and a `/userInfo` failure turned the Drive attachment setting back on. Each new piece of session state meant editing `BaseController`.
 - Scope: `base_controller.dart`, `reloadable_controller.dart`, `twake_app_manager.dart`, `delegation_session_cleanup.dart`, `lib/features/*/session_end/`, `session_end_bindings.dart`, `docs/adr/0122-session-end-registry.md`.
 
-## 2026-12-09, [Architecture] A logout deletes a cache box it cannot clear
+## 2026-12-09, [Architecture] On mobile, a cache clear deletes a box it cannot clear
 
-- Decision: logout clears each cache box with `clearAllDataOrDeleteBox`: when clearing fails, the box file is deleted and recreated empty on its next open. The logout cache handler waits for every box, even after one failed, and fails only when a box could be neither cleared nor deleted, so the registry logs the data left on disk. Hive is still closed afterwards. Details in ADR-0122.
+- Decision: every cache manager `clear()` uses `clearAllDataOrDeleteBox`, so this applies to logout and to every other clear (pull-to-refresh, thread state reset, `clearAllEmailAndStateCache`, the Hive upgrade steps, FCM `clearAllStateToRefresh`). On mobile, when clearing fails, the box file is deleted and recreated empty on its next open. On web the clear error is logged and rethrown without deleting: an IndexedDB delete waits until every other tab closes the database, which Hive never does, so logout would hang. The logout cache handler waits for every box, even after one failed, and fails only when a box could be neither cleared nor deleted, so the registry logs the data left on disk. Hive is still closed afterwards. Details in ADR-0122.
 - Decided by: Dat H. Pham, in linagora/tmail-flutter#5302.
 - Why: the clears swallowed their errors, so a corrupt box (a torn write) kept the previous account's data on disk with nothing reported, and returning on the first failure let `closeHive` run under clears still in progress.
-- Scope: `hive_cache_client.dart`, `caching_manager.dart`, `cache_session_teardown.dart`, the cache managers cleared at logout.
+- Scope: `hive_cache_client.dart`, `caching_manager.dart`, `cache_session_teardown.dart`, every cache manager `clear()`.
