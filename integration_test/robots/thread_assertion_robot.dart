@@ -135,6 +135,15 @@ class ThreadAssertionRobot extends CoreRobot implements AbstractThreadAssertionR
   DashboardRoutes get _dashboardRoute => _dashboard.dashboardRoute.value;
 
   @override
+  Future<void> expectListedEmailCountBelow(int n) async {
+    expect(
+      _dashboard.emailsInCurrentMailbox.length,
+      lessThan(n),
+      reason: 'precondition: the mailbox holds fewer emails than one page',
+    );
+  }
+
+  @override
   Future<void> expectEmailsWithSubjectsListed(List<String> subjects) async {
     await waitForCondition(
       () async {

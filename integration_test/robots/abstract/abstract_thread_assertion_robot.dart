@@ -18,4 +18,5 @@ abstract class AbstractThreadAssertionRobot {
   Future<void> expectThreadDetailClosed();
 
   Future<void> expectEmailsWithSubjectsListed(List<String> subjects);
+  Future<void> expectListedEmailCountBelow(int n);
 }

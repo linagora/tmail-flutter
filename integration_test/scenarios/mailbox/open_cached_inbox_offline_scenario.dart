@@ -1,3 +1,4 @@
+import 'package:tmail_ui_user/features/thread/domain/constants/thread_constants.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 import '../../base/base_test_scenario.dart';
@@ -45,7 +46,9 @@ class OpenCachedInboxOfflineScenario extends BaseTestScenario {
           .map((subject) => ProvisioningEmail(toEmail: toEmail, subject: subject, content: ''))
           .toList(),
     );
-    await threadRobot.assertion.expectEmailsWithSubjectsListed(subjects);
+    await threadRobot.waitForEmailsWithSubjectsDelivered(subjects);
+    // A full first page skips the network query, so the offline fallback would go untested.
+    await threadRobot.assertion.expectListedEmailCountBelow(ThreadConstants.maxCountEmails);
   }
 
   Future<void> _openFolder(
