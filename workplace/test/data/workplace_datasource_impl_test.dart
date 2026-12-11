@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workplace/data/datasource_impl/workplace_datasource_impl.dart';
 import 'package:workplace/data/workplace_dio.dart';
+import 'package:workplace/domain/entity/drive_attachment_reference.dart';
+import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/domain/entity/workplace_action_config.dart';
 import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
@@ -398,6 +400,37 @@ void main() {
       expect(downloadLink['label'], equals('https://attach.url'));
       final theme = config['theme'] as Map<String, dynamic>;
       expect(theme['type'], equals('dark'));
+    });
+
+    test('Should send UPLOAD action and upload data for the upload config', () async {
+      final adapter = _MockAdapter(intentResponse);
+      WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
+
+      await datasource.createIntent(
+        platformUrl: Uri.parse('https://platform.example.com'),
+        accessMode: const BearerTokenAccessMode('test-token'),
+        config: WorkplaceUploadIntentConfig(
+          DriveUploadRequest(
+            url: Uri.parse('https://files.example.com/a.pdf?dl=1'),
+            name: 'a.pdf',
+            reference: const DriveAttachmentReference(
+              accountId: 'a1',
+              emailId: 'e1',
+              blobId: 'b1',
+            ),
+          ),
+        ),
+      );
+
+      final body = jsonDecode(jsonEncode(adapter.capturedOptions!.data)) as Map<String, dynamic>;
+      final attributes = (body['data'] as Map<String, dynamic>)['attributes'] as Map<String, dynamic>;
+      expect(attributes['action'], equals('UPLOAD'));
+      expect(attributes['data'], {
+        'url': 'https://files.example.com/a.pdf?dl=1',
+        'folderId': 'io.cozy.apps/mail',
+        'name': 'a.pdf',
+        'reference': {'type': 'io.cozy.mails.attachments', 'id': 'a1:e1:b1'},
+      });
     });
 
     test('Should serialize attachment size limits in intent request', () async {
