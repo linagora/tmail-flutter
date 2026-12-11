@@ -91,7 +91,7 @@ class EmailCacheManager extends CacheManagerInteraction {
       await _emailCacheClient.deleteMultipleItem(listEmailIdCacheExpire);
   }
 
-  Future<void> clear() => _emailCacheClient.clearAllData();
+  Future<void> clear() => _emailCacheClient.clearAllDataOrDeleteBox();
 
   Future<void> deleteContainKey(String key) =>
       _emailCacheClient.clearAllDataContainKey(key);

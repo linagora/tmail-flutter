@@ -393,6 +393,31 @@ abstract class HiveCacheClient<T> {
     });
   }
 
+  /// Empties the box, or removes its file when emptying fails.
+  ///
+  /// A box that cannot be cleared is usually a corrupt file (a torn write), and
+  /// clearing it again would keep failing while its data stays on disk. Deleting
+  /// the file is the only way left to drop that data; the box is recreated empty
+  /// on its next open. Throws only when the file could not be deleted either, so
+  /// the caller learns that the data is still there.
+  ///
+  /// Web never deletes: an IndexedDB delete waits until every other tab closes
+  /// the database, which Hive never does, so logout would hang on it. The clear
+  /// error is rethrown instead, and the data stays until the next clear.
+  Future<void> clearAllDataOrDeleteBox({bool isolated = true}) async {
+    try {
+      await clearAllData(isolated: isolated);
+    } catch (clearError) {
+      // Every caller logs the error, so it is not logged here as well.
+      if (PlatformInfo.isWeb) rethrow;
+      logWarning(
+        '$runtimeType::clearAllDataOrDeleteBox: cannot clear "$tableName", '
+        'deleting it from disk | $clearError',
+      );
+      await deleteBox(isolated: isolated);
+    }
+  }
+
   Future<void> clearAllDataContainKey(
     String nestedKey, {
     bool isolated = true,

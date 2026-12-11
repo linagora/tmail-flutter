@@ -45,7 +45,7 @@ class OidcConfigurationCacheManager extends CacheManagerInteraction {
 
   Future<void> clear() async {
     await Future.wait([
-      _oidcConfigurationCacheClient.clearAllData(),
+      _oidcConfigurationCacheClient.clearAllDataOrDeleteBox(),
       _sharedPreferences.remove(OIDCConstant.keyAuthorityOidc),
     ]);
   }

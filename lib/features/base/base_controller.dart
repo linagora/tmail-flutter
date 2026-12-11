@@ -16,18 +16,15 @@ import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:model/model.dart';
 import 'package:rule_filter/rule_filter/capability_rule_filter.dart';
 import 'package:tmail_ui_user/features/base/before_reconnect_manager.dart';
-import 'package:tmail_ui_user/features/base/sentry_session_cleanup.dart';
 import 'package:tmail_ui_user/features/base/mixin/emit_state_mixin.dart';
-import 'package:tmail_ui_user/features/base/extensions/discard_web_composers_on_logout_extension.dart';
 import 'package:tmail_ui_user/features/base/extensions/handle_company_server_login_info_extension.dart';
 import 'package:tmail_ui_user/features/base/mixin/logout_mixin.dart';
-import 'package:tmail_ui_user/features/delegation/presentation/cleanup_ended_delegations.dart';
+import 'package:tmail_ui_user/features/base/session_end/session_end_handler.dart';
+import 'package:tmail_ui_user/features/base/session_end/session_end_registry.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/utils/sign_in_email_link.dart';
-import 'package:tmail_ui_user/features/delegation/presentation/providers/delegation_session_cleanup.dart';
 import 'package:tmail_ui_user/features/base/mixin/popup_context_menu_action_mixin.dart';
 import 'package:tmail_ui_user/features/caching/caching_manager.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/bridge/account_not_found_reporter.dart';
-import 'package:tmail_ui_user/features/delegation/presentation/bridge/active_account_source.dart';
 import 'package:tmail_ui_user/features/email/presentation/bindings/mdn_interactor_bindings.dart';
 import 'package:tmail_ui_user/features/home/domain/extensions/session_extensions.dart';
 import 'package:tmail_ui_user/features/login/data/network/config/oidc_constant.dart';
@@ -52,13 +49,9 @@ import 'package:tmail_ui_user/features/push_notification/domain/state/destroy_fi
 import 'package:tmail_ui_user/features/push_notification/domain/state/get_stored_firebase_registration_state.dart';
 import 'package:tmail_ui_user/features/push_notification/domain/usecases/destroy_firebase_registration_interactor.dart';
 import 'package:tmail_ui_user/features/push_notification/domain/usecases/get_stored_firebase_registration_interactor.dart';
-import 'package:tmail_ui_user/features/composer/presentation/manager/attachment_keyword_config_manager.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/bindings/fcm_interactor_bindings.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/notifier/fcm_bindings_registration_notifier.dart';
 import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
-import 'package:tmail_ui_user/main/providers/workplace/drive_attachment_enabled_notifier.dart';
-import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_ecosystem_notifier.dart';
-import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_user_info_notifier.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/bindings/web_socket_interactor_bindings.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/config/fcm_configuration.dart';
 import 'package:tmail_ui_user/features/push_notification/presentation/controller/fcm_message_controller.dart';
@@ -81,7 +74,6 @@ import 'package:tmail_ui_user/main/utils/toast_manager.dart';
 import 'package:tmail_ui_user/features/base/urgent_exception_handler.dart';
 import 'package:tmail_ui_user/main/utils/twake_app_manager.dart';
 import 'package:uuid/uuid.dart';
-import 'package:workplace/presentation/utils/web_view_data_cleaner.dart';
 
 abstract class BaseController extends GetxController
     with PopupContextMenuActionMixin, LogoutMixin, EmitStateMixin
@@ -549,28 +541,24 @@ abstract class BaseController extends GetxController
     }
   }
 
-  // Web basic auth keeps one login copy per tab; a user sign out must invalidate the others.
-  void _revokeOtherTabsOnWebBasicAuth() {
-    if (PlatformInfo.isWeb && !isAuthenticatedWithOidc) {
-      cachingManager.revokeOtherTabs();
-    }
+  Future<void> _prepareSessionEnd(
+    SessionEndTrigger trigger,
+    Session? session,
+    AccountId? accountId,
+  ) async {
+    await _sessionEndRegistry('prepare')?.prepare(SessionEndContext(
+      trigger: trigger,
+      session: session,
+      accountId: accountId,
+    ));
   }
 
   Future<void> _handleLogoutAction(Session? session, AccountId? accountId) async {
-    _revokeOtherTabsOnWebBasicAuth();
-    // A forced logout keeps the page for the same user, a sign out must not hand it to the next one on this tab.
-    discardSignInEmailLink();
+    await _prepareSessionEnd(SessionEndTrigger.userSignOut, session, accountId);
     if (session == null || accountId == null) {
       await clearDataAndGoToLoginPage();
       return;
     }
-
-    await discardWebComposersOnLogout(session, accountId);
-    await removeDelegatedComposerSnapshotsOnLogout(
-      session: session,
-      personalAccountId: accountId,
-    );
-    await cachingManager.clearMailDataCached();
 
     _isFcmEnabled = _isFcmActivated(session, accountId);
     if (isAuthenticatedWithOidc) {
@@ -595,11 +583,7 @@ abstract class BaseController extends GetxController
   }) async {
     _LogoutToSignInOutcome outcome;
     try {
-      _revokeOtherTabsOnWebBasicAuth();
-      await removeDelegatedComposerSnapshotsOnLogout(
-        session: session,
-        personalAccountId: accountId,
-      );
+      await _prepareSessionEnd(SessionEndTrigger.accountSwitch, session, accountId);
       _isFcmEnabled = _isFcmActivated(session, accountId);
       outcome = await _logoutToSignIn();
     } catch (e) {
@@ -712,68 +696,20 @@ abstract class BaseController extends GetxController
   /// Several entry points call this, some without awaiting. Overlapping runs
   /// used to close Hive while another run was still writing to it, so they are
   /// serialised through a single shared future.
-  Future<void> clearAllData({BuildContext? context}) =>
-      twakeAppManager.runClearDataOnce(
-        () => _clearAllData(context ?? currentContext),
+  ///
+  /// What a session end clears is listed in `SessionEndBindings`.
+  Future<void> clearAllData() => twakeAppManager.runClearDataOnce(
+        () async => _sessionEndRegistry('teardown')?.teardown(),
       );
 
-  Future<void> _clearAllData(BuildContext? context) async {
-    if (context != null) {
-      try {
-        endDelegationSession(context);
-      } catch (error, stackTrace) {
-        logError(
-          'BaseController::_clearAllData: could not end delegation session',
-          exception: error,
-          stackTrace: stackTrace,
-        );
-      }
+  /// Logout must not fail for a missing binding, so it goes on, but says that
+  /// it cleared nothing.
+  SessionEndRegistry? _sessionEndRegistry(String step) {
+    final registry = getBinding<SessionEndRegistry>();
+    if (registry == null) {
+      logWarning('$runtimeType::$step: SessionEndRegistry is not bound, the session end clears nothing');
     }
-    // Also covers a logout without context, where endDelegationSession never runs.
-    getBinding<ActiveAccountWriter>()?.clear();
-    // The next sign-in may be a basic-auth user with no Workplace of its own.
-    twakeAppManager.clearOidcUserInfo();
-    appProviderContainer.read(workplaceFqdnUserInfoProvider.notifier).setFqdn(null);
-    appProviderContainer.read(workplaceFqdnEcosystemProvider.notifier).setFqdn(null);
-    appProviderContainer.read(driveAttachmentEnabledProvider.notifier).setEnabled(null);
-    await _clearSentryForSessionEnd();
-    try {
-      // Read before clear() flips it to none.
-      final wasAuthenticatedWithOidc = isAuthenticatedWithOidc;
-      authorizationInterceptors.clear();
-      authorizationIsolateInterceptors.clear();
-      await Future.wait([
-        if (wasAuthenticatedWithOidc)
-          deleteAuthorityOidcInteractor.execute()
-        else
-          deleteCredentialInteractor.execute(),
-        cachingManager.clearAll(),
-        languageCacheManager.removeLanguage(),
-        clearAllWebViewData(),
-      ]);
-      await cachingManager.closeHive();
-    } catch (e) {
-      logWarning('BaseController::clearAllData: Cannot clear all data: $e');
-    } finally {
-      AttachmentKeywordConfigManager().clearCache();
-    }
-  }
-
-  Future<void> _clearSentryForSessionEnd() async {
-    try {
-      final sentrySessionCleanup = getBinding<SentrySessionCleanup>();
-      if (sentrySessionCleanup == null) {
-        SentryManager.instance.clearUser();
-        return;
-      }
-      await sentrySessionCleanup.clearForSessionEnd();
-    } catch (e, st) {
-      logError(
-        'BaseController::_clearSentryForSessionEnd: Cannot clear Sentry session',
-        exception: e,
-        stackTrace: st,
-      );
-    }
+    return registry;
   }
 
   int getMinInputLengthAutocomplete({

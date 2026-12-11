@@ -78,7 +78,7 @@ class SentryConfigurationCacheManager {
     Object? configurationClearError;
     StackTrace? configurationClearStackTrace;
     try {
-      await _configurationCacheClient.clearAllData();
+      await _configurationCacheClient.clearAllDataOrDeleteBox();
     } catch (e, st) {
       configurationClearError = e;
       configurationClearStackTrace = st;
@@ -89,7 +89,7 @@ class SentryConfigurationCacheManager {
       );
     }
     try {
-      await _userCacheClient.clearAllData();
+      await _userCacheClient.clearAllDataOrDeleteBox();
     } catch (e, st) {
       logError(
         'SentryConfigurationCacheManager::clearSentryConfiguration: Failed to clear user cache',

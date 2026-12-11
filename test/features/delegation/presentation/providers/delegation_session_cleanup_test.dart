@@ -44,12 +44,12 @@ void main() {
   }
 
   testWidgets('drops the last re-read and its resume throttle of the ended session', (tester) async {
-    final context = await pumpContext(tester);
+    await pumpContext(tester);
     container.read(sessionReloadProvider.notifier).reloadOnResume();
     await tester.pump();
     expect(container.read(sessionReloadProvider), isA<SessionReload>());
 
-    endDelegationSession(context);
+    endDelegationSession(container);
     container.read(activeAccountProvider.notifier).applySession(DelegationFixtures.session());
     container.read(sessionReloadProvider.notifier).reloadOnResume();
     await tester.pump();
@@ -58,7 +58,8 @@ void main() {
   });
 
   testWidgets('clears the shown account', (tester) async {
-    endDelegationSession(await pumpContext(tester));
+    await pumpContext(tester);
+    endDelegationSession(container);
 
     expect(container.read(activeAccountProvider), isNull);
     expect(container.read(sessionReloadProvider), isNull);
