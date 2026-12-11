@@ -1490,7 +1490,7 @@ packages:
     description:
       path: "."
       ref: "fix/TF-5247-attachment-chip-figma-width"
-      resolved-ref: "6a9bfd33e750d9098d6a65e0313042b15b90d203"
+      resolved-ref: cf9e81ade0629db1daeb3481e89400a939087580
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
     version: "0.4.4"
