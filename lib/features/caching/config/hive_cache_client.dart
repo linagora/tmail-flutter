@@ -408,10 +408,8 @@ abstract class HiveCacheClient<T> {
     try {
       await clearAllData(isolated: isolated);
     } catch (clearError) {
-      if (PlatformInfo.isWeb) {
-        logWarning('$runtimeType::clearAllDataOrDeleteBox: cannot clear "$tableName" | $clearError');
-        rethrow;
-      }
+      // Every caller logs the error, so it is not logged here as well.
+      if (PlatformInfo.isWeb) rethrow;
       logWarning(
         '$runtimeType::clearAllDataOrDeleteBox: cannot clear "$tableName", '
         'deleting it from disk | $clearError',
