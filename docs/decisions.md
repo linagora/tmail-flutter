@@ -165,3 +165,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5217.
 - Why: thread detail cleared the loaded bodies on close, so each reopening fetched the email again, and the kept HTML carried every inline image as base64.
 - Scope: `email_loaded_cache.dart`, `email_loaded_cache_provider.dart`, `get_email_content_interactor.dart`, `single_email_controller.dart`, `thread_detail_controller.dart`.
+
+## 2026-12-11, [UX] An offline start shows the cached emails of a folder, then reports the failed refresh
+
+- Decision: when a folder opens with cached emails and the server cannot be reached, the thread list shows the cached emails first, then the refresh failure. The retry toast names the cause: "No internet connection" for `NoNetworkError`, "Connection error" for `ConnectionError`, the server message for a method-level error, "Unknown error" otherwise.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5305.
+- Why: with fewer than one page of cached emails, the repository waited for the server and dropped the cache when the call failed, so an offline start on Android showed an empty Inbox. Every retry toast said "Unknown error", even offline.
+- Scope: `thread_repository_impl.dart`, `BaseController.showRetryToast`.
