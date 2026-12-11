@@ -178,6 +178,41 @@ void _invalidMessageTests() {
     expect(state.outcomes, isEmpty);
     state.cancelReadyTimeoutForTesting();
   });
+
+  for (final document in <Object>[{'id': 'doc1'}, 1, 'doc1']) {
+    testWidgets('done with a non-list document ($document) → nothing dispatched', (tester) async {
+      final state = await _buildAndApply(tester);
+      state.onMessage(
+        raw: _encode({'type': 'intent-$_intentId:done', 'document': document}),
+        origin: _origin,
+      );
+      await tester.pump();
+      expect(state.outcomes, isEmpty);
+      state.cancelReadyTimeoutForTesting();
+    });
+  }
+
+  testWidgets('done with no document → Picked outcome with no documents', (tester) async {
+    final state = await _buildAndApply(tester);
+    state.onMessage(raw: _encode({'type': 'intent-$_intentId:done'}), origin: _origin);
+    await tester.pump();
+    final outcome = state.outcomes.single as DrivePickOutcomePicked;
+    expect(outcome.documents, isEmpty);
+  });
+
+  for (final error in <Object?>['quota', {'message': 'm', 'status': 413}, {'status': '500'}, 42]) {
+    testWidgets('error with detail ($error) → Failed outcome with DriveIntentErrorException',
+        (tester) async {
+      final state = await _buildAndApply(tester);
+      state.onMessage(
+        raw: _encode({'type': 'intent-$_intentId:error', 'error': error}),
+        origin: _origin,
+      );
+      await tester.pump();
+      final outcome = state.outcomes.single as DrivePickOutcomeFailed;
+      expect(outcome.error, isA<DriveIntentErrorException>());
+    });
+  }
 }
 
 void _originFilterTests() {
