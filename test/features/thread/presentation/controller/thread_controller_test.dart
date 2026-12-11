@@ -1222,10 +1222,19 @@ void main() {
 
         // Act - switch mailbox (reset) then load fewer emails
         limitEmailFetchedController.resetToOriginalValue();
-        emailsRxList.addAll(generateEmails(15, prefix: 'new'));
+        emailsRxList.addAll(generateEmails(25, prefix: 'new'));
 
-        // Assert - peak should be 15, not stale 40
-        expect(limitEmailFetchedController.limitEmailFetched, UnsignedInt(15));
+        // Assert - peak should be 25, not stale 40
+        expect(limitEmailFetchedController.limitEmailFetched, UnsignedInt(25));
+      });
+
+      test(
+        'SHOULD stay at one page\n'
+        'WHEN the list holds fewer emails than a page',
+      () {
+        emailsRxList.addAll(generateEmails(3));
+
+        expect(limitEmailFetchedController.limitEmailFetched, ThreadConstants.defaultLimit);
       });
     });
 
