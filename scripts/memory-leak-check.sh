@@ -103,7 +103,7 @@ if [ "$PLATFORM" = android ] && [ "$PATROL_EXIT" -ne 0 ]; then
     adb -s emulator-5554 logcat -d -t 20000 > "$CI_LOGS/logcat.txt" 2>&1 || true
 fi
 
-python3 -I scripts/memory-leak-report.py "$MEMORY_DIR" integration_test/memory/memory_rules.json
+python3 -I scripts/memory-leak-report.py "$MEMORY_DIR" integration_test/memory/memory_rules.json --platform "$PLATFORM"
 REPORT_EXIT=$?
 
 [ "$PATROL_EXIT" -ne 0 ] && exit "$PATROL_EXIT"

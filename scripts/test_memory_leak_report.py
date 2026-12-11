@@ -70,9 +70,11 @@ class MemoryReportTests(unittest.TestCase):
         for label, sample in [("before", before), ("after", after)]:
             if sample is not None:
                 (self.root / f"demo-{label}.{suffix}").write_text(json.dumps(sample))
-    def run_report(self, subprocess_mode=False, **env):
+    def run_report(self, subprocess_mode=False, platform=None, **env):
         self.rules_path.write_text(json.dumps(self.rules))
         args = [str(self.root), str(self.rules_path), "--repo-root", str(self.root)]
+        if platform:
+            args += ["--platform", platform]
         environment = {**os.environ, "MEMORY_REPORT_ONLY": "", "GITHUB_STEP_SUMMARY": "", **env}
         if subprocess_mode:
             result = subprocess.run([sys.executable, "-I", str(SCRIPT), *args],
@@ -209,6 +211,30 @@ class MemoryReportTests(unittest.TestCase):
         self.write("android", android(), android({"size": 100 + 288}))
         self.assertIn("R4 ComposerController | 0.1 KB | 0.4 KB | +0.3 KB | <= 1.00 MB | 0% | ✅",
                       self.run_report()[1])
+    def test_android_run_does_not_require_samples_for_web_only_cases(self):
+        repo = Path(__file__).resolve().parent.parent
+        rules = json.loads((repo / "integration_test/memory/memory_rules.json").read_text())
+        for case in rules["cases"]:
+            source = repo / f"integration_test/tests/memory/{case}_memory_test.dart"
+            if "TestTags.android" in source.read_text():
+                for label in ("before", "after"):
+                    sample = dict(android(), case=case, label=label)
+                    (self.root / f"{case}-{label}.android.json").write_text(json.dumps(sample))
+        self.rules = rules
+        _, text = self.run_report(platform="android")
+        self.assertNotIn("no sample", text)
+    def test_web_only_case_still_fails_without_samples_on_web(self):
+        self.rules["cases"]["demo"]["platforms"] = ["web"]
+        self.write("android", android(), android())
+        code, text = self.run_report(platform="web")
+        self.assertEqual(code, 1)
+        self.assertIn("no sample", text)
+    def test_case_without_samples_fails_when_no_platform_is_given(self):
+        self.rules["cases"]["demo"]["platforms"] = ["web"]
+        code, text = self.run_report()
+        self.assertEqual(code, 1)
+        self.assertIn("no sample", text)
+
 
 if __name__ == "__main__":
     unittest.main()

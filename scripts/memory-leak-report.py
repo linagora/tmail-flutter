@@ -17,12 +17,13 @@ def arguments(argv):
     parser.add_argument("samples_dir", type=Path)
     parser.add_argument("rules", type=Path)
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parent.parent)
+    parser.add_argument("--platform", choices=["android", "web"], help="report only the cases that run there")
     return parser.parse_args(argv)
 
 
 def generate_report(args):
     try:
-        return build_report(args.samples_dir, load_json(args.rules), args.repo_root)
+        return build_report(args.samples_dir, load_json(args.rules), args.repo_root, args.platform)
     except (OSError, ValueError, KeyError, TypeError) as error:
         return COVERAGE + f"\nInvalid rules: {escape(error)}\n\nRESULT: FAIL (1 failed)\n", 1, []
 

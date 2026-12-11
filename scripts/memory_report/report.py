@@ -13,8 +13,8 @@ PLATFORMS = {"android": ("android.json", android_sample), "web": ("heapsnapshot"
 
 
 class Report:
-    def __init__(self, samples, rules, root):
-        self.samples, self.rules, self.root = samples, rules, root
+    def __init__(self, samples, rules, root, platform=None):
+        self.samples, self.rules, self.root, self.platform = samples, rules, root, platform
         self.names = None
         self.lines, self.failures = [], 0
         self.summary, self.warnings = [], []
@@ -64,7 +64,13 @@ class Report:
 
     def case_report(self, case, overrides):
         config = dict(self.rules["defaults"], **overrides)
-        found = [self.platform_report(case, platform, config) for platform in PLATFORMS]
+        platforms = config.get("platforms", list(PLATFORMS))
+        if self.platform is not None:
+            # A run on one platform never collects samples of the cases that do not run there.
+            if self.platform not in platforms:
+                return
+            platforms = [self.platform]
+        found = [self.platform_report(case, platform, config) for platform in platforms]
         if not any(found):
             self.lines.extend([f"### {escape(case)}\n", "no sample\n"])
             self.fail_summary(case, "-", config, "no sample")
@@ -78,5 +84,5 @@ class Report:
         return "\n".join(lines) + "\n", self.failures, self.warnings
 
 
-def build_report(samples, rules, root):
-    return Report(samples, rules, root).build()
+def build_report(samples, rules, root, platform=None):
+    return Report(samples, rules, root, platform).build()

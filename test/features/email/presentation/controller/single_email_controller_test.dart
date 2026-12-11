@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide State;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:jmap_dart_client/jmap/account_id.dart';
@@ -19,12 +20,23 @@ import 'package:jmap_dart_client/jmap/core/state.dart';
 import 'package:jmap_dart_client/jmap/core/user_name.dart';
 import 'package:jmap_dart_client/jmap/mail/calendar/calendar_event.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
+import 'package:jmap_dart_client/jmap/mdn/disposition.dart';
+import 'package:jmap_dart_client/jmap/mdn/mdn.dart';
+import 'package:tmail_ui_user/features/email/domain/state/send_receipt_to_sender_state.dart';
+import 'package:tmail_ui_user/features/email/presentation/model/email_loaded.dart';
+import 'package:tmail_ui_user/features/email/presentation/model/email_loaded_cache.dart';
+import 'package:tmail_ui_user/features/email/presentation/providers/email_loaded_cache_provider.dart';
+import 'package:tmail_ui_user/features/thread_detail/presentation/thread_detail_controller.dart';
 import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_header_value.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email_header.dart';
 import 'package:model/email/attachment.dart';
+import 'package:model/email/email_property.dart';
+import 'package:model/extensions/email_extension.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:tmail_ui_user/features/caching/caching_manager.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/bridge/active_account_source.dart';
@@ -118,6 +130,7 @@ const fallbackGenerators = {
   MockSpec<TwakeAppManager>(),
   MockSpec<FileUploader>(),
   MockSpec<SendReceiptToSenderInteractor>(),
+  MockSpec<ThreadDetailController>(fallbackGenerators: fallbackGenerators),
 ])
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -738,6 +751,327 @@ void main() {
       singleEmailController.onInit();
 
       expect(singleEmailController.isSendReceiptToSenderAvailable, isTrue);
+    });
+  });
+
+  group('reopening an email:', () {
+    final emailId = EmailId(Id('newsletter'));
+    final inboxId = MailboxId(Id('inbox'));
+    final listEmail = PresentationEmail(
+      id: emailId,
+      keywords: {KeyWordIdentifier.emailSeen: true, KeyWordIdentifier.emailFlagged: true},
+      mailboxIds: {inboxId: true},
+    );
+    final cachedEmail = Email(id: emailId, keywords: {}, mailboxIds: {MailboxId(Id('archive')): true});
+    late ProviderContainer container;
+
+    EmailLoadedCache emailLoadedCache() => container.read(emailLoadedCacheProvider);
+
+    Email? loadedEmailPassed() => verify(getEmailContentInteractor.execute(
+      any, testAccountId, emailId, any, any,
+      loadedEmail: captureAnyNamed('loadedEmail'),
+    )).captured.single as Email?;
+
+    SingleEmailController newEmailController() => SingleEmailController(
+      getEmailContentInteractor,
+      markAsEmailReadInteractor,
+      markAsStarEmailInteractor,
+      getAllIdentitiesInteractor,
+      storeOpenedEmailInteractor,
+      printEmailInteractor,
+      currentEmailId: emailId,
+    );
+
+    // The controller reaches the cache through the provider scope above the app.
+    Future<void> openEmail(WidgetTester tester) async {
+      await tester.pumpWidget(UncontrolledProviderScope(
+        container: container,
+        child: const GetMaterialApp(
+          localizationsDelegates: [AppLocalizationsDelegate()],
+          home: SizedBox(),
+        ),
+      ));
+      singleEmailController.onInit();
+      await tester.pump();
+    }
+
+    void sendReceiptFrom(AccountId accountId) => singleEmailController.handleSuccessViewState(
+      SendReceiptToSenderSuccess(
+        MDN(
+          forEmailId: emailId,
+          disposition: Disposition(ActionMode.manual, SendingMode.manually, DispositionType.displayed),
+        ),
+        accountId,
+      ),
+    );
+
+    setUp(() {
+      // The loaded-email cache is filled on web only.
+      PlatformInfo.isTestingForWeb = true;
+      addTearDown(() => PlatformInfo.isTestingForWeb = false);
+      container = ProviderContainer();
+      addTearDown(container.dispose);
+      final threadDetailController = MockThreadDetailController();
+      when(threadDetailController.currentEmailLoaded).thenReturn(Rxn<EmailLoaded>());
+      when(threadDetailController.emailIdsPresentation).thenReturn(RxMap<EmailId, PresentationEmail?>({emailId: listEmail}));
+      Get.put<ThreadDetailController>(threadDetailController);
+      addTearDown(() => Get.delete<ThreadDetailController>());
+      when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(null));
+      when(mailboxDashboardController.emailUIAction).thenReturn(Rxn(null));
+      when(mailboxDashboardController.viewState).thenReturn(Rx(Right(UIState.idle)));
+      when(mailboxDashboardController.sessionCurrent).thenReturn(testSession);
+      when(mailboxDashboardController.mapMailboxById).thenReturn({});
+      when(mailboxDashboardController.downloadController).thenReturn(downloadController);
+      when(downloadController.downloadUIAction).thenAnswer((_) => Rxn(DownloadUIAction.idle));
+      when(getEmailContentInteractor.execute(any, any, any, any, any, loadedEmail: anyNamed('loadedEmail'))).thenAnswer((_) => const Stream.empty());
+      singleEmailController = newEmailController();
+      clearInteractions(getEmailContentInteractor);
+    });
+
+    testWidgets('transforms the email loaded before instead of fetching it again', (tester) async {
+      emailLoadedCache().put(testAccountId, emailId, cachedEmail);
+
+      await openEmail(tester);
+
+      expect(loadedEmailPassed()?.id, emailId);
+    });
+
+    testWidgets('passes the keywords and mailboxes of the list email, not the cached ones', (tester) async {
+      emailLoadedCache().put(testAccountId, emailId, cachedEmail);
+
+      await openEmail(tester);
+
+      final loadedEmail = loadedEmailPassed();
+      expect(loadedEmail?.keywords, listEmail.keywords);
+      expect(loadedEmail?.mailboxIds, {inboxId: true});
+    });
+
+    testWidgets('keeps a sent read receipt the list email does not know yet', (tester) async {
+      emailLoadedCache().put(
+        testAccountId,
+        emailId,
+        Email(id: emailId, keywords: {KeyWordIdentifier.mdnSent: true}),
+      );
+
+      await openEmail(tester);
+
+      expect(loadedEmailPassed()?.keywords, {...listEmail.keywords!, KeyWordIdentifier.mdnSent: true});
+    });
+
+    testWidgets('keeps the cached keywords when the list email has none', (tester) async {
+      final threadDetailController = Get.find<ThreadDetailController>();
+      when(threadDetailController.emailIdsPresentation)
+        .thenReturn(RxMap<EmailId, PresentationEmail?>({emailId: PresentationEmail(id: emailId, mailboxIds: {inboxId: true})}));
+      emailLoadedCache().put(
+        testAccountId,
+        emailId,
+        Email(id: emailId, keywords: {KeyWordIdentifier.emailSeen: true}),
+      );
+
+      await openEmail(tester);
+
+      expect(loadedEmailPassed()?.keywords, {KeyWordIdentifier.emailSeen: true});
+    });
+
+    testWidgets('SHOULD NOT cache the email on mobile, which stores opened emails instead', (tester) async {
+      PlatformInfo.isTestingForWeb = false;
+      when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(listEmail));
+      when(storeOpenedEmailInteractor.execute(any, any, any)).thenAnswer((_) => const Stream.empty());
+      when(getEmailContentInteractor.execute(any, any, any, any, any, loadedEmail: anyNamed('loadedEmail')))
+        .thenAnswer((_) => Stream.value(Right(GetEmailContentSuccess(
+          htmlEmailContent: '<p>body</p>',
+          emailCurrent: Email(id: emailId),
+        ))));
+
+      await openEmail(tester);
+
+      expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+      verify(storeOpenedEmailInteractor.execute(any, testAccountId, any)).called(1);
+    }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+
+    testWidgets('fetches the email when nothing was loaded before', (tester) async {
+      await openEmail(tester);
+
+      expect(loadedEmailPassed(), isNull);
+    });
+
+    testWidgets('SHOULD NOT reuse the email cached for another account', (tester) async {
+      emailLoadedCache().put(DelegationFixtures.bobAccountId, emailId, cachedEmail);
+
+      await openEmail(tester);
+
+      expect(loadedEmailPassed(), isNull);
+    });
+
+    testWidgets('caches the email fetched with its body, not the transformed HTML', (tester) async {
+      final fetchedEmail = Email(id: emailId, preview: 'fetched');
+      when(getEmailContentInteractor.execute(any, any, any, any, any, loadedEmail: anyNamed('loadedEmail')))
+        .thenAnswer((_) => Stream.value(Right(GetEmailContentSuccess(
+          htmlEmailContent: '<img src="data:image/png;base64,AAAA">',
+          emailCurrent: fetchedEmail,
+        ))));
+
+      await openEmail(tester);
+
+      expect(emailLoadedCache().get(testAccountId, emailId), fetchedEmail);
+      expect(singleEmailController.emailContents.value, '<img src="data:image/png;base64,AAAA">');
+    });
+
+    testWidgets('fetches the email again after a read receipt was sent for it', (tester) async {
+      emailLoadedCache().put(testAccountId, emailId, cachedEmail);
+      await openEmail(tester);
+      clearInteractions(getEmailContentInteractor);
+
+      sendReceiptFrom(testAccountId);
+      singleEmailController = newEmailController()..onInit();
+      await tester.pump();
+
+      expect(loadedEmailPassed(), isNull);
+      expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+    });
+
+    testWidgets('SHOULD NOT drop the cached email for a receipt sent from the account shown before', (tester) async {
+      emailLoadedCache().put(testAccountId, emailId, cachedEmail);
+      await openEmail(tester);
+
+      sendReceiptFrom(DelegationFixtures.bobAccountId);
+
+      expect(emailLoadedCache().get(testAccountId, emailId), isNotNull);
+    });
+
+    testWidgets('reopens the email fetched before its view closed without fetching it again', (tester) async {
+      final fetchedEmail = Email(id: emailId, preview: 'fetched');
+      when(getEmailContentInteractor.execute(any, any, any, any, any, loadedEmail: anyNamed('loadedEmail')))
+        .thenAnswer((_) => Stream.value(Right(GetEmailContentSuccess(
+          htmlEmailContent: '<p>body</p>',
+          emailCurrent: fetchedEmail,
+        ))));
+      await openEmail(tester);
+      singleEmailController.onClose();
+      clearInteractions(getEmailContentInteractor);
+
+      singleEmailController = newEmailController()..onInit();
+      await tester.pump();
+
+      expect(loadedEmailPassed()?.preview, 'fetched');
+    });
+
+    group('a load that ends after a read receipt was sent for its email', () {
+      final emailAskingReceipt = Email(
+        id: emailId,
+        keywords: {},
+        headers: {EmailHeader(EmailProperty.headerMdnKey, 'sender@example.com')},
+      );
+      late StreamController<Either<Failure, Success>> pendingLoad;
+
+      Finder receiptDialogTitle(WidgetTester tester) => find.text(
+        AppLocalizations.of(tester.element(find.byType(SizedBox).first)).titleReadReceiptRequestNotificationMessage);
+
+      setUp(() {
+        pendingLoad = StreamController<Either<Failure, Success>>();
+        addTearDown(pendingLoad.close);
+        when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(listEmail));
+        when(getEmailContentInteractor.execute(any, any, any, any, any, loadedEmail: anyNamed('loadedEmail')))
+          .thenAnswer((_) => pendingLoad.stream);
+      });
+
+      Future<void> endLoad(WidgetTester tester, Email email) async {
+        pendingLoad.add(Right(GetEmailContentSuccess(htmlEmailContent: '<p>body</p>', emailCurrent: email)));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      void sendReceipt() => sendReceiptFrom(testAccountId);
+
+      testWidgets('asks for the receipt when none was sent', (tester) async {
+        await openEmail(tester);
+
+        await endLoad(tester, emailAskingReceipt);
+
+        expect(receiptDialogTitle(tester), findsOneWidget);
+      });
+
+      testWidgets('SHOULD NOT cache the copy without \$MDNSent nor ask for the receipt again', (tester) async {
+        await openEmail(tester);
+        sendReceipt();
+
+        await endLoad(tester, emailAskingReceipt);
+
+        expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+        expect(receiptDialogTitle(tester), findsNothing);
+      });
+
+      testWidgets('on mobile, asks for the receipt when none was sent', (tester) async {
+        PlatformInfo.isTestingForWeb = false;
+        when(storeOpenedEmailInteractor.execute(any, any, any)).thenAnswer((_) => const Stream.empty());
+        await openEmail(tester);
+
+        await endLoad(tester, emailAskingReceipt);
+
+        expect(receiptDialogTitle(tester), findsOneWidget);
+        expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+      }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+
+      testWidgets('on mobile, SHOULD NOT ask again for a receipt sent while the email loaded from the server', (tester) async {
+        PlatformInfo.isTestingForWeb = false;
+        when(storeOpenedEmailInteractor.execute(any, any, any)).thenAnswer((_) => const Stream.empty());
+        await openEmail(tester);
+        sendReceipt();
+
+        await endLoad(tester, emailAskingReceipt);
+
+        expect(receiptDialogTitle(tester), findsNothing);
+        expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+      }, variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.iOS}));
+
+      testWidgets('caches the copy the server marked with \$MDNSent', (tester) async {
+        final emailWithMdnSent = emailAskingReceipt.updatedEmail(newKeywords: {KeyWordIdentifier.mdnSent: true});
+        await openEmail(tester);
+        sendReceipt();
+
+        await endLoad(tester, emailWithMdnSent);
+
+        expect(emailLoadedCache().get(testAccountId, emailId), emailWithMdnSent);
+      });
+    });
+
+    group('a load that ends late', () {
+      late StreamController<Either<Failure, Success>> pendingLoad;
+
+      setUp(() {
+        pendingLoad = StreamController<Either<Failure, Success>>();
+        addTearDown(pendingLoad.close);
+        when(getEmailContentInteractor.execute(any, any, any, any, any, loadedEmail: anyNamed('loadedEmail')))
+          .thenAnswer((_) => pendingLoad.stream);
+      });
+
+      Future<void> endLoad(WidgetTester tester, Email email) async {
+        pendingLoad.add(Right(GetEmailContentSuccess(htmlEmailContent: '<p>body</p>', emailCurrent: email)));
+        await tester.pump();
+      }
+
+      testWidgets('SHOULD NOT cache anything when the load fails, and keeps the email cached before', (tester) async {
+        final otherEmailId = EmailId(Id('other'));
+        final otherEmail = Email(id: otherEmailId, preview: 'other');
+        emailLoadedCache().put(testAccountId, otherEmailId, otherEmail);
+        await openEmail(tester);
+
+        pendingLoad.add(Left(GetEmailContentFailure(Exception('network'))));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 4));
+
+        expect(emailLoadedCache().get(testAccountId, emailId), isNull);
+        expect(emailLoadedCache().get(testAccountId, otherEmailId), otherEmail);
+      });
+
+      testWidgets('SHOULD NOT cache an email other than the shown one', (tester) async {
+        final otherEmailId = EmailId(Id('other'));
+        await openEmail(tester);
+
+        await endLoad(tester, Email(id: otherEmailId, preview: 'other'));
+
+        expect(emailLoadedCache().get(testAccountId, otherEmailId), isNull);
+      });
     });
   });
 
