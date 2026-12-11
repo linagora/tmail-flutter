@@ -2,6 +2,7 @@
 
 import 'dart:io';
 
+import 'package:core/utils/platform_info.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:tmail_ui_user/features/caching/config/hive_cache_client.dart';
@@ -32,6 +33,13 @@ class _CorruptibleCacheClient extends HiveCacheClient<String> {
   }
 
   @override
+  Future<IsolatedBox<String>> openIsolatedBox() async {
+    openAttempts++;
+    if (failOpen) throw _corruptBoxError;
+    return super.openIsolatedBox();
+  }
+
+  @override
   Future<void> deleteBox({bool isolated = true}) async {
     deleteCalls++;
     if (deleteError != null) throw deleteError!;
@@ -46,9 +54,13 @@ void main() {
   setUpAll(() async {
     cacheDir = await Directory.systemTemp.createTemp('hive_clear_or_delete');
     await HiveCacheConfig.instance.setUp(cachePath: cacheDir.path, isolated: false);
+    // Its own folder: both backends would otherwise open the same box file.
+    final isolatedDir = await Directory('${cacheDir.path}/isolated').create();
+    await HiveCacheConfig.instance.setUp(cachePath: isolatedDir.path, isolated: true);
   });
 
   tearDownAll(() async {
+    await IsolatedHive.close();
     await Hive.close();
     await cacheDir.delete(recursive: true);
   });
@@ -59,7 +71,9 @@ void main() {
   });
 
   tearDown(() async {
+    PlatformInfo.isTestingForWeb = false;
     await Hive.deleteBoxFromDisk(_tableName);
+    await IsolatedHive.deleteBoxFromDisk(_tableName);
   });
 
   test('empties the box and keeps its file when clearing works', () async {
@@ -121,5 +135,31 @@ void main() {
 
     expect(client.deleteCalls, 0);
     expect(await client.getAll(isolated: false), isEmpty);
+  });
+
+  test('deletes the isolated box file when the box cannot be cleared, '
+      'and the isolated box comes back empty on its next open', () async {
+    await client.insertMultipleItem({'a': 'alice'});
+    client.failOpen = true;
+
+    await client.clearAllDataOrDeleteBox();
+
+    expect(client.deleteCalls, 1);
+    client.failOpen = false;
+    expect(await client.getAll(), isEmpty);
+    expect(await client.getItem('a'), isNull);
+  });
+
+  test('on web, logs and rethrows the clear error without deleting the box, '
+      'because an IndexedDB delete waits for every other tab to close it',
+      () async {
+    PlatformInfo.isTestingForWeb = true;
+    client.failOpen = true;
+
+    await expectLater(
+      client.clearAllDataOrDeleteBox(isolated: false),
+      throwsA(same(_corruptBoxError)),
+    );
+    expect(client.deleteCalls, 0);
   });
 }
