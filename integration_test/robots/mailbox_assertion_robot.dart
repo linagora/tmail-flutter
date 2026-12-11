@@ -8,6 +8,7 @@ import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/widgets/sidebar/sidebar_mailbox_item.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
+import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/widgets/sidebar/sidebar_label_item.dart';
 
 import '../base/core_robot.dart';
@@ -120,4 +121,23 @@ class MailboxAssertionRobot extends CoreRobot implements AbstractMailboxAssertio
       reason: 'Label was not selected: $label',
     );
   }
+
+  @override
+  Future<void> expectRetryToastVisible() =>
+      _waitForRetryToast(shown: true, timeout: TestTimeouts.medium);
+
+  @override
+  Future<void> expectRetryToastGone() =>
+      _waitForRetryToast(shown: false, timeout: TestTimeouts.long);
+
+  // The retry toast is infinite, so only a reload or a tap closes it.
+  Future<void> _waitForRetryToast({required bool shown, required Duration timeout}) =>
+      waitForCondition(
+        () async {
+          await $.pump();
+          return $(AppLocalizations().retry).exists == shown;
+        },
+        timeout: timeout,
+        reason: shown ? 'retry toast shown' : 'retry toast closed',
+      );
 }
