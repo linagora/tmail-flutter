@@ -36,7 +36,7 @@ import 'package:tmail_ui_user/features/manage_account/domain/usecases/create_new
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/delete_identity_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/edit_default_identity_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/edit_identity_interactor.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_all_identities_interactor.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/identities/bridge/account_identities_source.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/transform_list_signature_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/extensions/identity_extension.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/extensions/list_identity_extension.dart';
@@ -55,11 +55,10 @@ import 'package:tmail_ui_user/main/routes/app_routes.dart';
 import 'package:tmail_ui_user/main/routes/dialog_router.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 
-class IdentitiesController extends ReloadableController implements BeforeReconnectHandler {
+class IdentitiesController extends ReloadableController with AccountIdentitiesReader implements BeforeReconnectHandler {
 
   final accountDashBoardController = Get.find<ManageAccountDashBoardController>();
 
-  final GetAllIdentitiesInteractor _getAllIdentitiesInteractor;
   final CreateNewIdentityInteractor _createNewIdentityInteractor;
   final CreateNewDefaultIdentityInteractor _createNewDefaultIdentityInteractor;
   final DeleteIdentityInteractor _deleteIdentityInteractor;
@@ -81,7 +80,6 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
   final _beforeReconnectManager = Get.find<BeforeReconnectManager>();
 
   IdentitiesController(
-    this._getAllIdentitiesInteractor,
     this._deleteIdentityInteractor,
     this._createNewIdentityInteractor,
     this._editIdentityInteractor,
@@ -169,7 +167,7 @@ class IdentitiesController extends ReloadableController implements BeforeReconne
   }
 
   void _getAllIdentities(Session session, AccountId accountId) {
-    consumeState(_getAllIdentitiesInteractor.execute(session, accountId));
+    consumeState(accountIdentities.refresh(session, accountId));
   }
 
   void _refreshAllIdentities() {

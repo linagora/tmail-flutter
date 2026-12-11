@@ -18,6 +18,7 @@ import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/core/state.dart';
 import 'package:jmap_dart_client/jmap/core/user_name.dart';
+import 'package:jmap_dart_client/jmap/identities/identity.dart';
 import 'package:jmap_dart_client/jmap/mail/calendar/calendar_event.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
@@ -29,6 +30,7 @@ import 'package:tmail_ui_user/features/email/presentation/model/email_loaded_cac
 import 'package:tmail_ui_user/features/email/presentation/providers/email_loaded_cache_provider.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/thread_detail_controller.dart';
 import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_header_value.dart';
 import 'package:mockito/annotations.dart';
@@ -38,6 +40,7 @@ import 'package:model/email/attachment.dart';
 import 'package:model/email/email_property.dart';
 import 'package:model/extensions/email_extension.dart';
 import 'package:model/email/presentation_email.dart';
+import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:tmail_ui_user/features/caching/caching_manager.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/bridge/active_account_source.dart';
 import 'package:tmail_ui_user/features/download/presentation/controllers/download_controller.dart';
@@ -47,6 +50,7 @@ import 'package:tmail_ui_user/features/email/data/datasource_impl/html_datasourc
 import 'package:tmail_ui_user/features/email/data/local/html_analyzer.dart';
 import 'package:tmail_ui_user/features/email/data/repository/calendar_event_repository_impl.dart';
 import 'package:tmail_ui_user/features/email/domain/model/event_action.dart';
+import 'package:tmail_ui_user/features/email/domain/model/send_receipt_to_sender_request.dart';
 import 'package:tmail_ui_user/features/email/domain/state/get_email_content_state.dart';
 import 'package:tmail_ui_user/features/email/domain/state/parse_calendar_event_state.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/calendar_event_accept_interactor.dart';
@@ -68,6 +72,8 @@ import 'package:tmail_ui_user/features/email/presentation/model/blob_calendar_ev
 import 'package:tmail_ui_user/features/login/data/network/interceptors/authorization_interceptors.dart';
 import 'package:tmail_ui_user/features/login/domain/usecases/delete_authority_oidc_interactor.dart';
 import 'package:tmail_ui_user/features/login/domain/usecases/delete_credential_interactor.dart';
+import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_identities_state.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/identities/bridge/account_identities_source.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/action/download_ui_action.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/manage_account/data/local/language_cache_manager.dart';
@@ -90,6 +96,7 @@ import '../../../../fixtures/active_account_source_fixtures.dart';
 import '../../../../fixtures/delegation_fixtures.dart';
 import '../../../../fixtures/route_arguments_recorder.dart';
 import 'single_email_controller_test.mocks.dart';
+import '../../../../fixtures/account_identities_fixtures.dart';
 
 mockControllerCallback() => InternalFinalCallback<void>(callback: () {});
 const fallbackGenerators = {
@@ -193,6 +200,7 @@ void main() {
     Get.put<PrintUtils>(printUtils);
     Get.put<ToastManager>(mockToastManager);
     Get.put<TwakeAppManager>(mockTwakeAppManager);
+    Get.put<GetAllIdentitiesInteractor>(getAllIdentitiesInteractor);
 
     when(mailboxDashboardController.accountId).thenReturn(Rxn(testAccountId));
     ActiveAccountSourceFixtures.putShowing(testAccountId);
@@ -200,11 +208,11 @@ void main() {
   });
 
   setUp(() {
+    putAccountIdentitiesSource();
     singleEmailController = SingleEmailController(
       getEmailContentInteractor,
       markAsEmailReadInteractor,
       markAsStarEmailInteractor,
-      getAllIdentitiesInteractor,
       storeOpenedEmailInteractor,
       printEmailInteractor,
     );
@@ -669,6 +677,19 @@ void main() {
     });
   });
 
+  void stubOpenedEmail(EmailId openedEmailId) {
+    when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(PresentationEmail(
+      id: openedEmailId,
+      keywords: {KeyWordIdentifier.emailSeen: true},
+    )));
+    when(mailboxDashboardController.emailUIAction).thenReturn(Rxn(null));
+    when(mailboxDashboardController.viewState).thenReturn(Rx(Right(UIState.idle)));
+    when(mailboxDashboardController.sessionCurrent).thenReturn(testSession);
+    when(mailboxDashboardController.mapMailboxById).thenReturn({});
+    when(mailboxDashboardController.downloadController).thenReturn(downloadController);
+    when(downloadController.downloadUIAction).thenAnswer((_) => Rxn(DownloadUIAction.idle));
+  }
+
   group('email content of the shown account:', () {
     final openedEmailId = EmailId(Id('opened-email-id'));
 
@@ -677,16 +698,7 @@ void main() {
         when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(null));
         reset(getEmailContentInteractor);
       });
-      when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(PresentationEmail(
-        id: openedEmailId,
-        keywords: {KeyWordIdentifier.emailSeen: true},
-      )));
-      when(mailboxDashboardController.emailUIAction).thenReturn(Rxn(null));
-      when(mailboxDashboardController.viewState).thenReturn(Rx(Right(UIState.idle)));
-      when(mailboxDashboardController.sessionCurrent).thenReturn(testSession);
-      when(mailboxDashboardController.mapMailboxById).thenReturn({});
-      when(mailboxDashboardController.downloadController).thenReturn(downloadController);
-      when(downloadController.downloadUIAction).thenAnswer((_) => Rxn(DownloadUIAction.idle));
+      stubOpenedEmail(openedEmailId);
     });
 
     testWidgets('the content of an account shown before never reaches the opened email once another one is shown',
@@ -714,6 +726,180 @@ void main() {
         isA<GetEmailContentLoading>(),
       );
     });
+  });
+
+  group('identities of the opened email:', () {
+    final serverDefaultIdentity = Identity(
+      id: IdentityId(Id('server-default-identity')),
+      email: 'owner@example.com',
+      mayDelete: false,
+    );
+
+    void answerIdentities(List<Identity> identities) {
+      when(getAllIdentitiesInteractor.execute(any, any))
+          .thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess(identities, null))));
+    }
+
+    /// Stands for the dashboard having loaded the shown account's identities.
+    Future<void> loadSharedIdentities(Session session, AccountId accountId, List<Identity> identities) async {
+      answerIdentities(identities);
+      await Get.find<AccountIdentitiesSource>().refresh(session, accountId).last;
+      clearInteractions(getAllIdentitiesInteractor);
+    }
+
+    setUp(() {
+      addTearDown(() {
+        when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(null));
+        reset(getAllIdentitiesInteractor);
+        reset(getEmailContentInteractor);
+      });
+      stubOpenedEmail(EmailId(Id('opened-email-id')));
+      reset(getAllIdentitiesInteractor);
+      when(getEmailContentInteractor.execute(any, any, any, any, any)).thenAnswer((_) => const Stream.empty());
+    });
+
+    testWidgets('SHOULD NOT load the identities again WHEN the dashboard loaded only server default identities',
+        (tester) async {
+      await loadSharedIdentities(testSession, testAccountId, [serverDefaultIdentity]);
+
+      singleEmailController.onInit();
+      await tester.pumpWidget(const SizedBox());
+
+      verifyNever(getAllIdentitiesInteractor.execute(any, any));
+    });
+
+    testWidgets('opens the email WHEN the account has no identity at all', (tester) async {
+      answerIdentities([]);
+
+      singleEmailController.onInit();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      verify(getAllIdentitiesInteractor.execute(any, any)).called(1);
+    });
+
+    testWidgets('loads the identities once for every email opened, before and after they arrive', (tester) async {
+      answerIdentities([serverDefaultIdentity]);
+      SingleEmailController openEmail() => SingleEmailController(
+        getEmailContentInteractor,
+        markAsEmailReadInteractor,
+        markAsStarEmailInteractor,
+        storeOpenedEmailInteractor,
+        printEmailInteractor,
+      )..onInit();
+
+      singleEmailController.onInit();
+      openEmail();
+      await tester.pumpWidget(const SizedBox());
+      openEmail();
+      await tester.pump();
+
+      verify(getAllIdentitiesInteractor.execute(any, any)).called(1);
+    });
+
+    Future<SendReceiptToSenderRequest> sendReadReceipt(WidgetTester tester, List<Identity> identities) async {
+      final sendReceiptInteractor = MockSendReceiptToSenderInteractor();
+      Get.put<SendReceiptToSenderInteractor>(sendReceiptInteractor);
+      addTearDown(() => Get.delete<SendReceiptToSenderInteractor>());
+      ActiveAccountSourceFixtures.showForThisTest(DelegationFixtures.bobAccountId);
+      final bobSession = DelegationFixtures.sessionWithBobCapabilities(
+        {CapabilityIdentifier.jmapMail, CapabilityIdentifier.jmapMdn},
+      );
+      when(mailboxDashboardController.sessionCurrent).thenReturn(bobSession);
+      await loadSharedIdentities(bobSession, DelegationFixtures.bobAccountId, identities);
+      when(uuid.v1()).thenReturn('send-id');
+      when(sendReceiptInteractor.execute(any, any)).thenAnswer((_) => const Stream.empty());
+      final recorder = await RouteArgumentsRecorder.pump(tester, AppRoutes.rulesFilterCreator);
+
+      singleEmailController.onInit();
+      await tester.pump();
+      singleEmailController.handleSendReceiptToSenderAction(recorder.context);
+
+      verifyNever(getAllIdentitiesInteractor.execute(any, any));
+      return verify(sendReceiptInteractor.execute(DelegationFixtures.bobAccountId, captureAny))
+          .captured
+          .single as SendReceiptToSenderRequest;
+    }
+
+    testWidgets('sends the read receipt from the server default identity WHEN the dashboard loaded only those',
+        (tester) async {
+      final request = await sendReadReceipt(tester, [serverDefaultIdentity]);
+
+      expect(request.identityId, serverDefaultIdentity.id);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('sends the read receipt from the editable identity WHEN the dashboard loaded both kinds',
+        (tester) async {
+      final editableIdentity = Identity(
+        id: IdentityId(Id('editable-identity')),
+        email: 'alias@example.com',
+        mayDelete: true,
+      );
+
+      final request = await sendReadReceipt(tester, [serverDefaultIdentity, editableIdentity]);
+
+      expect(request.identityId, editableIdentity.id,
+          reason: 'the From picker list still wins whenever it is not empty');
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('sends the read receipt of a team mailbox email from its identity, a server default one',
+        (tester) async {
+      final teamMailboxId = MailboxId(Id('team-mailbox-id'));
+      final editableIdentity = Identity(
+        id: IdentityId(Id('editable-identity')),
+        email: 'alias@example.com',
+        mayDelete: true,
+      );
+      final teamIdentity = Identity(
+        id: IdentityId(Id('team-identity')),
+        email: 'team@example.com',
+        mayDelete: false,
+      );
+      when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(PresentationEmail(
+        id: EmailId(Id('opened-email-id')),
+        keywords: {KeyWordIdentifier.emailSeen: true},
+        mailboxIds: {teamMailboxId: true},
+      )));
+      when(mailboxDashboardController.mapMailboxById).thenReturn({
+        teamMailboxId: PresentationMailbox(
+          teamMailboxId,
+          namespace: Namespace('Delegated[team@example.com]'),
+        ),
+      });
+
+      final request = await sendReadReceipt(tester, [serverDefaultIdentity, editableIdentity, teamIdentity]);
+
+      expect(request.identityId, teamIdentity.id);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('SHOULD NOT send a read receipt from the previous account identity WHEN it arrives after a switch',
+        (tester) async {
+      final sendReceiptInteractor = MockSendReceiptToSenderInteractor();
+      Get.put<SendReceiptToSenderInteractor>(sendReceiptInteractor);
+      addTearDown(() => Get.delete<SendReceiptToSenderInteractor>());
+      when(mailboxDashboardController.sessionCurrent).thenReturn(DelegationFixtures.sessionWithBobCapabilities(
+        {CapabilityIdentifier.jmapMail, CapabilityIdentifier.jmapMdn},
+        myExtraCapabilities: {CapabilityIdentifier.jmapMdn},
+      ));
+      final aliceIdentities = StreamController<Either<Failure, Success>>();
+      when(getAllIdentitiesInteractor.execute(any, DelegationFixtures.aliceAccountId))
+          .thenAnswer((_) => aliceIdentities.stream);
+      when(uuid.v1()).thenReturn('send-id');
+      when(sendReceiptInteractor.execute(any, any)).thenAnswer((_) => const Stream.empty());
+      ActiveAccountSourceFixtures.showForThisTest(DelegationFixtures.aliceAccountId);
+      final recorder = await RouteArgumentsRecorder.pump(tester, AppRoutes.rulesFilterCreator);
+
+      singleEmailController.onInit();
+      await tester.pump();
+      ActiveAccountSourceFixtures.showForThisTest(DelegationFixtures.bobAccountId);
+      aliceIdentities.add(Right(GetAllIdentitiesSuccess([serverDefaultIdentity], null)));
+      await aliceIdentities.close();
+      await tester.pump();
+      singleEmailController.handleSendReceiptToSenderAction(recorder.context);
+
+      verifyNever(sendReceiptInteractor.execute(any, any));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   });
 
   group('read receipt of the shown account:', () {
@@ -776,7 +962,6 @@ void main() {
       getEmailContentInteractor,
       markAsEmailReadInteractor,
       markAsStarEmailInteractor,
-      getAllIdentitiesInteractor,
       storeOpenedEmailInteractor,
       printEmailInteractor,
       currentEmailId: emailId,

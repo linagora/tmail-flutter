@@ -182,11 +182,11 @@ import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/a
 import 'package:tmail_ui_user/features/manage_account/domain/state/create_new_rule_filter_state.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/get_ai_scribe_config_state.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_identities_state.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/identities/bridge/account_identities_source.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_vacation_state.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/update_vacation_state.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/create_new_email_rule_filter_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_ai_scribe_config_interactor.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_all_identities_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_all_vacation_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/save_language_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/update_vacation_interactor.dart';
@@ -256,7 +256,8 @@ class MailboxDashBoardController extends ReloadableController
         AddLabelToEmailMixin,
         HandleTeamMailboxMixin,
         ActiveAccountReader,
-        ShownAccountStateConsumer {
+        ShownAccountStateConsumer,
+        AccountIdentitiesReader {
 
   SentryEcosystem? _sentryEcosystem;
 
@@ -299,7 +300,6 @@ class MailboxDashBoardController extends ReloadableController
   final GetRestoredDeletedMessageInterator _getRestoredDeletedMessageInteractor;
   final RemoveComposerCacheByIdInteractor _removeComposerCacheByIdInteractor;
   final RemoveAllComposerCacheInteractor _removeAllComposerCacheInteractor;
-  final GetAllIdentitiesInteractor _getAllIdentitiesInteractor;
   final ClearMailboxInteractor clearMailboxInteractor;
   final StoreEmailSortOrderInteractor storeEmailSortOrderInteractor;
   final GetStoredEmailSortOrderInteractor getStoredEmailSortOrderInteractor;
@@ -356,7 +356,6 @@ class MailboxDashBoardController extends ReloadableController
   Map<MailboxId, PresentationMailbox> mapMailboxById = {};
   final emailsInCurrentMailbox = <PresentationEmail>[].obs;
   PresentationMailbox? outboxMailbox;
-  List<Identity>? _identities;
   jmap.State? _currentEmailState;
   ScrollController? listSearchFilterScrollController;
   StreamSubscription? _pendingSharedFileInfoSubscription;
@@ -415,7 +414,6 @@ class MailboxDashBoardController extends ReloadableController
     this._getRestoredDeletedMessageInteractor,
     this._removeAllComposerCacheInteractor,
     this._removeComposerCacheByIdInteractor,
-    this._getAllIdentitiesInteractor,
     this.clearMailboxInteractor,
     this.storeEmailSortOrderInteractor,
     this.getStoredEmailSortOrderInteractor,
@@ -425,6 +423,7 @@ class MailboxDashBoardController extends ReloadableController
   void onInit() {
     // A new dashboard starts without a shown account, so its readers load once its session is applied.
     _activeAccountWriter.clear();
+    accountIdentities.clear();
     _cancelShownAccountWatch = activeAccountSource.watchShown(_onShownAccountChanged);
     _cancelShownAccountReloadWatch =
         activeAccountSource.watchShownReload(_onShownAccountReload);
@@ -456,7 +455,6 @@ class MailboxDashBoardController extends ReloadableController
   /// Account id changed: clear stale identities, reload identities, trim recent searches, restore web composer cache.
   /// Labels reload on session setup and on a switch's loadAccount or catchUpAccount, not here.
   void _onShownAccountChanged(AccountId shownAccountId) {
-    _identities = null;
     _getAllIdentities(shownAccountId);
     cleanupRecentSearch();
     if (PlatformInfo.isWeb) {
@@ -3466,10 +3464,7 @@ class MailboxDashBoardController extends ReloadableController
     final accountIdForIdentities = shownAccountId ?? activeAccountId;
     if (accountIdForIdentities != null && sessionCurrent != null) {
       _identitiesLoadedForAttempt = activeAccountSource.currentSwitchAttemptId;
-      consumeShownAccountState(_getAllIdentitiesInteractor.execute(
-        sessionCurrent!,
-        accountIdForIdentities,
-      ));
+      consumeShownAccountState(accountIdentities.refresh(sessionCurrent!, accountIdForIdentities));
     } else {
       consumeShownAccountState(
         Stream.value(Left(GetAllIdentitiesFailure(NotFoundAccountIdException()))),
@@ -3478,11 +3473,8 @@ class MailboxDashBoardController extends ReloadableController
   }
 
   void _handleGetAllIdentitiesSuccess(GetAllIdentitiesSuccess success) {
-    log('MailboxDashBoardController::_handleGetAllIdentitiesSuccess: IDENTITIES_SIZE = ${_identities?.length}');
     final listIdentities = success.identities ?? [];
-    _identities = listIdentities.forComposerFromPicker(
-      keepServerDefaults: shownAccountCapabilities.offersServerDefaultIdentities,
-    );
+    log('MailboxDashBoardController::_handleGetAllIdentitiesSuccess: IDENTITIES_SIZE = ${listIdentities.length}');
 
     // Personal ownEmailAddress stays mine; shown-mailbox "me" reads ownerEmailAddresses.
     if (activeAccountId == accountId.value) {
@@ -3491,13 +3483,19 @@ class MailboxDashBoardController extends ReloadableController
   }
 
   void _handleGetAllIdentitiesFailure() {
-    _identities = null;
     if (activeAccountId == accountId.value) {
       updateOwnEmailAddressFromIdentities([]);
     }
   }
 
-  List<Identity> get listIdentities => _identities ?? [];
+  /// The shown mailbox's identities the From picker offers, empty until they load.
+  List<Identity> get listIdentities {
+    final shownAccountId = activeAccountId;
+    final identities = shownAccountId == null ? null : accountIdentities.cachedOf(shownAccountId);
+    return (identities ?? const <Identity>[]).forComposerFromPicker(
+      keepServerDefaults: shownAccountCapabilities.offersServerDefaultIdentities,
+    );
+  }
 
   /// A username that is not an email has no session address.
   @override
@@ -3624,7 +3622,6 @@ class MailboxDashBoardController extends ReloadableController
     _fcmService.closeStream();
     ApplicationManager().releaseUserAgent();
     BackButtonInterceptor.removeByName(AppRoutes.dashboard);
-    _identities = null;
     outboxMailbox = null;
     sessionCurrent = null;
     mapMailboxById = {};

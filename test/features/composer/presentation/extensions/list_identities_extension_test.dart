@@ -40,6 +40,15 @@ void main() {
       expect([onlyServer].forComposerFromPicker(keepServerDefaults: true), [onlyServer]);
     });
 
+    test('returns a list of its own WHEN keeping the server defaults', () {
+      final onlyServer = _identity(id: 'server', mayDelete: false);
+      final source = [onlyServer];
+
+      source.forComposerFromPicker(keepServerDefaults: true).clear();
+
+      expect(source, [onlyServer]);
+    });
+
     test('SHOULD NOT keep the server defaults unless asked', () {
       final onlyServer = _identity(id: 'server', mayDelete: false);
       expect([onlyServer].forComposerFromPicker(keepServerDefaults: false), isEmpty);

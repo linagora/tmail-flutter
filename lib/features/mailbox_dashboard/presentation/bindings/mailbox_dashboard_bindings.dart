@@ -264,7 +264,6 @@ abstract class MailboxDashBoardBindings extends BaseBindings {
       Get.find<GetRestoredDeletedMessageInterator>(),
       Get.find<RemoveAllComposerCacheInteractor>(),
       Get.find<RemoveComposerCacheByIdInteractor>(),
-      Get.find<GetAllIdentitiesInteractor>(),
       Get.find<ClearMailboxInteractor>(),
       Get.find<StoreEmailSortOrderInteractor>(),
       Get.find<GetStoredEmailSortOrderInteractor>(),

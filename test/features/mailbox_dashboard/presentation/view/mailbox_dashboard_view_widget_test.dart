@@ -182,6 +182,7 @@ import '../../../../fixtures/recording_paywall_launcher.dart';
 import '../../../../fixtures/session_fixtures.dart';
 import '../../../../fixtures/widget_fixtures.dart';
 import 'mailbox_dashboard_view_widget_test.mocks.dart';
+import '../../../../fixtures/account_identities_fixtures.dart';
 
 mockControllerCallback() => InternalFinalCallback<void>(callback: () {});
 const fallbackGenerators = {
@@ -539,6 +540,7 @@ void main() {
       Get.put<UpdateAccountCacheInteractor>(updateAccountCacheInteractor);
       Get.put<GetOidcUserInfoInteractor>(getOidcUserInfoInteractor);
       Get.put<GetAllIdentitiesInteractor>(getAllIdentitiesInteractor);
+      putAccountIdentitiesSource();
       Get.put<ClearMailboxInteractor>(clearMailboxInteractor);
       Get.put<RemoveAllComposerCacheInteractor>(removeAllComposerCacheInteractor);
       Get.put<RemoveComposerCacheByIdInteractor>(removeComposerCacheByIdInteractor);
@@ -587,7 +589,6 @@ void main() {
         getRestoredDeletedMessageInteractor,
         removeAllComposerCacheInteractor,
         removeComposerCacheByIdInteractor,
-        getAllIdentitiesInteractor,
         clearMailboxInteractor,
         storeEmailSortOrderInteractor,
         getStoredEmailSortOrderInteractor,

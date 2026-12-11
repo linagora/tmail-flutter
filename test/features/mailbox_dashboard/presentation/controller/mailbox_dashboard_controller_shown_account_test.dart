@@ -107,6 +107,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions
 import 'package:tmail_ui_user/main/exceptions/thrower/cache_exception_thrower.dart';
 import 'package:tmail_ui_user/main/utils/ios_sharing_manager.dart';
 import 'package:model/extensions/mailbox_extension.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/identities/bridge/account_identities_source.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_identities_state.dart';
 import 'package:tmail_ui_user/features/thread/domain/usecases/search_email_interactor.dart';
 import 'package:tmail_ui_user/features/thread/domain/usecases/search_more_email_interactor.dart';
@@ -120,6 +121,7 @@ import '../../../../fixtures/delegation_fixtures.dart';
 import '../../../../fixtures/mailbox_fixtures.dart';
 import '../../../../fixtures/route_arguments_recorder.dart';
 import 'mailbox_dashboard_controller_test_harness.dart';
+import '../../../../fixtures/account_identities_fixtures.dart';
 
 void main() {
   setUpMailboxDashboardControllerTest();
@@ -694,24 +696,96 @@ void main() {
         mayDelete: false,
       );
 
-      void loadOnlyServerDefaultOf(ActiveAccount shown) {
+      setUp(putAccountIdentitiesSource);
+
+      Future<void> loadOnlyServerDefaultOf(ActiveAccount shown) async {
         ActiveAccountSourceFixtures.putShowing(shown.accountId).show(shown.accountId, shown);
         mailboxDashboardController.accountId.value = DelegationFixtures.aliceAccountId;
-        mailboxDashboardController.handleSuccessViewState(GetAllIdentitiesSuccess([serverDefault], null));
+        when(getAllIdentitiesInteractor.execute(any, any))
+            .thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess([serverDefault], null))));
+        await Get.find<AccountIdentitiesSource>().refresh(DelegationFixtures.session(), shown.accountId).last;
+        clearInteractions(getAllIdentitiesInteractor);
       }
 
-      test('are kept for a delegated account', () {
-        loadOnlyServerDefaultOf(
+      test('are kept for a delegated account', () async {
+        await loadOnlyServerDefaultOf(
           ActiveAccount.delegated(DelegationFixtures.session(), DelegationFixtures.bobAccountId),
         );
 
         expect(mailboxDashboardController.listIdentities, [serverDefault]);
       });
 
-      test('are not offered for my own account', () {
-        loadOnlyServerDefaultOf(ActiveAccount.personal(DelegationFixtures.session()));
+      test('are not offered for my own account', () async {
+        await loadOnlyServerDefaultOf(ActiveAccount.personal(DelegationFixtures.session()));
 
         expect(mailboxDashboardController.listIdentities, isEmpty);
+      });
+
+      test('are forgotten WHEN a new dashboard starts', () async {
+        await loadOnlyServerDefaultOf(ActiveAccount.personal(DelegationFixtures.session()));
+
+        Get.put(mailboxDashboardController);
+
+        expect(Get.find<AccountIdentitiesSource>().cachedOf(DelegationFixtures.aliceAccountId), isNull,
+            reason: 'the next signed-in account must not reuse them');
+      });
+
+      test('are not offered WHILE the identities of a newly shown account load', () async {
+        final source = ActiveAccountSourceFixtures.putShowing(null);
+        Get.put(mailboxDashboardController);
+        mailboxDashboardController.sessionCurrent = DelegationFixtures.session();
+        mailboxDashboardController.accountId.value = DelegationFixtures.aliceAccountId;
+        final aliceIdentity = Identity(
+          id: IdentityId(Id('alice-identity')),
+          email: 'alice.alias@domain.tld',
+          mayDelete: true,
+        );
+        when(getAllIdentitiesInteractor.execute(any, DelegationFixtures.aliceAccountId))
+            .thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess([aliceIdentity], null))));
+        final bobIdentities = StreamController<Either<Failure, Success>>();
+        when(getAllIdentitiesInteractor.execute(any, DelegationFixtures.bobAccountId))
+            .thenAnswer((_) => bobIdentities.stream);
+        source.show(DelegationFixtures.aliceAccountId, ActiveAccount.personal(DelegationFixtures.session()));
+        await pumpEventQueue();
+        expect(mailboxDashboardController.listIdentities, [aliceIdentity]);
+
+        source.show(
+          DelegationFixtures.bobAccountId,
+          ActiveAccount.delegated(DelegationFixtures.session(), DelegationFixtures.bobAccountId),
+        );
+        await pumpEventQueue();
+
+        verify(getAllIdentitiesInteractor.execute(any, DelegationFixtures.bobAccountId)).called(1);
+        expect(mailboxDashboardController.listIdentities, isEmpty);
+
+        bobIdentities.add(Right(GetAllIdentitiesSuccess([serverDefault], null)));
+        await bobIdentities.close();
+        await pumpEventQueue();
+
+        expect(mailboxDashboardController.listIdentities, [serverDefault]);
+      });
+
+      testWidgets('are loaded again WHEN Settings closes, so a failed refresh there leaves no stale list', (tester) async {
+        ActiveAccountSourceFixtures.putForThisTest(
+          DelegationFixtures.session(),
+          shownAccountId: DelegationFixtures.aliceAccountId,
+        );
+        mailboxDashboardController.sessionCurrent = DelegationFixtures.session();
+        mailboxDashboardController.accountId.value = DelegationFixtures.aliceAccountId;
+        when(getAllIdentitiesInteractor.execute(any, any))
+            .thenAnswer((_) => Stream.value(Right(GetAllIdentitiesSuccess([serverDefault], null))));
+        await tester.runAsync(() => Get.find<AccountIdentitiesSource>()
+            .refresh(DelegationFixtures.session(), DelegationFixtures.aliceAccountId)
+            .last);
+        await RouteArgumentsRecorder.pump(tester, AppRoutes.settings);
+        mailboxDashboardController.goToSettings();
+        await tester.pumpAndSettle();
+        clearInteractions(getAllIdentitiesInteractor);
+
+        Get.back();
+        await tester.pumpAndSettle();
+
+        verify(getAllIdentitiesInteractor.execute(any, DelegationFixtures.aliceAccountId)).called(1);
       });
     });
 

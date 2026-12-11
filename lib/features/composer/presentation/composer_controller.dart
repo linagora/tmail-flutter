@@ -119,8 +119,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/premium_cta_context_extension.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/update_text_formatting_menu_state_extension.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/draggable_app_state.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_identities_state.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_all_identities_interactor.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/identities/bridge/account_identities_source.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/extensions/identity_extension.dart';
 import 'package:tmail_ui_user/features/network_connection/presentation/network_connection_controller.dart'
   if (dart.library.html) 'package:tmail_ui_user/features/network_connection/presentation/web_network_connection_controller.dart';
@@ -163,7 +162,8 @@ class ComposerController extends BaseController
         DragDropFileMixin,
         AutoCompleteResultMixin,
         EditorViewMixin,
-        AiScribeMixin
+        AiScribeMixin,
+        AccountIdentitiesReader
     implements BeforeReconnectHandler {
   final mailboxDashBoardController = Get.find<MailboxDashBoardController>();
 
@@ -206,7 +206,6 @@ class ComposerController extends BaseController
   final LocalFilePickerInteractor _localFilePickerInteractor;
   final LocalImagePickerInteractor _localImagePickerInteractor;
   final GetEmailContentInteractor _getEmailContentInteractor;
-  final GetAllIdentitiesInteractor _getAllIdentitiesInteractor;
   final UploadController uploadController;
   final SaveComposerCacheInteractor _saveComposerCacheInteractor;
   final DownloadImageAsBase64Interactor _downloadImageAsBase64Interactor;
@@ -328,8 +327,6 @@ class ComposerController extends BaseController
   Future<CreateEmailRequest?> buildCreateEmailRequestForAutoSave({String? htmlContent}) =>
       _generateCreateEmailRequestToSaveAsCache(htmlContent: htmlContent);
 
-  GetAllIdentitiesInteractor get getAllIdentitiesInteractor => _getAllIdentitiesInteractor;
-
   TransformHtmlEmailContentInteractor get transformHtmlEmailContentInteractor => _transformHtmlEmailContentInteractor;
 
   String get ownEmailAddress => mailboxDashBoardController.ownerEmailAddress;
@@ -339,6 +336,8 @@ class ComposerController extends BaseController
 
   late Worker uploadInlineImageWorker;
   late bool _isEmailBodyLoaded;
+  // The editor can finish loading first, so it selects the identity only once the From list is set.
+  Future<void> _fromIdentitiesReady = Future.value();
   // Recipient FocusScopes keep focus when a chip menu takes it from their text field.
   final Set<PrefixEmailAddress> _focusedRecipientScopes = {};
 
@@ -358,7 +357,6 @@ class ComposerController extends BaseController
     this._localFilePickerInteractor,
     this._localImagePickerInteractor,
     this._getEmailContentInteractor,
-    this._getAllIdentitiesInteractor,
     this.uploadController,
     this._saveComposerCacheInteractor,
     this._downloadImageAsBase64Interactor,
@@ -489,8 +487,6 @@ class ComposerController extends BaseController
       _handlePickFileSuccess(success);
     } else if (success is LocalImagePickerSuccess) {
       _handlePickImageSuccess(success);
-    } else if (success is GetAllIdentitiesSuccess) {
-      _handleGetAllIdentitiesSuccess(success);
     } else if (success is DownloadImageAsBase64Success) {
       final inlineImage = InlineImage(fileInfo: success.fileInfo, base64Uri: success.base64Uri);
       if (PlatformInfo.isWeb) {
@@ -703,6 +699,7 @@ class ComposerController extends BaseController
 
   Future<void> onLoadCompletedMobileEditorAction(HtmlEditorApi editorApi, WebUri? url) async {
     _isEmailBodyLoaded = true;
+    await _fromIdentitiesReady;
     await setupSelectedIdentity();
     _autoFocusFieldWhenLauncher();
     if (PlatformInfo.isAndroid) unawaited(restoreIfEditorBlank());
@@ -736,7 +733,8 @@ class ComposerController extends BaseController
     setupEmailRequestReadReceiptFlag(arguments);
     setupEmailTemplateId(arguments);
 
-    await setupListIdentities(arguments);
+    _fromIdentitiesReady = setupListIdentities();
+    await _fromIdentitiesReady;
     await setupEmailContent(arguments);
 
     if (screenDisplayMode.value.isNotContentVisible() &&
@@ -763,19 +761,6 @@ class ComposerController extends BaseController
     if (inlineImages?.isNotEmpty == true) {
       uploadController.initializeUploadInlineAttachments(inlineImages!);
     }
-  }
-
-  void _getAllIdentities() {
-    log('ComposerController::_getAllIdentities: Fetch again identity !');
-    final accountId = composerAccountId;
-    final session = mailboxDashBoardController.sessionCurrent;
-    if (accountId != null && session != null) {
-      consumeState(_getAllIdentitiesInteractor.execute(session, accountId));
-    }
-  }
-
-  void _handleGetAllIdentitiesSuccess(GetAllIdentitiesSuccess success) {
-    applyFromPickerIdentities(success.identities);
   }
 
   void initEmailAddress({
@@ -2224,6 +2209,7 @@ class ComposerController extends BaseController
 
   Future<void> onInitialContentLoadCompleteWeb(String? initContent) async {
     await restoreCollapsibleSignatureButton(initContent);
+    await _fromIdentitiesReady;
     await setupSelectedIdentity();
     _autoFocusFieldWhenLauncher();
   }
@@ -2340,7 +2326,7 @@ class ComposerController extends BaseController
 
   void _searchIdentities(String searchText) {
     if (searchText.isEmpty) {
-      _getAllIdentities();
+      unawaited(setupListIdentities());
     } else {
       listFromIdentities.value = listFromIdentities
         .where((identity) => identity.name?.toLowerCase().contains(searchText.toLowerCase()) == true)

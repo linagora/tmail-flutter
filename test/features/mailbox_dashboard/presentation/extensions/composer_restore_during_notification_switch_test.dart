@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
-import 'package:jmap_dart_client/jmap/identities/identity.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:get/get.dart';
 import 'package:mockito/mockito.dart';
@@ -26,6 +25,7 @@ import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
 import 'package:tmail_ui_user/main/routes/app_routes.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
+import '../../../../fixtures/composer_route_recorder.dart';
 
 /// A switch view whose account load waits for [load], with a composer that can open meanwhile.
 class _GatedSwitchView implements AccountSwitchView {
@@ -53,8 +53,7 @@ class _GatedSwitchView implements AccountSwitchView {
   void catchUpAccount(account, int switchAttemptId) {}
 }
 
-/// The dashboard as the composer restore reads it. openComposer reads the identities first,
-/// so that read records which account was shown when the restored composer opened.
+/// The dashboard as the composer restore reads it.
 class _RestoringDashboard extends Mock implements MailboxDashBoardController {
   @override
   AccountId? activeAccountId;
@@ -73,21 +72,10 @@ class _RestoringDashboard extends Mock implements MailboxDashBoardController {
     return session;
   }
 
-  final List<AccountId?> composerOpenedOn = [];
-
-  /// Lets the restore reach the composer route of a test app.
-  bool routeToComposer = false;
 
   @override
   final ResponsiveUtils responsiveUtils = ResponsiveUtils();
 
-  @override
-  List<Identity> get listIdentities {
-    composerOpenedOn.add(activeAccountId);
-    if (routeToComposer) return [];
-    // Stops before the composer route, which needs a running app.
-    throw StateError('composer opened');
-  }
 }
 
 void main() {
@@ -118,6 +106,7 @@ void main() {
     group('the composer restore', () {
       late Directory hiveDir;
       late _RestoringDashboard dashboard;
+      late ComposerRouteRecorder composer;
 
       setUpAll(() async {
         hiveDir = await Directory.systemTemp.createTemp('composer_restore_race');
@@ -129,6 +118,7 @@ void main() {
       setUp(() async {
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         final session = DelegationFixtures.session();
+        composer = ComposerRouteRecorder()..install();
         dashboard = _RestoringDashboard()
           ..activeAccountId = mine
           ..session = session;
@@ -148,7 +138,7 @@ void main() {
       test('control: reopens my draft on my mailbox', () async {
         await dashboard.checkAndRestoreComposerOnMobile();
 
-        expect(dashboard.composerOpenedOn, [mine]);
+        expect(composer.openedOn, [mine]);
       });
 
       group('restoring only a delegated draft at the end of a start', () {
@@ -169,7 +159,7 @@ void main() {
         test('SHOULD NOT reopen my draft again on my mailbox', () async {
           await dashboard.checkAndRestoreComposerOnMobile(onlyDelegated: true);
 
-          expect(dashboard.composerOpenedOn, isEmpty);
+          expect(composer.openedOn, isEmpty);
         });
 
         test('reopens the draft of the shown delegated mailbox', () async {
@@ -177,7 +167,7 @@ void main() {
 
           await dashboard.checkAndRestoreComposerOnMobile(onlyDelegated: true);
 
-          expect(dashboard.composerOpenedOn, [bob]);
+          expect(composer.openedOn, [bob]);
         });
       });
 
@@ -187,7 +177,7 @@ void main() {
         dashboard.activeAccountId = bob;
         await restoring;
 
-        expect(dashboard.composerOpenedOn, isNot(contains(bob)),
+        expect(composer.openedOn, isNot(contains(bob)),
             reason: 'my draft would compose with the identities of the shown delegated mailbox');
       });
 
@@ -199,7 +189,7 @@ void main() {
 
         await dashboard.checkAndRestoreComposerOnMobile();
 
-        expect(dashboard.composerOpenedOn, isEmpty);
+        expect(composer.openedOn, isEmpty);
       });
 
       group('while the tap switch loads the delegated mailbox', () {
@@ -221,7 +211,7 @@ void main() {
           await pumpEventQueue();
 
           expect(dashboard.cacheLookups, 0);
-          expect(dashboard.composerOpenedOn, isEmpty);
+          expect(composer.openedOn, isEmpty);
           view.load.complete();
           await switching;
         });
@@ -234,7 +224,7 @@ void main() {
 
           expect(await switching, isA<AccountSwitchFailed>());
           await restoring;
-          expect(dashboard.composerOpenedOn, [mine]);
+          expect(composer.openedOn, [mine]);
         });
 
         test('SHOULD NOT open my draft when the switch ends on the delegated mailbox', () async {
@@ -244,7 +234,7 @@ void main() {
 
           expect(await switching, isA<AccountSwitched>());
           await restoring;
-          expect(dashboard.composerOpenedOn, isEmpty);
+          expect(composer.openedOn, isEmpty);
         });
       });
 
@@ -255,6 +245,7 @@ void main() {
         addTearDown(Get.reset);
         ComposerArguments? openedWith;
         await tester.pumpWidget(GetMaterialApp(
+          navigatorKey: GlobalKey<NavigatorState>(),
           initialRoute: '/',
           getPages: [
             GetPage(name: '/', page: () => const SizedBox()),
@@ -264,7 +255,6 @@ void main() {
             }),
           ],
         ));
-        dashboard.routeToComposer = true;
 
         try {
           await tester.runAsync(dashboard.checkAndRestoreComposerOnMobile);

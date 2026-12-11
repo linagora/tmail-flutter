@@ -57,6 +57,7 @@ import 'package:uuid/uuid.dart';
 import 'mailbox_dashboard_controller_test.mocks.dart';
 
 import '../../../../fixtures/active_account_source_fixtures.dart';
+import '../../../../fixtures/account_identities_fixtures.dart';
 
 // Mocks, controllers and setUp shared by the mailbox dashboard controller test files.
 // mock mailbox dashboard controller direct dependencies
@@ -278,6 +279,7 @@ void _putSessionAndAuthenticationDependencies() {
   Get.put<UpdateAccountCacheInteractor>(updateAccountCacheInteractor);
   Get.put<GetOidcUserInfoInteractor>(getOidcUserInfoInteractor);
   Get.put<GetAllIdentitiesInteractor>(getAllIdentitiesInteractor);
+  putSilentAccountIdentitiesSource();
   Get.put<ClearMailboxInteractor>(clearMailboxInteractor);
   Get.put<RemoveAllComposerCacheInteractor>(removeAllComposerCacheInteractor);
   Get.put<RemoveComposerCacheByIdInteractor>(removeComposerCacheByIdInteractor);
@@ -321,7 +323,6 @@ MailboxDashBoardController _newMailboxDashboardController() {
     getRestoredDeletedMessageInteractor,
     removeAllComposerCacheInteractor,
     removeComposerCacheByIdInteractor,
-    getAllIdentitiesInteractor,
     clearMailboxInteractor,
     storeEmailSortOrderInteractor,
     getStoredEmailSortOrderInteractor,

@@ -26,6 +26,7 @@ import 'package:tmail_ui_user/features/base/base_controller.dart';
 import 'package:tmail_ui_user/features/base/mixin/app_loader_mixin.dart';
 import 'package:tmail_ui_user/features/base/mixin/message_dialog_action_manager.dart';
 import 'package:tmail_ui_user/features/base/state/button_state.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/list_identities_extension.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/bridge/active_account_reader.dart';
 import 'package:tmail_ui_user/features/download/domain/model/download_source_view.dart';
 import 'package:tmail_ui_user/features/download/domain/state/download_attachment_for_web_state.dart';
@@ -94,7 +95,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/dash
 import 'package:tmail_ui_user/features/manage_account/domain/state/create_new_rule_filter_state.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_identities_state.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/create_new_email_rule_filter_interactor.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_all_identities_interactor.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/identities/bridge/account_identities_source.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/extensions/datetime_extension.dart';
 import 'package:tmail_ui_user/features/search/email/presentation/notifier/search_email_presentation_notifier.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/extension/close_thread_detail_action.dart';
@@ -112,14 +113,13 @@ import 'package:tmail_ui_user/main/routes/route_utils.dart';
 import 'package:tmail_ui_user/main/utils/app_utils.dart';
 
 class SingleEmailController extends BaseController
-    with AppLoaderMixin, ActiveAccountReader, ShownAccountStateConsumer {
+    with AppLoaderMixin, ActiveAccountReader, ShownAccountStateConsumer, AccountIdentitiesReader {
 
   final mailboxDashBoardController = Get.find<MailboxDashBoardController>();
 
   final GetEmailContentInteractor _getEmailContentInteractor;
   final MarkAsEmailReadInteractor _markAsEmailReadInteractor;
   final MarkAsStarEmailInteractor _markAsStarEmailInteractor;
-  final GetAllIdentitiesInteractor _getAllIdentitiesInteractor;
   final StoreOpenedEmailInteractor _storeOpenedEmailInteractor;
   final PrintEmailInteractor _printEmailInteractor;
   final EmailId? _currentEmailId;
@@ -192,7 +192,6 @@ class SingleEmailController extends BaseController
     this._getEmailContentInteractor,
     this._markAsEmailReadInteractor,
     this._markAsStarEmailInteractor,
-    this._getAllIdentitiesInteractor,
     this._storeOpenedEmailInteractor,
     this._printEmailInteractor, {
     EmailId? currentEmailId,
@@ -412,11 +411,7 @@ class SingleEmailController extends BaseController
       markAsEmailRead(currentEmail!, ReadActions.markAsRead, MarkReadAction.tap);
     }
 
-    if (mailboxDashBoardController.listIdentities.isEmpty) {
-      _getAllIdentities();
-    } else {
-      _initializeSelectedIdentity(mailboxDashBoardController.listIdentities);
-    }
+    _getAllIdentities();
   }
 
   void _createSingleEmailView(EmailId emailId) {
@@ -449,9 +444,10 @@ class SingleEmailController extends BaseController
   }
 
   void _getAllIdentities() {
-    if (accountId != null && session != null) {
-      consumeState(_getAllIdentitiesInteractor.execute(session!, accountId!));
-    }
+    final requestedAccountId = accountId;
+    if (requestedAccountId == null || session == null) return;
+    // A load that ends after an account switch never selects the previous account's identity.
+    consumeState(accountIdentities.load(session!, requestedAccountId).where((_) => accountId == requestedAccountId));
   }
 
   void _getAllIdentitiesSuccess(GetAllIdentitiesSuccess success) {
@@ -460,34 +456,21 @@ class SingleEmailController extends BaseController
     }
   }
 
+  /// Like the composer's From, except a team mailbox email answers from that mailbox's identity.
   void _initializeSelectedIdentity(List<Identity> identities) {
-    if (currentEmail != null) {
-      final currentMailbox = getMailboxContain(currentEmail!);
-      if (_isBelongToTeamMailboxes(currentMailbox)) {
-        _setUpDefaultIdentityForTeamMailbox(identities, currentMailbox!);
-      } else {
-        _setUpDefaultIdentity(identities);
-      }
-    } else {
-      _setUpDefaultIdentity(identities);
-    }
+    final fromPickerIdentities = identities.forComposerFromPicker(
+      keepServerDefaults: shownAccountCapabilities.offersServerDefaultIdentities,
+    );
+    final currentMailbox = currentEmail == null ? null : getMailboxContain(currentEmail!);
+    final teamMailboxIdentity = _isBelongToTeamMailboxes(currentMailbox)
+        ? identities.firstWhereOrNull((identity) => identity.email == currentMailbox!.emailTeamMailBoxes)
+        : null;
+    _identitySelected = teamMailboxIdentity
+        ?? (fromPickerIdentities.isNotEmpty ? fromPickerIdentities : identities).first;
   }
 
   bool _isBelongToTeamMailboxes(PresentationMailbox? presentationMailbox) {
     return presentationMailbox != null && presentationMailbox.isPersonal == false;
-  }
-
-  void _setUpDefaultIdentityForTeamMailbox(List<Identity> identities, PresentationMailbox currentMailbox) {
-    final matchedTeamMailboxIdentity = identities.firstWhereOrNull((identity) => identity.email == currentMailbox.emailTeamMailBoxes);
-    if (matchedTeamMailboxIdentity != null) {
-      _identitySelected = matchedTeamMailboxIdentity;
-    } else {
-      _identitySelected = identities.first;
-    }
-  }
-
-  void _setUpDefaultIdentity(List<Identity> identities) {
-    _identitySelected = identities.first;
   }
 
   void _getEmailContentAction(EmailId emailId) {
@@ -676,7 +659,7 @@ class SingleEmailController extends BaseController
       MessageDialogActionManager().showConfirmDialogAction(currentContext!,
         AppLocalizations.of(currentContext!).subTitleReadReceiptRequestNotificationMessage,
         AppLocalizations.of(currentContext!).yes,
-        onConfirmAction: () => _handleSendReceiptToSenderAction(currentContext!),
+        onConfirmAction: () => handleSendReceiptToSenderAction(currentContext!),
         showAsBottomSheet: true,
         dialogMargin: MediaQuery.paddingOf(currentContext!).add(const EdgeInsets.only(bottom: 12)),
         title: AppLocalizations.of(currentContext!).titleReadReceiptRequestNotificationMessage,
@@ -1037,7 +1020,8 @@ class SingleEmailController extends BaseController
   @visibleForTesting
   bool get isSendReceiptToSenderAvailable => _sendReceiptToSenderInteractor != null;
 
-  void _handleSendReceiptToSenderAction(BuildContext context) {
+  @visibleForTesting
+  void handleSendReceiptToSenderAction(BuildContext context) {
     if (accountId == null || session == null) {
       return;
     }
@@ -1068,13 +1052,13 @@ class SingleEmailController extends BaseController
     if (receiverEmailAddress.trim().isEmpty) {
       receiverEmailAddress = session!.getOwnEmailAddressOrUsername();
     }
-    log('SingleEmailController::_handleSendReceiptToSenderAction():receiverEmailAddress: $receiverEmailAddress');
+    log('SingleEmailController::handleSendReceiptToSenderAction():receiverEmailAddress: $receiverEmailAddress');
     final mdnToSender = _generateMDN(context, currentEmail!, receiverEmailAddress);
     final sendReceiptRequest = SendReceiptToSenderRequest(
         mdn: mdnToSender,
         identityId: _identitySelected!.id!,
         sendId: Id(uuid.v1()));
-    log('SingleEmailController::_handleSendReceiptToSenderAction(): sendReceiptRequest: $sendReceiptRequest');
+    log('SingleEmailController::handleSendReceiptToSenderAction(): sendReceiptRequest: $sendReceiptRequest');
 
     consumeState(_sendReceiptToSenderInteractor!.execute(accountId!, sendReceiptRequest));
   }

@@ -7,7 +7,6 @@ import 'package:tmail_ui_user/features/identity_creator/domain/repository/identi
 import 'package:tmail_ui_user/features/identity_creator/domain/usecase/save_identity_cache_on_web_interactor.dart';
 import 'package:tmail_ui_user/features/identity_creator/presentation/identity_creator_controller.dart';
 import 'package:tmail_ui_user/features/mailbox_creator/domain/usecases/verify_name_interactor.dart';
-import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_all_identities_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/identities/identity_interactors_bindings.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/identities/utils/identity_utils.dart';
 import 'package:tmail_ui_user/main/exceptions/thrower/cache_exception_thrower.dart';
@@ -17,7 +16,6 @@ class IdentityCreatorBindings extends BaseBindings {
   void bindingsController() {
     Get.lazyPut(() => IdentityCreatorController(
       Get.find<VerifyNameInteractor>(),
-      Get.find<GetAllIdentitiesInteractor>(),
       Get.find<SaveIdentityCacheOnWebInteractor>(),
       Get.find<IdentityUtils>()
     ));

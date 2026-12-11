@@ -121,6 +121,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/drag
 import 'package:tmail_ui_user/features/manage_account/data/local/language_cache_manager.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/ai_scribe_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_identities_state.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/identities/bridge/account_identities_source.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_all_identities_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/log_out_oidc_interactor.dart';
 import 'package:tmail_ui_user/features/network_connection/presentation/network_connection_controller.dart';
@@ -162,6 +163,7 @@ import '../../../fixtures/session_fixtures.dart';
 import '../../../fixtures/widget_fixtures.dart';
 import '../../../mocks/mock_web_view_platform.dart';
 import 'composer_controller_test.mocks.dart';
+import '../../../fixtures/account_identities_fixtures.dart';
 
 mockControllerCallback() => InternalFinalCallback<void>(callback: () {});
 const fallbackGenerators = {
@@ -243,6 +245,7 @@ class MockMailboxDashBoardController extends Mock implements MailboxDashBoardCon
   AccountId? get activeAccountId => shownAccountIdOverride ?? currentAccountId;
   @override
   Session? get sessionCurrent => currentSession;
+
 
   final RxString _ownEmailAddress =
       SessionFixtures.aliceSession.getOwnEmailAddressOrEmpty().obs;
@@ -626,7 +629,6 @@ void main() {
     mockLocalFilePickerInteractor,
     mockLocalImagePickerInteractor,
     mockGetEmailContentInteractor,
-    mockGetAllIdentitiesInteractor,
     mockUploadController,
     mockSaveComposerCacheInteractor,
     mockDownloadImageAsBase64Interactor,
@@ -640,6 +642,15 @@ void main() {
     composerId: composerId,
     composerArgs: arguments,
   );
+
+  /// Loads [identities] into the shared cache of [accountId], then forgets that request.
+  Future<void> cacheIdentitiesOf(AccountId accountId, List<Identity> identities) async {
+    when(mockGetAllIdentitiesInteractor.execute(any, accountId)).thenAnswer(
+      (_) => Stream.value(Right(GetAllIdentitiesSuccess(identities, null))),
+    );
+    await Get.find<AccountIdentitiesSource>().refresh(DelegationFixtures.session(), accountId).last;
+    clearInteractions(mockGetAllIdentitiesInteractor);
+  }
 
   setUp(() {
     Get.testMode = true;
@@ -692,6 +703,8 @@ void main() {
     mockLocalImagePickerInteractor = MockLocalImagePickerInteractor();
     mockGetEmailContentInteractor = MockGetEmailContentInteractor();
     mockGetAllIdentitiesInteractor = MockGetAllIdentitiesInteractor();
+    Get.put<GetAllIdentitiesInteractor>(mockGetAllIdentitiesInteractor);
+    putAccountIdentitiesSource();
     mockUploadController = MockUploadController();
     mockSaveComposerCacheInteractor = MockSaveComposerCacheInteractor();
     mockDownloadImageAsBase64Interactor = MockDownloadImageAsBase64Interactor();
@@ -745,7 +758,6 @@ void main() {
           final composerArguments = ComposerArguments(
             emailActionType: EmailActionType.compose,
             displayMode: ScreenDisplayMode.normal,
-            identities: [identity],
             selectedIdentityId: identity.id,
           );
           composerController?.composerArguments.value = composerArguments;
@@ -759,7 +771,7 @@ void main() {
           composerController?.isMarkAsImportant.value = isMarkAsImportant;
           composerController?.screenDisplayMode.value = composerArguments.displayMode;
           composerController?.currentEmailActionType = composerArguments.emailActionType;
-          composerController?.listFromIdentities.value = composerArguments.identities!;
+          composerController?.listFromIdentities.value = [identity];
 
           when(mockRichTextMobileTabletController.htmlEditorApi).thenReturn(mockHtmlEditorApi);
           when(mockHtmlEditorApi.getText()).thenAnswer((_) async => emailContent);
@@ -805,7 +817,6 @@ void main() {
           final composerArguments = ComposerArguments(
             emailActionType: EmailActionType.compose,
             displayMode: ScreenDisplayMode.minimize,
-            identities: [identity],
             selectedIdentityId: identity.id,
           );
           composerController?.composerArguments.value = composerArguments;
@@ -819,7 +830,7 @@ void main() {
           composerController?.isMarkAsImportant.value = isMarkAsImportant;
           composerController?.screenDisplayMode.value = composerArguments.displayMode;
           composerController?.currentEmailActionType = composerArguments.emailActionType;
-          composerController?.listFromIdentities.value = composerArguments.identities!;
+          composerController?.listFromIdentities.value = [identity];
 
           when(mockRichTextMobileTabletController.htmlEditorApi).thenReturn(mockHtmlEditorApi);
           when(mockHtmlEditorApi.getText()).thenAnswer((_) async => emailContent);
@@ -1181,7 +1192,6 @@ void main() {
           final composerArguments = ComposerArguments(
             emailActionType: EmailActionType.editDraft,
             displayMode: ScreenDisplayMode.normal,
-            identities: [identity],
             selectedIdentityId: identity.id,
           );
           composerController?.composerArguments.value = composerArguments;
@@ -1195,7 +1205,7 @@ void main() {
           composerController?.isMarkAsImportant.value = isMarkAsImportant;
           composerController?.screenDisplayMode.value = composerArguments.displayMode;
           composerController?.currentEmailActionType = composerArguments.emailActionType;
-          composerController?.listFromIdentities.value = composerArguments.identities!;
+          composerController?.listFromIdentities.value = [identity];
           composerController?.identitySelected.value = null;
 
           when(mockRichTextMobileTabletController.htmlEditorApi).thenReturn(mockHtmlEditorApi);
@@ -1241,7 +1251,6 @@ void main() {
           final composerArguments = ComposerArguments(
             emailActionType: EmailActionType.editDraft,
             displayMode: ScreenDisplayMode.minimize,
-            identities: [identity],
             selectedIdentityId: identity.id,
           );
           composerController?.composerArguments.value = composerArguments;
@@ -1255,7 +1264,7 @@ void main() {
           composerController?.isMarkAsImportant.value = isMarkAsImportant;
           composerController?.screenDisplayMode.value = composerArguments.displayMode;
           composerController?.currentEmailActionType = composerArguments.emailActionType;
-          composerController?.listFromIdentities.value = composerArguments.identities!;
+          composerController?.listFromIdentities.value = [identity];
           composerController?.identitySelected.value = null;
 
           when(mockRichTextMobileTabletController.htmlEditorApi).thenReturn(mockHtmlEditorApi);
@@ -1311,7 +1320,6 @@ void main() {
             final composerArguments = ComposerArguments(
               emailActionType: actionType,
               displayMode: ScreenDisplayMode.minimize,
-              identities: [identity],
               selectedIdentityId: identity.id,
             );
             composerController?.composerArguments.value = composerArguments;
@@ -1325,7 +1333,7 @@ void main() {
             composerController?.isMarkAsImportant.value = isMarkAsImportant;
             composerController?.screenDisplayMode.value = composerArguments.displayMode;
             composerController?.currentEmailActionType = composerArguments.emailActionType;
-            composerController?.listFromIdentities.value = composerArguments.identities!;
+            composerController?.listFromIdentities.value = [identity];
 
             when(mockRichTextMobileTabletController.htmlEditorApi).thenReturn(mockHtmlEditorApi);
             when(mockHtmlEditorApi.getText()).thenAnswer((_) async => emailContent);
@@ -1372,7 +1380,6 @@ void main() {
 
         composerController?.composerArguments.value = ComposerArguments(
           emailActionType: EmailActionType.editAsNewEmail,
-          identities: [identity],
         );
         composerController?.currentEmailActionType = EmailActionType.editAsNewEmail;
         composerController?.identitySelected.value = identity;
@@ -1423,7 +1430,6 @@ void main() {
 
         composerController?.composerArguments.value = ComposerArguments(
           emailActionType: EmailActionType.editDraft,
-          identities: [identity],
         );
         composerController?.currentEmailActionType = EmailActionType.editDraft;
         composerController?.identitySelected.value = identity;
@@ -1482,7 +1488,6 @@ void main() {
 
           composerController?.composerArguments.value = ComposerArguments(
             emailActionType: actionType,
-            identities: [identity],
           );
           composerController?.currentEmailActionType = actionType;
           composerController?.identitySelected.value = identity;
@@ -1536,7 +1541,6 @@ void main() {
 
         composerController?.composerArguments.value = ComposerArguments(
           emailActionType: EmailActionType.reply,
-          identities: [identity],
         );
         composerController?.currentEmailActionType = EmailActionType.reply;
         composerController?.identitySelected.value = identity;
@@ -2203,7 +2207,6 @@ void main() {
           mockLocalFilePickerInteractor,
           mockLocalImagePickerInteractor,
           mockGetEmailContentInteractor,
-          mockGetAllIdentitiesInteractor,
           mockUploadController,
           mockSaveComposerCacheInteractor,
           mockDownloadImageAsBase64Interactor,
@@ -2244,7 +2247,6 @@ void main() {
           mockLocalFilePickerInteractor,
           mockLocalImagePickerInteractor,
           mockGetEmailContentInteractor,
-          mockGetAllIdentitiesInteractor,
           mockUploadController,
           mockSaveComposerCacheInteractor,
           mockDownloadImageAsBase64Interactor,
@@ -2386,12 +2388,11 @@ void main() {
         final arguments = ComposerArguments(
           emailActionType: EmailActionType.restoreComposerFromPersistentCache,
           selectedIdentityId: myIdentity.id,
-          identities: [bobIdentity],
           accountId: AccountFixtures.aliceAccountId,
         );
         composerController?.composerArguments.value = arguments;
         composerController?.currentEmailActionType = arguments.emailActionType;
-        composerController?.listFromIdentities.value = arguments.identities!;
+        composerController?.listFromIdentities.value = [bobIdentity];
         composerController?.identitySelected.value = null;
       });
 
@@ -2420,7 +2421,7 @@ void main() {
         when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).thenAnswer(
           (_) => Stream.value(Right(GetAllIdentitiesSuccess([myOtherIdentity], null))),
         );
-        await composerController?.setupListIdentities(composerController!.composerArguments.value!);
+        await composerController?.setupListIdentities();
 
         await composerController?.setupSelectedIdentity();
 
@@ -2431,7 +2432,7 @@ void main() {
         when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).thenAnswer(
           (_) => Stream.value(Left(GetAllIdentitiesFailure(Exception('offline')))),
         );
-        await composerController?.setupListIdentities(composerController!.composerArguments.value!);
+        await composerController?.setupListIdentities();
 
         await composerController?.setupSelectedIdentity();
 
@@ -2461,18 +2462,25 @@ void main() {
           (_) => Stream.value(Right(GetAllIdentitiesSuccess([myEditableIdentity], null))),
         );
 
-        await composerController?.setupListIdentities(composerController!.composerArguments.value!);
+        await composerController?.setupListIdentities();
 
         expect(composerController?.listFromIdentities, [myEditableIdentity]);
       });
 
       test('SHOULD NOT reload the identities WHEN the draft belongs to the shown mailbox', () async {
+        mockMailboxDashBoardController.shownAccountCapabilitiesOverride = ShownAccountCapabilities.of(
+          ActiveAccount.delegated(DelegationFixtures.session(), DelegationFixtures.bobAccountId),
+        );
+        addTearDown(() => mockMailboxDashBoardController.shownAccountCapabilitiesOverride =
+            ShownAccountCapabilities.of(null));
+        await cacheIdentitiesOf(DelegationFixtures.bobAccountId, [bobIdentity]);
         final arguments = composerController!.composerArguments.value!.copyWith(
           accountId: DelegationFixtures.bobAccountId,
         );
         composerController?.composerArguments.value = arguments;
+        composerController?.listFromIdentities.value = [];
 
-        await composerController?.setupListIdentities(arguments);
+        await composerController?.setupListIdentities();
 
         expect(composerController?.listFromIdentities, [bobIdentity]);
         verifyNever(mockGetAllIdentitiesInteractor.execute(any, any));
@@ -2489,7 +2497,7 @@ void main() {
           (_) => Stream.value(Right(GetAllIdentitiesSuccess([myIdentity], null))),
         );
 
-        await composerController?.setupListIdentities(composerController!.composerArguments.value!);
+        await composerController?.setupListIdentities();
 
         expect(composerController?.listFromIdentities, isEmpty);
       });
@@ -2510,9 +2518,165 @@ void main() {
           (_) => Stream.value(Right(GetAllIdentitiesSuccess([bobIdentity], null))),
         );
 
-        await composerController?.setupListIdentities(arguments);
+        await composerController?.setupListIdentities();
 
         expect(composerController?.listFromIdentities, [bobIdentity]);
+      });
+    });
+
+    group('identities of a draft of the shown mailbox:', () {
+      final serverDefaultIdentity = Identity(
+        id: IdentityId(Id('server-default-identity')),
+        name: 'Alice',
+        email: 'alice@domain.tld',
+        mayDelete: false,
+      );
+      final editableIdentity = Identity(
+        id: IdentityId(Id('editable-identity')),
+        name: 'Alice',
+        email: 'alice.alias@domain.tld',
+        mayDelete: true,
+      );
+      final arguments = ComposerArguments(
+        emailActionType: EmailActionType.compose,
+        accountId: AccountFixtures.aliceAccountId,
+      );
+
+      void showBobMailbox() {
+        mockMailboxDashBoardController.shownAccountIdOverride = DelegationFixtures.bobAccountId;
+        mockMailboxDashBoardController.shownAccountCapabilitiesOverride = ShownAccountCapabilities.of(
+          ActiveAccount.delegated(DelegationFixtures.session(), DelegationFixtures.bobAccountId),
+        );
+        addTearDown(() {
+          mockMailboxDashBoardController.shownAccountIdOverride = null;
+          mockMailboxDashBoardController.shownAccountCapabilitiesOverride = ShownAccountCapabilities.of(null);
+        });
+      }
+
+      setUp(() {
+        mockMailboxDashBoardController.currentSession = DelegationFixtures.session();
+        addTearDown(() => mockMailboxDashBoardController.currentSession = SessionFixtures.aliceSession);
+        composerController?.composerArguments.value = arguments;
+        composerController?.listFromIdentities.value = [];
+      });
+
+      test('SHOULD NOT load the identities again WHEN the cache holds only server default identities', () async {
+        await cacheIdentitiesOf(AccountFixtures.aliceAccountId, [serverDefaultIdentity]);
+
+        await composerController?.setupListIdentities();
+
+        verifyNever(mockGetAllIdentitiesInteractor.execute(any, any));
+        expect(composerController?.listFromIdentities, isEmpty);
+      });
+
+      test('loads the identities WHEN they are not cached yet', () async {
+        when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).thenAnswer(
+          (_) => Stream.value(Right(GetAllIdentitiesSuccess([editableIdentity], null))),
+        );
+
+        await composerController?.setupListIdentities();
+
+        verify(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).called(1);
+        expect(composerController?.listFromIdentities, [editableIdentity]);
+      });
+
+      test('loads the identities once for composers opened while they load', () async {
+        final answer = StreamController<Either<Failure, Success>>();
+        when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId))
+            .thenAnswer((_) => answer.stream);
+        final secondComposer = createComposerController()..composerArguments.value = arguments;
+
+        final loads = Future.wait([
+          composerController!.setupListIdentities(),
+          secondComposer.setupListIdentities(),
+        ]);
+        await pumpEventQueue();
+        answer.add(Right(GetAllIdentitiesSuccess([editableIdentity], null)));
+        await answer.close();
+        await loads;
+
+        verify(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).called(1);
+        expect(composerController?.listFromIdentities, [editableIdentity]);
+        expect(secondComposer.listFromIdentities, [editableIdentity]);
+      });
+
+      test('selects the default identity WHEN the editor loads before the identities', () async {
+        final answer = StreamController<Either<Failure, Success>>();
+        when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId))
+            .thenAnswer((_) => answer.stream);
+        Get.routing.args = arguments;
+        addTearDown(() => Get.routing.args = null);
+
+        final setup = composerController!.setupComposer();
+        await pumpEventQueue();
+        final editorLoaded = composerController!.onLoadCompletedMobileEditorAction(mockHtmlEditorApi, null);
+        await pumpEventQueue();
+        answer.add(Right(GetAllIdentitiesSuccess([editableIdentity], null)));
+        await answer.close();
+        await Future.wait([setup, editorLoaded]);
+
+        expect(composerController?.identitySelected.value, editableIdentity);
+      });
+
+      test('offers only the editable identities WHEN the cache holds server defaults among them', () async {
+        await cacheIdentitiesOf(AccountFixtures.aliceAccountId, [serverDefaultIdentity, editableIdentity]);
+
+        await composerController?.setupListIdentities();
+
+        verifyNever(mockGetAllIdentitiesInteractor.execute(any, any));
+        expect(composerController?.listFromIdentities, [editableIdentity],
+            reason: 'my own From picker never offers a server default identity');
+      });
+
+      test('loads the identities of the draft account WHEN another mailbox is shown, even with its identities cached', () async {
+        final shownMailboxIdentity = Identity(
+          id: IdentityId(Id('shown-mailbox-identity')),
+          name: 'Bob',
+          email: DelegationFixtures.bobAddress,
+          mayDelete: false,
+        );
+        showBobMailbox();
+        await cacheIdentitiesOf(DelegationFixtures.bobAccountId, [shownMailboxIdentity]);
+        when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).thenAnswer(
+          (_) => Stream.value(Right(GetAllIdentitiesSuccess([editableIdentity], null))),
+        );
+
+        await composerController?.setupListIdentities();
+
+        verify(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).called(1);
+        expect(composerController?.listFromIdentities, [editableIdentity],
+            reason: 'the cache of the shown mailbox does not hold the identities of my draft');
+      });
+
+      test('keeps the cached identities WHEN the composer clears its own', () async {
+        final bobServerDefault = Identity(
+          id: IdentityId(Id('bob-server-default')),
+          name: 'Bob',
+          email: DelegationFixtures.bobAddress,
+          mayDelete: false,
+        );
+        showBobMailbox();
+        await cacheIdentitiesOf(DelegationFixtures.bobAccountId, [bobServerDefault]);
+        composerController?.composerArguments.value = arguments.copyWith(accountId: DelegationFixtures.bobAccountId);
+
+        await composerController?.setupListIdentities();
+        expect(composerController?.listFromIdentities, [bobServerDefault]);
+        composerController?.listFromIdentities.clear();
+
+        verifyNever(mockGetAllIdentitiesInteractor.execute(any, any));
+        expect(Get.find<AccountIdentitiesSource>().cachedOf(DelegationFixtures.bobAccountId), [bobServerDefault],
+            reason: 'a closed composer must not empty the list the next email or composer reuses');
+      });
+
+      test('SHOULD NOT change the offered identities WHEN they fail to load', () async {
+        composerController?.listFromIdentities.value = [editableIdentity];
+        when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).thenAnswer(
+          (_) => Stream.value(Left(GetAllIdentitiesFailure(Exception('offline')))),
+        );
+
+        await composerController?.setupListIdentities();
+
+        expect(composerController?.listFromIdentities, [editableIdentity]);
       });
     });
 
@@ -2870,7 +3034,7 @@ void main() {
             savedJson);
       });
 
-      test('uses the default identity from arguments before setup begins', () {
+      test('uses the default identity of the loaded identities before one is selected', () {
         const composerId = 'reload-default-identity';
         final defaultIdentity = Identity(
           id: IdentityId(Id('default-identity')),
@@ -2879,12 +3043,12 @@ void main() {
         final arguments = ComposerArguments(
           emailActionType: EmailActionType.compose,
           composerId: composerId,
-          identities: [defaultIdentity],
         );
         final controller = createComposerController(
           composerId: composerId,
           arguments: arguments,
         )..composerArguments.value = arguments;
+        controller.listFromIdentities.value = [defaultIdentity];
         controller.setTextEditorWeb('<p>early content</p>');
         final datasource = createSessionDatasource(composerId);
         registerReloadHandler(controller, datasource);
@@ -2919,7 +3083,6 @@ void main() {
         final arguments = ComposerArguments(
           emailActionType: EmailActionType.compose,
           composerId: composerId,
-          identities: [workIdentity, personalIdentity],
           selectedIdentityId: workIdentity.id,
         );
         final controller = createComposerController(
@@ -3133,7 +3296,6 @@ void main() {
           mockLocalFilePickerInteractor,
           mockLocalImagePickerInteractor,
           mockGetEmailContentInteractor,
-          mockGetAllIdentitiesInteractor,
           mockUploadController,
           mockSaveComposerCacheInteractor,
           mockDownloadImageAsBase64Interactor,
@@ -3160,7 +3322,6 @@ void main() {
           mockLocalFilePickerInteractor,
           mockLocalImagePickerInteractor,
           mockGetEmailContentInteractor,
-          mockGetAllIdentitiesInteractor,
           mockUploadController,
           mockSaveComposerCacheInteractor,
           mockDownloadImageAsBase64Interactor,
@@ -3187,7 +3348,6 @@ void main() {
           mockLocalFilePickerInteractor,
           mockLocalImagePickerInteractor,
           mockGetEmailContentInteractor,
-          mockGetAllIdentitiesInteractor,
           mockUploadController,
           mockSaveComposerCacheInteractor,
           mockDownloadImageAsBase64Interactor,
@@ -3214,7 +3374,6 @@ void main() {
           mockLocalFilePickerInteractor,
           mockLocalImagePickerInteractor,
           mockGetEmailContentInteractor,
-          mockGetAllIdentitiesInteractor,
           mockUploadController,
           mockSaveComposerCacheInteractor,
           mockDownloadImageAsBase64Interactor,
@@ -3381,7 +3540,6 @@ void main() {
           mockLocalFilePickerInteractor,
           mockLocalImagePickerInteractor,
           mockGetEmailContentInteractor,
-          mockGetAllIdentitiesInteractor,
           mockUploadController,
           mockSaveComposerCacheInteractor,
           mockDownloadImageAsBase64Interactor,
@@ -4336,7 +4494,7 @@ void main() {
       );
     });
 
-    group('getAllIdentitiesAsSynchronize:', () {
+    group('setupListIdentities of the shown account:', () {
       final serverDefault = Identity(
         id: IdentityId(Id('server-default')),
         name: 'Server default',
@@ -4377,7 +4535,7 @@ void main() {
         () async {
           arrangeShownAccount(bobShown, [serverDefault]);
 
-          await composerController!.getAllIdentitiesAsSynchronize();
+          await composerController!.setupListIdentities();
 
           expect(composerController!.listFromIdentities, [serverDefault]);
         },
@@ -4389,7 +4547,7 @@ void main() {
         () async {
           arrangeShownAccount(bobShown, [serverDefault, editable]);
 
-          await composerController!.getAllIdentitiesAsSynchronize();
+          await composerController!.setupListIdentities();
 
           expect(composerController!.listFromIdentities, [editable]);
         },
@@ -4401,25 +4559,11 @@ void main() {
         () async {
           arrangeShownAccount(ActiveAccount.personal(DelegationFixtures.session()), [serverDefault]);
 
-          await composerController!.getAllIdentitiesAsSynchronize();
+          await composerController!.setupListIdentities();
 
           expect(composerController!.listFromIdentities, isEmpty);
           verify(mockGetAllIdentitiesInteractor.execute(any, DelegationFixtures.aliceAccountId))
               .called(1);
-        },
-      );
-
-      test(
-        'SHOULD offer the server default identities of a refetch '
-        'WHEN a delegated account that has no editable identity is shown',
-        () {
-          arrangeShownAccount(bobShown, [serverDefault]);
-
-          composerController!.handleSuccessViewState(
-            GetAllIdentitiesSuccess([serverDefault], null),
-          );
-
-          expect(composerController!.listFromIdentities, [serverDefault]);
         },
       );
     });

@@ -87,6 +87,7 @@ import '../../fixtures/account_fixtures.dart';
 import '../../fixtures/active_account_source_fixtures.dart';
 import '../../fixtures/session_fixtures.dart';
 import 'verify_before_time_in_search_email_filter_test.mocks.dart';
+import '../../fixtures/account_identities_fixtures.dart';
 
 mockControllerCallback() => InternalFinalCallback<void>(callback: () {});
 const fallbackGenerators = {
@@ -340,6 +341,8 @@ void main() {
     Get.put<LabelController>(labelController);
     Get.put<NetworkConnectionController>(networkConnectionController);
     Get.put<GetSessionInteractor>(getSessionInteractor);
+    Get.put<GetAllIdentitiesInteractor>(getAllIdentitiesInteractor);
+    putAccountIdentitiesSource();
     Get.put<GetAuthenticatedAccountInteractor>(getAuthenticatedAccountInteractor);
     Get.put<UpdateAccountCacheInteractor>(updateAccountCacheInteractor);
     Get.put<GetOidcUserInfoInteractor>(getOidcUserInfoInteractor);
@@ -374,7 +377,6 @@ void main() {
       getRestoredDeletedMessageInteractor,
       removeAllComposerCacheInteractor,
       removeComposerCacheByIdOnWebInteractor,
-      getAllIdentitiesInteractor,
       clearMailboxInteractor,
       mockStoreEmailSortOrderInteractor,
       mockGetStoredEmailSortOrderInteractor,
