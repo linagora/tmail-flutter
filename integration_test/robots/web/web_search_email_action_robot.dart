@@ -31,7 +31,10 @@ class WebSearchEmailActionRobot extends SearchEmailActionRobot {
     bool unreadOnly = false,
   }) async {
     final email = emailWithSubject(subject, unreadOnly: unreadOnly);
-    await waitForCondition(() async => email.evaluate().isNotEmpty);
+    await waitForCondition(
+      () async => email.evaluate().isNotEmpty,
+      reason: 'Email "$subject" (unreadOnly=$unreadOnly) is listed in search results',
+    );
 
     final tabletEmail = $(WebTabletBodyEmailItemWidget)
         .which<WebTabletBodyEmailItemWidget>(
@@ -55,6 +58,7 @@ class WebSearchEmailActionRobot extends SearchEmailActionRobot {
             '${EmailSelectionActionType.moreAction.name}'
             '${UiKeys.selectedEmailActionButtonSuffix}',
           )).evaluate().isNotEmpty,
+      reason: 'Selection toolbar more-action button appears after selecting "$subject"',
     );
   }
 
@@ -62,7 +66,10 @@ class WebSearchEmailActionRobot extends SearchEmailActionRobot {
     EmailSelectionActionType type,
   ) async {
     final actionButton = selectedEmailActionButton(type);
-    await waitForCondition(() async => actionButton.evaluate().isNotEmpty);
+    await waitForCondition(
+      () async => actionButton.evaluate().isNotEmpty,
+      reason: 'Selected-email action ${type.name} button appears',
+    );
 
     // In headless Chrome the responsive toolbar is rendered but not
     // hit-testable to Patrol, although its button callback is available.
