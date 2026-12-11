@@ -22,6 +22,31 @@ void main() {
       expect(loadMore.hasMore, isTrue);
     });
 
+    group('endConfirmed', () {
+      test('is false while more may be loaded', () {
+        expect(byDate().endConfirmed, isFalse);
+      });
+
+      test('is true once a read shows the list ended', () {
+        expect((byDate()..hasMore = false).endConfirmed, isTrue);
+      });
+
+      test('is false after a failed read stopped load-more', () {
+        final loadMore = byDate()..stopUntilNextRead();
+
+        expect(loadMore.hasMore, isFalse);
+        expect(loadMore.endConfirmed, isFalse);
+      });
+
+      test('is true when a read ends the list after a failed one', () {
+        final loadMore = byDate()
+          ..stopUntilNextRead()
+          ..hasMore = false;
+
+        expect(loadMore.endConfirmed, isTrue);
+      });
+    });
+
     group('begin', () {
       test('from idle returns a token and runs', () {
         final loadMore = byDate();
