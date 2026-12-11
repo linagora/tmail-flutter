@@ -64,6 +64,8 @@ Proposed
   previous account's data on disk. This holds for every cache manager `clear()`, not only logout. If the file cannot be
   deleted either, the cache handler fails and the registry logs it. Web does not delete: an IndexedDB delete waits for
   every other tab to close the database, which Hive never does, so the clear error is rethrown and logged instead.
+  The recovery of an unreadable token box (`token_oidc_cache_manager.dart`) goes through the same path, so on web it no
+  longer deletes that box either; the user is still sent to sign in again.
 - The logout cache clear waits for every box before it returns, even after one failed, so `closeHive` never runs under a
   clear still in progress.
 - Deleting the stored credentials now completes before the caches are cleared, instead of alongside them.
