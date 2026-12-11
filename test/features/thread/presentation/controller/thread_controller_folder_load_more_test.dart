@@ -24,9 +24,11 @@ import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:model/email/presentation_email.dart';
+import 'package:model/extensions/email_extension.dart';
 import 'package:model/extensions/presentation_email_extension.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:labels/model/label.dart';
+import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:model/extensions/presentation_mailbox_extension.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:model/mailbox/select_mode.dart';
@@ -400,7 +402,7 @@ void main() {
           emailList: emails,
           currentMailboxId: selectedMailbox.value?.isVirtualFolder == true
               ? null
-              : inboxId,
+              : selectedMailbox.value?.id,
           currentEmailState: jmap.State('new-state'),
           emailChangeResponse: changes,
         ))));
@@ -850,10 +852,55 @@ void main() {
         await tester.pump();
         displayedEmails.assignAll(listed);
         await tester.pumpAndSettle();
-        controller.canLoadMore = false;
+        answerGetAll(() => const Stream.empty());
+        final pullToRefresh = controller.onRefresh();
+        await tester.pump(const Duration(milliseconds: 300));
+        await pullToRefresh;
 
         controller.viewState.value = Left(GetAllEmailFailure(Exception('network')));
         controller.onDone();
+        emailUIAction.value = RefreshChangeEmailAction(newState: jmap.State('new-state'));
+        await tester.pumpAndSettle();
+
+        expect(controller.canLoadMore, isTrue);
+      });
+
+      testWidgets('turns load-more back on when a full refresh follows a failed read that stopped it',
+          (tester) async {
+        final listed = makeEmails(2 * pageSize);
+        final controller = createController();
+        answerRefresh(listed, changes: EmailChangeResponse(updated: [listed.first.toEmail()]));
+        await mountRows(tester, controller, rowHeight: 40);
+        controller.onInit();
+        await tester.pump();
+        displayedEmails.assignAll(listed);
+        await tester.pumpAndSettle();
+        controller.viewState.value = Left(GetAllEmailFailure(Exception('network')));
+        controller.onDone();
+        await tester.pumpAndSettle();
+        expect(controller.canLoadMore, isFalse);
+
+        emailUIAction.value = RefreshChangeEmailAction(newState: jmap.State('new-state'));
+        await tester.pumpAndSettle();
+
+        expect(controller.canLoadMore, isTrue);
+      });
+
+      testWidgets('turns load-more back on when a short refresh follows a failed read that stopped it',
+          (tester) async {
+        final listed = makeEmails(2 * pageSize);
+        final controller = createController();
+        answerRefresh(listed.skip(1).toList(), changes: EmailChangeResponse(destroyed: [listed.first.id!]));
+        await mountRows(tester, controller, rowHeight: 40);
+        controller.onInit();
+        await tester.pump();
+        displayedEmails.assignAll(listed);
+        await tester.pumpAndSettle();
+        controller.viewState.value = Left(GetAllEmailFailure(Exception('network')));
+        controller.onDone();
+        await tester.pumpAndSettle();
+        expect(controller.canLoadMore, isFalse);
+
         emailUIAction.value = RefreshChangeEmailAction(newState: jmap.State('new-state'));
         await tester.pumpAndSettle();
 
@@ -1107,19 +1154,180 @@ void main() {
         expect(capturedRefreshArguments(), [UnsignedInt(120), false]);
       });
 
-      test('allows load-more again when the refresh brought changes', () async {
-        final listed = makeEmails(pageSize);
-        final controller = createController();
-        answerRefresh(
-          listed,
-          changes: EmailChangeResponse(destroyed: [EmailId(Id('gone'))]),
+      group('load-more of a folder already read to its end', () {
+        /// Lists [listed] with load-more off, pushes a refresh that returns
+        /// [refreshed] with [changes], and returns whether load-more is back on.
+        Future<bool> canLoadMoreAfterRefresh({
+          required List<PresentationEmail> listed,
+          required List<PresentationEmail> refreshed,
+          EmailChangeResponse? changes,
+          PresentationMailbox? mailbox,
+          FilterMessageOption filter = FilterMessageOption.all,
+        }) async {
+          final controller = createController(mailbox: mailbox, filter: filter);
+          answerRefresh(refreshed, changes: changes);
+          await startAndList(controller, listed);
+          controller.canLoadMore = false;
+          await pushEmailStateChange();
+          return controller.canLoadMore;
+        }
+
+        final listed = makeEmails(5);
+        final fullPage = makeEmails(pageSize);
+        final arrived = makeEmails(pageSize + 5);
+        final archive = MailboxId(Id('archive'));
+        final workKeyword = KeyWordIdentifier('work');
+        final workLabel = PresentationLabelMailbox(
+          MailboxId(Id('label-work')),
+          Label(id: Id('label-work'), displayName: 'Work', keyword: workKeyword),
         );
-        await startAndList(controller, listed);
-        controller.canLoadMore = false;
+        ({
+          String name,
+          List<PresentationEmail> listed,
+          List<PresentationEmail> refreshed,
+          EmailChangeResponse changes,
+          bool canLoadMore,
+          PresentationMailbox? mailbox,
+          FilterMessageOption filter,
+        }) refreshCase({
+          required String name,
+          required List<PresentationEmail> listed,
+          required List<PresentationEmail> refreshed,
+          required EmailChangeResponse changes,
+          required bool canLoadMore,
+          PresentationMailbox? mailbox,
+          FilterMessageOption filter = FilterMessageOption.all,
+        }) =>
+            (
+              name: name,
+              listed: listed,
+              refreshed: refreshed,
+              changes: changes,
+              canLoadMore: canLoadMore,
+              mailbox: mailbox,
+              filter: filter,
+            );
 
-        await pushEmailStateChange();
+        final cases = [
+          refreshCase(
+            name: 'stays off when the first email arrives in an empty folder',
+            listed: [],
+            refreshed: listed.take(1).toList(),
+            changes: EmailChangeResponse(created: [listed.first.toEmail()]),
+            canLoadMore: false,
+          ),
+          refreshCase(
+            name: 'stays off when a listed email is marked as read',
+            listed: fullPage,
+            refreshed: fullPage,
+            changes: EmailChangeResponse(updated: [fullPage.first.toEmail()]),
+            canLoadMore: false,
+          ),
+          refreshCase(
+            name: 'stays off when a listed email is destroyed',
+            listed: fullPage,
+            refreshed: fullPage.skip(1).toList(),
+            changes: EmailChangeResponse(destroyed: [fullPage.first.id!]),
+            canLoadMore: false,
+          ),
+          refreshCase(
+            name: 'stays off when a listed email moves to another folder',
+            listed: listed,
+            refreshed: listed.skip(1).toList(),
+            changes: EmailChangeResponse(updated: [makeEmails(1, mailboxId: archive).first.toEmail()]),
+            canLoadMore: false,
+          ),
+          refreshCase(
+            name: 'stays off when an email of another folder changes',
+            listed: fullPage,
+            refreshed: fullPage,
+            changes: EmailChangeResponse(
+              created: [makeEmails(1, from: 50, mailboxId: archive).first.toEmail()],
+            ),
+            canLoadMore: false,
+          ),
+          refreshCase(
+            name: 'stays off when a new email arrives in a folder shorter than a page',
+            listed: makeEmails(5, from: 1),
+            refreshed: makeEmails(6),
+            changes: EmailChangeResponse(created: [listed.first.toEmail()]),
+            canLoadMore: false,
+          ),
+          refreshCase(
+            name: 'stays off when an email of the label list mailbox changes without the label',
+            listed: fullPage,
+            refreshed: fullPage,
+            changes: EmailChangeResponse(created: [makeEmails(1, from: 50).first.toEmail()]),
+            canLoadMore: false,
+            mailbox: workLabel,
+          ),
+          refreshCase(
+            name: 'stays off when an email outside the quick filter changes',
+            listed: fullPage,
+            refreshed: fullPage,
+            changes: EmailChangeResponse(updated: [
+              makeEmails(1, from: 50).first.toEmail().copyWith(keywords: {KeyWordIdentifier.emailSeen: true}),
+            ]),
+            canLoadMore: false,
+            filter: FilterMessageOption.unread,
+          ),
+          refreshCase(
+            name: 'turns on when a new email pushes the oldest listed one past the refresh',
+            listed: makeEmails(pageSize, from: 1),
+            refreshed: fullPage,
+            changes: EmailChangeResponse(created: [fullPage.first.toEmail()]),
+            canLoadMore: true,
+          ),
+          refreshCase(
+            name: 'turns on when an older email gets the label of the list',
+            listed: fullPage,
+            refreshed: fullPage,
+            changes: EmailChangeResponse(updated: [
+              makeEmails(1, from: 50).first.toEmail().copyWith(keywords: {workKeyword: true}),
+            ]),
+            canLoadMore: true,
+            mailbox: workLabel,
+          ),
+          refreshCase(
+            name: 'turns on when more emails arrive in an empty folder than a refresh reads',
+            listed: [],
+            refreshed: arrived.take(pageSize).toList(),
+            changes: EmailChangeResponse(created: arrived.map((email) => email.toEmail()).toList()),
+            canLoadMore: true,
+          ),
+          refreshCase(
+            name: 'turns on when an email older than the listed ones moves in',
+            listed: fullPage,
+            refreshed: fullPage,
+            changes: EmailChangeResponse(updated: [makeEmails(1, from: 50).first.toEmail()]),
+            canLoadMore: true,
+          ),
+        ];
 
-        expect(controller.canLoadMore, isTrue);
+        for (final testCase in cases) {
+          test(testCase.name, () async {
+            final canLoadMore = await canLoadMoreAfterRefresh(
+              listed: testCase.listed,
+              refreshed: testCase.refreshed,
+              changes: testCase.changes,
+              mailbox: testCase.mailbox,
+              filter: testCase.filter,
+            );
+
+            expect(canLoadMore, testCase.canLoadMore);
+          });
+        }
+
+        test('stays on when it was already on and the refresh is short', () async {
+          final listed = makeEmails(5);
+          final controller = createController();
+          answerRefresh(listed.take(3).toList());
+          await startAndList(controller, listed);
+
+          await pushEmailStateChange();
+
+          expect(controller.canLoadMore, isTrue);
+        });
       });
 
       test('still appends a page requested before the refresh landed', () async {

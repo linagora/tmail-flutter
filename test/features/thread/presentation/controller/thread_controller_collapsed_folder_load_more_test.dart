@@ -22,6 +22,7 @@ import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:model/email/presentation_email.dart';
+import 'package:model/extensions/presentation_email_extension.dart';
 import 'package:model/extensions/presentation_mailbox_extension.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:model/mailbox/select_mode.dart';
@@ -589,6 +590,59 @@ void main() {
           ),
           [UnsignedInt(600), true],
         );
+      });
+
+      group('load-more of a folder already read to its end', () {
+        Future<bool> canLoadMoreAfterRefresh({
+          required List<PresentationEmail> listed,
+          required List<PresentationEmail> refreshed,
+          required EmailChangeResponse changes,
+        }) async {
+          final controller = createController();
+          answerRefresh(refreshed, changes: changes);
+          await startAndList(controller, listed);
+          controller.canLoadMore = false;
+          await pushEmailStateChange();
+          return controller.canLoadMore;
+        }
+
+        test('stays off when a reply lands in a listed thread', () async {
+          final listed = makeEmails(pageSize);
+          final reply = makeEmails(1, from: 100, threadOf: (_) => 'thread0');
+          expect(
+            await canLoadMoreAfterRefresh(
+              listed: listed,
+              refreshed: [...reply, ...listed.skip(1)],
+              changes: EmailChangeResponse(created: [reply.first.toEmail()]),
+            ),
+            isFalse,
+          );
+        });
+
+        test('turns on when the session get limit kept the refresh below the listed count', () async {
+          final listed = makeEmails(600);
+          expect(
+            await canLoadMoreAfterRefresh(
+              listed: listed,
+              refreshed: listed.take(500).toList(),
+              changes: EmailChangeResponse(updated: [listed.first.toEmail()]),
+            ),
+            isTrue,
+          );
+        });
+
+        test('turns on when a new thread pushes the oldest listed one past the refresh', () async {
+          final listed = makeEmails(pageSize);
+          final newThread = makeEmails(1, from: 100);
+          expect(
+            await canLoadMoreAfterRefresh(
+              listed: listed,
+              refreshed: [...newThread, ...listed.take(pageSize - 1)],
+              changes: EmailChangeResponse(created: [newThread.first.toEmail()]),
+            ),
+            isTrue,
+          );
+        });
       });
 
       test('sends again a page dropped by the refresh, after the refreshed rows', () async {
