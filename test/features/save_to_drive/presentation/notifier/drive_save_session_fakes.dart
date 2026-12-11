@@ -40,6 +40,7 @@ SaveToDriveTarget makeSaveTarget(
 class FakeKeywordEmailRepository extends Fake implements EmailRepository {
   final markedEmailIds = <EmailId>[];
   Object? error;
+  Object? nextError;
 
   @override
   Future<void> addLabelToEmail(
@@ -49,6 +50,9 @@ class FakeKeywordEmailRepository extends Fake implements EmailRepository {
     KeyWordIdentifier labelKeyword,
   ) async {
     markedEmailIds.add(emailId);
+    final once = nextError;
+    nextError = null;
+    if (once != null) throw once;
     final failure = error;
     if (failure != null) throw failure;
   }

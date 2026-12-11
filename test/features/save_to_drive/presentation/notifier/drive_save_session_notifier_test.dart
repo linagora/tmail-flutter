@@ -367,7 +367,7 @@ void main() {
       session.saveOne(first);
       await flushSaveQueue();
 
-      expect(keywordRepository.markedEmailIds, [first.emailId]);
+      expect(keywordRepository.markedEmailIds, [first.emailId, first.emailId]);
       expect(resultOf(first), isA<BlobSavedResult>());
     });
 
@@ -380,6 +380,17 @@ void main() {
       await flushSaveQueue();
       keywordRepository.error = null;
       session.saveOne(second);
+      await flushSaveQueue();
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, List.filled(3, first.emailId));
+    });
+
+    test('a write that fails once is retried right away', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+      keywordRepository.nextError = StateError('transient');
+
+      session.saveOne(first);
       await flushSaveQueue();
       await flushSaveQueue();
 
