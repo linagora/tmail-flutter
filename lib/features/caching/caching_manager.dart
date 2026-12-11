@@ -98,9 +98,7 @@ class CachingManager {
         _emailCacheManager.clear(),
         _fcmCacheManager.clear(),
         if (PlatformInfo.isMobile) ...[
-          _newEmailCacheManager.clear(),
-          _openedEmailCacheManager.clear(),
-          _clearEmailContentFileInStorage(),
+          ..._detailedEmailClears(),
           _sendingEmailCacheManager.clear(),
           _sessionCacheManager.clear(),
         ],
@@ -109,14 +107,6 @@ class CachingManager {
 
   /// Web basic auth: invalidates the login copies held by other tabs.
   void revokeOtherTabs() => _authenticationInfoCacheManager.revokeOtherTabs();
-
-  Future<void> clearAccountDataCached() async {
-    try {
-      await _accountDataClears().wait;
-    } catch (e) {
-      logWarning('CachingManager::clearAccountDataCached: Cannot clear account data cache: $e');
-    }
-  }
 
   List<Future<void>> _accountDataClears() => [
         _accountCacheManager.clear(),
@@ -143,15 +133,17 @@ class CachingManager {
 
   Future<void> clearDetailedEmailCache() async {
     try {
-      await Future.wait([
-        _newEmailCacheManager.clear(),
-        _openedEmailCacheManager.clear(),
-        _clearEmailContentFileInStorage(),
-      ]);
+      await Future.wait(_detailedEmailClears());
     } catch (e) {
       logWarning('CachingManager::clearDetailedEmailCache: Cannot clear detailed email cache: $e');
     }
   }
+
+  List<Future<void>> _detailedEmailClears() => [
+        _newEmailCacheManager.clear(),
+        _openedEmailCacheManager.clear(),
+        _clearEmailContentFileInStorage(),
+      ];
 
   Future<void> _clearEmailContentFileInStorage() async {
     try {
