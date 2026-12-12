@@ -33,7 +33,7 @@ class _SvgBundle extends CachingAssetBundle {
       );
 }
 
-Future<void> _pumpChip(
+Future<ProviderContainer> _pumpChip(
   WidgetTester tester, {
   Set<WorkplaceAction> unsupported = const {},
   bool hasFile = true,
@@ -85,25 +85,35 @@ Future<void> _pumpChip(
     );
   }
   await tester.pumpAndSettle();
+  return container;
+}
+
+// Disposed inside the test so the results store's eviction timer does not outlive it.
+Future<void> _release(WidgetTester tester, ProviderContainer container) async {
+  await tester.pumpWidget(const SizedBox());
+  container.dispose();
 }
 
 void main() {
   testWidgets('shows See in Drive when LOOKUP is supported and the file ID is known', (tester) async {
-    await _pumpChip(tester, unsupported: {WorkplaceAction.upload});
+    final container = await _pumpChip(tester, unsupported: {WorkplaceAction.upload});
 
     expect(find.bySemanticsLabel('See in Drive'), findsOneWidget);
+    await _release(tester, container);
   });
 
   testWidgets('keeps the saved indicator when LOOKUP is unsupported', (tester) async {
-    await _pumpChip(tester, unsupported: {WorkplaceAction.lookup});
+    final container = await _pumpChip(tester, unsupported: {WorkplaceAction.lookup});
 
     expect(find.bySemanticsLabel('See in Drive'), findsNothing);
     expect(find.bySemanticsLabel('Saved to Twake Drive'), findsOneWidget);
+    await _release(tester, container);
   });
 
   testWidgets('hides See in Drive when no file ID is known', (tester) async {
-    await _pumpChip(tester, hasFile: false);
+    final container = await _pumpChip(tester, hasFile: false);
 
     expect(find.bySemanticsLabel('See in Drive'), findsNothing);
+    await _release(tester, container);
   });
 }

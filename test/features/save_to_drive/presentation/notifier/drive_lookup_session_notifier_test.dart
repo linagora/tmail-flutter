@@ -10,7 +10,6 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_res
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
-import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
@@ -64,7 +63,7 @@ void main() {
         driveIntentClientProvider.overrideWithValue(client),
         workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
         savedToDriveKeywordRepositoryProvider.overrideWithValue(keywordRepository),
-        unauthenticatedBlobAccessApiProvider.overrideWithValue(FakeUnauthenticatedBlobAccessApi()),
+        blobAccessOverride(FakeUnauthenticatedBlobAccessApi()),
         saveToDriveAvailabilityProvider.overrideWithValue(
           SaveToDriveAvailability(
             account: account,
