@@ -113,6 +113,12 @@ void main() {
       message: (l) => 'error:${l.couldNotConfirmTheSave}',
     ),
     (
+      name: 'shows no toast for a save the user cancelled in Drive',
+      outcome: const DriveUploadNotSaved(DriveNotSavedReason.cancelled),
+      cause: null,
+      message: null,
+    ),
+    (
       name: 'shows no toast for a save the user stopped',
       outcome: const DriveUploadNotSaved(DriveNotSavedReason.stopped),
       cause: null,

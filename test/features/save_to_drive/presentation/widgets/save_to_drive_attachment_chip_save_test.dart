@@ -17,7 +17,6 @@ import 'package:tmail_ui_user/features/delegation/domain/model/active_account.da
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/email/presentation/controller/single_email_controller.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
-import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
@@ -68,8 +67,7 @@ void main() {
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
         workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
-        unauthenticatedBlobAccessApiProvider
-            .overrideWithValue(FakeUnauthenticatedBlobAccessApi()),
+        blobAccessOverride(FakeUnauthenticatedBlobAccessApi()),
         saveToDriveAvailabilityProvider.overrideWithValue(SaveToDriveAvailability(
           account: account,
           platformUrl: Uri.https('drive.example.com'),

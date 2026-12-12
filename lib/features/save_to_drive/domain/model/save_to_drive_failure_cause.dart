@@ -17,13 +17,13 @@ SaveToDriveFailureCause? causeOf(DriveUploadOutcome outcome) => switch (outcome)
       DriveUploadUnconfirmed() => SaveToDriveFailureCause.notConfirmed,
       DriveUploadNotSaved(:final reason) => switch (reason) {
           DriveNotSavedReason.uploadError ||
-          DriveNotSavedReason.cancelled ||
           DriveNotSavedReason.sizeMismatch =>
             SaveToDriveFailureCause.uploadFailed,
           DriveNotSavedReason.quotaExceeded => SaveToDriveFailureCause.driveFull,
           DriveNotSavedReason.forbidden => SaveToDriveFailureCause.denied,
           DriveNotSavedReason.unsupported => SaveToDriveFailureCause.unavailable,
           DriveNotSavedReason.unreachable => SaveToDriveFailureCause.unreachable,
-          DriveNotSavedReason.stopped => null,
+          // Drive's cancel message: the user stopped it there.
+          DriveNotSavedReason.stopped || DriveNotSavedReason.cancelled => null,
         },
     };

@@ -10,6 +10,7 @@ import 'package:tmail_ui_user/main/exceptions/thrower/exception_thrower.dart';
 import 'package:tmail_ui_user/main/exceptions/thrower/remote_exception_thrower.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/state/mint_blob_url_state.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
@@ -24,8 +25,10 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
+import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 
@@ -60,7 +63,7 @@ void main() {
         workplaceAccessModeRunnerProvider.overrideWithValue(
           FakeWorkplaceAccessModeRunner(),
         ),
-        unauthenticatedBlobAccessApiProvider.overrideWithValue(blobAccess),
+        blobAccessOverride(blobAccess),
         saveToDriveAvailabilityProvider.overrideWithValue(
           SaveToDriveAvailability(
             account: account,
@@ -154,6 +157,17 @@ void main() {
       expect(activity(), isEmpty);
     });
   }
+
+  test('marks the upload unsupported when the server has no blob access', () async {
+    blobAccess.error = const BlobAccessNotSupported();
+
+    session.saveOne(first);
+    await flushSaveQueue();
+
+    expect(container.read(saveToDriveSupportProvider), {WorkplaceAction.upload});
+    expect(client.requests, isEmpty);
+    expect(activity(), isEmpty);
+  });
 
   test('ignores a second save for a blob already being uploaded', () async {
     final upload = Completer<DriveUploadOutcome>();
@@ -301,7 +315,9 @@ void main() {
       await flushSaveQueue();
       await flushSaveQueue();
 
-      expect(urgent.handled, [isA<BadCredentialsException>()]);
+      expect(urgent.handled, [
+        isA<MintBlobUrlFailure>().having((f) => f.exception, 'exception', isA<BadCredentialsException>()),
+      ]);
       expect(client.uploadedBlobIds, isEmpty);
     });
   });
