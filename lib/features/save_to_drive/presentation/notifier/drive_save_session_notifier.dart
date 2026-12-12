@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:core/utils/app_logger.dart';
 import 'package:dio/dio.dart';
+import 'package:jmap_dart_client/jmap/core/error/method/error_method_response.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/base/handle_urgent_exception.dart';
@@ -23,6 +24,7 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/driv
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/method_level_exception.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
@@ -110,12 +112,32 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
         );
     unawaited(
       // One immediate retry: a single-attachment email has no later save to retry on.
-      write().catchError((Object _) => write()).catchError((Object error, StackTrace stack) {
+      write()
+          .catchError((Object error, StackTrace stack) =>
+              _isRefusal(error) ? Future<void>.error(error, stack) : write())
+          .catchError((Object error, StackTrace stack) {
+        if (_isRefusal(error)) {
+          // The server refuses it again on every try, so the email stays requested.
+          logWarning('DriveSaveSession::markSavedToDrive: refused: $error');
+          return;
+        }
         // A transient failure must not block the keyword on the next save.
         _keywordRequested.remove(target.emailKey);
         logError('DriveSaveSession::markSavedToDrive: failed', exception: error, stackTrace: stack);
       }),
     );
+  }
+
+  /// A per-email SetError or a method error the server would repeat.
+  bool _isRefusal(Object error) {
+    final type = switch (error) {
+      ErrorMethodResponse(:final type) => type,
+      MethodLevelErrors(:final type) => type,
+      _ => null,
+    };
+    return type != null &&
+        type != ErrorMethodResponse.serverFail &&
+        type != ErrorMethodResponse.serverUnavailable;
   }
 
   void _writeSaved(

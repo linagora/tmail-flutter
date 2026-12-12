@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:core/presentation/state/failure.dart';
 import 'package:dio/dio.dart';
+import 'package:jmap_dart_client/jmap/core/error/method/error_method_response.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/method_level_exception.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:tmail_ui_user/features/base/urgent_exception_handler.dart';
 import 'package:tmail_ui_user/features/save_to_drive/data/datasource_impl/blob_access_datasource_impl.dart';
@@ -411,6 +413,34 @@ void main() {
       await flushSaveQueue();
 
       expect(logHandler.errorRecords.single.exception, keywordRepository.error);
+    });
+
+    test('a refused write is tried once, logs no error and is not retried on the next save', () async {
+      final logHandler = CapturingLogHandler();
+      AppLoggerRegistry.instance.registerHandler(logHandler);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+      client.outcomes['blob-1'] = Future.value(saved);
+      client.outcomes['blob-2'] = Future.value(saved);
+      keywordRepository.error = ForbiddenMethodResponse();
+
+      session.saveOne(first);
+      await flushSaveQueue();
+      session.saveOne(second);
+      await flushSaveQueue();
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, [first.emailId]);
+      expect(logHandler.errorRecords, isEmpty);
+    });
+
+    test('a server failure is retried once', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+      keywordRepository.error = MethodLevelErrors(ErrorMethodResponse.serverFail);
+
+      session.saveOne(first);
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, [first.emailId, first.emailId]);
     });
   });
 
