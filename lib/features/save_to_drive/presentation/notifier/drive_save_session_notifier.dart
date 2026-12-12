@@ -1,20 +1,26 @@
 import 'dart:async';
 
 import 'package:core/utils/app_logger.dart';
+import 'package:dio/dio.dart';
+import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_access_exceptions.dart';
+import 'package:tmail_ui_user/features/base/handle_urgent_exception.dart';
+import 'package:tmail_ui_user/features/base/interactor_consumer.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
-import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_url_mint.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_one_end.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_failure_cause.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/state/mint_blob_url_state.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/feedback/save_to_drive_feedback.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
@@ -22,16 +28,15 @@ import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
+import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 
 part 'drive_save_session_notifier.g.dart';
 
-typedef _SaveEnd = ({DriveUploadOutcome? outcome, SaveToDriveFailureCause? cause});
-
 /// Saves started from one conversation view, one after another in tap order.
 /// Leaving the view disposes it: the running upload is cut and nothing shows.
 @riverpod
-class DriveSaveSession extends _$DriveSaveSession {
+class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
   final _stop = DriveIntentCancelSignal();
   Future<void> _tail = Future.value();
 
@@ -63,10 +68,7 @@ class DriveSaveSession extends _$DriveSaveSession {
       final end = await _save(target);
       final outcome = end.outcome;
       // Results outlive the view: a save that finished while leaving is kept.
-      if (outcome is DriveUploadNotSaved &&
-          outcome.reason == DriveNotSavedReason.unsupported) {
-        support.markUnsupported(WorkplaceAction.upload);
-      }
+      if (end.marksUnsupported) support.markUnsupported(WorkplaceAction.upload);
       if (outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced) {
         _writeSaved(results, target, outcome!);
       }
@@ -102,16 +104,16 @@ class DriveSaveSession extends _$DriveSaveSession {
     );
   }
 
-  Future<_SaveEnd> _save(SaveToDriveTarget target) async {
+  Future<SaveOneEnd> _save(SaveToDriveTarget target) async {
     try {
       final platformUrl = ref.read(saveToDriveAvailabilityProvider).platformUrl;
       final blobId = target.attachment.blobId;
       if (platformUrl == null || blobId == null) {
-        return (outcome: null, cause: SaveToDriveFailureCause.unavailable);
+        return const SaveOneNotStarted(SaveToDriveFailureCause.unavailable);
       }
-      final url = await _mint(target);
-      if (!ref.mounted) return (outcome: null, cause: null);
-      if (url == null) return (outcome: null, cause: SaveToDriveFailureCause.blobAccess);
+      final minted = await _mint(target, blobId);
+      final url = minted.url;
+      if (url == null) return minted.end!;
 
       final request = DriveUploadRequest(
         url: url,
@@ -131,29 +133,72 @@ class DriveSaveSession extends _$DriveSaveSession {
             BridgePolicy.noBearerReplay,
             (session) => client.upload(session, platformUrl, request, cancel: _stop),
           );
-      return (outcome: outcome, cause: causeOf(outcome));
-    } on BlobAccessTimeout {
-      return (outcome: null, cause: SaveToDriveFailureCause.blobAccess);
+      final end = SaveOneUploaded(outcome);
+      final cause = end.cause;
+      if (cause != null) logWarning('DriveSaveSession::save: not saved (${cause.name})');
+      return end;
     } catch (error, stack) {
-      logError('DriveSaveSession::save: failed', exception: error, stackTrace: stack);
-      return (outcome: null, cause: SaveToDriveFailureCause.unreachable);
+      if (_isExpectedFailure(error)) {
+        logWarning('DriveSaveSession::save: Drive could not be reached: ${error.runtimeType}');
+      } else {
+        logError('DriveSaveSession::save: failed', exception: error, stackTrace: stack);
+      }
+      return const SaveOneNotStarted(SaveToDriveFailureCause.unreachable);
     }
   }
 
-  /// Null when the blob URL could not be minted; a timeout is rethrown.
-  Future<Uri?> _mint(SaveToDriveTarget target) async {
-    final blobId = target.attachment.blobId!;
-    try {
-      final granted = await ref
-          .read(unauthenticatedBlobAccessApiProvider)
-          .mint(target.session, target.accountId, [blobId]);
-      final access = granted[blobId];
-      return access is BlobAccessGranted ? access.url : null;
-    } on BlobAccessTimeout {
-      rethrow;
-    } catch (error) {
-      logError('DriveSaveSession::mint: refused', exception: error);
-      return null;
+  /// Offline, a failed token exchange or a dropped connection: the user sees a toast, Sentry does not.
+  bool _isExpectedFailure(Object error) =>
+      error is StateError ||
+      error is DioException ||
+      error is NetworkException ||
+      error is WorkplaceExchangeTokenException;
+
+  /// The URL, or the end of the save when none could be minted.
+  Future<({Uri? url, SaveOneEnd? end})> _mint(SaveToDriveTarget target, Id blobId) async {
+    BlobUrlMint? mint;
+    Object? failure;
+    await consumeInteractor(InteractorConsumeRequest(
+      run: () => ref
+          .read(mintBlobUrlInteractorProvider)
+          .execute(target.session, target.accountId, blobId)
+          .last,
+      isStale: () => !ref.mounted,
+      onSuccess: (success) {
+        if (success is MintBlobUrlSuccess) mint = success.mint;
+      },
+      onFailure: (error, _) => failure = error,
+    ));
+    if (!ref.mounted) return (url: null, end: const SaveOneSilent());
+    if (failure != null) {
+      // consumeInteractor logged it, and an urgent error (re-login) already took over.
+      return (
+        url: null,
+        end: isUrgentException(failure)
+            ? const SaveOneSilent()
+            : const SaveOneNotStarted(SaveToDriveFailureCause.blobAccess),
+      );
     }
+    return switch (mint) {
+      BlobUrlMinted(:final url) => (url: url, end: null),
+      BlobUrlRefused(:final reason) => _notMinted(
+          'refused (${reason.type})',
+          const SaveOneNotStarted(SaveToDriveFailureCause.blobAccess),
+        ),
+      BlobUrlNotSupported() => _notMinted(
+          'not supported',
+          const SaveOneNotStarted(SaveToDriveFailureCause.unavailable, unsupported: true),
+        ),
+      BlobUrlTimedOut() => _notMinted(
+          'timed out',
+          const SaveOneNotStarted(SaveToDriveFailureCause.blobAccess),
+        ),
+      null => (url: null, end: const SaveOneSilent()),
+    };
+  }
+
+  ({Uri? url, SaveOneEnd? end}) _notMinted(String why, SaveOneEnd end) {
+    logWarning('DriveSaveSession::mint: $why');
+    return (url: null, end: end);
   }
 }

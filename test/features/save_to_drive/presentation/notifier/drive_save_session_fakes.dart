@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
@@ -5,9 +6,12 @@ import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:model/email/attachment.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
+import 'package:tmail_ui_user/features/save_to_drive/data/datasource_impl/blob_access_datasource_impl.dart';
 import 'package:tmail_ui_user/features/save_to_drive/data/network/unauthenticated_blob_access_api.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
+import 'package:tmail_ui_user/main/exceptions/thrower/exception_thrower.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/data/transport/workplace_access_session.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
@@ -83,3 +87,17 @@ class FakeUnauthenticatedBlobAccessApi extends Fake
     };
   }
 }
+
+/// Rethrows, as the app's thrower does for errors it does not map.
+class PassThroughExceptionThrower implements ExceptionThrower {
+  const PassThroughExceptionThrower();
+
+  @override
+  Never throwException(dynamic error, dynamic stackTrace) => throw error as Object;
+}
+
+/// The blob access data source of the app on top of [api], without the GetX thrower.
+Override blobAccessOverride(FakeUnauthenticatedBlobAccessApi api) =>
+    blobAccessDataSourceProvider.overrideWithValue(
+      BlobAccessDataSourceImpl(api, const PassThroughExceptionThrower()),
+    );

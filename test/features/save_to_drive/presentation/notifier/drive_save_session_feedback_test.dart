@@ -14,7 +14,6 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_acce
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
-import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
@@ -114,7 +113,7 @@ void main() {
         workplaceAccessModeRunnerProvider.overrideWithValue(
           runner ?? FakeWorkplaceAccessModeRunner(),
         ),
-        unauthenticatedBlobAccessApiProvider.overrideWithValue(blobAccess),
+        blobAccessOverride(blobAccess),
         saveToDriveAvailabilityProvider.overrideWithValue(
           SaveToDriveAvailability(
             account: account,
