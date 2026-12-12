@@ -53,6 +53,7 @@ import 'package:tmail_ui_user/features/manage_account/data/local/language_cache_
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/log_out_oidc_interactor.dart';
 import 'package:tmail_ui_user/main/bindings/network/binding_tag.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
+import 'package:tmail_ui_user/main/routes/app_routes.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/remote_exception.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
@@ -500,6 +501,48 @@ void main() {
 
       verifyNever(mockTwakeAppManager.setExecutingBeforeReconnect(any));
       verifyNever(mockBeforeReconnectManager.executeBeforeReconnectListeners());
+      expect(mockBaseController.logoutCalls, 1);
+    });
+  });
+
+  group('BaseController::handleUrgentExceptionOnMobile on sign-in routes', () {
+    setUp(() {
+      mockBaseController.resetState();
+      when(mockTwakeAppManager.hasComposer).thenReturn(false);
+      when(mockAuthorizationInterceptors.authenticationType)
+          .thenReturn(AuthenticationType.none);
+      addTearDown(() => Get.routing.current = '');
+    });
+
+    for (final route in [AppRoutes.login, AppRoutes.twakeWelcome]) {
+      test('ignores a stale BadCredentialsException on $route', () async {
+        Get.routing.current = route;
+        mockBaseController.handleUrgentException(exception: const BadCredentialsException());
+        await pumpEventQueue();
+        expect(mockBaseController.logoutCalls, 0);
+      });
+
+      test('ignores a stale RefreshTokenFailedException on $route', () async {
+        Get.routing.current = route;
+        mockBaseController.handleUrgentException(exception: RefreshTokenFailedException());
+        await pumpEventQueue();
+        expect(mockBaseController.logoutCalls, 0);
+      });
+    }
+
+    test('still logs out on a rejected sign-in whose credentials are set', () async {
+      when(mockAuthorizationInterceptors.authenticationType)
+          .thenReturn(AuthenticationType.oidc);
+      Get.routing.current = AppRoutes.twakeWelcome;
+      mockBaseController.handleUrgentException(exception: const BadCredentialsException());
+      await pumpEventQueue();
+      expect(mockBaseController.logoutCalls, 1);
+    });
+
+    test('still logs out on BadCredentialsException outside sign-in routes', () async {
+      Get.routing.current = AppRoutes.dashboard;
+      mockBaseController.handleUrgentException(exception: const BadCredentialsException());
+      await pumpEventQueue();
       expect(mockBaseController.logoutCalls, 1);
     });
   });
