@@ -1,0 +1,322 @@
+import 'dart:async';
+
+import 'package:core/presentation/utils/app_toast.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:jmap_dart_client/jmap/account_id.dart';
+import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:jmap_dart_client/jmap/core/session/session.dart';
+import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_access_exceptions.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
+import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
+import 'package:workplace/data/model/workplace_enums.dart';
+import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
+import 'package:workplace/domain/entity/bridge_policy.dart';
+import 'package:workplace/domain/entity/drive_stored_file.dart';
+import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+
+import '../../../../fixtures/delegation_fixtures.dart';
+import 'drive_save_session_fakes.dart';
+
+class _RecordingToast extends Fake implements AppToast {
+  static const _kinds = {
+    #showToastSuccessMessage: 'success',
+    #showToastWarningMessage: 'warning',
+    #showToastErrorMessage: 'error',
+  };
+
+  final messages = <String>[];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    final kind = _kinds[invocation.memberName];
+    if (kind == null) return super.noSuchMethod(invocation);
+    messages.add('$kind:${invocation.positionalArguments[1]}');
+  }
+}
+
+class _GatedBlobAccessApi extends FakeUnauthenticatedBlobAccessApi {
+  _GatedBlobAccessApi(this._gate);
+
+  final Future<void> _gate;
+
+  @override
+  Future<Map<Id, BlobAccessResult>> mint(
+    Session session,
+    AccountId accountId,
+    List<Id> blobIds,
+  ) async {
+    await _gate;
+    return super.mint(session, accountId, blobIds);
+  }
+}
+
+class _FailingExchangeRunner extends Fake implements WorkplaceAccessModeRunner {
+  @override
+  Future<T> runSession<T>(
+    Uri platformUrl,
+    BridgePolicy bridgePolicy,
+    WorkplaceSessionBody<T> body,
+  ) async =>
+      throw StateError('token exchange failed');
+}
+
+void main() {
+  final account = ActiveAccount.personal(DelegationFixtures.session());
+  final sessionProvider = driveSaveSessionProvider(
+    DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1'),
+  );
+  final first = makeSaveTarget(account, 'blob-1');
+
+  late _RecordingToast toast;
+  late FakeDriveIntentClient client;
+  late FakeUnauthenticatedBlobAccessApi blobAccess;
+  late ProviderSubscription<Object?> view;
+
+  setUp(() {
+    toast = _RecordingToast();
+    Get.put<AppToast>(toast);
+    client = FakeDriveIntentClient();
+    blobAccess = FakeUnauthenticatedBlobAccessApi();
+  });
+
+  tearDown(Get.reset);
+
+  Future<AppLocalizations> pumpApp(WidgetTester tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(GetMaterialApp(
+      localizationsDelegates: const [AppLocalizationsDelegate()],
+      home: Builder(builder: (c) {
+        context = c;
+        return const SizedBox();
+      }),
+    ));
+    await tester.pumpAndSettle();
+    return AppLocalizations.of(context);
+  }
+
+  ProviderContainer makeContainer({WorkplaceAccessModeRunner? runner}) {
+    final container = ProviderContainer.test(
+      overrides: [
+        driveIntentClientProvider.overrideWithValue(client),
+        workplaceAccessModeRunnerProvider.overrideWithValue(
+          runner ?? FakeWorkplaceAccessModeRunner(),
+        ),
+        blobAccessOverride(blobAccess),
+        saveToDriveAvailabilityProvider.overrideWithValue(
+          SaveToDriveAvailability(
+            account: account,
+            platformUrl: Uri.https('drive.example.com'),
+            unsupported: const {},
+          ),
+        ),
+      ],
+    );
+    container.read(activeAccountProvider.notifier).applySession(account.session);
+    view = container.listen(sessionProvider, (_, _) {});
+    return container;
+  }
+
+  Future<void> flush(WidgetTester tester) async {
+    for (var i = 0; i < 5; i++) {
+      await tester.pump();
+    }
+  }
+
+  testWidgets('a saved file ends with the saved toast', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
+  });
+
+  testWidgets('a size mismatch ends with the upload failure toast', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(toast.messages, ['error:${l.couldNotSaveTheAttachment}']);
+  });
+
+  testWidgets('a failed token exchange says Drive could not be reached', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer(runner: _FailingExchangeRunner());
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(toast.messages, ['error:${l.couldNotReachDrive}']);
+  });
+
+  testWidgets('an unsupported upload hides Save for the session', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadNotSaved(DriveNotSavedReason.unsupported));
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(container.read(saveToDriveSupportProvider), contains(WorkplaceAction.upload));
+    expect(toast.messages, ['error:${l.saveToDriveNotAvailable}']);
+  });
+
+  testWidgets('leaving the view during a save shows no toast', (tester) async {
+    await pumpApp(tester);
+    final container = makeContainer();
+    final upload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = upload.future;
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+    view.close();
+    await tester.pump(const Duration(milliseconds: 10));
+    upload.complete(const DriveUploadNotSaved(DriveNotSavedReason.stopped));
+    await flush(tester);
+
+    expect(toast.messages, isEmpty);
+  });
+
+  testWidgets('a blob already saved is not uploaded again', (tester) async {
+    await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    await flush(tester);
+    session.saveOne(first);
+    await flush(tester);
+
+    expect(client.uploadedBlobIds, ['blob-1']);
+    expect(blobAccess.mintedBlobIds, hasLength(1));
+  });
+
+  testWidgets('a save that ends saved after the view is left shows no toast', (tester) async {
+    await pumpApp(tester);
+    final container = makeContainer();
+    final upload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = upload.future;
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+    view.close();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(container.exists(sessionProvider), isFalse);
+    upload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+    await flush(tester);
+
+    expect(toast.messages, isEmpty);
+  });
+
+  testWidgets('leaving the view while the URL is minted starts no upload', (tester) async {
+    await pumpApp(tester);
+    final gate = Completer<void>();
+    blobAccess = _GatedBlobAccessApi(gate.future);
+    final container = makeContainer();
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+    view.close();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(container.exists(sessionProvider), isFalse);
+    gate.complete();
+    await flush(tester);
+
+    expect(blobAccess.mintedBlobIds, [Id('blob-1')]);
+    expect(client.requests, isEmpty);
+  });
+
+  testWidgets('an upload with no answer asks to check Drive', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadUnconfirmed(DriveUnconfirmedReason.timeout));
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(toast.messages, ['error:${l.couldNotConfirmTheSave}']);
+  });
+
+  testWidgets('a blob URL mint that times out says the attachment could not be got', (tester) async {
+    final l = await pumpApp(tester);
+    blobAccess.error = const BlobAccessTimeout();
+    final container = makeContainer();
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(client.requests, isEmpty);
+    expect(toast.messages, ['error:${l.couldNotGetTheAttachment}']);
+  });
+
+  testWidgets('an upload that throws says Drive could not be reached', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final upload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = upload.future;
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+    upload.completeError(StateError('host crashed'));
+    await flush(tester);
+
+    expect(toast.messages, ['error:${l.couldNotReachDrive}']);
+  });
+
+  testWidgets('a refused intent says Drive access was denied', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadNotSaved(DriveNotSavedReason.forbidden));
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(toast.messages, ['error:${l.driveAccessDenied}']);
+  });
+
+  testWidgets('two saves end with one toast each, in tap order', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = firstUpload.future;
+    client.outcomes['blob-2'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush(tester);
+    expect(client.uploadedBlobIds, ['blob-1']);
+    firstUpload.complete(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
+    await flush(tester);
+
+    expect(toast.messages, [
+      'error:${l.couldNotSaveTheAttachment}',
+      'success:${l.savedToTwakeDrive}',
+    ]);
+  });
+}

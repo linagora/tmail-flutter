@@ -1,0 +1,97 @@
+import 'package:core/utils/logging/app_logger_registry.dart';
+import 'package:core/utils/logging/log_handler.dart';
+import 'package:core/utils/logging/log_level.dart';
+import 'package:core/utils/logging/log_record.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_access_exceptions.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
+import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
+import 'package:workplace/domain/entity/bridge_policy.dart';
+
+import '../../../../fixtures/delegation_fixtures.dart';
+import 'drive_save_session_fakes.dart';
+
+class _ErrorLevelRecorder extends LogHandler {
+  final records = <LogRecord>[];
+
+  @override
+  bool acceptsLevel(Level level) => level == Level.error || level == Level.critical;
+
+  @override
+  void handle(LogRecord record) => records.add(record);
+}
+
+class _OfflineRunner extends Fake implements WorkplaceAccessModeRunner {
+  @override
+  Future<T> runSession<T>(
+    Uri platformUrl,
+    BridgePolicy bridgePolicy,
+    WorkplaceSessionBody<T> body,
+  ) async =>
+      throw StateError('Drive access token exchange failed');
+}
+
+/// Expected failures the user sees as a toast are not error events:
+/// error and critical levels reach Sentry when error reports are on.
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final account = ActiveAccount.personal(DelegationFixtures.session());
+  final sessionProvider = driveSaveSessionProvider(
+    DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1'),
+  );
+
+  late _ErrorLevelRecorder recorder;
+  late FakeUnauthenticatedBlobAccessApi blobAccess;
+
+  setUp(() {
+    recorder = _ErrorLevelRecorder();
+    AppLoggerRegistry.instance.registerHandler(recorder);
+    addTearDown(AppLoggerRegistry.instance.resetForTesting);
+    blobAccess = FakeUnauthenticatedBlobAccessApi();
+  });
+
+  Future<void> saveOnce({WorkplaceAccessModeRunner? runner}) async {
+    final container = ProviderContainer.test(
+      overrides: [
+        driveIntentClientProvider.overrideWithValue(FakeDriveIntentClient()),
+        workplaceAccessModeRunnerProvider.overrideWithValue(
+          runner ?? FakeWorkplaceAccessModeRunner(),
+        ),
+        blobAccessOverride(blobAccess),
+        saveToDriveAvailabilityProvider.overrideWithValue(
+          SaveToDriveAvailability(
+            account: account,
+            platformUrl: Uri.https('drive.example.com'),
+            unsupported: const {},
+          ),
+        ),
+      ],
+    );
+    container.read(activeAccountProvider.notifier).applySession(account.session);
+    container.listen(sessionProvider, (_, _) {});
+    container.read(sessionProvider.notifier).saveOne(makeSaveTarget(account, 'blob-1'));
+    await pumpEventQueue();
+  }
+
+  test('a failed token exchange, as when offline, logs no error event', () async {
+    await saveOnce(runner: _OfflineRunner());
+
+    expect(recorder.records, isEmpty);
+  });
+
+  test('a refused blob URL logs no error event', () async {
+    blobAccess.error = const BlobAccessDenied(type: 'forbidden');
+
+    await saveOnce();
+
+    expect(recorder.records, isEmpty);
+  });
+}

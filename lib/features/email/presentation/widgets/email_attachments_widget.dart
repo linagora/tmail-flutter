@@ -8,12 +8,17 @@ import 'package:core/utils/app_logger.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:filesize/filesize.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:model/email/attachment.dart';
 import 'package:model/extensions/list_attachment_extension.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_item_widget.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/attachments_info.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/draggable_attachment_item_widget.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/save_to_drive_attachment_chip.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 class EmailAttachmentsWidget extends StatelessWidget {
@@ -31,6 +36,7 @@ class EmailAttachmentsWidget extends StatelessWidget {
   final bool isDisplayAllAttachments;
   final OnTapActionCallback? onTapDownloadAllButton;
   final String? singleEmailControllerTag;
+  final EmailId? emailId;
 
   const EmailAttachmentsWidget({
     super.key,
@@ -47,6 +53,7 @@ class EmailAttachmentsWidget extends StatelessWidget {
     this.isDisplayAllAttachments = false,
     this.onTapDownloadAllButton,
     this.singleEmailControllerTag,
+    this.emailId,
   });
 
   @override
@@ -92,16 +99,9 @@ class EmailAttachmentsWidget extends StatelessWidget {
               padding: const EdgeInsetsDirectional.only(top: 4),
               child: Column(
                 children: displayedAttachments.map((attachment) {
-                  return AttachmentItemWidget(
-                    attachment: attachment,
-                    imagePaths: imagePaths,
-                    margin: const EdgeInsets.only(
-                      top: EmailUtils.attachmentItemSpacing,
-                    ),
-                    width: EmailUtils.desktopItemMaxWidth,
-                    downloadAttachmentAction: downloadAttachmentAction,
-                    viewAttachmentAction: viewAttachmentAction,
-                    singleEmailControllerTag: singleEmailControllerTag,
+                  return _buildDriveAwareAttachment(
+                    attachment,
+                    margin: const EdgeInsets.only(top: EmailUtils.attachmentItemSpacing),
                   );
                 }).toList(),
               ),
@@ -200,13 +200,9 @@ class EmailAttachmentsWidget extends StatelessWidget {
                               singleEmailControllerTag: singleEmailControllerTag,
                             );
                           } else {
-                            return AttachmentItemWidget(
-                              attachment: attachment,
-                              imagePaths: imagePaths,
-                              width: EmailUtils.desktopItemMaxWidth,
-                              downloadAttachmentAction: downloadAttachmentAction,
-                              viewAttachmentAction: viewAttachmentAction,
-                              singleEmailControllerTag: singleEmailControllerTag,
+                            return _buildDriveAwareAttachment(
+                              attachment,
+                              chipWidth: EmailUtils.desktopItemMaxWidth,
                             );
                           }
                         }).toList(),
@@ -253,6 +249,47 @@ class EmailAttachmentsWidget extends StatelessWidget {
         ),
       );
     }
+  }
+
+  Widget _buildDriveAwareAttachment(
+    Attachment attachment, {
+    EdgeInsets? margin,
+    double? chipWidth,
+  }) {
+    final item = AttachmentItemWidget(
+      attachment: attachment,
+      imagePaths: imagePaths,
+      margin: margin,
+      width: EmailUtils.desktopItemMaxWidth,
+      downloadAttachmentAction: downloadAttachmentAction,
+      viewAttachmentAction: viewAttachmentAction,
+      singleEmailControllerTag: singleEmailControllerTag,
+    );
+    final id = emailId;
+    if (id == null) return item;
+
+    return Consumer(
+      builder: (context, ref, _) {
+        final showsDriveChip = ref.watch(saveToDriveAvailabilityProvider).canSave &&
+            DriveSaveScope.maybeOf(context) != null;
+        if (!showsDriveChip) return item;
+
+        return Padding(
+          padding: margin ?? EdgeInsets.zero,
+          child: SizedBox(
+            width: chipWidth,
+            child: SaveToDriveAttachmentChip(
+              attachment: attachment,
+              emailId: id,
+              imagePaths: imagePaths,
+              downloadAttachmentAction: downloadAttachmentAction,
+              viewAttachmentAction: viewAttachmentAction,
+              singleEmailControllerTag: singleEmailControllerTag,
+            ),
+          ),
+        );
+      },
+    );
   }
 
   ({List<Attachment> displayedAttachments, int hiddenItemsCount})
