@@ -189,11 +189,24 @@ abstract class BaseController extends GetxController
     logWarning('$runtimeType::handleUrgentExceptionOnMobile():Failure: $failure | Exception: $exception');
     if (exception is ConnectionError) {
       _handleConnectionErrorException();
+    } else if (_isStaleAuthErrorOnSignInRoute(exception)) {
+      log('$runtimeType::handleUrgentExceptionOnMobile: ignored ${exception.runtimeType} on ${Get.currentRoute}');
     } else if (exception is BadCredentialsException) {
       handleBadCredentialsException();
     } else if (exception is RefreshTokenFailedException) {
       handleRefreshTokenFailedException();
     }
+  }
+
+  // A signed-out session's late 401 must not re-route, it would reset the sign-in page.
+  bool _isStaleAuthErrorOnSignInRoute(Exception? exception) {
+    final isAuthError = exception is BadCredentialsException ||
+        exception is RefreshTokenFailedException;
+    final route = Get.currentRoute;
+    // Credentials set during sign-in still need the logout when the server rejects them.
+    return isAuthError &&
+        (route == AppRoutes.login || route == AppRoutes.twakeWelcome) &&
+        authenticationType == AuthenticationType.none;
   }
 
   void handleUrgentExceptionOnWeb({Failure? failure, Exception? exception}) {
