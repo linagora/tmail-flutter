@@ -1,0 +1,76 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_chip_state_provider.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
+import 'package:workplace/domain/entity/drive_lookup_answer.dart';
+
+import '../../../../fixtures/delegation_fixtures.dart';
+import '../notifier/drive_save_session_fakes.dart';
+
+void main() {
+  final account = ActiveAccount.personal(DelegationFixtures.session());
+  final key = DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1');
+  final emailKey = '${account.accountId.id.value}:email-1';
+  final chipState = saveToDriveChipStateProvider(key, emailKey, 'blob-1');
+
+  late ProviderContainer container;
+  late FakeDriveIntentClient client;
+
+  setUp(() {
+    client = FakeDriveIntentClient();
+    container = ProviderContainer.test(
+      overrides: [
+        driveIntentClientProvider.overrideWithValue(client),
+        workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+        saveToDriveAvailabilityProvider.overrideWithValue(
+          SaveToDriveAvailability(
+            account: account,
+            platformUrl: Uri.https('drive.example.com'),
+            unsupported: const {},
+          ),
+        ),
+      ],
+    );
+    container.read(activeAccountProvider.notifier).applySession(account.session);
+  });
+
+  test('is idle with nothing known', () {
+    expect(container.read(chipState), LinagoraAttachmentDriveState.idle);
+  });
+
+  test('is checking while the email LOOKUP runs, idle after a null', () async {
+    final pending = Completer<DriveLookupAnswer>();
+    client.lookupAnswers.add(pending.future);
+    container.listen(chipState, (_, _) {});
+    container.listen(driveLookupSessionProvider(key), (_, _) {});
+
+    container.read(driveLookupSessionProvider(key).notifier).onOpen(
+          DriveLookupTarget(
+            session: account.session,
+            accountId: account.accountId,
+            emailId: EmailId(Id('email-1')),
+            blobIds: [Id('blob-1')],
+            keywords: {savedToDriveKeyword: true},
+          ),
+        );
+    expect(container.read(chipState), LinagoraAttachmentDriveState.checking);
+
+    pending.complete(DriveLookupAnswered({'${account.accountId.id.value}:email-1:blob-1': null}, const {}));
+    await Future<void>.delayed(Duration.zero);
+
+    expect(container.read(chipState), LinagoraAttachmentDriveState.idle);
+  });
+}

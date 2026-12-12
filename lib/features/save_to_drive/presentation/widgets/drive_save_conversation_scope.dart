@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
 
@@ -27,7 +28,7 @@ class _DriveSaveConversationScopeState
     extends ConsumerState<DriveSaveConversationScope> {
   late final Worker _worker;
   late final ProviderSubscription<Object?> _account;
-  ProviderSubscription<Object?>? _subscription;
+  final _subscriptions = <ProviderSubscription<Object?>>[];
   DriveSaveScopeKey? _key;
   bool _syncPending = false;
 
@@ -53,9 +54,17 @@ class _DriveSaveConversationScopeState
   }
 
   void _open(DriveSaveScopeKey? key) {
-    _subscription = key == null
-        ? null
-        : ref.listenManual(driveSaveSessionProvider(key), (_, __) {});
+    if (key == null) return;
+    _subscriptions
+      ..add(ref.listenManual(driveSaveSessionProvider(key), (_, __) {}))
+      ..add(ref.listenManual(driveLookupSessionProvider(key), (_, __) {}));
+  }
+
+  void _close() {
+    for (final subscription in _subscriptions) {
+      subscription.close();
+    }
+    _subscriptions.clear();
   }
 
   /// A change can arrive while a frame builds, where setState is not allowed:
@@ -76,7 +85,7 @@ class _DriveSaveConversationScopeState
   void _apply() {
     final next = _keyOf();
     if (next == _key) return;
-    _subscription?.close();
+    _close();
     _open(next);
     setState(() => _key = next);
   }
@@ -85,7 +94,7 @@ class _DriveSaveConversationScopeState
   void dispose() {
     _worker.dispose();
     _account.close();
-    _subscription?.close();
+    _close();
     super.dispose();
   }
 

@@ -24,4 +24,6 @@ abstract class WorkplaceRepository {
     required WorkplaceRequestContext context,
     required String fileId,
   });
+
+  Future<bool> hasFlatSubdomains(WorkplaceRequestContext context);
 }
