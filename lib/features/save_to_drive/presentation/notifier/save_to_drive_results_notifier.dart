@@ -21,8 +21,8 @@ class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
   final _shown = <String>{};
   final _evictions = <String, Timer>{};
 
-  /// Email keys in the state: `hide` runs inside a dispose callback, where the state cannot be read.
-  final _stored = <String>{};
+  /// Emails whose 5 minutes ran out while a view showed them: `hide` evicts them.
+  final _dueWhileShown = <String>{};
 
   /// Changes on every clear: a result that started before it is dropped.
   int get generation => _generation;
@@ -46,12 +46,13 @@ class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
 
   void show(String emailKey) {
     _shown.add(emailKey);
-    _evictions.remove(emailKey)?.cancel();
   }
 
   void hide(String emailKey) {
     _shown.remove(emailKey);
-    _armEviction(emailKey);
+    if (!_dueWhileShown.remove(emailKey) || !ref.mounted) return;
+    // Runs in a dispose callback: the state cannot change here.
+    _evictions[emailKey] = Timer(Duration.zero, () => _evict(emailKey));
   }
 
   void writeSaveOutcome(
@@ -81,7 +82,6 @@ class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
       ref.read(activeAccountProvider)?.accountId == scope.accountId;
 
   void _put(String emailKey, EmailDriveResults entry) {
-    _stored.add(emailKey);
     state = {...state, emailKey: entry};
     _armEviction(emailKey);
   }
@@ -89,23 +89,27 @@ class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
   void _armEviction(String emailKey) {
     // The store can be disposed first when the whole container goes down.
     if (!ref.mounted) return;
+    _dueWhileShown.remove(emailKey);
     _evictions.remove(emailKey)?.cancel();
-    if (_shown.contains(emailKey) || !_stored.contains(emailKey)) return;
     _evictions[emailKey] = Timer(evictAfter, () => _evict(emailKey));
   }
 
   void _evict(String emailKey) {
     _evictions.remove(emailKey);
     final entry = state[emailKey];
-    if (entry == null || entry.hasNotConfirmed || _shown.contains(emailKey)) return;
-    _stored.remove(emailKey);
+    if (entry == null) return;
+    if (_shown.contains(emailKey)) {
+      _dueWhileShown.add(emailKey);
+      return;
+    }
+    if (entry.hasNotConfirmed) return;
     state = {...state}..remove(emailKey);
   }
 
   void _clear() {
     _generation++;
     _cancelEvictions();
-    _stored.clear();
+    _dueWhileShown.clear();
     state = const {};
   }
 

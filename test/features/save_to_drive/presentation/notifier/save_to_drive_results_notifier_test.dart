@@ -175,6 +175,33 @@ void main() {
       });
     });
 
+    test('a view that hides before the 5 minutes end does not extend them', () {
+      fakeAsync((async) {
+        save('blob-1', saved);
+        async.elapse(const Duration(minutes: 4));
+        results.show(emailKey);
+        async.elapse(const Duration(seconds: 30));
+        results.hide(emailKey);
+        async.elapse(const Duration(seconds: 29));
+        expect(results.resultOf(emailKey, 'blob-1'), isNotNull);
+
+        async.elapse(const Duration(seconds: 1));
+        expect(results.resultOf(emailKey, 'blob-1'), isNull);
+      });
+    });
+
+    test('a view that hides after the 5 minutes ended drops the email at once', () {
+      fakeAsync((async) {
+        results.show(emailKey);
+        save('blob-1', saved);
+        async.elapse(const Duration(minutes: 20));
+
+        results.hide(emailKey);
+        async.elapse(Duration.zero);
+        expect(results.resultOf(emailKey, 'blob-1'), isNull);
+      });
+    });
+
     test('a watching view keeps the email until it stops watching', () {
       fakeAsync((async) {
         final watch = container.listen(driveEmailShownProvider(emailKey), (_, __) {});
