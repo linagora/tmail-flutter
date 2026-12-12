@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:core/presentation/state/failure.dart';
 import 'package:dio/dio.dart';
+import 'package:jmap_dart_client/jmap/core/error/method/error_method_response.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/method_level_exception.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:tmail_ui_user/features/base/urgent_exception_handler.dart';
 import 'package:tmail_ui_user/features/save_to_drive/data/datasource_impl/blob_access_datasource_impl.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
 import 'package:tmail_ui_user/main/exceptions/thrower/exception_thrower.dart';
 import 'package:tmail_ui_user/main/exceptions/thrower/remote_exception_thrower.dart';
+import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/state/mint_blob_url_state.dart';
@@ -20,18 +23,21 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 
+import '../../../../fixtures/capturing_log_handler.dart';
 import '../../../../fixtures/delegation_fixtures.dart';
 import 'drive_save_session_fakes.dart';
 
@@ -51,12 +57,14 @@ void main() {
   late ProviderContainer container;
   late FakeDriveIntentClient client;
   late FakeUnauthenticatedBlobAccessApi blobAccess;
+  late FakeKeywordEmailRepository keywordRepository;
   late DriveSaveSession session;
   late ProviderSubscription<Map<String, BlobActivity>> subscription;
 
   setUp(() {
     client = FakeDriveIntentClient();
     blobAccess = FakeUnauthenticatedBlobAccessApi();
+    keywordRepository = FakeKeywordEmailRepository();
     container = ProviderContainer.test(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
@@ -64,6 +72,7 @@ void main() {
           FakeWorkplaceAccessModeRunner(),
         ),
         blobAccessOverride(blobAccess),
+        savedToDriveKeywordRepositoryProvider.overrideWithValue(keywordRepository),
         saveToDriveAvailabilityProvider.overrideWithValue(
           SaveToDriveAvailability(
             account: account,
@@ -276,6 +285,7 @@ void main() {
         overrides: [
           driveIntentClientProvider.overrideWithValue(client),
           workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+          savedToDriveKeywordRepositoryProvider.overrideWithValue(keywordRepository),
           unauthenticatedBlobAccessApiProvider.overrideWithValue(blobAccess),
           blobAccessDataSourceProvider.overrideWithValue(BlobAccessDataSourceImpl(blobAccess, thrower)),
           saveToDriveAvailabilityProvider.overrideWithValue(
@@ -320,6 +330,144 @@ void main() {
       ]);
       expect(client.uploadedBlobIds, isEmpty);
     });
+  });
+
+  group('savedtodrive keyword', () {
+    test('is set once after a save', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+      client.outcomes['blob-2'] = Future.value(saved);
+
+      session.saveOne(first);
+      session.saveOne(second);
+      await flushSaveQueue();
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, [first.emailId]);
+    });
+
+    test('is not set when the email already has it', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+
+      session.saveOne(makeSaveTarget(account, 'blob-1', keywords: {savedToDriveKeyword: true}));
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, isEmpty);
+    });
+
+    test('is not set after a failed save', () async {
+      client.outcomes['blob-1'] = Future.value(
+        const DriveUploadNotSaved(DriveNotSavedReason.uploadError),
+      );
+
+      session.saveOne(first);
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, isEmpty);
+    });
+
+    test('a failed write keeps the save result', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+      keywordRepository.error = StateError('rejected');
+
+      session.saveOne(first);
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, [first.emailId, first.emailId]);
+      expect(resultOf(first), isA<BlobSavedResult>());
+    });
+
+    test('a failed write is retried on the next save of the same email', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+      client.outcomes['blob-2'] = Future.value(saved);
+      keywordRepository.error = StateError('rejected');
+
+      session.saveOne(first);
+      await flushSaveQueue();
+      keywordRepository.error = null;
+      session.saveOne(second);
+      await flushSaveQueue();
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, List.filled(3, first.emailId));
+    });
+
+    test('a write that fails once is retried right away', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+      keywordRepository.nextError = StateError('transient');
+
+      session.saveOne(first);
+      await flushSaveQueue();
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, [first.emailId, first.emailId]);
+    });
+
+    test('a failed write is logged', () async {
+      final logHandler = CapturingLogHandler();
+      AppLoggerRegistry.instance.registerHandler(logHandler);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+      client.outcomes['blob-1'] = Future.value(saved);
+      keywordRepository.error = StateError('rejected');
+
+      session.saveOne(first);
+      await flushSaveQueue();
+
+      expect(logHandler.errorRecords.single.exception, keywordRepository.error);
+    });
+
+    test('a refused write is tried once, logs no error and is not retried on the next save', () async {
+      final logHandler = CapturingLogHandler();
+      AppLoggerRegistry.instance.registerHandler(logHandler);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+      client.outcomes['blob-1'] = Future.value(saved);
+      client.outcomes['blob-2'] = Future.value(saved);
+      keywordRepository.error = ForbiddenMethodResponse();
+
+      session.saveOne(first);
+      await flushSaveQueue();
+      session.saveOne(second);
+      await flushSaveQueue();
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, [first.emailId]);
+      expect(logHandler.errorRecords, isEmpty);
+    });
+
+    test('a server failure is retried once', () async {
+      client.outcomes['blob-1'] = Future.value(saved);
+      keywordRepository.error = MethodLevelErrors(ErrorMethodResponse.serverFail);
+
+      session.saveOne(first);
+      await flushSaveQueue();
+
+      expect(keywordRepository.markedEmailIds, [first.emailId, first.emailId]);
+    });
+  });
+
+  test('without an email repository a save does not start', () async {
+    final unbound = ProviderContainer.test(
+      overrides: [
+        driveIntentClientProvider.overrideWithValue(client),
+        workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+        blobAccessOverride(blobAccess),
+        saveToDriveAvailabilityProvider.overrideWithValue(
+          SaveToDriveAvailability(
+            account: account,
+            platformUrl: Uri.https('drive.example.com'),
+            unsupported: const {},
+          ),
+        ),
+      ],
+    );
+    unbound.read(activeAccountProvider.notifier).applySession(account.session);
+    unbound.listen(sessionProvider, (_, _) {});
+    client.outcomes['blob-1'] = Future.value(saved);
+
+    expect(() => unbound.read(sessionProvider.notifier).saveOne(first), returnsNormally);
+    await flushSaveQueue();
+
+    expect(unbound.read(sessionProvider), isEmpty);
+    expect(client.uploadedBlobIds, isEmpty);
   });
 }
 

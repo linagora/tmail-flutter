@@ -2,16 +2,19 @@ import 'dart:async';
 
 import 'package:core/utils/app_logger.dart';
 import 'package:dio/dio.dart';
+import 'package:jmap_dart_client/jmap/core/error/method/error_method_response.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/base/handle_urgent_exception.dart';
 import 'package:tmail_ui_user/features/base/interactor_consumer.dart';
+import 'package:tmail_ui_user/features/email/domain/repository/email_repository.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_url_mint.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_one_end.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_failure_cause.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/state/mint_blob_url_state.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/feedback/save_to_drive_feedback.dart';
@@ -19,7 +22,9 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/method_level_exception.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
@@ -39,6 +44,7 @@ part 'drive_save_session_notifier.g.dart';
 class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
   final _stop = DriveIntentCancelSignal();
   Future<void> _tail = Future.value();
+  final _keywordRequested = <String>{};
 
   @override
   Map<String, BlobActivity> build(DriveSaveScopeKey key) {
@@ -51,9 +57,17 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     if (blobId == null || state.containsKey(target.blobKey)) return;
     final results = ref.read(saveToDriveResultsProvider.notifier);
     if (results.resultOf(target.emailKey, blobId.value) != null) return;
+    final EmailRepository emailRepository;
+    try {
+      emailRepository = ref.read(savedToDriveKeywordRepositoryProvider);
+    } catch (error, stack) {
+      // Read before queueing: a chip left queued would never leave that state.
+      logError('DriveSaveSession::saveOne: no email repository', exception: error, stackTrace: stack);
+      return;
+    }
     state = {...state, target.blobKey: BlobActivity.queued};
     final support = ref.read(saveToDriveSupportProvider.notifier);
-    _tail = _tail.then((_) => _run(target, results, support));
+    _tail = _tail.then((_) => _run(target, results, support, emailRepository));
   }
 
   /// Never throws, so one failed save cannot stop the saves queued behind it.
@@ -61,6 +75,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     SaveToDriveTarget target,
     SaveToDriveResultsNotifier results,
     SaveToDriveSupportNotifier support,
+    EmailRepository emailRepository,
   ) async {
     if (!ref.mounted || _stop.isCancelled) return;
     try {
@@ -71,6 +86,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       if (end.marksUnsupported) support.markUnsupported(WorkplaceAction.upload);
       if (outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced) {
         _writeSaved(results, target, outcome!);
+        _markEmailSaved(emailRepository, target);
       }
       if (!ref.mounted) return;
       final context = currentOverlayContext;
@@ -82,6 +98,46 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     } finally {
       if (ref.mounted) state = {...state}..remove(target.blobKey);
     }
+  }
+
+  /// Best effort: a failed write is logged and the save result stays.
+  void _markEmailSaved(EmailRepository repository, SaveToDriveTarget target) {
+    final alreadySet = target.keywords?[savedToDriveKeyword] == true;
+    if (alreadySet || !_keywordRequested.add(target.emailKey)) return;
+    Future<void> write() => repository.addLabelToEmail(
+          target.session,
+          target.accountId,
+          target.emailId,
+          savedToDriveKeyword,
+        );
+    unawaited(
+      // One immediate retry: a single-attachment email has no later save to retry on.
+      write()
+          .catchError((Object error, StackTrace stack) =>
+              _isRefusal(error) ? Future<void>.error(error, stack) : write())
+          .catchError((Object error, StackTrace stack) {
+        if (_isRefusal(error)) {
+          // The server refuses it again on every try, so the email stays requested.
+          logWarning('DriveSaveSession::markSavedToDrive: refused: $error');
+          return;
+        }
+        // A transient failure must not block the keyword on the next save.
+        _keywordRequested.remove(target.emailKey);
+        logError('DriveSaveSession::markSavedToDrive: failed', exception: error, stackTrace: stack);
+      }),
+    );
+  }
+
+  /// A per-email SetError or a method error the server would repeat.
+  bool _isRefusal(Object error) {
+    final type = switch (error) {
+      ErrorMethodResponse(:final type) => type,
+      MethodLevelErrors(:final type) => type,
+      _ => null,
+    };
+    return type != null &&
+        type != ErrorMethodResponse.serverFail &&
+        type != ErrorMethodResponse.serverUnavailable;
   }
 
   void _writeSaved(

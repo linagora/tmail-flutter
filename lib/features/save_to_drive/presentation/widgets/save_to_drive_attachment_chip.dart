@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
-import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:model/email/attachment.dart';
+import 'package:model/email/presentation_email.dart';
 import 'package:tmail_ui_user/features/email/presentation/controller/single_email_controller.dart';
 import 'package:tmail_ui_user/features/email/presentation/extensions/attachment_extension.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
@@ -24,7 +24,7 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
   const SaveToDriveAttachmentChip({
     super.key,
     required this.attachment,
-    required this.emailId,
+    required this.email,
     required this.imagePaths,
     this.downloadAttachmentAction,
     this.viewAttachmentAction,
@@ -32,7 +32,7 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
   });
 
   final Attachment attachment;
-  final EmailId emailId;
+  final PresentationEmail email;
   final ImagePaths imagePaths;
   final OnDownloadAttachmentFileAction? downloadAttachmentAction;
   final OnViewAttachmentFileAction? viewAttachmentAction;
@@ -64,10 +64,12 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
     final scopeKey = DriveSaveScope.maybeOf(context);
     final availability = ref.watch(saveToDriveAvailabilityProvider);
     final account = availability.account;
+    final emailId = email.id;
     final blobId = attachment.blobId?.value;
     final canSave = scopeKey != null &&
         account != null &&
         blobId != null &&
+        emailId != null &&
         availability.canSave &&
         isEligible(attachment) &&
         DriveAttachmentReference(
@@ -115,6 +117,7 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
                   accountId: account.accountId,
                   emailId: emailId,
                   attachment: attachment,
+                  keywords: email.keywords,
                 ),
               )
           : null,

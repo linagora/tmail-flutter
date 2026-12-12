@@ -12,6 +12,7 @@ import 'package:jmap_dart_client/jmap/core/unsigned_int.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:model/email/attachment.dart';
+import 'package:model/email/presentation_email.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/email/presentation/controller/single_email_controller.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
@@ -83,7 +84,7 @@ Future<void> _pump(
                   : null,
               child: SaveToDriveAttachmentChip(
                 attachment: attachment,
-                emailId: _emailId,
+                email: PresentationEmail(id: _emailId),
                 imagePaths: ImagePaths(),
               ),
             ),
