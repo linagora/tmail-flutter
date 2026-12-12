@@ -6,9 +6,7 @@ import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/base/handle_urgent_exception.dart';
 import 'package:tmail_ui_user/features/base/interactor_consumer.dart';
-import 'package:tmail_ui_user/features/save_to_drive/data/network/saved_to_drive_keyword_api.dart';
 import 'package:tmail_ui_user/features/email/domain/repository/email_repository.dart';
-import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_access_exceptions.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_url_mint.dart';
@@ -57,9 +55,16 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     if (blobId == null || state.containsKey(target.blobKey)) return;
     final results = ref.read(saveToDriveResultsProvider.notifier);
     if (results.resultOf(target.emailKey, blobId.value) != null) return;
+    final EmailRepository emailRepository;
+    try {
+      emailRepository = ref.read(savedToDriveKeywordRepositoryProvider);
+    } catch (error, stack) {
+      // Read before queueing: a chip left queued would never leave that state.
+      logError('DriveSaveSession::saveOne: no email repository', exception: error, stackTrace: stack);
+      return;
+    }
     state = {...state, target.blobKey: BlobActivity.queued};
     final support = ref.read(saveToDriveSupportProvider.notifier);
-    final emailRepository = ref.read(savedToDriveKeywordRepositoryProvider);
     _tail = _tail.then((_) => _run(target, results, support, emailRepository));
   }
 

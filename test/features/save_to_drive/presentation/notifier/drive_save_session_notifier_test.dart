@@ -283,6 +283,7 @@ void main() {
         overrides: [
           driveIntentClientProvider.overrideWithValue(client),
           workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+          savedToDriveKeywordRepositoryProvider.overrideWithValue(keywordRepository),
           unauthenticatedBlobAccessApiProvider.overrideWithValue(blobAccess),
           blobAccessDataSourceProvider.overrideWithValue(BlobAccessDataSourceImpl(blobAccess, thrower)),
           saveToDriveAvailabilityProvider.overrideWithValue(
@@ -327,7 +328,7 @@ void main() {
       ]);
       expect(client.uploadedBlobIds, isEmpty);
     });
-}
+  });
 
   group('savedtodrive keyword', () {
     test('is set once after a save', () async {
@@ -418,7 +419,7 @@ void main() {
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
         workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
-        unauthenticatedBlobAccessApiProvider.overrideWithValue(blobAccess),
+        blobAccessOverride(blobAccess),
         saveToDriveAvailabilityProvider.overrideWithValue(
           SaveToDriveAvailability(
             account: account,
