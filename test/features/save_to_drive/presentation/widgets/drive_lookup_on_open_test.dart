@@ -72,4 +72,12 @@ void main() {
 
     expect(_RecordingLookupSession.opened.single.blobIds, [Id('blob-2')]);
   });
+
+  testWidgets('turning Save to Drive off and on again asks again', (tester) async {
+    await pump(tester, availability(), [attachment('blob-1')]);
+    await pump(tester, availability(lookup: false), [attachment('blob-1')]);
+    await pump(tester, availability(), [attachment('blob-1')]);
+
+    expect(_RecordingLookupSession.opened, hasLength(2));
+  });
 }

@@ -54,6 +54,9 @@ class _DriveLookupOnOpenState extends ConsumerState<DriveLookupOnOpen> {
           if (mounted) ref.read(driveLookupSessionProvider(scopeKey).notifier).onOpen(target);
         });
       }
+    } else {
+      // Re-enabling then runs onOpen again, so freshness applies.
+      _opened = null;
     }
     return widget.child;
   }
