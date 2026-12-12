@@ -2,10 +2,28 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
+import 'package:workplace/data/model/workplace_intent_data_builder.dart';
 import 'package:workplace/data/model/workplace_intent_request.dart';
+import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/workplace_action_config.dart';
+import 'package:workplace/domain/entity/workplace_intent_config.dart';
 
 void main() {
+  test('builds the LOOKUP action and serializes references', () {
+    const config = WorkplaceLookupIntentConfig([
+      DriveAttachmentReference(accountId: 'account', emailId: 'email', blobId: 'first'),
+      DriveAttachmentReference(accountId: 'account', emailId: 'email', blobId: 'second'),
+    ]);
+
+    expect(WorkplaceIntentDataBuilder.actionOf(config), WorkplaceAction.lookup);
+    expect(WorkplaceIntentDataBuilder.dataOf(config), {
+      'references': [
+        {'type': 'io.cozy.mails.attachments', 'id': 'account:email:first'},
+        {'type': 'io.cozy.mails.attachments', 'id': 'account:email:second'},
+      ],
+    });
+  });
+
   test('preserves the PICK request JSON bytes', () {
     const picker = WorkplaceFilePickerConfigRequest(
       sharingLink: WorkplaceActionConfigRequest(label: 'Link'),

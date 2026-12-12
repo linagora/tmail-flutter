@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 
+import 'drive_attachment_reference.dart';
 import 'drive_upload_request.dart';
 import 'workplace_action_config.dart';
 import 'workplace_theme.dart';
@@ -36,4 +37,14 @@ final class WorkplaceUploadIntentConfig extends WorkplaceIntentConfig {
 
   @override
   List<Object?> get props => [request];
+}
+
+/// LOOKUP: which of [references] already have a saved file.
+final class WorkplaceLookupIntentConfig extends WorkplaceIntentConfig {
+  final List<DriveAttachmentReference> references;
+
+  const WorkplaceLookupIntentConfig(this.references);
+
+  @override
+  List<Object?> get props => [references];
 }

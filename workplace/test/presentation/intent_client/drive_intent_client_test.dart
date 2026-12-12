@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:workplace/domain/entity/drive_lookup_answer.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
@@ -279,6 +282,200 @@ void main() {
 
       expect(outcome.reason, DriveNotSavedReason.uploadError);
       expect((outcome.error as DriveIntentErrorException).message, 'could not download SourceURL');
+    });
+  });
+
+  group('lookup', () {
+    String found(String id, Map<String, dynamic> data) {
+      final refs = (data['references'] as List).map((ref) => (ref as Map)['id'] as String);
+      return message('done', id: id, extra: {
+        'document': {'files': {for (final ref in refs) ref: ref.endsWith('b0') ? {'fileId': 'f0'} : null}},
+      });
+    }
+
+    test('empty input creates no intent', () async {
+      final result = await client.lookup(fakeSession(), url, []) as DriveLookupAnswered;
+
+      expect(result.fileIdByRefId, isEmpty);
+      expect(result.unanswered, isEmpty);
+      expect(repository.configs, isEmpty);
+    });
+
+    test('100 references fit in one intent', () async {
+      answer = found;
+      final refs = List.generate(100, (index) => fakeReference('b$index'));
+
+      final result = await client.lookup(fakeSession(), url, refs) as DriveLookupAnswered;
+
+      expect(repository.configs, hasLength(1));
+      expect(hosts.single.posted.single['references'], hasLength(100));
+      expect(result.fileIdByRefId, hasLength(100));
+      expect(result.unanswered, isEmpty);
+    });
+
+    test('splits 101 references into 2 intents with one host each', () async {
+      answer = found;
+      final refs = List.generate(101, (index) => fakeReference('b$index'));
+
+      final result = await client.lookup(fakeSession(), url, refs) as DriveLookupAnswered;
+
+      expect(repository.configs, hasLength(2));
+      expect(hosts.map((host) => (host.posted.single['references'] as List).length), [100, 1]);
+      expect(result.fileIdByRefId[refs.first.id], 'f0');
+      expect(result.fileIdByRefId, containsPair(refs.last.id, null));
+      expect(result.fileIdByRefId, hasLength(101));
+      expect(result.unanswered, isEmpty);
+    });
+
+    test('later chunks use the same session with its renewed token', () async {
+      answer = found;
+      repository.createErrors.add(DioException(
+        requestOptions: RequestOptions(path: ''),
+        response: Response(statusCode: 403, requestOptions: RequestOptions(path: '')),
+      ));
+      final session = fakeSession();
+      final refs = List.generate(101, (index) => fakeReference('b$index'));
+
+      await client.lookup(session, url, refs);
+
+      expect(repository.tokens, ['t0', 't1', 't1']);
+      expect((session.mode as BearerTokenAccessMode).accessToken, 't1');
+      expect(hosts, hasLength(2));
+    });
+
+    test('dedupes references before chunking', () async {
+      answer = found;
+      final refs = List.generate(100, (index) => fakeReference('b$index'));
+
+      await client.lookup(fakeSession(), url, [...refs, fakeReference('b0')]);
+
+      expect(hosts.single.posted.single['references'], hasLength(100));
+    });
+
+    test('unsupported short-circuits the remaining chunks', () async {
+      repository.createErrors.add(WorkplaceIntentUnsupportedException());
+      final refs = List.generate(150, (index) => fakeReference('b$index'));
+
+      final result = await client.lookup(fakeSession(), url, refs);
+
+      expect(result, isA<DriveLookupUnsupported>());
+      expect(repository.configs, hasLength(1));
+      expect(hosts, isEmpty);
+    });
+
+    test('a failed chunk leaves only its references unanswered', () async {
+      answer = found;
+      repository.createErrors.add(DioException(requestOptions: RequestOptions(path: '')));
+      final refs = List.generate(101, (index) => fakeReference('b$index'));
+
+      final result = await client.lookup(fakeSession(), url, refs) as DriveLookupAnswered;
+
+      expect(result.unanswered, {
+        for (final ref in refs.take(100)) ref.id: DriveLookupGap.failed,
+      });
+      expect(result.fileIdByRefId, {refs.last.id: null});
+    });
+
+    testWidgets('times out 30 seconds after posting', (tester) async {
+      answer = (_, _) => '{}';
+      final reference = fakeReference();
+      DriveLookupAnswered? result;
+      unawaited(client.lookup(fakeSession(), url, [reference]).then((value) {
+        result = value as DriveLookupAnswered;
+      }));
+
+      await tester.pump();
+      expect(hosts.single.posted, hasLength(1));
+      await tester.pump(const Duration(seconds: 29));
+      expect(result, isNull);
+      await tester.pump(const Duration(seconds: 1));
+      expect(result?.unanswered, {reference.id: DriveLookupGap.timeout});
+    });
+
+    test('cancelling after the first chunk stops the remaining references', () async {
+      final cancel = DriveIntentCancelSignal();
+      answer = (id, data) {
+        final response = found(id, data);
+        scheduleMicrotask(cancel.cancel);
+        return response;
+      };
+      final refs = List.generate(101, (index) => fakeReference('b$index'));
+
+      final result = await client.lookup(fakeSession(), url, refs, cancel: cancel) as DriveLookupAnswered;
+
+      expect(result.fileIdByRefId, hasLength(100));
+      expect(result.unanswered, {refs.last.id: DriveLookupGap.stopped});
+      expect(repository.configs, hasLength(1));
+    });
+
+    for (final (description, outcome, gap) in [
+      ('timeout before posting', const DriveIntentUnsent(DriveIntentCut.timeout), DriveLookupGap.timeout),
+      ('timeout after posting', DriveIntentUnanswered(DriveIntentCut.timeout, sentAt), DriveLookupGap.timeout),
+      ('renderer loss before posting', const DriveIntentUnsent(DriveIntentCut.rendererGone), DriveLookupGap.failed),
+      ('renderer loss after posting', DriveIntentUnanswered(DriveIntentCut.rendererGone, sentAt), DriveLookupGap.failed),
+      ('stop before posting', const DriveIntentUnsent(DriveIntentCut.stopped), DriveLookupGap.stopped),
+      ('stop after posting', DriveIntentUnanswered(DriveIntentCut.stopped, sentAt), DriveLookupGap.stopped),
+      ('Drive error', const DriveIntentErrored(), DriveLookupGap.failed),
+      ('page failure', DriveIntentPageFailed(StateError('page failed')), DriveLookupGap.failed),
+      ('Drive cancellation', const DriveIntentCancelledByDrive(), DriveLookupGap.failed),
+    ]) {
+      test('maps $description to ${gap.name}', () async {
+        final client = DriveIntentClient(
+          creator: DriveIntentCreator(repository),
+          protocol: _FixedResultProtocol(result: outcome),
+          hostFactory: FakeHost.new,
+        );
+        final reference = fakeReference();
+
+        final result = await client.lookup(fakeSession(), url, [reference]) as DriveLookupAnswered;
+
+        expect(result.fileIdByRefId, isEmpty);
+        expect(result.unanswered, {reference.id: gap});
+      });
+    }
+
+    test('rejects every unique reference if one is invalid', () async {
+      final valid = fakeReference();
+      final invalid = fakeReference('invalid/blob');
+
+      final result = await client.lookup(
+        fakeSession(), url, [valid, invalid, valid],
+      ) as DriveLookupAnswered;
+
+      expect(result.fileIdByRefId, isEmpty);
+      expect(result.unanswered, {
+        valid.id: DriveLookupGap.rejected,
+        invalid.id: DriveLookupGap.rejected,
+      });
+      expect(repository.configs, isEmpty);
+      expect(hosts, isEmpty);
+    });
+
+    test('keeps an explicit null apart from a missing reference', () async {
+      final present = fakeReference('b1');
+      final missing = fakeReference('b2');
+      answer = (id, _) => message('done', id: id, extra: {'document': {'files': {present.id: null}}});
+
+      final result = await client.lookup(fakeSession(), url, [present, missing]) as DriveLookupAnswered;
+
+      expect(result.fileIdByRefId, {present.id: null});
+      expect(result.unanswered, {missing.id: DriveLookupGap.failed});
+    });
+
+    test('a malformed entry fails the whole chunk', () async {
+      final valid = fakeReference('b1');
+      final malformed = fakeReference('b2');
+      answer = (id, _) => message('done', id: id, extra: {
+        'document': {'files': {valid.id: null, malformed.id: {'fileId': ''}}},
+      });
+
+      final result = await client.lookup(fakeSession(), url, [valid, malformed]) as DriveLookupAnswered;
+
+      expect(result.fileIdByRefId, isEmpty);
+      expect(result.unanswered, {
+        valid.id: DriveLookupGap.failed,
+        malformed.id: DriveLookupGap.failed,
+      });
     });
   });
 }
