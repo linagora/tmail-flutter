@@ -42,7 +42,8 @@ class _DriveLookupOnOpenState extends ConsumerState<DriveLookupOnOpen> {
         emailId: emailId,
         blobIds: [
           for (final attachment in widget.attachments)
-            if (SaveToDriveAttachmentChip.isEligible(attachment)) attachment.blobId!,
+            if (SaveToDriveAttachmentChip.canReference(attachment, account.accountId, emailId))
+              attachment.blobId!,
         ],
         keywords: widget.email.keywords,
       );

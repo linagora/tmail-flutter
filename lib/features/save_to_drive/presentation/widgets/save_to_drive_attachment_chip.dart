@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:jmap_dart_client/jmap/account_id.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:model/email/attachment.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:tmail_ui_user/features/email/presentation/controller/single_email_controller.dart';
@@ -44,6 +46,15 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
   static bool isEligible(Attachment attachment) =>
       attachment.blobId != null && !attachment.isDispositionInlined();
 
+  /// Eligible, and its Drive reference fits ADR-0118's limit.
+  static bool canReference(Attachment attachment, AccountId accountId, EmailId emailId) =>
+      isEligible(attachment) &&
+      DriveAttachmentReference(
+        accountId: accountId.id.value,
+        emailId: emailId.id.value,
+        blobId: attachment.blobId!.value,
+      ).isValid;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (!Get.isRegistered<SingleEmailController>(tag: singleEmailControllerTag)) {
@@ -73,12 +84,7 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
         blobId != null &&
         emailId != null &&
         availability.showsDriveUi &&
-        isEligible(attachment) &&
-        DriveAttachmentReference(
-          accountId: account.accountId.id.value,
-          emailId: emailId.id.value,
-          blobId: blobId,
-        ).isValid;
+        canReference(attachment, account.accountId, emailId);
     final canSave = showsDrive && availability.canSave;
     final emailKey = showsDrive
         ? SaveToDriveTarget.emailKeyOf(account.accountId, emailId)
