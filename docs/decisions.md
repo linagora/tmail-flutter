@@ -165,3 +165,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: PM, in linagora/tmail-flutter#5287.
 - Why: the viewer can only reach their own Workplace. Mail React does the same (`PlatformProvider` resolves the Workplace from the signed-in session while `accountId` follows the delegated view).
 - Scope: Save to Drive (#4791), `save_to_drive_availability_provider.dart`, ADR-0118.
+
+## 2026-12-12, [Architecture] The savedtodrive keyword is sent whatever the mailbox rights; the server decides
+
+- Decision: after a Save to Drive the app sets the `savedtodrive` keyword with `Email/set` without checking `maySetKeywords` first. A refusal (a per-email SetError, or a method error other than serverFail and serverUnavailable) is logged as a warning and not retried. Any other failure is retried once at once and again on the next save of that email.
+- Decided by: Dang Dat and Dat H. Pham, in linagora/tmail-flutter#5294.
+- Why: an email can sit in several mailboxes with different rights, and the email shown in thread detail carries none, so a client check would skip writes the server accepts.
+- Scope: `drive_save_session_notifier.dart` (`_markEmailSaved`).
