@@ -78,6 +78,21 @@ class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
     _put(scope.emailKey, EmailDriveResults(blobs: blobs, lookupAt: lookupAt));
   }
 
+  /// A recovery LOOKUP with no answer returns the file to idle and makes the email stale.
+  void dropNotConfirmed(EmailResultsScope scope, String blobId) {
+    if (!_accepts(scope)) return;
+    final current = state[scope.emailKey];
+    if (current == null || current.blobs[blobId] is! BlobNotConfirmedResult) return;
+    _put(
+      scope.emailKey,
+      EmailDriveResults(
+        blobs: {...current.blobs}..remove(blobId),
+        // The earlier answer predates the unknown outcome: a retry must ask again.
+        lookupAt: null,
+      ),
+    );
+  }
+
   bool _accepts(EmailResultsScope scope) =>
       scope.generation == _generation &&
       ref.read(activeAccountProvider)?.accountId == scope.accountId;

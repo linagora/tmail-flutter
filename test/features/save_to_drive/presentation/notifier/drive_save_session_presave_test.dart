@@ -1,0 +1,213 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:model/email/attachment.dart';
+import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
+import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
+import 'package:workplace/domain/entity/drive_lookup_answer.dart';
+import 'package:workplace/domain/entity/drive_stored_file.dart';
+import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+
+import '../../../../fixtures/delegation_fixtures.dart';
+import 'drive_save_session_fakes.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final account = ActiveAccount.personal(DelegationFixtures.session());
+  final key = DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1');
+  final saveProvider = driveSaveSessionProvider(key);
+  final lookupProvider = driveLookupSessionProvider(key);
+  final target = makeSaveTarget(account, 'blob-1');
+  final lookupTarget = DriveLookupTarget(
+    session: account.session,
+    accountId: account.accountId,
+    emailId: EmailId(Id('email-1')),
+    blobIds: [Id('blob-1'), Id('blob-2')],
+  );
+
+  late ProviderContainer container;
+  late FakeDriveIntentClient client;
+
+  setUp(() {
+    client = FakeDriveIntentClient();
+    container = ProviderContainer.test(
+      overrides: [
+        driveIntentClientProvider.overrideWithValue(client),
+        workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+        blobAccessOverride(FakeUnauthenticatedBlobAccessApi()),
+        savedToDriveKeywordRepositoryProvider.overrideWithValue(FakeKeywordEmailRepository()),
+        saveToDriveAvailabilityProvider.overrideWithValue(
+          SaveToDriveAvailability(
+            account: account,
+            platformUrl: Uri.https('drive.example.com'),
+            unsupported: const {},
+          ),
+        ),
+      ],
+    );
+    container.read(activeAccountProvider.notifier).applySession(account.session);
+    container.listen(saveProvider, (_, _) {});
+    container.listen(lookupProvider, (_, _) {});
+    container.read(lookupProvider.notifier).register(lookupTarget);
+  });
+
+  Future<void> flush() => Future<void>.delayed(Duration.zero);
+
+  DriveLookupAnswered answered(Map<String, String?> byBlobId) => DriveLookupAnswered({
+        for (final e in byBlobId.entries)
+          '${account.accountId.id.value}:email-1:${e.key}': e.value,
+      }, const {});
+
+  void save() {
+    container.read(saveProvider.notifier).saveOne(target);
+  }
+
+  Future<void> saveBothBlobs() async {
+    for (final (blobId, fileId) in [('blob-1', 'f'), ('blob-2', 'g')]) {
+      client.outcomes[blobId] = Future.value(DriveUploadSaved(DriveStoredFile(fileId: fileId)));
+    }
+    save();
+    container.read(saveProvider.notifier).saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush();
+    await flush();
+  }
+
+  BlobDriveResult? stored() => container
+      .read(saveToDriveResultsProvider.notifier)
+      .resultOf(target.emailKey, 'blob-1');
+
+  test('a hit before the save skips the upload', () async {
+    client.lookupAnswers.add(Future.value(answered({'blob-1': 'file-1'})));
+
+    save();
+    await flush();
+
+    expect(client.requests, isEmpty);
+    expect(stored(), isA<BlobFoundResult>());
+  });
+
+  test('a null answer lets the upload go on', () async {
+    client.lookupAnswers.add(Future.value(answered({'blob-1': null})));
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+
+    save();
+    await flush();
+
+    expect(client.uploadedBlobIds, ['blob-1']);
+  });
+
+  test('no answer still lets the upload go on', () async {
+    client.lookupAnswers.add(Future.value(const DriveLookupAnswered({}, {'x': DriveLookupGap.timeout})));
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+
+    save();
+    await flush();
+
+    expect(client.uploadedBlobIds, ['blob-1']);
+  });
+
+  test('a fresh stored answer is reused by the next save', () async {
+    client.lookupAnswers.add(Future.value(answered({'blob-1': null, 'blob-2': null})));
+    await saveBothBlobs();
+
+    expect(client.lookedUp, hasLength(1));
+    expect(client.uploadedBlobIds, ['blob-1', 'blob-2']);
+  });
+
+  test('a save joins the LOOKUP already running', () async {
+    final pending = Completer<DriveLookupAnswer>();
+    client.lookupAnswers.add(pending.future);
+    unawaited(container.read(lookupProvider.notifier).ensure(target.emailKey));
+
+    save();
+    pending.complete(answered({'blob-1': 'file-1'}));
+    await flush();
+
+    expect(client.lookedUp, hasLength(1));
+    expect(client.requests, isEmpty);
+  });
+
+  test('an unknown outcome stores not confirmed and schedules the recovery', () async {
+    client.lookupAnswers.add(Future.value(answered({'blob-1': null})));
+    client.outcomes['blob-1'] = Future.value(
+      DriveUploadUnconfirmed(DriveUnconfirmedReason.timeout, dispatchedAt: DateTime.now()),
+    );
+
+    save();
+    await flush();
+
+    expect(stored(), isA<BlobNotConfirmedResult>());
+    expect(
+      container.read(lookupProvider.notifier).recoveryOf(target.blobKey),
+      isNotNull,
+    );
+  });
+
+  test('no answer asks Drive once for the whole run', () async {
+    client.lookupAnswers.add(Future.value(const DriveLookupAnswered({}, {'x': DriveLookupGap.timeout})));
+    await saveBothBlobs();
+
+    expect(client.lookedUp, hasLength(1));
+    expect(client.uploadedBlobIds, ['blob-1', 'blob-2']);
+  });
+
+  test('a run that moves to another email asks Drive for that email too', () async {
+    final otherTarget = SaveToDriveTarget(
+      session: account.session,
+      accountId: account.accountId,
+      emailId: EmailId(Id('email-2')),
+      attachment: Attachment(blobId: Id('blob-9'), name: 'blob-9.pdf'),
+    );
+    container.read(lookupProvider.notifier).register(DriveLookupTarget(
+          session: account.session,
+          accountId: account.accountId,
+          emailId: EmailId(Id('email-2')),
+          blobIds: [Id('blob-9')],
+        ));
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.lookupAnswers
+      ..add(Future.value(answered({'blob-1': null})))
+      ..add(Future.value(DriveLookupAnswered(
+        {'${account.accountId.id.value}:email-2:blob-9': 'file-9'},
+        const {},
+      )));
+    client.outcomes['blob-1'] = firstUpload.future;
+
+    save();
+    await flush();
+    container.read(saveProvider.notifier).saveOne(otherTarget);
+    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+    await flush();
+    await flush();
+
+    expect(client.lookedUp, hasLength(2));
+    expect(client.uploadedBlobIds, ['blob-1']);
+  });
+
+  test('the save waits for a pending LOOKUP before it mints or uploads', () async {
+    final pending = Completer<DriveLookupAnswer>();
+    client.lookupAnswers.add(pending.future);
+
+    save();
+    await flush();
+
+    expect(client.requests, isEmpty);
+    expect(container.read(saveProvider)[target.blobKey], BlobActivity.queued);
+  });
+}

@@ -19,6 +19,7 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/state/mint_blob_url_state.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/feedback/save_to_drive_feedback.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
@@ -46,6 +47,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
   final _stop = DriveIntentCancelSignal();
   Future<void> _tail = Future.value();
   final _keywordRequested = <String>{};
+  final _emailsAskedThisRun = <String>{};
 
   @override
   Map<String, BlobActivity> build(DriveSaveScopeKey key) {
@@ -82,6 +84,9 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
   ) async {
     if (!ref.mounted || _stop.isCancelled) return;
     try {
+      // Still queued while Drive is asked: a hit must be able to mark it saved.
+      if (await _isSavedAlready(target, results)) return;
+      if (!ref.mounted) return;
       state = {...state, target.blobKey: BlobActivity.saving};
       final end = await _save(target);
       final outcome = end.outcome;
@@ -99,7 +104,10 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     } catch (error, stack) {
       logError('DriveSaveSession::run: failed', exception: error, stackTrace: stack);
     } finally {
-      if (ref.mounted) state = {...state}..remove(target.blobKey);
+      if (ref.mounted) {
+        state = {...state}..remove(target.blobKey);
+        if (state.isEmpty) _emailsAskedThisRun.clear();
+      }
     }
   }
 
@@ -150,24 +158,38 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     int generation,
   ) {
     final now = DateTime.now();
-    final result = switch (outcome) {
-      DriveUploadSaved(:final file) => BlobSavedResult(file, now),
-      DriveUploadSavedUnreferenced(:final file) => BlobSavedUnreferencedResult(file, now),
-      DriveUploadNotSaved(reason: DriveNotSavedReason.sizeMismatch) => BlobSizeMismatchResult(now),
-      DriveUploadUnconfirmed(:final dispatchedAt) =>
-        BlobNotConfirmedResult(now, dispatchedAt: dispatchedAt),
-      _ => null,
-    };
+    final result = blobResultOf(outcome, now);
     if (result == null) return;
+    final blobId = target.attachment.blobId!.value;
     results.writeSaveOutcome(
       EmailResultsScope(
         accountId: target.accountId,
         emailKey: target.emailKey,
         generation: generation,
       ),
-      target.attachment.blobId!.value,
+      blobId,
       result,
     );
+    if (result is BlobNotConfirmedResult && ref.mounted) {
+      ref
+          .read(driveLookupSessionProvider(key).notifier)
+          .scheduleRecovery(target.accountId, target.emailKey, blobId, result.dispatchedAt);
+    }
+  }
+
+  /// Waits for the file's recovery LOOKUP, then, once per run, for the email's LOOKUP
+  /// (the stored answer when fresh, the running one, or a new one). No answer permits saving.
+  Future<bool> _isSavedAlready(
+    SaveToDriveTarget target,
+    SaveToDriveResultsNotifier results,
+  ) async {
+    final lookup = ref.read(driveLookupSessionProvider(key).notifier);
+    await lookup.recoveryOf(target.blobKey);
+    if (_emailsAskedThisRun.add(target.emailKey)) {
+      await lookup.ensure(target.emailKey);
+    }
+    if (!ref.mounted || _stop.isCancelled) return true;
+    return results.resultOf(target.emailKey, target.attachment.blobId!.value)?.showsSaved == true;
   }
 
   Future<SaveOneEnd> _save(SaveToDriveTarget target) async {
