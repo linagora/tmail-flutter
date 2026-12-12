@@ -134,19 +134,48 @@ void main() {
     expect(activity(), isEmpty);
   });
 
-  for (final reason in [DriveNotSavedReason.sizeMismatch, DriveNotSavedReason.quotaExceeded]) {
-    test('clears activity without storing a result after ${reason.name}', () async {
-      client.outcomes['blob-1'] = Future.value(DriveUploadNotSaved(reason));
+  test('clears activity without storing a result after a quota refusal', () async {
+    client.outcomes['blob-1'] = Future.value(const DriveUploadNotSaved(DriveNotSavedReason.quotaExceeded));
 
-      session.saveOne(first);
-      expect(activity(), {first.blobKey: BlobActivity.queued});
-      await flushSaveQueue();
+    session.saveOne(first);
+    await flushSaveQueue();
 
-      expect(client.uploadedBlobIds, ['blob-1']);
-      expect(resultOf(first), isNull);
-      expect(activity(), isEmpty);
-    });
-  }
+    expect(client.uploadedBlobIds, ['blob-1']);
+    expect(resultOf(first), isNull);
+    expect(activity(), isEmpty);
+  });
+
+  test('keeps a size mismatch as a result that does not show saved, so the file can be saved again', () async {
+    client.outcomes['blob-1'] = Future.value(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
+
+    session.saveOne(first);
+    await flushSaveQueue();
+
+    expect(resultOf(first), isA<BlobSizeMismatchResult>());
+    expect(resultOf(first)!.showsSaved, isFalse);
+
+    client.outcomes['blob-1'] = Future.value(saved);
+    session.saveOne(first);
+    await flushSaveQueue();
+    expect(client.uploadedBlobIds, ['blob-1', 'blob-1']);
+    expect(resultOf(first), isA<BlobSavedResult>());
+  });
+
+  test('keeps an unconfirmed upload with its dispatch time', () async {
+    final sentAt = DateTime.utc(2026, 12, 4, 10);
+    client.outcomes['blob-1'] = Future.value(
+      DriveUploadUnconfirmed(DriveUnconfirmedReason.timeout, dispatchedAt: sentAt),
+    );
+
+    session.saveOne(first);
+    await flushSaveQueue();
+
+    expect(
+      resultOf(first),
+      isA<BlobNotConfirmedResult>().having((r) => r.dispatchedAt, 'dispatchedAt', sentAt),
+    );
+    expect(activity(), isEmpty);
+  });
 
   for (final timedOut in [false, true]) {
     final failure = timedOut ? 'times out' : 'is refused';

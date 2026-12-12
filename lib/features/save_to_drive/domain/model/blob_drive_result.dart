@@ -1,18 +1,49 @@
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 
-/// What the app knows about an attachment after a save.
+/// What the app knows about an attachment after a save or a LOOKUP.
 sealed class BlobDriveResult {
-  final DriveStoredFile file;
   final DateTime at;
 
-  const BlobDriveResult(this.file, this.at);
+  const BlobDriveResult(this.at);
+
+  /// Saved, saved without a reference, or found by LOOKUP.
+  bool get showsSaved => switch (this) {
+        BlobSavedResult() ||
+        BlobSavedUnreferencedResult() ||
+        BlobFoundResult() =>
+          true,
+        BlobSizeMismatchResult() || BlobNotConfirmedResult() => false,
+      };
 }
 
 final class BlobSavedResult extends BlobDriveResult {
-  const BlobSavedResult(super.file, super.at);
+  final DriveStoredFile file;
+
+  const BlobSavedResult(this.file, super.at);
 }
 
 /// Saved, but Drive returned no matching reference (other devices cannot see it).
 final class BlobSavedUnreferencedResult extends BlobDriveResult {
-  const BlobSavedUnreferencedResult(super.file, super.at);
+  final DriveStoredFile file;
+
+  const BlobSavedUnreferencedResult(this.file, super.at);
+}
+
+/// A LOOKUP hit.
+final class BlobFoundResult extends BlobDriveResult {
+  final String fileId;
+
+  const BlobFoundResult(this.fileId, super.at);
+}
+
+/// Drive kept a file of another size: the attachment stays idle.
+final class BlobSizeMismatchResult extends BlobDriveResult {
+  const BlobSizeMismatchResult(super.at);
+}
+
+/// The save may have happened; kept until a LOOKUP tells.
+final class BlobNotConfirmedResult extends BlobDriveResult {
+  final DateTime? dispatchedAt;
+
+  const BlobNotConfirmedResult(super.at, {this.dispatchedAt});
 }

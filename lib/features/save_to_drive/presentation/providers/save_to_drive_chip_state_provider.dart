@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_email_shown_provider.dart';
 
 part 'save_to_drive_chip_state_provider.g.dart';
 
@@ -14,10 +15,11 @@ LinagoraAttachmentDriveState saveToDriveChipState(
   String emailKey,
   String blobId,
 ) {
+  ref.watch(driveEmailShownProvider(emailKey));
   final activity = ref.watch(driveSaveSessionProvider(key));
   if (activity.containsKey('$emailKey/$blobId')) return LinagoraAttachmentDriveState.saving;
   final results = ref.watch(saveToDriveResultsProvider);
-  return results[emailKey]?[blobId] != null
+  return results[emailKey]?.blobs[blobId]?.showsSaved == true
       ? LinagoraAttachmentDriveState.saved
       : LinagoraAttachmentDriveState.idle;
 }
