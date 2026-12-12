@@ -119,6 +119,16 @@ void main() {
       expect(tree.getSubaddressDetailUnderTeamRoot(orphan), isNull);
     });
 
+    test('should return null for a folder whose top-level folder is shared through ACL, not a team root', () {
+      final delegatedNamespace = Namespace('Delegated[bob@example.com]');
+      final sharedRoot = PresentationMailbox(
+        MailboxId(Id('shared-root')), name: MailboxName('Shared'), namespace: delegatedNamespace);
+      final sharedChild = PresentationMailbox(
+        MailboxId(Id('shared-child')), name: MailboxName('Child'), parentId: sharedRoot.id, namespace: delegatedNamespace);
+
+      expect(treeOf([sharedRoot, sharedChild]).getSubaddressDetailUnderTeamRoot(sharedChild), isNull);
+    });
+
     test('should return null when a name in the path cannot be delivered by James', () {
       final spaced = teamFolder('spaced', 'Sub Space', project.id);
 
