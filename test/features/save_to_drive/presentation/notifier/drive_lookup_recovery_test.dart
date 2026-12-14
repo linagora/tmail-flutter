@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,7 +113,7 @@ void main() {
     });
   });
 
-  test('a null answer returns the file to idle', () {
+  test('a null answer returns the file to idle and keeps the LOOKUP fresh', () {
     fakeAsync((async) {
       answerWith({'blob-1': null});
       scheduleAt(DateTime.now().subtract(const Duration(seconds: 20)));
@@ -119,6 +121,12 @@ void main() {
       async.elapse(const Duration(seconds: 1));
 
       expect(stored(), isNull);
+      expect(results.isLookupFresh(emailKey, DateTime.now().add(const Duration(seconds: 1))), isTrue);
+
+      unawaited(lookup.ensure(emailKey));
+      async.flushMicrotasks();
+
+      expect(client.lookedUp, hasLength(1));
     });
   });
 
