@@ -1,5 +1,6 @@
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
@@ -18,12 +19,13 @@ LinagoraAttachmentDriveState saveToDriveChipState(
   String blobId,
 ) {
   ref.watch(driveEmailShownProvider(emailKey));
-  final activity = ref.watch(driveSaveSessionProvider(key));
-  if (activity.containsKey('$emailKey/$blobId')) return LinagoraAttachmentDriveState.saving;
-  final results = ref.watch(saveToDriveResultsProvider);
-  final result = results[emailKey]?.blobs[blobId];
+  final activity = ref.watch(driveSaveSessionProvider(key))['$emailKey/$blobId'];
+  // Only a started upload is Saving; a queued save waits on its pre-save LOOKUP.
+  if (activity == BlobActivity.saving) return LinagoraAttachmentDriveState.saving;
+  final result = ref.watch(saveToDriveResultsProvider)[emailKey]?.blobs[blobId];
   if (result?.showsSaved == true) return LinagoraAttachmentDriveState.saved;
   final checking = result is BlobNotConfirmedResult ||
       ref.watch(driveLookupSessionProvider(key)).contains(emailKey);
-  return checking ? LinagoraAttachmentDriveState.checking : LinagoraAttachmentDriveState.idle;
+  if (checking) return LinagoraAttachmentDriveState.checking;
+  return activity == null ? LinagoraAttachmentDriveState.idle : LinagoraAttachmentDriveState.saving;
 }
