@@ -84,6 +84,7 @@ class TeamFolderSubaddressingAsManagerScenario extends BaseTestScenario {
       mailboxMenuRobot.mailboxItemByExactName(mailboxName),
     );
     await mailboxMenuRobot.assertion.expectContextMenuActions(
+      shown: {l10n.newSubfolder},
       hidden: {
         l10n.allowSubaddressing,
         l10n.disallowSubaddressing,
