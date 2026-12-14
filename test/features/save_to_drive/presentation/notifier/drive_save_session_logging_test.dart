@@ -38,6 +38,17 @@ class _OfflineRunner extends Fake implements WorkplaceAccessModeRunner {
       throw StateError('Drive access token exchange failed');
 }
 
+/// A bug inside the upload, as `[].first` on an empty list.
+class _BrokenRunner extends Fake implements WorkplaceAccessModeRunner {
+  @override
+  Future<T> runSession<T>(
+    Uri platformUrl,
+    BridgePolicy bridgePolicy,
+    WorkplaceSessionBody<T> body,
+  ) async =>
+      throw StateError('No element');
+}
+
 /// Expected failures the user sees as a toast are not error events:
 /// error and critical levels reach Sentry when error reports are on.
 void main() {
@@ -93,5 +104,11 @@ void main() {
     await saveOnce();
 
     expect(recorder.records, isEmpty);
+  });
+
+  test('a bug that throws a StateError still logs an error event', () async {
+    await saveOnce(runner: _BrokenRunner());
+
+    expect(recorder.records, hasLength(1));
   });
 }
