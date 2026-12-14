@@ -102,10 +102,15 @@ network="$(docker inspect --format '{{json .NetworkSettings.Networks}}' "$proxy"
 docker run -d --name drive-it-wellknown --network "$network" --network-alias wellknown-spike \
   --label tmail.it=drive --label "tmail.it.run=$owner" \
   -v "$here/wellknown.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine >/dev/null
-docker run -d --name drive-it-upload-gate --network "$network" --network-alias drive-upload-gate \
+docker run -d --name drive-it-fault-gate --network "$network" --network-alias fault-gate \
   --label tmail.it=drive --label "tmail.it.run=$owner" -p 127.0.0.1:8099:8080 \
-  -v "$here/drive-upload-gate.py:/gate.py:ro" python:3-alpine python -u /gate.py >/dev/null
-gate_up() { [[ "$(curl -q -s -o /dev/null -w '%{http_code}' --noproxy '*' http://127.0.0.1:8099/__gate/held)" == 404 ]]; }
+  -v "$here/fault-gate.py:/gate.py:ro" python:3.12-alpine python -u /gate.py >/dev/null
+gate_up() {
+  local response
+  response="$(curl -q -s -o /dev/null -D - -w '%{http_code}' --noproxy '*' \
+    http://127.0.0.1:8099/__gate/rules/none)" || return 1
+  [[ "${response##*$'\n'}" == 404 ]] && grep -qiE '^X-Fault-Gate:[[:blank:]]*1[[:space:]]*$' <<< "$response"
+}
 lemon="$(owned_container lemonldap-ng twake_auth)"
 openssl rand -hex 16 > "$IT_WORK/session-key"
 jq --rawfile priv "$IT_WORK/oidc.key" --rawfile pub "$IT_WORK/oidc.crt" \
@@ -275,4 +280,4 @@ cozy_jmap_up() {
 wait_for "The tmail-backend JMAP session did not become ready." jmap_up
 wait_for "The Cozy status endpoint did not return HTTP 200." cozy_up
 wait_for "Cozy could not reach JMAP via Traefik." cozy_jmap_up
-wait_for "The Drive upload gate did not start." gate_up
+wait_for "The Drive fault gate did not start." gate_up

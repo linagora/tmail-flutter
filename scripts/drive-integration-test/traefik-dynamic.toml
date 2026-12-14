@@ -61,13 +61,22 @@
   [[http.services.wellknown-spike.loadBalancer.servers]]
     url = "http://wellknown-spike:80"
 
-[http.routers.drive-file-create]
-  rule = "HostRegexp(`{sub:[a-z0-9-]+}.localtest.me`) && Method(`POST`) && PathPrefix(`/files/`) && Query(`Type=file`)"
+[http.routers.drive-gate]
+  # WebSocket upgrades (realtime, JMAP push) bypass the gate: it proxies plain HTTP only.
+  rule = "HostRegexp(`{sub:[a-z0-9-]+}.localtest.me`) && !HeadersRegexp(`Upgrade`, `(?i)websocket`)"
   entryPoints = ["websecure"]
   priority = 2000
-  service = "drive-upload-gate"
-  [http.routers.drive-file-create.tls]
+  service = "fault-gate"
+  [http.routers.drive-gate.tls]
 
-[http.services.drive-upload-gate.loadBalancer]
-  [[http.services.drive-upload-gate.loadBalancer.servers]]
-    url = "http://drive-upload-gate:8080"
+[http.routers.jmap-gate]
+  rule = "Host(`jmap.twake.local`) && PathPrefix(`/jmap`) && !HeadersRegexp(`Upgrade`, `(?i)websocket`)"
+  entryPoints = ["websecure"]
+  priority = 2000
+  middlewares = ["cors-headers"]
+  service = "fault-gate"
+  [http.routers.jmap-gate.tls]
+
+[http.services.fault-gate.loadBalancer]
+  [[http.services.fault-gate.loadBalancer.servers]]
+    url = "http://fault-gate:8080"
