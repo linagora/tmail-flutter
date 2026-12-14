@@ -121,8 +121,9 @@ class DriveLookupSession extends _$DriveLookupSession {
     try {
       // A LOOKUP that started before the unknown outcome cannot answer for it.
       await _running[scope.emailKey];
+      final askedAt = DateTime.now();
       await ensure(scope.emailKey, force: true);
-      if (ref.mounted && identical(stop, _stop)) results.dropNotConfirmed(scope, blobId);
+      if (ref.mounted && identical(stop, _stop)) results.dropNotConfirmed(scope, blobId, askedAt: askedAt);
     } catch (error, stack) {
       logError('DriveLookupSession::recover: failed', exception: error, stackTrace: stack);
     } finally {
