@@ -2709,7 +2709,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "Usa l'IA per aiutarti a scrivere e migliorare le tue email. Quando la usi, il testo su cui le chiedi di lavorare viene inviato al servizio di IA della tua organizzazione.",
+  "aiScribeSettingExplanation": "Usa l'IA per aiutarti a scrivere e migliorare le tue email. Quando la usi, il testo selezionato viene inviato al servizio di IA della tua organizzazione, oppure l'intera email che stai scrivendo, messaggi citati inclusi, se non è selezionato nulla.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],

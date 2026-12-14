@@ -96,6 +96,7 @@ class AppConfig {
 
   static String? _checkedPrivacyNoticeRaw;
   static String? _checkedPrivacyNoticeUrl;
+  static final Set<String> _warnedPrivacyNoticeUrls = {};
 
   static String? _validatePrivacyNoticeUrl(String url) {
     if (url.isEmpty) return null;
@@ -105,6 +106,7 @@ class AppConfig {
         (uri.isScheme('http') || uri.isScheme('https')) &&
         uri.host.isNotEmpty;
     if (isAbsoluteHttpUrl) return url;
+    if (!_warnedPrivacyNoticeUrls.add(url)) return null;
 
     logWarning(
       'AppConfig::privacyNoticeUrl: PRIVACY_NOTICE_URL must be an absolute http(s) URL, no link is shown',
