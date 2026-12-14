@@ -48,7 +48,10 @@ PY
 
 printf 'emulator_started=1\n' >> "$state"
 mkdir -p "$ANDROID_AVD_HOME"
-sdkmanager "$image" > "$IT_WORK/sdkmanager.log" 2>&1 || die "Unable to install the Android image $image."
+sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+# An installed image needs no download; sdkmanager would only re-check the remote list.
+[[ -n "$sdk_root" && -f "$sdk_root/${image//;//}/source.properties" ]] ||
+  sdkmanager "$image" > "$IT_WORK/sdkmanager.log" 2>&1 || die "Unable to install the Android image $image."
 printf 'no\n' | avdmanager create avd -n "$name" -k "$image" \
   -p "$ANDROID_AVD_HOME/$name.avd" > "$IT_WORK/avdmanager.log" 2>&1 || die "Unable to create $name."
 

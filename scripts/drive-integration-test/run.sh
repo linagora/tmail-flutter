@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Requires Docker, Android SDK (API 36 image and accepted licenses), patrol_cli, jq,
 # openssl, envsubst, Bash 4+, Python 3, permission to bind UDP 53, and >=30 GB free.
+# Downloads (clones, Drive/Mail builds) live in IT_CACHE until the last queued run exits; IT_CACHE_KEEP=1 keeps them.
 set -euo pipefail
 set +x
 umask 077
@@ -33,6 +34,8 @@ cleanup() {
   fi
   bash "$here/emulator-down.sh" || failed=1
   bash "$here/stack-down.sh" || failed=1
+  # The downloads stay for any run still queued; the last one out clears them, pass or fail.
+  (source "$here/cache.sh" && cache_release "$IT_RUN_OWNER") || failed=1
   if [[ -n "$scratch" && -d "$scratch" ]]; then
     rmdir "$scratch" 2>/dev/null || true
   fi
@@ -82,9 +85,9 @@ for run in $(seq 1 "${RUNS:-1}"); do
       tail -n 120 "$IT_WORK/patrol.log" >&2
       adb -s emulator-5554 logcat -b events,main -d 2>&1 | grep -E 'am_kill|am_proc_died|AndroidRuntime|FATAL|Process .* died|am_crash|am_proc_died|lowmemorykiller|ANR in|Instrumentation' | tail -n 40 >&2 || true
       adb -s emulator-5554 logcat -d -s flutter 2>&1 | grep -E 'DnsLookupManager|LoginController|DiscoveredServer|driveIntent|DriveOrganizer|DriveSaveSession|savetodrive|SaveToDrive' | cut -c1-300 | tail -n 80 >&2 || true
-      adb -s emulator-5554 exec-out screencap -p > "${TMPDIR:-/tmp}/drive-it-fail.png" 2>/dev/null || true
+      adb -s emulator-5554 exec-out screencap -p > "${IT_FAIL_SCREENSHOT:-$IT_WORK/drive-it-fail.png}" 2>/dev/null || true
       docker logs --tail 60 tmail-backend >&2 2>&1 || true
-      printf 'Patrol failed for %s in iteration %s.\n' "$target" "$run" >&2
+      printf 'Patrol failed for %s in iteration %s (screenshot: set IT_FAIL_SCREENSHOT to keep it past teardown).\n' "$target" "$run" >&2
       exit "$status"
     }
   done

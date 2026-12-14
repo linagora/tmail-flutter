@@ -2,11 +2,13 @@
 # DRIVE_BUILD: optional local Drive build directory containing manifest.webapp.
 # MAIL_BUILD: optional local Mail tarball or build directory containing manifest.webapp.
 # If MAIL_BUILD is unset or empty, build cozy-twakemail 1.11.0 from source (the registry download is slow).
+# Clones and builds come from the shared cache (cache.sh): fetched once, cleared by the last run.
 set -euo pipefail
 set +x
 umask 077
 die() { printf '%s\n' "$*" >&2; exit 1; }
 here="$(cd "$(dirname "$0")" && pwd -P)"
+source "$here/cache.sh"
 export IT_WORK="${IT_WORK:-$(mktemp -d)}"
 mkdir -p -- "$IT_WORK"
 IT_WORK="$(cd "$IT_WORK" && pwd -P)"
@@ -16,11 +18,11 @@ owner="${IT_RUN_OWNER:-$(openssl rand -hex 8)}"
 [[ "$owner" =~ ^[0-9a-f]{16}$ ]] || die "Invalid Drive IT owner."
 (set -o noclobber; printf 'work=%s\nowner=%s\n' "$IT_WORK" "$owner" > "$state")
 printf 'Drive IT scratch directory: %s\n' "$IT_WORK"
+cache_register "$owner"
 (( BASH_VERSINFO[0] >= 4 )) || die "The stack wrapper requires Bash 4 or newer."
 stack="$IT_WORK/stack"
 ssl="$stack/twake_auth/traefik/ssl"
-git clone https://github.com/linagora/twake-workplace-docker "$stack"
-git -C "$stack" checkout --detach 17fdde3e549e9bcdf291d1d4bc3ad65978e26ef4
+cp -R -- "$(cache_clone workplace-docker https://github.com/linagora/twake-workplace-docker 17fdde3e549e9bcdf291d1d4bc3ad65978e26ef4)" "$stack"
 git -C "$stack" apply "$here/stack.patch"
 mkdir -p "$ssl"
 openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 30 \
@@ -169,15 +171,7 @@ provision > "$IT_WORK/cozy.log" 2>&1 || die "Unable to provision the Drive insta
 
 drive_build="${DRIVE_BUILD:-}"
 if [[ -z "$drive_build" ]]; then
-  git clone --branch master https://github.com/linagora/twake-drive.git "$IT_WORK/drive-src"
-  git -C "$IT_WORK/drive-src" checkout --detach 7b3b0c9883d86a3f755fa8f5f0d5bc2f8950ce98
-  docker run --rm --label tmail.it=drive --label "tmail.it.run=$owner" -v "$IT_WORK/drive-src:/app" \
-    -w /app node:24 sh -c 'corepack enable && YARN_ENABLE_SCRIPTS=false yarn install --immutable && yarn build' \
-    > "$IT_WORK/drive-build.log" 2>&1 || die "Unable to build Twake Drive."
-  drive_build="$IT_WORK/drive-build"
-  mkdir "$drive_build"
-  cp -R "$IT_WORK/drive-src/build/." "$drive_build/"
-  cp "$IT_WORK/drive-src/manifest.webapp" "$drive_build/"
+  drive_build="$(cache_app_build drive https://github.com/linagora/twake-drive.git 7b3b0c9883d86a3f755fa8f5f0d5bc2f8950ce98 "$owner")"
 fi
 [[ -f "$drive_build/manifest.webapp" ]] || die "DRIVE_BUILD must contain manifest.webapp."
 # The Cozy service user must read the build: widen a scratch copy, never the caller's directory.
@@ -192,15 +186,7 @@ docker cp "$drive_build" "$cozy:/tmp/drive-spike"
 mail_registry_source=registry://mail/stable
 mail_build="${MAIL_BUILD:-}"
 if [[ -z "$mail_build" ]]; then
-  git clone --branch master https://github.com/cozy/cozy-twakemail.git "$IT_WORK/mail-src"
-  git -C "$IT_WORK/mail-src" checkout --detach ff5510c1e56762dce7009e645e9860729893976e
-  docker run --rm --label tmail.it=drive --label "tmail.it.run=$owner" -v "$IT_WORK/mail-src:/app" \
-    -w /app node:24 sh -c 'corepack enable && YARN_ENABLE_SCRIPTS=false yarn install --immutable && yarn build' \
-    > "$IT_WORK/mail-build.log" 2>&1 || { tail -n 30 "$IT_WORK/mail-build.log" >&2; die "Unable to build Twake Mail."; }
-  mail_build="$IT_WORK/mail-out"
-  mkdir "$mail_build"
-  cp -R "$IT_WORK/mail-src/build/." "$mail_build/"
-  cp "$IT_WORK/mail-src/manifest.webapp" "$mail_build/"
+  mail_build="$(cache_app_build mail https://github.com/cozy/cozy-twakemail.git ff5510c1e56762dce7009e645e9860729893976e "$owner")"
 fi
 mail_stage="$IT_WORK/mail-build"
 mkdir "$mail_stage"
