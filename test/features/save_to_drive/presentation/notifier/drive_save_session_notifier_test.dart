@@ -302,6 +302,17 @@ void main() {
     expect(resultOf(first), isNull);
   });
 
+  test('drops a save that ends after a logout, even when the same account signs in again', () async {
+    await finishFirstSaveAfter(() {
+      final activeAccount = container.read(activeAccountProvider.notifier);
+      activeAccount.clear();
+      activeAccount.applySession(account.session);
+    });
+
+    expect(client.uploadedBlobIds, ['blob-1']);
+    expect(resultOf(first), isNull);
+  });
+
   group('blob URL mint failure', () {
     DioException httpFailure(int status) => DioException(
           requestOptions: RequestOptions(),
