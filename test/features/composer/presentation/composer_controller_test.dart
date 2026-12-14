@@ -5072,6 +5072,27 @@ void main() {
         },
       );
 
+      testWidgets(
+        'SHOULD still send a team email '
+        'WHEN my settings never load after Send is clicked',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          selectIdentity('team@domain.tld');
+          pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+
+          composerController!.handleClickSendButton(context);
+          await tester.pump(const Duration(seconds: 30));
+          await tester.pump();
+
+          verify(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+          )).called(1);
+        },
+      );
+
       test(
         'SHOULD apply the anonymity default saved in Preferences '
         'WHEN the composer fetch of the server settings fails',
