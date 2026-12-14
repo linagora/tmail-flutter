@@ -25,6 +25,7 @@ import 'package:tmail_ui_user/features/thread_detail/presentation/extension/pars
 import 'package:tmail_ui_user/features/thread_detail/presentation/thread_detail_controller.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/widgets/thread_detail_app_bar.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/widgets/thread_detail_cupertino_loading_widget.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_conversation_scope.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 class ThreadDetailView extends GetWidget<ThreadDetailController> {
@@ -208,6 +209,8 @@ class ThreadDetailView extends GetWidget<ThreadDetailController> {
         }),
       ],
     );
+
+    bodyWidget = DriveSaveConversationScope(child: bodyWidget);
 
     if (PlatformInfo.isMobile) {
       bodyWidget = SafeArea(child: bodyWidget);
