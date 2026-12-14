@@ -17,6 +17,8 @@ import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
+
 import '../../../../fixtures/delegation_fixtures.dart';
 import 'drive_save_session_fakes.dart';
 
@@ -68,6 +70,7 @@ void main() {
         driveIntentClientProvider.overrideWithValue(client),
         workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
         blobAccessOverride(blobAccess),
+        savedToDriveKeywordRepositoryProvider.overrideWithValue(FakeKeywordEmailRepository()),
         saveToDriveAvailabilityProvider.overrideWithValue(
           SaveToDriveAvailability(
             account: account,

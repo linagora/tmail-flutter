@@ -25,6 +25,10 @@ import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
+import 'package:model/email/presentation_email.dart';
+import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import '../notifier/drive_save_session_fakes.dart';
@@ -62,10 +66,16 @@ void main() {
 
   tearDown(Get.reset);
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    Map<KeyWordIdentifier, bool>? keywords,
+    FakeKeywordEmailRepository? keywordRepository,
+  }) async {
     final container = ProviderContainer(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
+        savedToDriveKeywordRepositoryProvider
+            .overrideWithValue(keywordRepository ?? FakeKeywordEmailRepository()),
         workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
         blobAccessOverride(FakeUnauthenticatedBlobAccessApi()),
         saveToDriveAvailabilityProvider.overrideWithValue(SaveToDriveAvailability(
@@ -88,7 +98,7 @@ void main() {
               scopeKey: DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1'),
               child: SaveToDriveAttachmentChip(
                 attachment: attachment,
-                emailId: EmailId(Id('email-1')),
+                email: PresentationEmail(id: EmailId(Id('email-1')), keywords: keywords),
                 imagePaths: ImagePaths(),
                 viewAttachmentAction: viewed.add,
               ),
@@ -149,5 +159,36 @@ void main() {
     await tester.pump();
 
     expect(viewed, [attachment]);
+  });
+
+  testWidgets('a save sets the savedtodrive keyword the email lacks', (tester) async {
+    final keywordRepository = FakeKeywordEmailRepository();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+    await pump(tester, keywordRepository: keywordRepository);
+
+    await tester.tap(find.bySemanticsLabel('Save to Drive'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(keywordRepository.markedEmailIds, [EmailId(Id('email-1'))]);
+  });
+
+  testWidgets('a save does not set the keyword the email already has', (tester) async {
+    final keywordRepository = FakeKeywordEmailRepository();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+    await pump(
+      tester,
+      keywords: {savedToDriveKeyword: true},
+      keywordRepository: keywordRepository,
+    );
+
+    await tester.tap(find.bySemanticsLabel('Save to Drive'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(driveState(tester), LinagoraAttachmentDriveState.saved);
+    expect(keywordRepository.markedEmailIds, isEmpty);
   });
 }
