@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:model/email/attachment.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
@@ -17,6 +18,7 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_chip_state_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
@@ -203,11 +205,24 @@ void main() {
   test('the save waits for a pending LOOKUP before it mints or uploads', () async {
     final pending = Completer<DriveLookupAnswer>();
     client.lookupAnswers.add(pending.future);
+    final upload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = upload.future;
+    final chipProvider = saveToDriveChipStateProvider(key, target.emailKey, 'blob-1');
 
     save();
     await flush();
 
     expect(client.requests, isEmpty);
     expect(container.read(saveProvider)[target.blobKey], BlobActivity.queued);
+    expect(container.read(chipProvider), LinagoraAttachmentDriveState.checking);
+
+    pending.complete(answered({'blob-1': null, 'blob-2': null}));
+    await flush();
+
+    expect(client.uploadedBlobIds, ['blob-1']);
+    expect(container.read(chipProvider), LinagoraAttachmentDriveState.saving);
+
+    upload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+    await flush();
   });
 }
