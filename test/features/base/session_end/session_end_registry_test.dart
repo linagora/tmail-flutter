@@ -56,15 +56,29 @@ void main() {
         ..registerTeardown(_Teardown('close', SessionTeardownStage.close, events))
         ..registerTeardown(_Teardown('storage', SessionTeardownStage.storage, events))
         ..registerTeardown(_Teardown('session', SessionTeardownStage.session, events))
-        ..registerTeardown(_Teardown('credentials', SessionTeardownStage.credentials, events))
         ..registerTeardown(_Teardown('observability', SessionTeardownStage.observability, events));
 
       await registry.teardown();
 
       expect(
         events.where((event) => event.startsWith('end ')),
-        ['end session', 'end observability', 'end credentials', 'end storage', 'end close'],
+        ['end session', 'end observability', 'end storage', 'end close'],
       );
+    });
+
+    test('starts the handlers of one stage in registration order, a held one not holding back the next',
+        () async {
+      final gate = Completer<void>();
+      registry
+        ..registerTeardown(_Teardown('credentials', SessionTeardownStage.storage, events, gate: gate.future))
+        ..registerTeardown(_Teardown('cache', SessionTeardownStage.storage, events));
+
+      final teardown = registry.teardown();
+      await pumpEventQueue();
+
+      expect(events, ['start credentials', 'start cache', 'end cache']);
+      gate.complete();
+      await teardown;
     });
 
     test('runs the handlers of one stage together and waits for all before the next stage', () async {

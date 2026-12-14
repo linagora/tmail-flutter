@@ -257,3 +257,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat H. Pham, in linagora/tmail-flutter#5302.
 - Why: the clears swallowed their errors, so a corrupt box (a torn write) kept the previous account's data on disk with nothing reported, and returning on the first failure let `closeHive` run under clears still in progress.
 - Scope: `hive_cache_client.dart`, `caching_manager.dart`, `cache_session_teardown.dart`, every cache manager `clear()`. This includes the recovery of an unreadable token box in `token_oidc_cache_manager.dart`, which before deleted the box on every platform when clearing failed: on web a box that cannot be cleared is now only logged, and the user still signs in again.
+
+## 2026-12-14, [Architecture] A logout clears as much as it can and never leaves more data on disk than before the session-end registry
+
+- Decision: the stored credentials are deleted in the `storage` stage, alongside the caches, language and WebView data, so a credential delete that never ends no longer holds back the rest; the `credentials` stage is removed. The recovery of an unreadable token box deletes the box on every platform again, web included. This replaces, for the token box only, the scope line of the 2026-12-09 entry "On mobile, a cache clear deletes a box it cannot clear". Details in ADR-0122.
+- Decided by: Dat H. Pham, in linagora/tmail-flutter#5302.
+- Why: once a user logs out, as much of the account's data as possible must go. Tests pinning the logout before the registry showed two places where the registry left more on disk: the caches waited for the credential delete, and on web an unreadable token box was kept.
+- Scope: `session_end_handler.dart`, `credentials_session_teardown.dart`, `session_end_bindings.dart`, `token_oidc_cache_manager.dart`, `test/features/base/logout_regression_test.dart`.

@@ -41,6 +41,7 @@ class SessionEndBindings extends Bindings {
       ..registerTeardown(const OidcUserInfoSessionTeardown())
       ..registerTeardown(EcosystemSessionTeardown(_container))
       ..registerTeardown(const SentrySessionTeardown())
+      // Before the caches: it drops the interceptors as the storage stage starts.
       ..registerTeardown(const CredentialsSessionTeardown())
       ..registerTeardown(const CacheSessionTeardown())
       ..registerTeardown(const LanguageSessionTeardown())

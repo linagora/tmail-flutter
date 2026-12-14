@@ -48,7 +48,7 @@ void main() {
       'oidcUserInfo': SessionTeardownStage.session,
       'linagoraEcosystem': SessionTeardownStage.session,
       'sentry': SessionTeardownStage.observability,
-      'credentials': SessionTeardownStage.credentials,
+      'credentials': SessionTeardownStage.storage,
       'cache': SessionTeardownStage.storage,
       'language': SessionTeardownStage.storage,
       'webView': SessionTeardownStage.storage,

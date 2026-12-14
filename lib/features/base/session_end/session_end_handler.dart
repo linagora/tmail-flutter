@@ -13,10 +13,11 @@ enum SessionTeardownStage {
   /// Reporting of the session, cleared before the data it could still describe.
   observability,
 
-  /// Interceptors and stored credentials.
-  credentials,
-
-  /// Caches and browser storage of the account.
+  /// Stored credentials, caches and browser storage of the account. They are
+  /// cleared together, so one that never ends leaves no other on disk. A
+  /// handler runs up to its first await when the stage starts, in registration
+  /// order: the credentials handler drops the interceptors there, before any
+  /// cache is touched.
   storage,
 
   /// Releases what the storage stage still used.

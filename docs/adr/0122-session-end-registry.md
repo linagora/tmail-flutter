@@ -37,7 +37,7 @@ Proposed
   `userSignOut` or `accountSwitch`. Prepare handlers run in registration order.
   A forced logout runs no preparation: it keeps the composers and the sign-in link for the same user.
 - A `SessionTeardownHandler` runs after it, for every way a session ends, in a stage:
-  `session`, `observability`, `credentials`, `storage`, `close`.
+  `session`, `observability`, `storage`, `close`.
   Stages run in that order; the handlers of one stage run together.
 - A failing handler is logged as a warning and never stops the others. Teardown never throws.
 - `BaseController.clearAllData` only runs `teardown()` through `TwakeAppManager.runClearDataOnce`.
@@ -64,11 +64,13 @@ Proposed
   previous account's data on disk. This holds for every cache manager `clear()`, not only logout. If the file cannot be
   deleted either, the cache handler fails and the registry logs it. Web does not delete: an IndexedDB delete waits for
   every other tab to close the database, which Hive never does, so the clear error is rethrown and logged instead.
-  The recovery of an unreadable token box (`token_oidc_cache_manager.dart`) goes through the same path, so on web it no
-  longer deletes that box either; the user is still sent to sign in again.
+  The recovery of an unreadable token box (`token_oidc_cache_manager.dart`) is the exception: it still deletes that box
+  on every platform, web included, as before.
 - The logout cache clear waits for every box before it returns, even after one failed, so `closeHive` never runs under a
   clear still in progress.
-- Deleting the stored credentials now completes before the caches are cleared, instead of alongside them.
+- The stored credentials are deleted alongside the caches, as before, so one that never ends leaves no other on
+  disk. The credentials handler is registered first and drops the interceptors before its first await, so no cache
+  is touched while a request can still use them.
 - An error in a prepare step no longer fails `logoutToSignInNewAccount`; it is logged and the switch goes on.
 - `endDelegationSession` takes a `ProviderContainer` instead of a `BuildContext`.
 - The OIDC end-session and the FCM registration stay outside the registry: their outcome decides whether teardown runs.

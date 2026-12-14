@@ -14,7 +14,7 @@ class CredentialsSessionTeardown implements SessionTeardownHandler {
   String get name => 'credentials';
 
   @override
-  SessionTeardownStage get stage => SessionTeardownStage.credentials;
+  SessionTeardownStage get stage => SessionTeardownStage.storage;
 
   @override
   Future<void> onTeardown() async {
