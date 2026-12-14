@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jmap_dart_client/jmap/core/error/method/error_method_response.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
@@ -22,6 +24,7 @@ import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_run
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
 
+import '../../../../fixtures/capturing_log_handler.dart';
 import '../../../../fixtures/delegation_fixtures.dart';
 import 'drive_save_session_fakes.dart';
 
@@ -197,6 +200,30 @@ void main() {
     await flush();
 
     expect(keywordRepository.markedEmailIds, [EmailId(Id('email-1'))]);
+  });
+
+  test('a refused keyword write logs a warning and is tried only once', () async {
+    final logHandler = CapturingLogHandler();
+    AppLoggerRegistry.instance.registerHandler(logHandler);
+    addTearDown(AppLoggerRegistry.instance.resetForTesting);
+    final target = targetOf(keyword: false);
+    keywordRepository.error = ForbiddenMethodResponse();
+    client.lookupAnswers.addAll(List.filled(
+      2,
+      Future.value(answered({'blob-1': 'file-1'})),
+    ));
+    lookup.register(target);
+
+    await lookup.ensure(target.emailKey);
+    await flush();
+    await lookup.ensure(target.emailKey, force: true);
+    await flush();
+
+    expect(client.lookedUp, hasLength(2));
+    expect(keywordRepository.markedEmailIds, [target.emailId]);
+    expect(logHandler.errorRecords, isEmpty);
+    expect(logHandler.warningRecords.single.rawMessage,
+        startsWith('DriveLookupSession::markSavedToDrive: refused:'));
   });
 
   test('a failed keyword write keeps the result', () async {

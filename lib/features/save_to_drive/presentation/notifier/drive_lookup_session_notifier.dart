@@ -167,6 +167,10 @@ class DriveLookupSession extends _$DriveLookupSession {
           .read(savedToDriveKeywordRepositoryProvider)
           .addLabelToEmail(target.session, target.accountId, target.emailId, savedToDriveKeyword)
           .catchError((Object error, StackTrace stack) {
+        if (isSavedToDriveKeywordRefused(error)) {
+          logWarning('DriveLookupSession::markSavedToDrive: refused: $error');
+          return;
+        }
         _keywordRequested.remove(target.emailKey);
         logError('DriveLookupSession::markSavedToDrive: failed', exception: error, stackTrace: stack);
       }),
