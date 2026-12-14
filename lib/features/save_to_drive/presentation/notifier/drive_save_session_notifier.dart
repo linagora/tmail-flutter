@@ -149,7 +149,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
 
   /// Offline, a failed token exchange or a dropped connection: the user sees a toast, Sentry does not.
   bool _isExpectedFailure(Object error) =>
-      error is StateError ||
+      error is WorkplaceTokenUnavailableException ||
       error is DioException ||
       error is NetworkException ||
       error is WorkplaceExchangeTokenException;

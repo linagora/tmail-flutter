@@ -25,6 +25,7 @@ import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import 'drive_save_session_fakes.dart';
@@ -69,7 +70,7 @@ class _FailingExchangeRunner extends Fake implements WorkplaceAccessModeRunner {
     BridgePolicy bridgePolicy,
     WorkplaceSessionBody<T> body,
   ) async =>
-      throw StateError('token exchange failed');
+      throw WorkplaceTokenUnavailableException('token exchange failed');
 }
 
 void main() {

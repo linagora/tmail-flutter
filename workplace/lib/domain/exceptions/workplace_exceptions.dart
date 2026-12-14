@@ -18,8 +18,18 @@ class DriveIntentErrorException implements Exception {
 class WorkplaceIntentUnsupportedException implements Exception {}
 
 /// Drive refused the intent request twice (403), or the session cannot be
-/// renewed because it runs under the bridge. A failed token exchange throws `StateError`.
+/// renewed because it runs under the bridge. A failed token exchange throws `WorkplaceTokenUnavailableException`.
 class WorkplaceIntentForbiddenException implements Exception {}
+
+/// No OIDC token, or Drive did not exchange it for an access token.
+class WorkplaceTokenUnavailableException implements Exception {
+  final String reason;
+
+  WorkplaceTokenUnavailableException(this.reason);
+
+  @override
+  String toString() => 'WorkplaceTokenUnavailableException: $reason';
+}
 
 class DriveIntentPageLoadException implements Exception {
   final String reason;
