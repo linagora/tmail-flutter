@@ -86,9 +86,9 @@ class WorkplaceAccessModeRunner {
 
   Future<BearerTokenAccessMode> _exchangeBearerMode(Uri platformUrl) async {
     final oidcToken = _oidcTokenGetter();
-    if (oidcToken == null) throw StateError('OIDC token is unavailable');
+    if (oidcToken == null) throw WorkplaceTokenUnavailableException('OIDC token is unavailable');
     final accessToken = await _exchangeAccessToken(platformUrl, oidcToken);
-    if (accessToken == null) throw StateError('Drive access token exchange failed');
+    if (accessToken == null) throw WorkplaceTokenUnavailableException('Drive access token exchange failed');
     return BearerTokenAccessMode(accessToken);
   }
 
