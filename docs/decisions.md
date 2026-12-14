@@ -225,7 +225,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-14, [Product] A send from a team mailbox waits for the anonymity default
 
-- Decision: when the user sends from a team identity before their settings have loaded and has not toggled "Send anonymously", the send waits for the settings read. If that read fails, the email goes out as the toggle shows, with the user as Sender.
+- Decision: when the user sends from a team identity before their settings have loaded and has not toggled "Send anonymously", the send waits for the settings read, at most 10 seconds. If that read fails or takes longer, the email goes out as the toggle shows, with the user as Sender. Picking another From while a draft loads applies that identity's default, and the draft's anonymity no longer replaces it.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5303.
 - Why: a quick send otherwise named the user as Sender although their setting says to hide them. The composer shows the "Sent by" row, so a failed read still sends what the user saw.
 - Scope: `team_mailbox_sender_extension.dart`, `composer_controller.dart`, `setup_email_request_read_receipt_flag_extension.dart`.

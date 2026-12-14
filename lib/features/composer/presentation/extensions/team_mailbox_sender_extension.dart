@@ -55,10 +55,13 @@ extension TeamMailboxSenderExtension on ComposerController {
           ? isSendingAnonymously.value
           : null;
 
+  static const _anonymityDefaultWait = Duration(seconds: 10);
+
   // A team send waits for the anonymous default, so it never carries the Sender the default removes.
+  // A read that never ends counts as failed: the send goes out as the toggle shows.
   Future<void> waitForTeamAnonymityDefault() async {
     if (!isTeamIdentitySelected || hasChosenSendAnonymously || isSendingAnonymouslyByDefault != null) return;
-    await anonymityDefaultLoading;
+    await anonymityDefaultLoading?.timeout(_anonymityDefaultWait, onTimeout: () {});
   }
 
   void toggleSendAnonymously() {

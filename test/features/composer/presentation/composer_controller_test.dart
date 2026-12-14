@@ -3921,9 +3921,9 @@ void main() {
         expect(composerController?.isSendingAnonymously.value, isTrue);
       });
 
-      test('SHOULD restore the anonymity of the draft WHEN the user changed the identity after choosing it', () async {
+      test('SHOULD keep my anonymity default of the new identity WHEN the draft content loads after an identity change', () async {
         composerController?.currentEmailActionType = EmailActionType.editDraft;
-        composerController?.isSendingAnonymouslyByDefault = false;
+        composerController?.isSendingAnonymouslyByDefault = true;
         composerController?.isSendingAnonymously.value = false;
         final from = {EmailAddress(null, 'team@domain.tld')};
         when(mockGetEmailContentInteractor.execute(
@@ -3931,10 +3931,13 @@ void main() {
           additionalProperties: anyNamed('additionalProperties'),
         )).thenAnswer((_) => Stream.value(Right(GetEmailContentSuccess(
           htmlEmailContent: '<p>x</p>',
-          emailCurrent: Email(id: EmailId(Id('e1')), from: from),
+          emailCurrent: Email(
+            id: EmailId(Id('e1')),
+            from: from,
+            sender: {EmailAddress(null, DelegationFixtures.aliceAddress)},
+          ),
         ))));
 
-        composerController?.toggleSendAnonymously();
         await composerController?.onChangeIdentity(null);
         await composerController?.setupEmailContent(ComposerArguments(
           emailActionType: EmailActionType.editDraft,
@@ -4762,6 +4765,30 @@ void main() {
       );
 
       test(
+        'SHOULD ask to save on close '
+        'WHEN the toggle changed after the saved draft was submitted',
+        () async {
+          composerController!.isSendingAnonymously.value = true;
+
+          await composerController!.updateSavedEmailDraftHash(isSendingAnonymously: false);
+
+          expect(await baselineMatchesComposer(), isFalse);
+        },
+      );
+
+      test(
+        'SHOULD keep the composer unchanged '
+        'WHEN the toggle still matches the saved draft',
+        () async {
+          composerController!.isSendingAnonymously.value = true;
+
+          await composerController!.updateSavedEmailDraftHash(isSendingAnonymously: true);
+
+          expect(await baselineMatchesComposer(), isTrue);
+        },
+      );
+
+      test(
         'SHOULD keep the recovered content unsaved '
         'WHEN a composer restored without a baseline gets my settings',
         () async {
@@ -4787,11 +4814,11 @@ void main() {
         () async {
           composerController!.currentEmailActionType = EmailActionType.restoreComposerFromPersistentCache;
           await composerController!.updateSavedEmailDraftHash();
-          final secondRead = Completer<String>();
+          final firstRead = Completer<String>();
           var reads = 0;
           when(mockComposerRepository.removeCollapsedExpandedSignatureEffect(
             emailContent: anyNamed('emailContent'),
-          )).thenAnswer((_) => ++reads == 2 ? secondRead.future : Future.value(''));
+          )).thenAnswer((_) => ++reads == 1 ? firstRead.future : Future.value(''));
           stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
 
           composerController!.setupEmailRequestReadReceiptFlag(
@@ -4801,10 +4828,12 @@ void main() {
             ),
           );
           await pumpEventQueue();
+          expect(reads, 1);
           composerController!.setSubjectEmail('Edited while the default applied');
-          secondRead.complete('');
+          firstRead.complete('');
           await pumpEventQueue();
 
+          expect(composerController!.isSendingAnonymously.value, isTrue);
           expect(await baselineMatchesComposer(), isFalse);
         },
       );
@@ -5084,8 +5113,75 @@ void main() {
           );
 
           composerController!.handleClickSendButton(context);
-          await tester.pump(const Duration(seconds: 30));
+          await tester.pump(const Duration(seconds: 9));
+          verifyNever(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+          ));
+
+          await tester.pump(const Duration(seconds: 2));
           await tester.pump();
+
+          final request = verify(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: captureAnyNamed('createEmailRequest'),
+          )).captured.single as CreateEmailRequest;
+          expect(request.sender, isNotNull);
+        },
+      );
+
+      testWidgets(
+        'SHOULD not send '
+        'WHEN Delete is tapped while a team send waits for my anonymous default',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          selectIdentity('team@domain.tld');
+          final settings = pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+
+          composerController!.handleClickSendButton(context);
+          await tester.pump();
+          await tester.pump();
+          composerController!.handleClickDeleteComposer();
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await tester.pumpAndSettle();
+
+          verifyNever(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+          ));
+        },
+      );
+
+      testWidgets(
+        'SHOULD keep Send locked '
+        'WHEN the attachment reminder is confirmed while a team send waits for my anonymous default',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          composerController!.subjectEmail.value = 'See the attached file';
+          selectIdentity('team@domain.tld');
+          final settings = pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          final reminder = find.byKey(const Key('attachment_reminder_modal'));
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          expect(reminder, findsOneWidget);
+          await tester.tap(find.descendant(
+            of: reminder,
+            matching: find.text(AppLocalizations.of(context).sendMessage),
+          ).last);
+          await tester.pumpAndSettle();
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          expect(reminder, findsNothing);
+
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await tester.pumpAndSettle();
 
           verify(mockCreateNewAndSendEmailInteractor.execute(
             createEmailRequest: anyNamed('createEmailRequest'),
