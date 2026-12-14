@@ -63,6 +63,7 @@ void main() {
     EmailId? emailId,
     bool inScope = true,
     SaveToDriveAvailability? availability,
+    List<Attachment>? attachments,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -82,7 +83,7 @@ void main() {
                     ? DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1')
                     : null,
                 child: EmailAttachmentsWidget(
-                  attachments: [attachment],
+                  attachments: attachments ?? [attachment],
                   responsiveUtils: ResponsiveUtils(),
                   imagePaths: ImagePaths(),
                   emailId: emailId,
@@ -130,4 +131,15 @@ void main() {
       });
     });
   }
+
+  testWidgets('narrow chips of different name lengths start on the same left edge', (tester) async {
+    await pump(tester, size: const Size(400, 800), emailId: email, attachments: [
+      Attachment(name: 'a-very-long-attachment-name-report.pdf', blobId: Id('blob-1'), size: UnsignedInt(10)),
+      Attachment(name: 'a.ics', blobId: Id('blob-2'), size: UnsignedInt(10)),
+    ]);
+
+    final chips = find.byType(SaveToDriveAttachmentChip);
+    expect(chips, findsNWidgets(2));
+    expect(tester.getTopLeft(chips.at(1)).dx, tester.getTopLeft(chips.at(0)).dx);
+  });
 }
