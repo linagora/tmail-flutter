@@ -113,10 +113,10 @@ void main() {
       message: (l) => 'error:${l.couldNotConfirmTheSave}',
     ),
     (
-      name: 'shows no toast for a save the user cancelled in Drive',
+      name: 'shows an error when Drive cancels the headless upload',
       outcome: const DriveUploadNotSaved(DriveNotSavedReason.cancelled),
-      cause: null,
-      message: null,
+      cause: SaveToDriveFailureCause.uploadFailed,
+      message: (l) => 'error:${l.couldNotSaveTheAttachment}',
     ),
     (
       name: 'shows no toast for a save the user stopped',

@@ -7,7 +7,7 @@ void main() {
   group('causeOf', () {
     const causes = {
       DriveNotSavedReason.uploadError: SaveToDriveFailureCause.uploadFailed,
-      DriveNotSavedReason.cancelled: null,
+      DriveNotSavedReason.cancelled: SaveToDriveFailureCause.uploadFailed,
       DriveNotSavedReason.sizeMismatch: SaveToDriveFailureCause.uploadFailed,
       DriveNotSavedReason.quotaExceeded: SaveToDriveFailureCause.driveFull,
       DriveNotSavedReason.forbidden: SaveToDriveFailureCause.denied,

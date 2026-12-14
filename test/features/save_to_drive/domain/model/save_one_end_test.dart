@@ -26,10 +26,10 @@ void main() {
       expect(end.cause, SaveToDriveFailureCause.unavailable);
     });
 
-    test('ends silent when the user cancels in Drive', () {
+    test('fails when Drive cancels the headless upload', () {
       const end = SaveOneUploaded(DriveUploadNotSaved(DriveNotSavedReason.cancelled));
 
-      expect(end.cause, isNull);
+      expect(end.cause, SaveToDriveFailureCause.uploadFailed);
     });
   });
 
