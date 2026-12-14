@@ -98,6 +98,7 @@ class EmailAttachmentsWidget extends StatelessWidget {
             Padding(
               padding: const EdgeInsetsDirectional.only(top: 4),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: displayedAttachments.map((attachment) {
                   return _buildDriveAwareAttachment(
                     attachment,
