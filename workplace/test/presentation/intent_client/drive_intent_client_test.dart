@@ -280,6 +280,38 @@ void main() {
       expect(outcome.reason, DriveNotSavedReason.uploadError);
       expect((outcome.error as DriveIntentErrorException).message, 'could not download SourceURL');
     });
+
+    test('saves one after another open one page each, and each page closes before the next opens', () async {
+      final closedBeforeOpen = <List<int>>[];
+      client = DriveIntentClient(
+        creator: DriveIntentCreator(repository),
+        protocol: DriveIntentProtocol(now: () => sentAt),
+        hostFactory: () {
+          closedBeforeOpen.add([for (final host in hosts) host.closeCount]);
+          final id = 'i${repository.counter}';
+          final host = FakeHost();
+          host
+            ..onOpen = (() => scheduleMicrotask(() => send(host, message('ready', id: id))))
+            ..onPost = (data) => send(host, answer(id, data));
+          hosts.add(host);
+          return host;
+        },
+      );
+      final stop = DriveIntentCancelSignal();
+
+      for (var i = 0; i < 3; i++) {
+        await client.upload(fakeSession(), url, fakeUploadRequest(), cancel: stop);
+      }
+      await pumpEventQueue();
+
+      expect(hosts, hasLength(3));
+      expect(closedBeforeOpen, [
+        <int>[],
+        [1],
+        [1, 1],
+      ]);
+      expect(hosts.map((host) => host.closeCount), [1, 1, 1]);
+    });
   });
 }
 
