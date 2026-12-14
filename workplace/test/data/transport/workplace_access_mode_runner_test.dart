@@ -142,7 +142,7 @@ void main() {
   }
 
   group('WorkplaceAccessModeRunner::run::', () {
-    test('throws StateError when oidcTokenGetter returns null', () async {
+    test('throws WorkplaceTokenUnavailableException when oidcTokenGetter returns null', () async {
       final runner = makeRunner(
         repository: _FakeWorkplaceRepository([]),
         oidcTokenGetter: () => null,
@@ -150,13 +150,13 @@ void main() {
 
       await expectLater(
         runner.run(platformUrl, bearerEchoCall()),
-        throwsA(isA<StateError>().having(
-          (e) => e.message, 'message', contains('OIDC token'),
+        throwsA(isA<WorkplaceTokenUnavailableException>().having(
+          (e) => e.reason, 'reason', contains('OIDC token'),
         )),
       );
     });
 
-    test('throws StateError without calling the action when the exchange yields no token', () async {
+    test('throws WorkplaceTokenUnavailableException without calling the action when the exchange yields no token', () async {
       final runner = WorkplaceAccessModeRunner(
         exchangeTokenInteractor: _TokenlessExchangeInteractor(),
         oidcTokenGetter: () => 'oidc-token',
@@ -167,8 +167,8 @@ void main() {
 
       await expectLater(
         runner.run(platformUrl, action),
-        throwsA(isA<StateError>().having(
-          (e) => e.message, 'message', contains('exchange failed'),
+        throwsA(isA<WorkplaceTokenUnavailableException>().having(
+          (e) => e.reason, 'reason', contains('exchange failed'),
         )),
       );
       expect(action.calls, isEmpty);
@@ -436,7 +436,7 @@ void main() {
           tokenAvailable = false;
           return session.renew();
         }),
-        throwsStateError,
+        throwsA(isA<WorkplaceTokenUnavailableException>()),
       );
     });
   });

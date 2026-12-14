@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tmail_ui_user/main/providers/workplace/drive_oversize_uploader_provider.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
+import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/domain/usecase/workplace_closure_call.dart';
 
 void main() {
@@ -33,9 +34,9 @@ void main() {
             return const [];
           }),
         ),
-        throwsA(isA<StateError>().having(
-          (error) => error.message,
-          'message',
+        throwsA(isA<WorkplaceTokenUnavailableException>().having(
+          (error) => error.reason,
+          'reason',
           'OIDC token is unavailable',
         )),
       );

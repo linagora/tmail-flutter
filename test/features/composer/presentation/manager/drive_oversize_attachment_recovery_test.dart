@@ -851,7 +851,7 @@ void main() {
       });
       final error = logHandler.errorRecords.single;
       expect(error.rawMessage, startsWith('DriveOversizeAttachmentRecovery::_runUploads'));
-      expect(error.exception, isA<StateError>());
+      expect(error.exception, isA<WorkplaceTokenUnavailableException>());
       expect(error.stackTrace, isNotNull);
       expect(setup.toast.failureMessages, [setup.appLocalizations.driveOversizeUploadFailed]);
       expect(setup.container.read(driveOversizeTransferProvider), isEmpty);

@@ -210,6 +210,10 @@ class MockMailboxDashBoardController extends Mock implements MailboxDashBoardCon
   @override
   ComposerManager get composerManager => currentComposerManager!;
 
+  // Not an urgent session error: the Drive recovery falls through to its failure toast.
+  @override
+  bool validateUrgentException(dynamic exception) => false;
+
   @override
   final DynamicUrlInterceptors dynamicUrlInterceptors =
       DynamicUrlInterceptors()..setJmapUrl('https://jmap.domain.tld');
