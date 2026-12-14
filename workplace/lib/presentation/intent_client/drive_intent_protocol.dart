@@ -52,6 +52,7 @@ class _DriveIntentRun {
   final Completer<void> _openSettled = Completer<void>();
   _Stage _stage = _Stage.loading;
   DateTime? _sentAt;
+  void Function()? _detachCancel;
 
   WorkplaceIntent get _intent => _request.intent;
 
@@ -69,9 +70,7 @@ class _DriveIntentRun {
       _protocol.readyTimeout,
       () => _finish(_cut(DriveIntentCut.timeout)),
     );
-    unawaited(_request.cancel.whenCancelled.then(
-      (_) => _finish(_cut(DriveIntentCut.stopped)),
-    ));
+    _detachCancel = _request.cancel.onCancel(() => _finish(_cut(DriveIntentCut.stopped)));
     unawaited(_open());
     return _completer.future;
   }
@@ -179,6 +178,8 @@ class _DriveIntentRun {
 
   void _finish(DriveIntentResult result) {
     if (_completer.isCompleted) return;
+    _detachCancel?.call();
+    _detachCancel = null;
     _timer?.cancel();
     unawaited(_closeHost());
     _completer.complete(result);
