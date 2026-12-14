@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart' show expect, isFalse;
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -47,6 +48,13 @@ class SaveToDriveRobot extends CoreRobot {
 
   Future<void> save(DriveAttachment attachment) =>
       _tap(_action(_chip(attachment), _labels.saveToDrive));
+
+  /// A chip with a save in flight shows its Drive action but takes no taps.
+  Future<void> expectBusyActionIgnoresTaps(DriveAttachment attachment) async {
+    final action = _chip(attachment).$(LinagoraAttachmentDriveAction);
+    await action.waitUntilExists(timeout: TestTimeouts.medium);
+    expect($.tester.any(action.hitTestable()), isFalse, reason: 'Expected the busy action to ignore taps');
+  }
 
   Future<void> waitForSavedToast() =>
       _savedToast.waitUntilVisible(timeout: TestTimeouts.medium);
