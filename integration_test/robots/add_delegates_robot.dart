@@ -16,8 +16,14 @@ class AddDelegatesRobot extends CoreRobot implements AbstractAddDelegatesRobot {
 
   @override
   Future<void> enterDelegateAddress(String address) async {
-    await $(const ValueKey(UiKeys.addDelegatesAddressField)).$(TextField).enterTextWithoutTapAction(address);
+    await typeDelegateAddress(address);
     await pressEnterOnFocusedField();
+    await $.pumpAndTrySettle();
+  }
+
+  @override
+  Future<void> typeDelegateAddress(String address) async {
+    await $(const ValueKey(UiKeys.addDelegatesAddressField)).$(TextField).enterTextWithoutTapAction(address);
     await $.pumpAndTrySettle();
   }
 

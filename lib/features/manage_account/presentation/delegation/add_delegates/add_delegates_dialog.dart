@@ -84,7 +84,12 @@ class AddDelegatesDialog extends ConsumerWidget {
           loadSuggestions: (query, {limit}) => _loadAllowedSuggestions(ref, query, limit: limit),
           onPick: (emailAddress) => _pick(context, ref, emailAddress),
           onUnpick: ref.read(addDelegatesProvider.notifier).unpick,
-          onTyped: ref.read(addDelegatesProvider.notifier).typeAddress,
+          onTyped: (text) => ref.read(addDelegatesProvider.notifier).typeAddress(
+                text,
+                ownUsername: session.username.value,
+                delegateUsernames: _delegateUsernames(ref),
+                teamMailboxEmails: _teamMailboxEmails(ref),
+              ),
           // A chip picked while the request runs would never be sent.
           isEnabled: !form.isSubmitting,
         ),
@@ -177,7 +182,11 @@ class AddDelegatesDialog extends ConsumerWidget {
 
   String? _refusalMessage(AppLocalizations l10n, RefusedDelegateAddress? refusal) {
     return switch (refusal?.reason) {
-      null || DelegateAddressRefusal.alreadyPicked || DelegateAddressRefusal.submitting => null,
+      null ||
+      DelegateAddressRefusal.unfinishedOwnDomain ||
+      DelegateAddressRefusal.alreadyPicked ||
+      DelegateAddressRefusal.submitting =>
+        null,
       DelegateAddressRefusal.invalid => l10n.invalidDelegateEmailAddress,
       DelegateAddressRefusal.otherDomain => l10n.delegateNotInYourDomain,
       DelegateAddressRefusal.teamMailbox => l10n.cannotDelegateToTeamMailbox,

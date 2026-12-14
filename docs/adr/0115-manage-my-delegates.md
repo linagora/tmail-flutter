@@ -2,6 +2,7 @@
 
 Date: 2026-10-20
 Updated: 2026-12-01
+Updated: 2026-12-14
 
 ## Status
 
@@ -57,7 +58,7 @@ remove(delegate) → one request: Delegate/set destroy [id], then Delegate/get
 ### Add delegates
 
 - Contacts autocomplete with chips, several at once. A delegate is in my domain: suggestions list only my domain, and an address of another domain is refused when typed. My own address, current delegates and the team mailboxes I belong to are left out and refused when typed. Each refusal shows its reason under the field. Addresses that are not users of this server are not filtered out by the app: the server rejects them and their chip shows the error.
-- **Add** is enabled once one valid address is picked and sends them at once: there is no confirmation step.
+- **Add** is enabled once one valid address is picked or typed, and sends them at once: there is no confirmation step. Typed text that is not a whole address keeps it disabled, and a whole address that would be refused shows its reason as it is typed.
 - The design adds a "Sender display" step ("Show sender in signature": "Sent by [Delegate]" or "Sent by [Delegate] on behalf of [Owner]"). `Delegate/get|set` has no field for it, so it waits for the backend (T-21).
 - One `Delegate/set` for all addresses. While it runs, **Add** is disabled and repeat taps are ignored, so a double tap sends one request. The dialog cannot be dismissed either (Cancel, Escape, Back).
 - All created: the dialog closes, the list refreshes, toast "[Delegate] has been added" (or "[n] delegates have been added").

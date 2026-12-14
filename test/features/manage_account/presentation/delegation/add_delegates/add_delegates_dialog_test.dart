@@ -619,6 +619,80 @@ void main() {
       expect(isEnabled(tester, UiKeys.addDelegatesSubmitButton), isFalse);
     });
 
+    testWidgets('should keep Add disabled for text that is not an address', (tester) async {
+      await openDialog(tester);
+      await typeWithoutEnter(tester, 'char');
+
+      expect(isEnabled(tester, UiKeys.addDelegatesSubmitButton), isFalse);
+    });
+
+    final refusedWhileTyped = <(String, String Function())>[
+      ('eve@other.org', () => l10n.delegateNotInYourDomain),
+      (DelegationFixtures.aliceAddress, () => l10n.cannotDelegateToYourself),
+      (DelegationFixtures.carolAddress, () => l10n.alreadyHasDelegateAccess(DelegationFixtures.carolAddress)),
+      (teamAddress, () => l10n.cannotDelegateToTeamMailbox),
+    ];
+    for (final (address, message) in refusedWhileTyped) {
+      testWidgets('should disable Add and show the reason as soon as $address is typed', (tester) async {
+        await openDialog(tester);
+        await typeAddress(tester, DelegationFixtures.bobAddress);
+        await typeWithoutEnter(tester, address);
+
+        expect(refusalMessage(message()), findsOneWidget);
+        expect(isEnabled(tester, UiKeys.addDelegatesSubmitButton), isFalse);
+
+        await tapAdd(tester);
+        expect(repository.addCalls, isEmpty);
+        expect(tester.widget<TextField>(addressInput()).controller!.text, address);
+        expect(find.byType(Chip), findsOneWidget);
+
+        await typeWithoutEnter(tester, daveAddress);
+        expect(find.byKey(const ValueKey(UiKeys.addDelegatesRefusalMessage)), findsNothing);
+        expect(isEnabled(tester, UiKeys.addDelegatesSubmitButton), isTrue);
+      });
+    }
+
+    testWidgets('should disable Add and show the reason when the typed address turns out to be a team mailbox', (tester) async {
+      teamMailboxLookup = Completer();
+      await openDialog(tester);
+      await typeAddress(tester, DelegationFixtures.bobAddress);
+      await typeWithoutEnter(tester, teamAddress);
+      expect(isEnabled(tester, UiKeys.addDelegatesSubmitButton), isTrue);
+
+      teamMailboxLookup!.complete({teamAddress});
+      await tester.pumpAndSettle();
+
+      expect(refusalMessage(l10n.cannotDelegateToTeamMailbox), findsOneWidget);
+      expect(isEnabled(tester, UiKeys.addDelegatesSubmitButton), isFalse);
+    });
+
+    testWidgets('should send nothing and keep the text when the typed address became a delegate since it was typed', (tester) async {
+      await openDialog(tester);
+      await typeAddress(tester, DelegationFixtures.bobAddress);
+      await typeWithoutEnter(tester, daveAddress);
+      container.read(myDelegatesProvider.notifier).show([delegate(daveAddress)]);
+
+      await tapAdd(tester);
+
+      expect(repository.addCalls, isEmpty);
+      expect(refusalMessage(l10n.alreadyHasDelegateAccess(daveAddress)), findsOneWidget);
+      expect(tester.widget<TextField>(addressInput()).controller!.text, daveAddress);
+      expect(find.byType(Chip), findsOneWidget);
+    });
+
+    testWidgets('should send the chips on Add when the typed address is already a chip', (tester) async {
+      await openDialog(tester);
+      await typeAddress(tester, daveAddress);
+      await typeWithoutEnter(tester, daveAddress);
+
+      await tapAdd(tester);
+
+      expect(repository.addCalls, [
+        {daveAddress},
+      ]);
+      await replyAdd(tester, AddDelegatesResult(addedUsernames: [daveAddress], rejectedUsernames: const {}));
+    });
+
     testWidgets('should be sent on Add with the chips', (tester) async {
       await openDialog(tester);
       await typeAddress(tester, DelegationFixtures.bobAddress);
@@ -633,20 +707,6 @@ void main() {
         addedUsernames: [DelegationFixtures.bobAddress, daveAddress],
         rejectedUsernames: const {},
       ));
-    });
-
-    testWidgets('should send nothing, keep the text and show the reason when refused on Add', (tester) async {
-      await openDialog(tester);
-      await typeAddress(tester, DelegationFixtures.bobAddress);
-      await typeWithoutEnter(tester, DelegationFixtures.aliceAddress);
-
-      await tapAdd(tester);
-
-      expect(repository.addCalls, isEmpty);
-      expect(dialog(), findsOneWidget);
-      expect(refusalMessage(l10n.cannotDelegateToYourself), findsOneWidget);
-      expect(tester.widget<TextField>(addressInput()).controller!.text, DelegationFixtures.aliceAddress);
-      expect(find.byType(Chip), findsOneWidget);
     });
 
   });

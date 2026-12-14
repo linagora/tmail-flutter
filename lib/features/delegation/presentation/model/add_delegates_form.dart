@@ -1,13 +1,27 @@
 import 'package:equatable/equatable.dart';
+import 'package:get/get_utils/get_utils.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:model/extensions/email_address_extension.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/add_delegates_result.dart';
+import 'package:tmail_ui_user/main/utils/app_utils.dart';
 
 /// Why a typed or picked address cannot become a delegate.
-enum DelegateAddressRefusal { invalid, otherDomain, teamMailbox, yourself, alreadyDelegate, alreadyPicked, submitting }
+enum DelegateAddressRefusal {
+  invalid,
+  otherDomain,
+  /// A typed domain that may still grow into the own one: Add stays off, with no message yet.
+  unfinishedOwnDomain,
+  teamMailbox,
+  yourself,
+  alreadyDelegate,
+  alreadyPicked,
+  submitting,
+}
 
 /// The last refused address and why, shown under the field.
 typedef RefusedDelegateAddress = ({DelegateAddressRefusal reason, String address});
+
+bool isWellFormedDelegateAddress(String address) => GetUtils.isEmail(address) || AppUtils.isEmailLocalhost(address);
 
 /// An address picked in the add dialog. [isRejected] once the server refused it.
 class DelegateCandidate with EquatableMixin {
@@ -42,10 +56,17 @@ class AddDelegatesForm with EquatableMixin {
     this.hasDroppedTeamMailboxes = false,
   });
 
-  /// Add picks the typed address first, so typed text alone is enough to press it.
-  bool get canAdd =>
-      candidates.every((candidate) => !candidate.isRejected) &&
-      (candidates.isNotEmpty || pendingAddress.trim().isNotEmpty);
+  bool get canAdd {
+    if (candidates.any((candidate) => candidate.isRejected)) return false;
+    final typedAddress = pendingAddress.trim();
+    if (typedAddress.isEmpty) return candidates.isNotEmpty;
+    // Add picks the typed address first, so it must be one the pick can accept.
+    return isWellFormedDelegateAddress(typedAddress.toLowerCase()) && !_isRefused(typedAddress);
+  }
+
+  /// An address that is already a chip still lets Add send the chips.
+  bool _isRefused(String address) =>
+      refusal?.address == address && refusal?.reason != DelegateAddressRefusal.alreadyPicked;
 
   AddDelegatesForm copyWith({
     List<DelegateCandidate>? candidates,
