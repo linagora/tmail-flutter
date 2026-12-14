@@ -1,5 +1,5 @@
 {
-  "@@last_modified": "2026-12-14T16:28:37.363555",
+  "@@last_modified": "2026-12-14T23:41:17.639530",
   "initializing_data": "Initializing data...",
   "@initializing_data": {
     "type": "text",
@@ -5022,7 +5022,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "Use AI to help write and improve your emails. When you use it, the text you ask it to work on is sent to the AI service of your organisation.",
+  "aiScribeSettingExplanation": "Use AI to help write and improve your emails. When you use it, the text you select is sent to the AI service of your organisation, or the whole email you are writing, quoted messages included, if nothing is selected.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
