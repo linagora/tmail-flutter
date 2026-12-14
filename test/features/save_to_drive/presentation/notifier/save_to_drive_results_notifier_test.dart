@@ -162,7 +162,7 @@ void main() {
       });
     });
 
-    test('keeps an email while a view shows it and starts the timer when it hides', () {
+    test('keeps an email while a view shows it, past the 5 minutes', () {
       fakeAsync((async) {
         results.show(emailKey);
         save('blob-1', saved);
