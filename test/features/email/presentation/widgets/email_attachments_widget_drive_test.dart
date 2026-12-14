@@ -134,7 +134,7 @@ void main() {
   }
 
   testWidgets('narrow chips of different name lengths start on the same left edge', (tester) async {
-    await pump(tester, size: const Size(400, 800), emailId: email, attachments: [
+    await pump(tester, size: const Size(400, 800), email: shownEmail, attachments: [
       Attachment(name: 'a-very-long-attachment-name-report.pdf', blobId: Id('blob-1'), size: UnsignedInt(10)),
       Attachment(name: 'a.ics', blobId: Id('blob-2'), size: UnsignedInt(10)),
     ]);
