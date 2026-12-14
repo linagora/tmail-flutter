@@ -206,6 +206,10 @@ class ComposerController extends BaseController
   bool? isSendingAnonymouslyByDefault;
   /// True once the anonymity comes from the user or the email, so a late default no longer replaces it.
   bool hasChosenSendAnonymously = false;
+  /// True once the user toggled it, so a late draft restore no longer replaces it.
+  bool hasUserChosenSendAnonymously = false;
+  /// The settings read that sets [isSendingAnonymouslyByDefault], null when the server has no settings.
+  Future<void>? anonymityDefaultLoading;
   final isContentHeightExceeded = Rx<bool>(false);
   final editorTextSelection = Rxn<TextSelectionModel>();
 
@@ -1104,6 +1108,11 @@ class ComposerController extends BaseController
     required ComposerArguments arguments,
     required String emailContent,
   }) async {
+    await waitForTeamAnonymityDefault();
+    if (!context.mounted) {
+      _sendButtonState = ButtonState.enabled;
+      return;
+    }
     final uploadUri = _getUploadUriFromSession(session, accountId);
     final resultState = await _showSendingMessageDialog(
       session: session,
@@ -1522,7 +1531,10 @@ class ComposerController extends BaseController
     return _savedEmailDraftHash != newDraftHash;
   }
 
-  Future<int> _hashComposingEmail({String? htmlContent}) async {
+  Future<int> _hashComposingEmail({String? htmlContent}) async =>
+      _hashComposingSnapshot(await _normalizedComposingContent(htmlContent: htmlContent));
+
+  Future<String> _normalizedComposingContent({String? htmlContent}) async {
     String emailContent = htmlContent ?? await getContentInEditor();
 
     emailContent = await _composerRepository.removeCollapsedExpandedSignatureEffect(
@@ -1535,7 +1547,10 @@ class ComposerController extends BaseController
         emailContent: emailContent,
       );
     }
+    return emailContent;
+  }
 
+  int _hashComposingSnapshot(String emailContent) {
     final savedEmailDraft = SavedComposingEmail(
       subject: subjectEmail.value ?? '',
       content: emailContent,
@@ -1559,9 +1574,15 @@ class ComposerController extends BaseController
     _savedEmailDraftHash = await _hashComposingEmail();
   }
 
-  // No baseline yet means the editor is still loading, so the user has changed nothing.
-  Future<bool> hasUserChangedComposingEmail() async =>
-      _savedEmailDraftHash != null && await _validateEmailChange();
+  /// Applies a default that is not an edit: an unchanged composer stays unchanged, and edits made
+  /// meanwhile or a missing baseline (recovered content) still ask to save on close.
+  Future<void> applyComposerDefault(VoidCallback applyDefault) async {
+    final content = await _normalizedComposingContent();
+    // No await from here: the check and the new baseline see the same fields.
+    final wasUnchanged = _hashComposingSnapshot(content) == _savedEmailDraftHash;
+    applyDefault();
+    if (wasUnchanged) _savedEmailDraftHash = _hashComposingSnapshot(content);
+  }
 
   Future<void> initEmailDraftHash() async {
     final currentDraftHash = await _hashComposingEmail();
@@ -2338,6 +2359,7 @@ class ComposerController extends BaseController
   Future<void> onChangeIdentity(Identity? newIdentity) async {
     isSendingAnonymously.value = isSendingAnonymouslyByDefault ?? false;
     hasChosenSendAnonymously = false;
+    hasUserChosenSendAnonymously = false;
     await selectIdentity(newIdentity);
   }
 

@@ -115,6 +115,7 @@ class WebComposerReloadSnapshotBuilder {
   CreateEmailRequest _createRequest(_ComposerReloadSource source) {
     final arguments = source.arguments;
     // A restored composer keeps the action it was first opened with.
+    final identity = _resolveIdentity(arguments);
     final originalAction =
         _controller.savedActionType ??
         _controller.currentEmailActionType ??
@@ -127,7 +128,7 @@ class WebComposerReloadSnapshotBuilder {
       subject: _controller.subjectEmail.value ?? '',
       emailContent: source.content.removeEditorStartTag(),
       fromSender: arguments.presentationEmail?.from,
-      sender: _controller.teamMailboxSender,
+      sender: _controller.teamMailboxSenderFor(identity),
       toRecipients: _controller.listToEmailAddress.toSet(),
       ccRecipients: _controller.listCcEmailAddress.toSet(),
       bccRecipients: _controller.listBccEmailAddress.toSet(),
@@ -135,7 +136,7 @@ class WebComposerReloadSnapshotBuilder {
       hasRequestReadReceipt: _controller.hasRequestReadReceipt.value,
       isMarkAsImportant: _controller.isMarkAsImportant.value,
       isSendingAnonymously: _controller.sendAnonymouslyToCache,
-      identity: _resolveIdentity(arguments),
+      identity: identity,
       attachments: _controller.uploadController.attachmentsUploaded,
       draftsMailboxId: _controller.getDraftMailboxIdForComposer(),
       draftsEmailId: _controller.getDraftEmailId(),

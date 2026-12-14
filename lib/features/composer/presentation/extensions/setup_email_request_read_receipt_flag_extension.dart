@@ -22,18 +22,19 @@ extension SetupEmailRequestReadReceiptFlagExtension on ComposerController {
     } else if (currentEmailActionType == EmailActionType.editSendingEmail) {
       hasRequestReadReceipt.value = arguments.sendingEmail?.email.hasRequestReadReceipt ?? false;
       restoreSendAnonymously(isSentAnonymouslyFromTeam(arguments.sendingEmail?.email));
+    } else if (currentEmailActionType == EmailActionType.editDraft) {
+      // The draft holds the choice and its content restores it later, so the default must not fill the gap.
+      hasChosenSendAnonymously = true;
     }
 
     if (!mailboxDashBoardController.isServerSettingsCapabilitySupported) {
       return;
     }
 
-    getServerSetting(
-      hasUnknownRestoredAnonymity: _restoresComposerCache && arguments.isSendingAnonymously == null,
-    );
+    anonymityDefaultLoading = getServerSetting();
   }
 
-  Future<void> getServerSetting({bool hasUnknownRestoredAnonymity = false}) async {
+  Future<void> getServerSetting() async {
     // Server settings stay on mine (ADR-0114); never the shown delegated account.
     final accountId = mailboxDashBoardController.accountId.value;
     if (accountId == null) return;
@@ -42,33 +43,22 @@ extension SetupEmailRequestReadReceiptFlagExtension on ComposerController {
     if (settingOption == null) return;
 
     final anonymityDefault = settingOption.isSendingAnonymouslyAsTeam;
-    isSendingAnonymouslyByDefault = anonymityDefault;
-    if (_keepsRestoredOptions) {
-      // A composer cached without an anonymity choice (older version, reload before the settings loaded) takes the default.
-      if (hasUnknownRestoredAnonymity) await _applyRestoredAnonymityDefault(anonymityDefault);
+    // A restored or chosen anonymity stays, and the default waits for the next identity change.
+    if (_keepsRestoredOptions && hasChosenSendAnonymously) {
+      isSendingAnonymouslyByDefault = anonymityDefault;
       return;
     }
 
-    final userChangedEmail = await hasUserChangedComposingEmail();
-    // The signed-in user is the Sender in every view, so this preference applies to a delegated account too.
-    _applyAnonymityDefault(anonymityDefault);
-    if (_appliesMyReadReceiptPreference) {
-      hasRequestReadReceipt.value = settingOption.isAlwaysReadReceipts;
-    }
-    if (!userChangedEmail) initEmailDraftHash();
-  }
-
-  // The default is not an edit, so an unchanged restored composer must not ask to save on close.
-  Future<void> _applyRestoredAnonymityDefault(bool anonymityDefault) async {
-    if (hasChosenSendAnonymously) return;
-    final userChangedEmail = await hasUserChangedComposingEmail();
-    _applyAnonymityDefault(anonymityDefault);
-    if (!userChangedEmail) await updateSavedEmailDraftHash();
-  }
-
-  // A choice the user made while the settings loaded always wins over the late default.
-  void _applyAnonymityDefault(bool anonymityDefault) {
-    if (!hasChosenSendAnonymously) isSendingAnonymously.value = anonymityDefault;
+    await applyComposerDefault(() {
+      // Set with the toggle, so a reload in between never caches the pre-default value as a choice.
+      isSendingAnonymouslyByDefault = anonymityDefault;
+      // The signed-in user is the Sender in every view, so this preference applies to a delegated account too.
+      // A choice the user made while the settings loaded always wins over the late default.
+      if (!hasChosenSendAnonymously) isSendingAnonymously.value = anonymityDefault;
+      if (!_keepsRestoredOptions && _appliesMyReadReceiptPreference) {
+        hasRequestReadReceipt.value = settingOption.isAlwaysReadReceipts;
+      }
+    });
   }
 
   bool get _restoresComposerCache =>
@@ -94,7 +84,8 @@ extension SetupEmailRequestReadReceiptFlagExtension on ComposerController {
 
     final resultState = await getServerSettingInteractor.execute(accountId).last;
     final uiState = resultState.fold((failure) => failure, (success) => success);
-    if (uiState is! GetServerSettingSuccess) return null;
+    // A Preferences save during a failed fetch is still the user's setting.
+    if (uiState is! GetServerSettingSuccess) return cache?.freshOptionsOf(accountId);
 
     cache?.storeUnlessFresh(accountId, uiState.settingOption);
     // A Preferences save that landed during the fetch is fresher than the fetched value.

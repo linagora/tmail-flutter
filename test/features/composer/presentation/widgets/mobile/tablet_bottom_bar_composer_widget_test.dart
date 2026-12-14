@@ -55,6 +55,7 @@ void main() {
       await pumpBottomBar(tester, toggleSendAnonymouslyAction: () => toggles++);
 
       expect(sendAnonymouslyIconColor(tester), TabletBottomBarComposerWidgetStyle.iconColor);
+      expect(find.byTooltip('Send anonymously'), findsOneWidget);
 
       await tester.tap(sendAnonymouslyButton);
       await tester.pump();
@@ -67,6 +68,7 @@ void main() {
       await pumpBottomBar(tester, isSendingAnonymously: true, toggleSendAnonymouslyAction: () {});
 
       expect(sendAnonymouslyIconColor(tester), TabletBottomBarComposerWidgetStyle.selectedIconColor);
+      expect(find.byTooltip('Turn off anonymous sending'), findsOneWidget);
     });
   });
 }

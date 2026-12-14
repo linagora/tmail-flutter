@@ -102,7 +102,9 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
                 iconColor: isSendingAnonymously
                   ? TabletBottomBarComposerWidgetStyle.selectedIconColor
                   : TabletBottomBarComposerWidgetStyle.iconColor,
-                tooltipMessage: AppLocalizations.of(context).sendAnonymously,
+                tooltipMessage: isSendingAnonymously
+                  ? AppLocalizations.of(context).turnOffSendAnonymously
+                  : AppLocalizations.of(context).sendAnonymously,
                 onTapActionCallback: toggleSendAnonymouslyAction,
               ),
             ],

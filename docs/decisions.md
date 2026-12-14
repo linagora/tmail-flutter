@@ -222,3 +222,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5279.
 - Why: James accepts only the signed-in user as Sender, in every view, so the choice to hide that name belongs to that user. The preference stays in Settings, which a delegated view hides.
 - Scope: `setup_email_request_read_receipt_flag_extension.dart`, `team_mailbox_sender_extension.dart`.
+
+## 2026-12-14, [Product] A send from a team mailbox waits for the anonymity default
+
+- Decision: when the user sends from a team identity before their settings have loaded and has not toggled "Send anonymously", the send waits for the settings read. If that read fails, the email goes out as the toggle shows, with the user as Sender.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5303.
+- Why: a quick send otherwise named the user as Sender although their setting says to hide them. The composer shows the "Sent by" row, so a failed read still sends what the user saw.
+- Scope: `team_mailbox_sender_extension.dart`, `composer_controller.dart`, `setup_email_request_read_receipt_flag_extension.dart`.

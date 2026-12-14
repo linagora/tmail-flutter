@@ -6719,6 +6719,13 @@ class AppLocalizations {
     );
   }
 
+  String get turnOffSendAnonymously {
+    return Intl.message(
+      'Turn off anonymous sending',
+      name: 'turnOffSendAnonymously',
+    );
+  }
+
   String get teamMailboxSending {
     return Intl.message(
       'Team mailboxes',

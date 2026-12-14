@@ -311,7 +311,8 @@ extension SetupEmailContentExtension on ComposerController {
       if (hasRequestReadReceipt != null) {
         setupEmailRequestReadReceiptFlag(hasRequestReadReceipt);
       }
-      if (currentEmailActionType == EmailActionType.editDraft) {
+      // A choice the user made while the draft loaded wins over the draft's value.
+      if (currentEmailActionType == EmailActionType.editDraft && !hasUserChosenSendAnonymously) {
         restoreSendAnonymously(isSendingAnonymously);
       }
       setupSelectedIdentityForEditDraft(identityIdFromHeader);

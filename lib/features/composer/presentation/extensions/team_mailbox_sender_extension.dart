@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:jmap_dart_client/jmap/identities/identity.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:model/extensions/email_extension.dart';
 import 'package:model/extensions/list_presentation_mailbox_extension.dart';
@@ -9,8 +10,10 @@ import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipi
 extension TeamMailboxSenderExtension on ComposerController {
 
   // shortcut: mapMailboxById is not reactive, so a composer opened before the mailboxes load shows the team rows on its next rebuild, read a Riverpod mailbox provider once one exists.
-  bool get isTeamIdentitySelected => mailboxDashBoardController.mapMailboxById.values
-      .isTeamMailboxAddress(identitySelected.value?.email);
+  bool get isTeamIdentitySelected => isTeamIdentity(identitySelected.value);
+
+  bool isTeamIdentity(Identity? identity) =>
+      mailboxDashBoardController.mapMailboxById.values.isTeamMailboxAddress(identity?.email);
 
   bool get isSentByShown => isTeamIdentitySelected && !isSendingAnonymously.value;
 
@@ -29,8 +32,10 @@ extension TeamMailboxSenderExtension on ComposerController {
     return EmailAddress(name.isEmpty ? null : name, username);
   }
 
-  Set<EmailAddress>? get teamMailboxSender {
-    if (!isSentByShown) return null;
+  Set<EmailAddress>? get teamMailboxSender => teamMailboxSenderFor(identitySelected.value);
+
+  Set<EmailAddress>? teamMailboxSenderFor(Identity? identity) {
+    if (!isTeamIdentity(identity) || isSendingAnonymously.value) return null;
     final writer = writerAddress;
     return writer == null ? null : {writer};
   }
@@ -50,8 +55,15 @@ extension TeamMailboxSenderExtension on ComposerController {
           ? isSendingAnonymously.value
           : null;
 
+  // A team send waits for the anonymous default, so it never carries the Sender the default removes.
+  Future<void> waitForTeamAnonymityDefault() async {
+    if (!isTeamIdentitySelected || hasChosenSendAnonymously || isSendingAnonymouslyByDefault != null) return;
+    await anonymityDefaultLoading;
+  }
+
   void toggleSendAnonymously() {
     hasChosenSendAnonymously = true;
+    hasUserChosenSendAnonymously = true;
     isSendingAnonymously.toggle();
   }
 

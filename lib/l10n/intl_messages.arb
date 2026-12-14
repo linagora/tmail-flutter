@@ -6323,6 +6323,12 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "turnOffSendAnonymously": "Turn off anonymous sending",
+  "@turnOffSendAnonymously": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "teamMailboxSending": "Team mailboxes",
   "@teamMailboxSending": {
     "type": "text",
