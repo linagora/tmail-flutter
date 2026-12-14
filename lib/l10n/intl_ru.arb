@@ -5230,7 +5230,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "Используйте ИИ для помощи в написании и улучшении ваших электронных писем",
+  "aiScribeSettingExplanation": "Используйте ИИ для помощи в написании и улучшении ваших писем. Когда вы его используете, текст, с которым вы просите его работать, отправляется в ИИ-сервис вашей организации.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -5988,7 +5988,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiLabelCategorizationSettingExplanation": "Применять мои метки к входящим письмам, используя их описание",
+  "aiLabelCategorizationSettingExplanation": "Каждое входящее письмо вместе с его содержимым отправляется в ИИ-сервис вашей организации, чтобы применить ваши метки по их описанию. Отключите, чтобы прекратить.",
   "@aiLabelCategorizationSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -6826,5 +6826,23 @@
       "name": {},
       "email": {}
     }
+  },
+  "aiPrivacyNotice": "Как обрабатываются ваши данные",
+  "@aiPrivacyNotice": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInNewTab": "откроется в новой вкладке",
+  "@opensInNewTab": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInBrowser": "откроется в вашем браузере",
+  "@opensInBrowser": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

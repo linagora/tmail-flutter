@@ -56,6 +56,9 @@ abstract class PreferenceOption {
   /// Whether this option is hidden until experimental preferences are revealed (7-tap).
   bool get isExperimental => false;
 
+  /// The privacy notice linked under the explanation, or null for no link.
+  String? get privacyNoticeUrl => null;
+
   // facet 4 — write behaviour
   /// [currentValue] is what the user sees now; toggling persists its negation.
   Stream<Either<Failure, Success>> toggle({

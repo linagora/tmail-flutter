@@ -3365,7 +3365,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "Имэйлээ бичих, сайжруулахад AI-г ашиглах",
+  "aiScribeSettingExplanation": "Имэйлээ бичих, сайжруулахад AI-г ашиглах. Та үүнийг ашиглах үед боловсруулахыг хүссэн текст тань танай байгууллагын AI үйлчилгээ рүү илгээгдэнэ.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -5760,7 +5760,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiLabelCategorizationSettingExplanation": "Ирж буй имэйлүүдэд тайлбарыг нь ашиглан шошгуудыг хэрэгжүүлэх",
+  "aiLabelCategorizationSettingExplanation": "Ирж буй имэйл бүрийг агуулгатай нь хамт танай байгууллагын AI үйлчилгээ рүү илгээж, шошгуудыг тайлбарынх нь дагуу хэрэгжүүлнэ. Зогсоохын тулд унтраана уу.",
   "@aiLabelCategorizationSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -6535,5 +6535,23 @@
       "name": {},
       "email": {}
     }
+  },
+  "aiPrivacyNotice": "Таны өгөгдлийг хэрхэн боловсруулдаг вэ",
+  "@aiPrivacyNotice": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInNewTab": "шинэ табад нээгдэнэ",
+  "@opensInNewTab": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInBrowser": "таны хөтөч дээр нээгдэнэ",
+  "@opensInBrowser": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }
