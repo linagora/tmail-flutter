@@ -1,3 +1,5 @@
+import 'package:core/utils/app_logger.dart';
+
 import '../../data/model/workplace_intent_data_builder.dart';
 import '../../data/transport/workplace_access_session.dart';
 import '../../domain/entity/drive_attachment_reference.dart';
@@ -153,7 +155,8 @@ class DriveIntentClient {
       intent = await _creator.create(session, platformUrl, config);
     } on WorkplaceIntentUnsupportedException {
       rethrow;
-    } catch (_) {
+    } catch (error) {
+      logWarning('DriveIntentClient::lookup: intent not created: ${error.runtimeType}');
       return const (noFiles, DriveLookupGap.failed);
     }
     final result = await _protocol.run(DriveIntentRunRequest(
@@ -175,6 +178,7 @@ class DriveIntentClient {
     try {
       return parseLookupFiles(document);
     } on FormatException {
+      logWarning('DriveIntentClient::lookup: malformed answer');
       return const {};
     }
   }

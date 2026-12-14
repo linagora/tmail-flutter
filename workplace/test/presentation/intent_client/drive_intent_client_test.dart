@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:core/utils/logging/app_logger_registry.dart';
+import 'package:core/utils/logging/log_handler.dart';
+import 'package:core/utils/logging/log_level.dart';
+import 'package:core/utils/logging/log_record.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
@@ -509,7 +513,40 @@ void main() {
         malformed.id: DriveLookupGap.failed,
       });
     });
+
+    test('a malformed answer leaves a warning', () async {
+      final logger = _CapturingLogger();
+      AppLoggerRegistry.instance.registerHandler(logger);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+      final reference = fakeReference('b1');
+      answer = (id, _) => message('done', id: id, extra: {
+        'document': {'files': {reference.id: {'fileId': ''}}},
+      });
+
+      await client.lookup(fakeSession(), url, [reference]);
+
+      expect(logger.records.where((record) => record.level == Level.warning), hasLength(1));
+    });
+
+    test('a failed chunk creation leaves a warning', () async {
+      final logger = _CapturingLogger();
+      AppLoggerRegistry.instance.registerHandler(logger);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+      repository.createErrors.add(DioException(requestOptions: RequestOptions(path: '')));
+
+      final result = await client.lookup(fakeSession(), url, [fakeReference('b1')]) as DriveLookupAnswered;
+
+      expect(result.unanswered.values, [DriveLookupGap.failed]);
+      expect(logger.records.where((record) => record.level == Level.warning), hasLength(1));
+    });
   });
+}
+
+class _CapturingLogger extends LogHandler {
+  final records = <LogRecord>[];
+
+  @override
+  void handle(LogRecord record) => records.add(record);
 }
 
 class _FixedResultProtocol extends DriveIntentProtocol {
