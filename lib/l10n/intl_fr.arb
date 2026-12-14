@@ -5312,7 +5312,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "Utiliser l'IA pour vous aider à rédiger et améliorer vos e-mails",
+  "aiScribeSettingExplanation": "Utiliser l'IA pour vous aider à rédiger et améliorer vos e-mails. Quand vous l'utilisez, le texte sur lequel vous la faites travailler est envoyé au service d'IA de votre organisation.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -5970,7 +5970,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiLabelCategorizationSettingExplanation": "Appliquer mes libellés sur les e-mails entrants en utilisant leur description",
+  "aiLabelCategorizationSettingExplanation": "Chaque e-mail entrant, avec son contenu, est envoyé au service d'IA de votre organisation pour lui appliquer vos libellés selon leur description. Désactivez pour arrêter.",
   "@aiLabelCategorizationSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -6717,6 +6717,24 @@
   },
   "sentBy": "Envoyé par",
   "@sentBy": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "aiPrivacyNotice": "Comment vos données sont traitées",
+  "@aiPrivacyNotice": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInNewTab": "s'ouvre dans un nouvel onglet",
+  "@opensInNewTab": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInBrowser": "s'ouvre dans votre navigateur",
+  "@opensInBrowser": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

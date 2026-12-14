@@ -2702,5 +2702,35 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "aiLabelCategorizationSettingExplanation": "Ogni email in arrivo, con il suo contenuto, viene inviata al servizio di IA della tua organizzazione per applicare le tue etichette in base alla loro descrizione. Disattiva per interrompere.",
+  "@aiLabelCategorizationSettingExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "aiScribeSettingExplanation": "Usa l'IA per aiutarti a scrivere e migliorare le tue email. Quando la usi, il testo su cui le chiedi di lavorare viene inviato al servizio di IA della tua organizzazione.",
+  "@aiScribeSettingExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "aiPrivacyNotice": "Come vengono trattati i tuoi dati",
+  "@aiPrivacyNotice": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInNewTab": "si apre in una nuova scheda",
+  "@opensInNewTab": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInBrowser": "si apre nel tuo browser",
+  "@opensInBrowser": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

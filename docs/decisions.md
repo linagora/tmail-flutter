@@ -243,3 +243,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat and Dat H. Pham, in linagora/tmail-flutter#5321.
 - Why: without the stored mismatch, the LOOKUP that follows would show the wrong file as saved at once. Keeping it longer would need a persistent store, which ADR-0121 does not have.
 - Scope: `blob_drive_result.dart`, `lookup_answer_batch.dart`, `drive_save_session_notifier.dart`, ADR-0118, ADR-0121.
+
+## 2026-12-14, [Product] The AI options say what they send, and link to the privacy notice
+
+- Decision: in Settings > Preferences, the AI label categorisation option says that every incoming email, with its content, is sent to the AI service of the organisation, and AI Scribe says that the text the user asks it to work on is sent there, in every shipped locale. When `env.file` sets `PRIVACY_NOTICE_URL` to an absolute http(s) URL, both options link to it as "How your data is processed", opened in a new tab on web and in the browser on Android and iOS, and the link's accessible name says where it opens. Any other value is dropped with one warning in the log per value, and no link is shown. Android and iOS read the `env.file` bundled at build time, so a store build shows the texts but no link until the URL comes from a per-deployment source. Showing the AI provider name and a notice the first time Scribe is used are out of scope. Same behaviour as the React web app (Crash--/twake-mail-frontend#1333).
+- Decided by: hoangdat, in linagora/tmail-flutter#5315.
+- Why: the options turned on processing of the user's and their correspondents' emails by an AI service without saying so. The privacy notice, and the provider it names, differ from one deployment to the next, so the link is a deployment setting.
+- Scope: `app_config.dart` (`privacyNoticeUrl`), `preference_option.dart`, `preference_options.dart`, `preferences_option_item.dart`, `app_localizations.dart` and the shipped `.arb` locales, `env.file`, `docs/configuration/privacy_notice_configuration.md`.
