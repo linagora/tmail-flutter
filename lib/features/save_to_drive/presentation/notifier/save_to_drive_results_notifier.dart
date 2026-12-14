@@ -82,15 +82,16 @@ class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
   void dropNotConfirmed(EmailResultsScope scope, String blobId) {
     if (!_accepts(scope)) return;
     final current = state[scope.emailKey];
-    if (current == null || current.blobs[blobId] is! BlobNotConfirmedResult) return;
-    _put(
-      scope.emailKey,
-      EmailDriveResults(
-        blobs: {...current.blobs}..remove(blobId),
-        // The earlier answer predates the unknown outcome: a retry must ask again.
-        lookupAt: null,
-      ),
-    );
+    final notConfirmed = current?.blobs[blobId];
+    if (current == null || notConfirmed is! BlobNotConfirmedResult) return;
+    final lookupAt = current.lookupAt;
+    final dispatchedAt = notConfirmed.dispatchedAt;
+    // An answer given after the unknown outcome stays fresh; an earlier one must be asked again.
+    final answeredSince = lookupAt != null && dispatchedAt != null && lookupAt.isAfter(dispatchedAt);
+    _put(scope.emailKey, EmailDriveResults(
+      blobs: {...current.blobs}..remove(blobId),
+      lookupAt: answeredSince ? lookupAt : null,
+    ));
   }
 
   bool _accepts(EmailResultsScope scope) =>
