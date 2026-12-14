@@ -415,6 +415,20 @@ void main() {
       expect(logHandler.errorRecords.single.exception, keywordRepository.error);
     });
 
+    test('a 401 on the write is routed as an urgent exception, like the blob URL mint', () async {
+      final urgent = _RecordingUrgentExceptionHandler();
+      Get.put<UrgentExceptionHandler>(urgent);
+      addTearDown(Get.reset);
+      client.outcomes['blob-1'] = Future.value(saved);
+      keywordRepository.error = const BadCredentialsException();
+
+      session.saveOne(first);
+      await flushSaveQueue();
+      await flushSaveQueue();
+
+      expect(urgent.handled, [isA<BadCredentialsException>()]);
+    });
+
     test('a refused write is tried once, logs no error and is not retried on the next save', () async {
       final logHandler = CapturingLogHandler();
       AppLoggerRegistry.instance.registerHandler(logHandler);
