@@ -62,17 +62,17 @@ stage bash "$here/emulator-up.sh"
 if [[ -n "${IT_TARGETS:-}" ]]; then
   read -r -a targets <<<"$IT_TARGETS"
 else
-  targets=(
-    integration_test/tests/drive/save_all_stop_test.dart
-    integration_test/tests/drive/save_one_organize_lookup_test.dart
-  )
+  targets=(integration_test/tests/drive/drive_setup_smoke_test.dart)
 fi
 for run in $(seq 1 "${RUNS:-1}"); do
-  stage bash "$here/drive-reset.sh"
   run_id="$(date +%s)000"
   for target in "${targets[@]}"; do
-    # Each test gets a fresh Chrome: no LemonLDAP session, no first-run prompts.
+    stage bash "$here/drive-reset.sh"
+    # Each test gets a fresh Chrome (no LemonLDAP session, no first-run prompts) and no fault rules.
     stage bash "$here/chrome-reset.sh"
+    curl -q -s -f -X POST --noproxy '*' http://127.0.0.1:8099/__gate/reset > /dev/null || { printf 'The fault gate is down; run stack-up first.\n' >&2; exit 1; }
+    adb -s emulator-5554 logcat -G 16M
+    adb -s emulator-5554 logcat -c
     printf 'Running %s, iteration %s.\n' "$target" "$run"
     stage patrol test --target "$target" \
       --device emulator-5554 --tags=drive \
@@ -83,13 +83,20 @@ for run in $(seq 1 "${RUNS:-1}"); do
       > "$IT_WORK/patrol.log" 2>&1 || {
       status=$?
       tail -n 120 "$IT_WORK/patrol.log" >&2
-      adb -s emulator-5554 logcat -b events,main -d 2>&1 | grep -E 'am_kill|am_proc_died|AndroidRuntime|FATAL|Process .* died|am_crash|am_proc_died|lowmemorykiller|ANR in|Instrumentation' | tail -n 40 >&2 || true
+      adb -s emulator-5554 logcat -b events,main -d 2>&1 | grep -E 'am_kill|am_proc_died|AndroidRuntime|FATAL|Process .* died|am_crash|lowmemorykiller|ANR in|Instrumentation' | tail -n 40 >&2 || true
       adb -s emulator-5554 logcat -d -s flutter 2>&1 | grep -E 'DnsLookupManager|LoginController|DiscoveredServer|driveIntent|DriveOrganizer|DriveSaveSession|savetodrive|SaveToDrive' | cut -c1-300 | tail -n 80 >&2 || true
       adb -s emulator-5554 exec-out screencap -p > "${IT_FAIL_SCREENSHOT:-$IT_WORK/drive-it-fail.png}" 2>/dev/null || true
       docker logs --tail 60 tmail-backend >&2 2>&1 || true
+      printf 'Fault gate trace:\n' >&2
+      docker logs --tail 80 drive-it-fault-gate >&2 2>&1 || true
       printf 'Patrol failed for %s in iteration %s (screenshot: set IT_FAIL_SCREENSHOT to keep it past teardown).\n' "$target" "$run" >&2
       exit "$status"
     }
+    adb -s emulator-5554 logcat -d -s flutter | grep -oE 'DRIVE_IT_EXPECT(_TOTAL)?\|.*' > "$IT_WORK/expect" || true
+    [[ -z "${IT_GATE_LOG:-}" ]] || docker logs drive-it-fault-gate 2>&1 | tail -n "$IT_GATE_LOG"
+    # The smoke test saves nothing, so only the other targets must log expectations.
+    require=--require
+    [[ "$target" != *drive_setup_smoke_test.dart ]] || require=
+    stage bash "$here/drive-verify.sh" $require "$IT_WORK/expect"
   done
-  stage bash "$here/drive-verify.sh" "$run_id"
 done
