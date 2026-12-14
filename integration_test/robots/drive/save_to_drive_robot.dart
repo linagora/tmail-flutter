@@ -1,0 +1,61 @@
+import 'package:flutter/widgets.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
+import 'package:patrol/patrol.dart';
+import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+
+import '../../base/core_robot.dart';
+import '../../utils/test_timeouts.dart';
+import '../../utils/wait_for_condition.dart';
+
+class DriveAttachment {
+  const DriveAttachment(this.name);
+
+  final String name;
+}
+
+class SaveToDriveRobot extends CoreRobot {
+  SaveToDriveRobot(super.$);
+
+  final _labels = AppLocalizations();
+
+  PatrolFinder _chip(DriveAttachment attachment) =>
+      $(LinagoraAttachmentChip).which<LinagoraAttachmentChip>(
+        (widget) => widget.data.name == attachment.name,
+      );
+
+  PatrolFinder _driveAction(
+    DriveAttachment attachment,
+    Set<LinagoraAttachmentDriveState> states,
+  ) => _chip(attachment).$(LinagoraAttachmentDriveAction).which<LinagoraAttachmentDriveAction>(
+    (widget) => states.contains(widget.state),
+  );
+
+  PatrolFinder _action(PatrolFinder parent, String label) =>
+      parent.$(Semantics).which<Semantics>((widget) => widget.properties.label == label);
+
+  PatrolFinder get _savedToast => $(_labels.savedToTwakeDrive);
+
+  Future<void> _tap(PatrolFinder finder) =>
+      finder.tap(visibleTimeout: TestTimeouts.medium, settlePolicy: SettlePolicy.noSettle);
+
+  Future<void> waitForSaveAction(DriveAttachment attachment) =>
+      _action(_chip(attachment), _labels.saveToDrive).waitUntilExists(timeout: TestTimeouts.medium);
+
+  Future<void> waitForSaved(DriveAttachment attachment) =>
+      _driveAction(attachment, {LinagoraAttachmentDriveState.saved})
+          .waitUntilExists(timeout: TestTimeouts.medium);
+
+  Future<void> save(DriveAttachment attachment) =>
+      _tap(_action(_chip(attachment), _labels.saveToDrive));
+
+  Future<void> waitForSavedToast() =>
+      _savedToast.waitUntilVisible(timeout: TestTimeouts.medium);
+
+  Future<void> waitForToast(String text) => $(text).waitUntilVisible(timeout: TestTimeouts.medium);
+
+  /// Neither the Drive chip nor a Save to Drive action is on screen.
+  Future<void> expectNoSaveAction() => waitForCondition(() async {
+    await $.pump();
+    return !$(Semantics).which<Semantics>((widget) => widget.properties.label == _labels.saveToDrive).exists;
+  }, reason: 'Expected no Save to Drive action');
+}
