@@ -427,6 +427,7 @@ void main() {
       await flushSaveQueue();
 
       expect(urgent.handled, [isA<BadCredentialsException>()]);
+      expect(keywordRepository.markedEmailIds, [first.emailId]);
     });
 
     test('a refused write is tried once, logs no error and is not retried on the next save', () async {

@@ -114,7 +114,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       // One immediate retry: a single-attachment email has no later save to retry on.
       write()
           .catchError((Object error, StackTrace stack) =>
-              _isRefusal(error) ? Future<void>.error(error, stack) : write())
+              _isRefusal(error) || isUrgentException(error) ? Future<void>.error(error, stack) : write())
           .catchError((Object error, StackTrace stack) {
         if (_isRefusal(error)) {
           // The server refuses it again on every try, so the email stays requested.
@@ -124,6 +124,8 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
         // A transient failure must not block the keyword on the next save.
         _keywordRequested.remove(target.emailKey);
         logError('DriveSaveSession::markSavedToDrive: failed', exception: error, stackTrace: stack);
+        // A 401 takes the user to re-login, like the blob URL mint (ADR-0103).
+        handleUrgentExceptionIfNeeded(exception: error);
       }),
     );
   }
