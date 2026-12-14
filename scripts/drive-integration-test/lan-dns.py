@@ -1,4 +1,4 @@
-import socket, struct, sys
+import socket, struct, sys, time
 IP = sys.argv[1]
 UP = ('8.8.8.8', 53)
 def qname(d):
@@ -11,11 +11,18 @@ print('dns up', IP, flush=True)
 while True:
     d, a = s.recvfrom(2048)
     try:
-        name, end = qname(d); qtype = struct.unpack('!H', d[end:end+2])[0]; print('q', a[0], name, qtype, flush=True)
+        name, end = qname(d); qtype = struct.unpack('!H', d[end:end+2])[0]; print(time.strftime('%H:%M:%S'), 'q', a[0], name, qtype, flush=True)
         if name.endswith('.twake.local') or name.endswith('.localtest.me') or name in ('twake.local', 'localtest.me'):
-            hdr = d[:2] + b'\x81\x80' + d[4:6] + (b'\x00\x01' if qtype == 1 else b'\x00\x00') + b'\x00\x00\x00\x00'
+            srv = name == '_jmap._tcp.twake.local' and qtype == 33
+            hdr = d[:2] + b'\x81\x80' + d[4:6] + (b'\x00\x01' if qtype == 1 or srv else b'\x00\x00') + b'\x00\x00\x00\x00'
             body = d[12:end+4]
-            ans = b'\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04' + socket.inet_aton(IP) if qtype == 1 else b''
+            ans = b''
+            if qtype == 1:
+                ans = b'\xc0\x0c\x00\x01\x00\x01\x00\x00\x00\x3c\x00\x04' + socket.inet_aton(IP)
+            elif srv:
+                # Publish the JMAP SRV record so the app's first (system DNS) lookup succeeds.
+                rdata = struct.pack('!HHH', 0, 0, 443) + b''.join(bytes([len(p)]) + p.encode() for p in 'jmap.twake.local'.split('.')) + b'\x00'
+                ans = b'\xc0\x0c\x00\x21\x00\x01\x00\x00\x00\x3c' + struct.pack('!H', len(rdata)) + rdata
             s.sendto(hdr + body + ans, a); print('local', name, flush=True)
         else:
             u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); u.settimeout(3); u.sendto(d, UP)

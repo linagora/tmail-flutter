@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# DRIVE_BUILD: optional local Drive build directory containing manifest.webapp.
+# MAIL_BUILD: optional local Mail tarball or build directory containing manifest.webapp.
+# If MAIL_BUILD is unset or empty, build cozy-twakemail 1.11.0 from source (the registry download is slow).
 set -euo pipefail
 set +x
 umask 077
@@ -32,7 +35,7 @@ leaf() {
   openssl req -new -newkey rsa:2048 -nodes -subj "/CN=*.$domain" \
     -keyout "$ssl/$key" -out "$IT_WORK/leaf.csr"
   openssl x509 -req -in "$IT_WORK/leaf.csr" -CA "$ssl/root-ca.crt" -CAkey "$ssl/root-ca.key" \
-    -CAcreateserial -days 30 -sha256 -extfile "$IT_WORK/leaf.ext" -out "$IT_WORK/leaf.pem"
+    -CAserial "$IT_WORK/ca.srl" -CAcreateserial -days 30 -sha256 -extfile "$IT_WORK/leaf.ext" -out "$IT_WORK/leaf.pem"
   cat "$IT_WORK/leaf.pem" "$ssl/root-ca.crt" > "$ssl/$chain"
 }
 {
@@ -74,21 +77,12 @@ for module in twake_db twake_auth cozy_stack tmail_app; do
   names="$(jq -r '.volumes // {} | .[] | select(.external != true) | .name' <<< "$model")"
   if grep -Fxqf <(printf '%s\n' "$names") <<< "$volumes" && [[ -n "$names" ]]; then die "A volume required by $module already exists."; fi
 done
-# Compose cannot remove the external network created by the wrapper.
-cat > "$IT_WORK/shim/docker" <<'SH'
-#!/usr/bin/env bash
-if [[ "${1:-} ${2:-}" == 'network create' ]]; then
-  shift 2
-  set -- network create --label tmail.it=drive --label "tmail.it.run=$IT_DOCKER_OWNER" "$@"
-fi
-exec "$IT_DOCKER_BIN" "$@"
-SH
-chmod +x "$IT_WORK/shim/docker"
-docker_bin="$(command -v docker)"
+# The stack expects its external network to exist (its README creates it by hand).
+docker network create twake-network --subnet=172.27.0.0/16 \
+  --label tmail.it=drive --label "tmail.it.run=$owner" >/dev/null
 wrapper() (
   cd "$stack"
-  IT_DOCKER_BIN="$docker_bin" IT_DOCKER_OWNER="$owner" PATH="$IT_WORK/shim:$PATH" \
-    bash wrapper.sh up -d --mail --drive
+  PATH="$IT_WORK/shim:$PATH" bash wrapper.sh up -d --mail --drive
 )
 printf 'docker_daemon=%s\n' "$daemon" >> "$state"
 if ! wrapper > "$IT_WORK/wrapper.log" 2>&1; then
@@ -108,6 +102,10 @@ network="$(docker inspect --format '{{json .NetworkSettings.Networks}}' "$proxy"
 docker run -d --name drive-it-wellknown --network "$network" --network-alias wellknown-spike \
   --label tmail.it=drive --label "tmail.it.run=$owner" \
   -v "$here/wellknown.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine >/dev/null
+docker run -d --name drive-it-upload-gate --network "$network" --network-alias drive-upload-gate \
+  --label tmail.it=drive --label "tmail.it.run=$owner" -p 127.0.0.1:8099:8080 \
+  -v "$here/drive-upload-gate.py:/gate.py:ro" python:3-alpine python -u /gate.py >/dev/null
+gate_up() { [[ "$(curl -q -s -o /dev/null -w '%{http_code}' --noproxy '*' http://127.0.0.1:8099/__gate/held)" == 404 ]]; }
 lemon="$(owned_container lemonldap-ng twake_auth)"
 openssl rand -hex 16 > "$IT_WORK/session-key"
 jq --rawfile priv "$IT_WORK/oidc.key" --rawfile pub "$IT_WORK/oidc.crt" \
@@ -117,6 +115,7 @@ jq --rawfile priv "$IT_WORK/oidc.key" --rawfile pub "$IT_WORK/oidc.crt" \
     .oidcServiceNewPrivateKeySig = $priv | .oidcServiceNewPublicKeySig = $pub |
     .key = ($key | rtrimstr("\n"))
   ' "$here/lemonldap-conf.json" > "$IT_WORK/lemonldap.json"
+chmod 644 "$IT_WORK/lemonldap.json" # the container user reads it; $IT_WORK is private
 docker cp "$IT_WORK/lemonldap.json" "$lemon:/tmp/drive-it-conf.json"
 docker exec "$lemon" /usr/share/lemonldap-ng/bin/lemonldap-ng-cli -yes 1 restore /tmp/drive-it-conf.json \
   > "$IT_WORK/lemonldap.log" 2>&1 || die "Unable to restore the LemonLDAP development config."
@@ -125,10 +124,11 @@ cozy="$(owned_container cozyt cozy_stack)"
 service="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}}' "$cozy")"
 config="$stack/cozy_stack/config/cozy.yaml"
 awk '
-  /^app_token_exchange:[[:space:]]*$/ {
+  /^[[:space:]]+app_token_exchange:[[:space:]]*$/ {
     found++
     print
-    print "  teammail-mobile: {software_id: registry://mail, instance_claim: workplaceFqdn}"
+    match($0, /^[[:space:]]+/)
+    printf "%*s%s\n", RLENGTH + 2, "", "teammail-mobile: {software_id: registry://mail, instance_claim: workplaceFqdn}"
     next
   }
   { print }
@@ -137,13 +137,24 @@ awk '
 mv "$config.it" "$config"
 jq -n --arg service "$service" '{services:{($service):{extra_hosts:["jmap.${BASE_DOMAIN}:172.27.0.100"]}}}' \
   > "$stack/cozy_stack/drive-it.override.json"
+# Force-recreate would orphan the old container's anonymous volumes.
+docker rm -fv "$cozy" >/dev/null || die "Unable to remove the first cozyt."
 (cd "$stack/cozy_stack" && docker compose --env-file ../.env -f docker-compose.yml \
   -f drive-it.override.json up -d --no-deps --force-recreate "$service") > "$IT_WORK/cozy-recreate.log" 2>&1 ||
   die "Unable to recreate cozyt."
 cozy="$(owned_container cozyt cozy_stack)"
 printf 'cozy=%s\n' "$cozy" >> "$state"
 domain=user1.localtest.me
+wait_for() {
+  local message="$1" deadline=$((SECONDS + 180))
+  shift
+  until "$@" 2>/dev/null; do
+    (( SECONDS < deadline )) || die "$message"
+    sleep 2
+  done
+}
 cozy_cli() { docker exec "$cozy" cozy-stack "$@"; }
+wait_for "The Cozy admin API did not become ready." cozy_cli instances ls
 provision() {
   cozy_cli instances add "$domain" --apps home,settings --email user1@twake.local \
     --public-name 'User One' --context-name default &&
@@ -164,28 +175,95 @@ if [[ -z "$drive_build" ]]; then
   cp "$IT_WORK/drive-src/manifest.webapp" "$drive_build/"
 fi
 [[ -f "$drive_build/manifest.webapp" ]] || die "DRIVE_BUILD must contain manifest.webapp."
+# The Cozy service user must read the build: widen a scratch copy, never the caller's directory.
+if [[ "$drive_build" != "$IT_WORK/drive-build" ]]; then
+  mkdir "$IT_WORK/drive-build-copy"
+  cp -R -- "$drive_build/." "$IT_WORK/drive-build-copy/" || die "Unable to copy DRIVE_BUILD."
+  drive_build="$IT_WORK/drive-build-copy"
+fi
+chmod -R a+rX "$drive_build"
 docker cp "$drive_build" "$cozy:/tmp/drive-spike"
+
+mail_registry_source=registry://mail/stable
+mail_build="${MAIL_BUILD:-}"
+if [[ -z "$mail_build" ]]; then
+  git clone --branch master https://github.com/cozy/cozy-twakemail.git "$IT_WORK/mail-src"
+  git -C "$IT_WORK/mail-src" checkout --detach ff5510c1e56762dce7009e645e9860729893976e
+  docker run --rm --label tmail.it=drive --label "tmail.it.run=$owner" -v "$IT_WORK/mail-src:/app" \
+    -w /app node:24 sh -c 'corepack enable && YARN_ENABLE_SCRIPTS=false yarn install --immutable && yarn build' \
+    > "$IT_WORK/mail-build.log" 2>&1 || { tail -n 30 "$IT_WORK/mail-build.log" >&2; die "Unable to build Twake Mail."; }
+  mail_build="$IT_WORK/mail-out"
+  mkdir "$mail_build"
+  cp -R "$IT_WORK/mail-src/build/." "$mail_build/"
+  cp "$IT_WORK/mail-src/manifest.webapp" "$mail_build/"
+fi
+mail_stage="$IT_WORK/mail-build"
+mkdir "$mail_stage"
+if [[ -d "$mail_build" ]]; then
+  cp -R -- "$mail_build/." "$mail_stage/" || die "Unable to copy the MAIL_BUILD directory."
+elif [[ -f "$mail_build" ]]; then
+  tar -xf "$mail_build" -C "$mail_stage" || die "Unable to extract the MAIL_BUILD tarball."
+  if [[ ! -f "$mail_stage/manifest.webapp" ]]; then
+    mail_manifests=("$mail_stage"/*/manifest.webapp)
+    [[ "${#mail_manifests[@]}" -eq 1 && -f "${mail_manifests[0]}" ]] ||
+      die "The MAIL_BUILD tarball must contain one app with manifest.webapp."
+    mail_stage="${mail_manifests[0]%/*}"
+  fi
+else
+  die "MAIL_BUILD must point to a local tarball or build directory."
+fi
+[[ -f "$mail_stage/manifest.webapp" ]] || die "MAIL_BUILD must contain manifest.webapp."
+chmod -R a+rX "$mail_stage"
+docker cp "$mail_stage" "$cozy:/tmp/mail-app"
+mail_source=file:///tmp/mail-app
 {
   cozy_cli apps install --domain "$domain" drive file:///tmp/drive-spike &&
-    cozy_cli apps install --domain "$domain" mail registry://mail/stable &&
+    cozy_cli apps install --domain "$domain" mail "$mail_source" &&
     cozy_cli feature flags --domain "$domain" '{"mail.embedded-app-url":"https://mail.twake.local"}'
-} >> "$IT_WORK/cozy.log" 2>&1 || die "Unable to install the Drive and Mail apps."
+} >> "$IT_WORK/cozy.log" 2>&1 || { tail -n 30 "$IT_WORK/cozy.log" >&2; die "Unable to install the Drive and Mail apps."; }
 
+couch_url="$(docker exec "$cozy" printenv COZY_COUCHDB_URL || true)"
+if [[ -z "$couch_url" ]]; then
+  couch_url="$(awk '
+    /^[^[:space:]#]/ { in_couchdb = ($0 ~ /^couchdb:[[:space:]]*(#.*)?$/) }
+    in_couchdb && /^[[:space:]]+url:[[:space:]]+/ {
+      sub(/^[[:space:]]+url:[[:space:]]+/, "")
+      sub(/[[:space:]]+#.*/, "")
+      sub(/[[:space:]]+$/, "")
+      gsub(/^["\047]|["\047]$/, "")
+      print
+      exit
+    }
+  ' "$config")"
+fi
+# cozy-stack expands {{.Env.NAME}} placeholders in its config; do the same here.
+while [[ "$couch_url" =~ \{\{\.Env\.([A-Za-z0-9_]+)\}\} ]]; do
+  env_name="${BASH_REMATCH[1]}"
+  env_value="$(docker exec "$cozy" printenv "$env_name")" || die "Unable to read $env_name from the Cozy container."
+  couch_url="${couch_url//"{{.Env.$env_name}}"/$env_value}"
+done
+[[ "$couch_url" == http://* || "$couch_url" == https://* ]] || die "Unable to determine the Cozy CouchDB URL."
+db_prefix="$(cozy_cli instances show-db-prefix "$domain")" || die "Unable to get the Cozy database prefix."
+[[ "$db_prefix" =~ ^[[:alnum:].:_-]+$ ]] || die "Unexpected Cozy database prefix for $domain."
+db_prefix="${db_prefix//[.:]/-}"
+mail_doc_url="${couch_url%/}/${db_prefix,,}%2Fio-cozy-apps/io.cozy.apps%2Fmail"
+mail_doc="$(docker exec "$cozy" curl -q -fsS --noproxy '*' "$mail_doc_url")" ||
+  die "Unable to read io.cozy.apps/mail from CouchDB."
+jq -e '._id == "io.cozy.apps/mail" and (._rev | strings | length > 0)' <<< "$mail_doc" >/dev/null ||
+  die "CouchDB returned io.cozy.apps/mail without a valid revision."
+# Token exchange requires Mail to have a registry source.
+if ! jq -e --arg source "$mail_registry_source" '.source == $source' <<< "$mail_doc" >/dev/null; then
+  jq --arg source "$mail_registry_source" '.source = $source' <<< "$mail_doc" |
+    docker exec -i "$cozy" curl -q -fsS --noproxy '*' -X PUT -H 'Content-Type: application/json' \
+      --data-binary @- "$mail_doc_url" >/dev/null || die "Unable to update io.cozy.apps/mail in CouchDB."
+fi
 # shellcheck source=scripts/drive-integration-test/drive-reset.sh
 source "$here/drive-reset.sh"
 drive_session
 drive_api -fsS -X POST "$drive_url/files/io.cozy.files.root-dir?Type=directory&Name=IT%20Organize" >/dev/null
-wait_for() {
-  local message="$1" deadline=$((SECONDS + 180))
-  shift
-  until "$@" 2>/dev/null; do
-    (( SECONDS < deadline )) || die "$message"
-    sleep 2
-  done
-}
 jmap_up() {
   curl -q -fsS --max-time 5 --noproxy '*' --resolve jmap.twake.local:443:127.0.0.1 \
-    --cacert "$ssl/root-ca.crt" --user user1@twake.local:user1 https://jmap.twake.local/jmap |
+    --cacert "$ssl/root-ca.crt" --user user1@twake.local:user1 https://jmap.twake.local/jmap/session |
     jq -e '.accounts | type == "object" and length > 0' >/dev/null
 }
 cozy_up() { [[ "$(drive_api -s -o /dev/null -w '%{http_code}' "$drive_url/status")" == 200 ]]; }
@@ -197,3 +275,4 @@ cozy_jmap_up() {
 wait_for "The tmail-backend JMAP session did not become ready." jmap_up
 wait_for "The Cozy status endpoint did not return HTTP 200." cozy_up
 wait_for "Cozy could not reach JMAP via Traefik." cozy_jmap_up
+wait_for "The Drive upload gate did not start." gate_up

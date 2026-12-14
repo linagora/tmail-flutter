@@ -60,3 +60,14 @@
 [http.services.wellknown-spike.loadBalancer]
   [[http.services.wellknown-spike.loadBalancer.servers]]
     url = "http://wellknown-spike:80"
+
+[http.routers.drive-file-create]
+  rule = "HostRegexp(`{sub:[a-z0-9-]+}.localtest.me`) && Method(`POST`) && PathPrefix(`/files/`) && Query(`Type=file`)"
+  entryPoints = ["websecure"]
+  priority = 2000
+  service = "drive-upload-gate"
+  [http.routers.drive-file-create.tls]
+
+[http.services.drive-upload-gate.loadBalancer]
+  [[http.services.drive-upload-gate.loadBalancer.servers]]
+    url = "http://drive-upload-gate:8080"

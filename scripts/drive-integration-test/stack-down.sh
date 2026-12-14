@@ -16,7 +16,7 @@ remove_labelled() {
   local filter=(--filter label=tmail.it=drive --filter "label=tmail.it.run=$owner")
   if [[ "$resource" == container ]]; then
     ids="$(docker ps -aq "${filter[@]}")" || return 1
-    for id in $ids; do docker rm -f "$id" >/dev/null || result=1; done
+    for id in $ids; do docker rm -fv "$id" >/dev/null || result=1; done
   else
     ids="$(docker network ls -q "${filter[@]}")" || return 1
     for id in $ids; do docker network rm "$id" >/dev/null || result=1; done
@@ -69,5 +69,9 @@ fi
 if (( result )); then
   printf '%s\n' "Drive IT cleanup is incomplete. State retained in $work." >&2
   exit 1
+fi
+# The node build container runs as root: on Linux its files need a chown before rm.
+if [[ "$(uname -s)" == Linux ]]; then
+  docker run --rm -v "$work:/w" node:24 chown -R "$(id -u):$(id -g)" /w >/dev/null 2>&1 || true
 fi
 rm -rf -- "$work"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Requires Docker, Android SDK (API 34 and accepted licenses), patrol_cli, jq,
+# Requires Docker, Android SDK (API 36 image and accepted licenses), patrol_cli, jq,
 # openssl, envsubst, Bash 4+, Python 3, permission to bind UDP 53, and >=30 GB free.
 set -euo pipefail
 set +x
@@ -56,23 +56,37 @@ stage() {
 
 stage bash "$here/stack-up.sh"
 stage bash "$here/emulator-up.sh"
-serial=emulator-5554
+if [[ -n "${IT_TARGETS:-}" ]]; then
+  read -r -a targets <<<"$IT_TARGETS"
+else
+  targets=(
+    integration_test/tests/drive/save_all_stop_test.dart
+    integration_test/tests/drive/save_one_organize_lookup_test.dart
+  )
+fi
 for run in $(seq 1 "${RUNS:-1}"); do
   stage bash "$here/drive-reset.sh"
-  adb -s "$serial" logcat -c
-  printf 'Running Patrol iteration %s.\n' "$run"
-  stage patrol test --target integration_test/tests/drive/save_to_drive_test.dart \
-    --device emulator-5554 --tags=drive \
-    --dart-define=USERNAME=user1 --dart-define=PASSWORD=user1 \
-    --dart-define=BASIC_AUTH_EMAIL=user1@twake.local --dart-define=BASIC_AUTH_URL=https://jmap.twake.local \
-    > "$IT_WORK/patrol.log" 2>&1 || {
-    status=$?
-    printf 'Patrol failed in iteration %s.\n' "$run" >&2
-    exit "$status"
-  }
-  run_id="$(adb -s "$serial" logcat -d |
-    awk 'match($0, /DRIVE_IT_RUN_ID=[0-9]+/) { id = substr($0, RSTART + 16, RLENGTH - 16) }
-      END { if (id == "") exit 1; print id }')" ||
-    { printf 'No Drive run ID in logcat for iteration %s.\n' "$run" >&2; exit 1; }
+  run_id="$(date +%s)000"
+  for target in "${targets[@]}"; do
+    # Each test gets a fresh Chrome: no LemonLDAP session, no first-run prompts.
+    stage bash "$here/chrome-reset.sh"
+    printf 'Running %s, iteration %s.\n' "$target" "$run"
+    stage patrol test --target "$target" \
+      --device emulator-5554 --tags=drive \
+      --dart-define=USERNAME=user1 --dart-define=PASSWORD=user1 \
+      --dart-define=BASIC_AUTH_EMAIL=user1@twake.local --dart-define=BASIC_AUTH_URL=https://jmap.twake.local \
+      --dart-define=DRIVE_IT_RUN_ID="$run_id" \
+      --dart-define=DRIVE_IT_GATE_URL=http://10.0.2.2:8099 \
+      > "$IT_WORK/patrol.log" 2>&1 || {
+      status=$?
+      tail -n 120 "$IT_WORK/patrol.log" >&2
+      adb -s emulator-5554 logcat -b events,main -d 2>&1 | grep -E 'am_kill|am_proc_died|AndroidRuntime|FATAL|Process .* died|am_crash|am_proc_died|lowmemorykiller|ANR in|Instrumentation' | tail -n 40 >&2 || true
+      adb -s emulator-5554 logcat -d -s flutter 2>&1 | grep -E 'DnsLookupManager|LoginController|DiscoveredServer|driveIntent|DriveOrganizer|DriveSaveSession|savetodrive|SaveToDrive' | cut -c1-300 | tail -n 80 >&2 || true
+      adb -s emulator-5554 exec-out screencap -p > "${TMPDIR:-/tmp}/drive-it-fail.png" 2>/dev/null || true
+      docker logs --tail 60 tmail-backend >&2 2>&1 || true
+      printf 'Patrol failed for %s in iteration %s.\n' "$target" "$run" >&2
+      exit "$status"
+    }
+  done
   stage bash "$here/drive-verify.sh" "$run_id"
 done

@@ -2,7 +2,14 @@
 set -euo pipefail
 umask 077
 
-die() { printf '%s\n' "$*" >&2; exit 1; }
+die() {
+  printf '%s\n' "$*" >&2
+  if [[ -f "${IT_WORK:-}/emulator.log" ]]; then
+    tail -n 30 "$IT_WORK/emulator.log" >&2
+    cp "$IT_WORK/emulator.log" "${TMPDIR:-/tmp}/drive-it-emulator-last.log" 2>/dev/null || true
+  fi
+  exit 1
+}
 : "${IT_WORK:?Set IT_WORK to the Drive IT scratch directory}"
 IT_WORK="$(cd "$IT_WORK" && pwd -P)"
 state="$IT_WORK/.it-state"
@@ -25,9 +32,9 @@ device() { adb -s "$serial" "$@"; }
 case "$(uname -m)" in
   arm64|aarch64) arch=arm64-v8a ;;
   x86_64|amd64) arch=x86_64 ;;
-  *) die "No Android 34 image selected for this host architecture." ;;
+  *) die "No Android image selected for this host architecture." ;;
 esac
-image="system-images;android-34;google_apis;$arch"
+image="${IT_ANDROID_IMAGE:-system-images;android-36;google_apis;$arch}"
 devices="$(adb devices)"
 if grep -Eq "^${serial}[[:space:]]" <<< "$devices"; then
   die "$serial is already in use."
@@ -41,9 +48,14 @@ PY
 
 printf 'emulator_started=1\n' >> "$state"
 mkdir -p "$ANDROID_AVD_HOME"
-sdkmanager "$image" > "$IT_WORK/sdkmanager.log" 2>&1 || die "Unable to install the Android 34 image."
+sdkmanager "$image" > "$IT_WORK/sdkmanager.log" 2>&1 || die "Unable to install the Android image $image."
 printf 'no\n' | avdmanager create avd -n "$name" -k "$image" \
   -p "$ANDROID_AVD_HOME/$name.avd" > "$IT_WORK/avdmanager.log" 2>&1 || die "Unable to create $name."
+
+# The Drive page in Chrome pushes the default 2 GB guest into the low-memory killer.
+avd_config="$ANDROID_AVD_HOME/$name.avd/config.ini"
+sed -i.bak '/^hw.ramSize/d' "$avd_config" && rm -f "$avd_config.bak"
+printf 'hw.ramSize=4096\n' >> "$avd_config"
 
 record_pid() {
   local role="$1" pid="$2" started
@@ -63,8 +75,11 @@ until grep -Fxq 'dns up 10.0.2.2' "$IT_WORK/dns.log"; do
   sleep 1
 done
 
+# Headless Linux runners have no host GPU.
+gpu=host
+[[ "$(uname -s)" == Linux ]] && gpu=swiftshader_indirect
 nohup emulator -avd "$name" -datadir "$ANDROID_AVD_HOME/$name.avd" -port 5554 \
-  -writable-system -no-snapshot -no-audio -no-window -dns-server 127.0.0.1 \
+  -no-snapshot -no-audio -no-window -gpu "$gpu" -dns-server 127.0.0.1 \
   > "$IT_WORK/emulator.log" 2>&1 < /dev/null &
 emulator_pid=$!
 record_pid emulator "$emulator_pid"
@@ -79,25 +94,55 @@ wait_for_boot() {
   die "Android emulator did not finish booting."
 }
 wait_for_boot
-[[ "$(device emu avd name | tr -d '\r' | sed -n '1p')" == "$name" ]] ||
-  die "ADB connected to an unexpected AVD."
-
+# boot_completed still reads 1 while the old system shuts down: wait for a new boot first.
+# adbd restarts when it switches to root: wait until a shell really runs as uid 0.
+root_device() {
+  local deadline=$((SECONDS + 60))
+  while (( SECONDS < deadline )); do
+    device root > /dev/null 2>&1 || true
+    device wait-for-device
+    [[ "$(device shell id -u 2>/dev/null | tr -d '\r')" == 0 ]] && return 0
+    sleep 1
+  done
+  die "adbd did not switch to root."
+}
 ca="$IT_WORK/stack/twake_auth/traefik/ssl/root-ca.crt"
 hash="$(openssl x509 -subject_hash_old -noout -in "$ca")"
-device root
-device disable-verity
-device reboot
-wait_for_boot
-device root
-device remount
-system_cert="/system/etc/security/cacerts/$hash.0"
+root_device
+# No reboot: stage the system CAs plus ours in a copy and bind it over the Conscrypt APEX store,
+# which is what Dart, Chrome and the WebView read on API 34+.
+apex_certs=/apex/com.android.conscrypt/cacerts
+staged=/data/local/tmp/it-cacerts
+device shell "rm -rf '$staged' && mkdir -p '$staged' && cp '$apex_certs'/* '$staged'/" ||
+  die "Unable to copy the system CA store."
+device push "$ca" "$staged/$hash.0"
+device shell "chown -R root:root '$staged' && chmod 755 '$staged' && chmod 644 '$staged'/* && chcon -R u:object_r:system_security_cacerts_file:s0 '$staged'" ||
+  die "Unable to label the staged CA store."
 user_dir=/data/misc/user/0/cacerts-added
-device shell "mkdir -p '$user_dir' && chown system:system '$user_dir' && chmod 700 '$user_dir'"
-device push "$ca" "$system_cert"
-device push "$ca" "$user_dir/$hash.0"
-device shell "chmod 644 '$system_cert' '$user_dir/$hash.0' && chown system:system '$user_dir/$hash.0'"
-device reboot
-wait_for_boot
-ping="$(device shell ping -c1 -W 2 jmap.twake.local)"
-grep -Eq '^PING jmap\.twake\.local \(10\.0\.2\.2\)' <<< "$ping" ||
-  die "Emulator DNS did not resolve jmap.twake.local to 10.0.2.2."
+device shell "mkdir -p '$user_dir' && chown system:system '$user_dir' && chmod 755 '$user_dir'" ||
+  die "Unable to create $user_dir."
+device push "$ca" "$user_dir/$hash.0" > /dev/null || die "Unable to push the CA to $user_dir."
+device shell "chmod 644 '$user_dir/$hash.0' && chown system:system '$user_dir/$hash.0'" ||
+  die "Unable to set permissions on the user-store CA."
+device shell "mount --bind '$staged' $apex_certs" ||
+  die "Unable to bind the CA store over $apex_certs."
+# A zygote can respawn right after boot: bind and verify against fresh pids, retry on a stale one.
+bind_zygotes() {
+  local zygote zygote64
+  for zygote in $(device shell pidof zygote zygote64 | tr -d '\r'); do
+    device shell "nsenter --mount=/proc/$zygote/ns/mnt -- mount --bind '$staged' $apex_certs" || return 1
+  done
+  zygote64="$(device shell pidof zygote64 | tr -d '\r')"
+  [[ -n "$zygote64" ]] || return 1
+  device shell "nsenter --mount=/proc/$zygote64/ns/mnt -- test -f $apex_certs/$hash.0"
+}
+for attempt in 1 2 3 4 5; do
+  bind_zygotes && break
+  (( attempt < 5 )) || die "Stack CA is not visible to apps in $apex_certs."
+  sleep 3
+done
+dns_deadline=$((SECONDS + 60))
+until grep -Eq '^PING jmap\.twake\.local \(10\.0\.2\.2\)' <<< "$(device shell ping -c1 -W 2 jmap.twake.local 2>&1 || true)"; do
+  (( SECONDS < dns_deadline )) || die "Emulator DNS did not resolve jmap.twake.local to 10.0.2.2."
+  sleep 2
+done
