@@ -355,3 +355,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5342.
 - Why: Drive's MOVE page draws its own cross and Cancel, and its move-intent docs ask hosts not to add a close that bypasses its `hideCross` guard while a move runs. A host Close would duplicate the cross and could cancel a move Drive has not finished.
 - Scope: `drive_intent_web_view_modal_mobile.dart`, ADR-0118, #5261.
+
+## 2026-12-14, [Tech] A push refresh turns Load more back on only when rows may lie past it
+
+- Decision: replaces "any change in a push refresh turns Load more back on". A folder whose end a read confirmed keeps Load more off after a push refresh that came back shorter than its limit, or that filled its limit while no listed row was pushed out by a new one and every changed email of the list (folder, label and quick filter applied) is in the refresh. Load more turns back on when the session get limit kept the refresh below the listed count and the refresh filled that limit. A folder whose load-more stopped without proof (failed read, reload placeholder) turns it back on at any refresh, as before.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5316.
+- Why: every push refresh with a change showed Load more again under a folder already listed to its end, as under the first email of an empty Inbox, and a short folder then sent an empty page request.
+- Scope: `thread_controller.dart`, `refresh_load_more_policy.dart`, `folder_load_more.dart`.

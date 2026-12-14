@@ -871,13 +871,17 @@ class ThreadController extends BaseController
     UnsignedInt requestedLimit,
   ) {
     if (canLoadMore) return;
-    final limit = requestedLimit.value.toInt();
-    // A limit below the listed count cut the rows past it.
-    if (!_folderLoadMore.endConfirmed || listedBeforeChanges.length > limit) {
+    if (!_folderLoadMore.endConfirmed) {
       canLoadMore = true;
       return;
     }
+    final limit = requestedLimit.value.toInt();
     if (success.emailList.length < limit) return;
+    // A limit below the listed count cut the rows past it.
+    if (listedBeforeChanges.length > limit) {
+      canLoadMore = true;
+      return;
+    }
     canLoadMore = RefreshLoadMorePolicy.hasRowsPastFullRefresh(
       listed: listedBeforeChanges,
       refreshed: success.emailList,

@@ -606,43 +606,58 @@ void main() {
           return controller.canLoadMore;
         }
 
-        test('stays off when a reply lands in a listed thread', () async {
-          final listed = makeEmails(pageSize);
-          final reply = makeEmails(1, from: 100, threadOf: (_) => 'thread0');
-          expect(
-            await canLoadMoreAfterRefresh(
-              listed: listed,
-              refreshed: [...reply, ...listed.skip(1)],
-              changes: EmailChangeResponse(created: [reply.first.toEmail()]),
-            ),
-            isFalse,
-          );
-        });
+        final reply = makeEmails(1, from: 100, threadOf: (_) => 'thread0');
+        final newThread = makeEmails(1, from: 100);
+        final cases = <({
+          String name,
+          int listedCount,
+          FromListedRows<List<PresentationEmail>> refreshed,
+          FromListedRows<EmailChangeResponse> changes,
+          bool canLoadMore,
+        })>[
+          (
+            name: 'stays off when a reply lands in a listed thread',
+            listedCount: pageSize,
+            refreshed: (listed) => [...reply, ...listed.skip(1)],
+            changes: (_) => EmailChangeResponse(created: [reply.first.toEmail()]),
+            canLoadMore: false,
+          ),
+          (
+            name: 'turns on when the session get limit kept the refresh below the listed count',
+            listedCount: 600,
+            refreshed: (listed) => listed.take(500).toList(),
+            changes: (listed) => EmailChangeResponse(updated: [listed.first.toEmail()]),
+            canLoadMore: true,
+          ),
+          (
+            name: 'stays off when the session get limit capped a refresh that came back short',
+            listedCount: 600,
+            refreshed: (listed) => listed.take(10).toList(),
+            changes: (listed) => EmailChangeResponse(destroyed: listed.skip(10).map((email) => email.id!).toList()),
+            canLoadMore: false,
+          ),
+          (
+            name: 'turns on when a new thread pushes the oldest listed one past the refresh',
+            listedCount: pageSize,
+            refreshed: (listed) => [...newThread, ...listed.take(pageSize - 1)],
+            changes: (_) => EmailChangeResponse(created: [newThread.first.toEmail()]),
+            canLoadMore: true,
+          ),
+        ];
 
-        test('turns on when the session get limit kept the refresh below the listed count', () async {
-          final listed = makeEmails(600);
-          expect(
-            await canLoadMoreAfterRefresh(
-              listed: listed,
-              refreshed: listed.take(500).toList(),
-              changes: EmailChangeResponse(updated: [listed.first.toEmail()]),
-            ),
-            isTrue,
-          );
-        });
-
-        test('turns on when a new thread pushes the oldest listed one past the refresh', () async {
-          final listed = makeEmails(pageSize);
-          final newThread = makeEmails(1, from: 100);
-          expect(
-            await canLoadMoreAfterRefresh(
-              listed: listed,
-              refreshed: [...newThread, ...listed.take(pageSize - 1)],
-              changes: EmailChangeResponse(created: [newThread.first.toEmail()]),
-            ),
-            isTrue,
-          );
-        });
+        for (final refreshCase in cases) {
+          test(refreshCase.name, () async {
+            final listed = makeEmails(refreshCase.listedCount);
+            expect(
+              await canLoadMoreAfterRefresh(
+                listed: listed,
+                refreshed: refreshCase.refreshed(listed),
+                changes: refreshCase.changes(listed),
+              ),
+              refreshCase.canLoadMore,
+            );
+          });
+        }
       });
 
       test('sends again a page dropped by the refresh, after the refreshed rows', () async {
@@ -824,3 +839,5 @@ void main() {
     });
   });
 }
+
+typedef FromListedRows<T> = T Function(List<PresentationEmail> listed);

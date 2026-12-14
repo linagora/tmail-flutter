@@ -1,3 +1,5 @@
+import 'package:flutter_test/flutter_test.dart';
+
 import '../../base/base_test_scenario.dart';
 import '../../mixin/collapsed_threads_scenario_mixin.dart';
 import '../../models/provisioning_threads.dart';
@@ -25,13 +27,24 @@ class LoadMoreAfterNewEmailInShortFolderScenario extends BaseTestScenario
       await reloadFolder();
       await robots.threadRobot().assertion.expectLoadMoreButtonHidden();
 
-      final arrived = await _provisionThreads(
-        [_listedCount + 1],
-        newest: DateTime.now().toUtc(),
+      // A short list cannot scroll, so a Load more turned back on is used up
+      // by the auto-load before the button can be seen: catch the page request.
+      var pageRequested = false;
+      final loadMoreWatch = threadController.loadingMoreStatus.listen(
+        (status) => pageRequested |= status.isRunning,
       );
-      await waitForEmailState(arrived.state);
-      await waitForLoadMoreIdle();
+      try {
+        final arrived = await _provisionThreads(
+          [_listedCount + 1],
+          newest: DateTime.now().toUtc(),
+        );
+        await waitForEmailState(arrived.state);
+        await waitForLoadMoreIdle();
+      } finally {
+        await loadMoreWatch.cancel();
+      }
 
+      expect(pageRequested, isFalse);
       await robots.threadRobot().assertion.expectLoadMoreButtonHidden();
     } finally {
       await threadProvisioner.deleteProvisionedThreads(threadSubjectPrefix);
