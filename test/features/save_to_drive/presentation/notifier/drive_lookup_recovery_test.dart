@@ -11,6 +11,7 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_res
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/lookup_answer_batch.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
@@ -208,6 +209,29 @@ void main() {
 
       async.elapse(const Duration(seconds: 1));
 
+      expect(results.isLookupFresh(emailKey, DateTime.now()), isFalse);
+    });
+  });
+
+  test('a failed recovery LOOKUP keeps no answer asked before the unknown outcome fresh', () {
+    fakeAsync((async) {
+      final dispatchedAt = DateTime.now().subtract(const Duration(seconds: 20));
+      // Another file's recovery LOOKUP answered while blob-1 was still uploading.
+      results.writeLookup(
+        EmailResultsScope(accountId: account.accountId, emailKey: emailKey, generation: results.generation),
+        LookupAnswerBatch(
+          fileIdByBlobId: const {'blob-2': null},
+          startedAt: dispatchedAt.add(const Duration(seconds: 1)),
+          answeredAt: dispatchedAt.add(const Duration(seconds: 2)),
+          savingBlobIds: const {'blob-1'},
+        ),
+      );
+      answerWith(const {}, empty: true);
+      scheduleAt(dispatchedAt);
+
+      async.elapse(const Duration(seconds: 1));
+
+      expect(stored(), isNull);
       expect(results.isLookupFresh(emailKey, DateTime.now()), isFalse);
     });
   });

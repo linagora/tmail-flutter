@@ -79,15 +79,13 @@ class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
   }
 
   /// A recovery LOOKUP with no answer returns the file to idle and makes the email stale.
-  void dropNotConfirmed(EmailResultsScope scope, String blobId) {
+  void dropNotConfirmed(EmailResultsScope scope, String blobId, {required DateTime askedAt}) {
     if (!_accepts(scope)) return;
     final current = state[scope.emailKey];
-    final notConfirmed = current?.blobs[blobId];
-    if (current == null || notConfirmed is! BlobNotConfirmedResult) return;
+    if (current == null || current.blobs[blobId] is! BlobNotConfirmedResult) return;
     final lookupAt = current.lookupAt;
-    final dispatchedAt = notConfirmed.dispatchedAt;
-    // An answer given after the unknown outcome stays fresh; an earlier one must be asked again.
-    final answeredSince = lookupAt != null && dispatchedAt != null && lookupAt.isAfter(dispatchedAt);
+    // Only the recovery LOOKUP answers for the unknown outcome, an earlier answer must be asked again.
+    final answeredSince = lookupAt != null && lookupAt.isAfter(askedAt);
     _put(scope.emailKey, EmailDriveResults(
       blobs: {...current.blobs}..remove(blobId),
       lookupAt: answeredSince ? lookupAt : null,
