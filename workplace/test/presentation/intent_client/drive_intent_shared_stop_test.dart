@@ -4,7 +4,7 @@ import 'package:workplace/presentation/intent_client/drive_intent_protocol.dart'
 
 import 'intent_client_fakes.dart';
 
-/// Counts who still waits on the stop: a Future cannot drop a listener.
+/// Counts who still waits on the stop: listeners added and not yet dropped.
 class _CountingSignal extends DriveIntentCancelSignal {
   int listeners = 0;
 
@@ -12,6 +12,16 @@ class _CountingSignal extends DriveIntentCancelSignal {
   Future<void> get whenCancelled {
     listeners++;
     return super.whenCancelled;
+  }
+
+  @override
+  void Function() onCancel(void Function() listener) {
+    listeners++;
+    final detach = super.onCancel(listener);
+    return () {
+      listeners--;
+      detach();
+    };
   }
 }
 
