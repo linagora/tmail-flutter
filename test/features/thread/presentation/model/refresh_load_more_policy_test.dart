@@ -33,6 +33,16 @@ void main() {
       expect(hasRowsPast(refreshed: [row('new'), row('a'), row('b')]), isTrue);
     });
 
+    test('is false when the refresh adds a row but keeps every listed row', () {
+      expect(
+        hasRowsPast(
+          refreshed: [row('new'), ...listed],
+          changedInList: [row('new')],
+        ),
+        isFalse,
+      );
+    });
+
     test('is true when a changed row of the list is not in the refresh', () {
       expect(hasRowsPast(refreshed: listed, changedInList: [row('old')]), isTrue);
     });

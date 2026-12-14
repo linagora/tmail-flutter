@@ -243,3 +243,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat and Dat H. Pham, in linagora/tmail-flutter#5321.
 - Why: without the stored mismatch, the LOOKUP that follows would show the wrong file as saved at once. Keeping it longer would need a persistent store, which ADR-0121 does not have.
 - Scope: `blob_drive_result.dart`, `lookup_answer_batch.dart`, `drive_save_session_notifier.dart`, ADR-0118, ADR-0121.
+
+## 2026-12-14, [Tech] A push refresh turns Load more back on only when rows may lie past it
+
+- Decision: replaces "any change in a push refresh turns Load more back on". A folder whose end a read confirmed keeps Load more off after a push refresh that came back shorter than its limit, or that filled its limit while no listed row was pushed out by a new one and every changed email of the list (folder, label and quick filter applied) is in the refresh. Load more turns back on when the session get limit kept the refresh below the listed count and the refresh filled that limit. A folder whose load-more stopped without proof (failed read, reload placeholder) turns it back on at any refresh, as before.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5316.
+- Why: every push refresh with a change showed Load more again under a folder already listed to its end, as under the first email of an empty Inbox, and a short folder then sent an empty page request.
+- Scope: `thread_controller.dart`, `refresh_load_more_policy.dart`, `folder_load_more.dart`.
