@@ -25,6 +25,7 @@ import 'package:tmail_ui_user/features/offline_mode/manager/sending_email_cache_
 import 'package:tmail_ui_user/features/push_notification/data/keychain/keychain_sharing_manager.dart';
 import 'package:tmail_ui_user/features/push_notification/data/local/fcm_cache_manager.dart';
 import 'package:tmail_ui_user/features/thread/data/local/email_cache_manager.dart';
+import 'package:tmail_ui_user/features/caching/utils/caching_constants.dart';
 
 import 'caching_manager_clear_test.mocks.dart';
 
@@ -252,6 +253,32 @@ void main() {
       slowEmailClear.complete();
       await expectLater(result, completes);
       expect(settled, isTrue);
+    });
+  });
+
+  group('clearDetailedEmailCache', () {
+    setUp(() {
+      when(newEmail.clear()).thenAnswer((_) async {});
+      when(openedEmail.clear()).thenAnswer((_) async {});
+      when(fileUtils.removeFolder(any)).thenAnswer((_) async {});
+    });
+
+    test('clears the new and opened email boxes and their content folders', () async {
+      await cachingManager.clearDetailedEmailCache();
+
+      verify(newEmail.clear()).called(1);
+      verify(openedEmail.clear()).called(1);
+      verify(fileUtils.removeFolder(CachingConstants.newEmailsContentFolderName)).called(1);
+      verify(fileUtils.removeFolder(CachingConstants.openedEmailContentFolderName)).called(1);
+    });
+
+    test('still clears the opened email box when the new email box fails', () async {
+      when(newEmail.clear()).thenAnswer((_) async => throw Exception('corrupt'));
+
+      await expectLater(cachingManager.clearDetailedEmailCache(), completes);
+
+      verify(openedEmail.clear()).called(1);
+      verify(fileUtils.removeFolder(any)).called(2);
     });
   });
 }
