@@ -57,6 +57,7 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
   Future<void> setDrivePreference({required bool on}) async {
     final title = AppLocalizations().saveToDrive;
     final preferences = robots.settingsRobot().preferencesRobot;
+    await preferences.expectPreferenceOption(title, switchedOn: !on);
     await preferences.togglePreferenceOption(title);
     await preferences.expectPreferenceOption(title, switchedOn: on);
   }
