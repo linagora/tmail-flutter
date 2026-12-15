@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -45,6 +46,7 @@ class IdentityCreatorRobot extends CoreRobot {
   Future<void> addSignatureInline(Uint8List bytes, String fileName) async {
     final controller = Get.find<IdentityCreatorController>();
     final context = $.tester.element(find.byType(IdentityCreatorView));
+    await _waitForSignatureEditorReady(controller);
     final imagesBefore = await _signatureImageCount(controller);
     if (PlatformInfo.isWeb) {
       await controller.onPasteImageSuccess(
@@ -78,6 +80,31 @@ class IdentityCreatorRobot extends CoreRobot {
       await dir.delete(recursive: true);
     }
   }
+
+  // Web editor answers getText only once loaded; mobile probes #editor.
+  Future<void> _waitForSignatureEditorReady(
+    IdentityCreatorController controller,
+  ) =>
+      waitForCondition(
+        () async {
+          if (!PlatformInfo.isWeb) {
+            return await controller.richTextMobileTabletController
+                    ?.richTextController.htmlEditorApi?.webViewController
+                    .evaluateJavascript(
+                  source: 'document.getElementById("editor") != null',
+                ) ==
+                true;
+          }
+          try {
+            await _signatureHtml(controller).timeout(const Duration(seconds: 2));
+            return true;
+          } on TimeoutException {
+            return false;
+          }
+        },
+        timeout: TestTimeouts.long,
+        reason: 'The signature editor should be ready',
+      );
 
   Future<int> _signatureImageCount(IdentityCreatorController controller) async =>
       '<img'.allMatches(await _signatureHtml(controller)).length;
