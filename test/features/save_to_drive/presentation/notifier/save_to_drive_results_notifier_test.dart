@@ -146,6 +146,28 @@ void main() {
     expect(results.isLookupFresh(emailKey, t0.add(const Duration(seconds: 59))), isTrue);
   });
 
+  group('chip state', () {
+    final chip = saveToDriveChipStateProvider(
+      DriveSaveScopeKey(accountId: DelegationFixtures.aliceAccountId, anchorId: 'email-1'),
+      emailKey,
+      'blob-1',
+    );
+
+    test('a file found by LOOKUP shows saved', () {
+      fakeAsync((async) {
+        lookup({'blob-1': 'file-1'});
+        expect(container.read(chip), LinagoraAttachmentDriveState.saved);
+      });
+    });
+
+    test('a file saved without a reference shows saved', () {
+      fakeAsync((async) {
+        save('blob-1', unreferenced);
+        expect(container.read(chip), LinagoraAttachmentDriveState.saved);
+      });
+    });
+  });
+
   group('eviction', () {
     test('drops an email 5 minutes after its last write while no view shows it', () {
       fakeAsync((async) {
@@ -260,6 +282,18 @@ void main() {
       });
     });
 
+    test('a view that stops watching while the app shuts down evicts nothing after', () {
+      fakeAsync((async) {
+        container.listen(driveEmailShownProvider(emailKey), (_, __) {});
+        save('blob-1', saved);
+        async.elapse(const Duration(minutes: 6));
+
+        container.dispose();
+        async.flushMicrotasks();
+        async.elapse(const Duration(minutes: 1));
+      });
+    });
+
     test('keeps an email with a not-confirmed result', () {
       fakeAsync((async) {
         save('blob-1', BlobNotConfirmedResult(t0));
@@ -286,6 +320,20 @@ void main() {
       container.read(activeAccountProvider.notifier).select(DelegationFixtures.bobAccountId);
 
       results.writeSaveOutcome(scopeOf(emailKey, generation), 'blob-1', saved);
+
+      expect(container.read(saveToDriveResultsProvider), isEmpty);
+    });
+
+    test('ignores a result for an account other than the shown one', () {
+      results.writeSaveOutcome(
+        EmailResultsScope(
+          accountId: DelegationFixtures.bobAccountId,
+          emailKey: emailKey,
+          generation: results.generation,
+        ),
+        'blob-1',
+        saved,
+      );
 
       expect(container.read(saveToDriveResultsProvider), isEmpty);
     });
