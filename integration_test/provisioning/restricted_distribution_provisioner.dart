@@ -9,12 +9,14 @@ import '../utils/jmap/jmap_email_flags_updater.dart';
 class RestrictedDistributionProvisioner {
   const RestrictedDistributionProvisioner();
 
+  static const labelDisplayName = 'Restricted distribution';
+
   /// Creates the dr label read-only and red, as an administrator provisions it. The app reads it once per account, so call it before the app mounts.
   Future<void> enableFor(String user) => BackendResetClient.createLabel(
         ProvisioningServerLabel(
           user: user,
           keyword: RestrictedDistribution.keyword,
-          displayName: 'Restricted distribution',
+          displayName: labelDisplayName,
           color: '#e53935',
           readOnly: true,
         ),

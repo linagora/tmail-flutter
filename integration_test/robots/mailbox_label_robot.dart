@@ -19,6 +19,7 @@ class MailboxLabelRobot extends CoreRobot implements AbstractMailboxLabelRobot {
   final _l10n = AppLocalizations();
 
   // Label items are built lazily, so scroll the sidebar until one appears
+  @override
   Future<void> ensureLabelReady(PatrolFinder label) async {
     await $.scrollUntilVisible(
       finder: label,
