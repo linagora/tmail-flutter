@@ -213,6 +213,28 @@ void main() {
     });
   });
 
+  test('a recovery that waits for a LOOKUP asked during the upload keeps no answer of it fresh', () {
+    fakeAsync((async) {
+      final asked = Completer<DriveLookupAnswer>();
+      client.lookupAnswers.add(asked.future);
+      answerWith(const {}, empty: true);
+      scheduleAt(DateTime.now().subtract(const Duration(seconds: 14)));
+
+      // Asked while blob-1 was still uploading, answers after the recovery is due.
+      unawaited(lookup.ensure(emailKey));
+      async.elapse(const Duration(seconds: 1));
+      asked.complete(DriveLookupAnswered(
+        {'${account.accountId.id.value}:email-1:blob-1': null},
+        const {},
+      ));
+      async.flushMicrotasks();
+
+      expect(client.lookedUp, hasLength(2));
+      expect(stored(), isNull);
+      expect(results.isLookupFresh(emailKey, DateTime.now()), isFalse);
+    });
+  });
+
   test('a failed recovery LOOKUP keeps no answer asked before the unknown outcome fresh', () {
     fakeAsync((async) {
       final dispatchedAt = DateTime.now().subtract(const Duration(seconds: 20));
