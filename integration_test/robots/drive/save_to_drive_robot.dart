@@ -61,9 +61,13 @@ class SaveToDriveRobot extends CoreRobot {
 
   Future<void> waitForToast(String text) => $(text).waitUntilVisible(timeout: TestTimeouts.medium);
 
-  /// Neither the Drive chip nor a Save to Drive action is on screen.
-  Future<void> expectNoSaveAction() => waitForCondition(() async {
-    await $.pump();
-    return !$(Semantics).which<Semantics>((widget) => widget.properties.label == _labels.saveToDrive).exists;
-  }, reason: 'Expected no Save to Drive action');
+  /// The attachment's chip is on screen and offers no Save to Drive action.
+  Future<void> expectNoSaveAction(DriveAttachment attachment) async {
+    final chip = _chip(attachment);
+    await chip.waitUntilExists(timeout: TestTimeouts.medium);
+    await waitForCondition(() async {
+      await $.pump();
+      return !_action(chip, _labels.saveToDrive).exists;
+    }, reason: 'Expected no Save to Drive action');
+  }
 }

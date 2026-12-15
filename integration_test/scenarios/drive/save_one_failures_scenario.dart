@@ -63,7 +63,7 @@ class SaveOneFailuresScenario extends SaveToDriveE2eScenario {
     );
     await driveRobot.save(attachment);
     await waitForCondition(() => _gate.isHeld(held), reason: 'Expected the file create to be held');
-    await driveRobot.expectNoSaveAction();
+    await driveRobot.expectNoSaveAction(attachment);
     await driveRobot.expectBusyActionIgnoresTaps(attachment);
     await _gate.release(held);
     await driveRobot.waitForSaved(attachment);
@@ -107,7 +107,7 @@ class SaveOneFailuresScenario extends SaveToDriveE2eScenario {
     );
     await driveRobot.save(attachment);
     await driveRobot.waitForToast(_labels.saveToDriveNotAvailable);
-    await driveRobot.expectNoSaveAction();
+    await driveRobot.expectNoSaveAction(attachment);
     expectDriveFile(attachment.name, count: 0);
     await _end();
   }

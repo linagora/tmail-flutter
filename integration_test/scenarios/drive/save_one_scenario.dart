@@ -27,7 +27,7 @@ class SaveOneScenario extends SaveToDriveE2eScenario {
     await setDrivePreference(on: false);
     await robots.settingsRobot().closeSettingsFromDetail();
     final attachment = await openCaseEmail('m1-u1');
-    await driveRobot.expectNoSaveAction();
+    await driveRobot.expectNoSaveAction(attachment);
     expectDriveFile(attachment.name, count: 0);
     await backToInbox();
 
