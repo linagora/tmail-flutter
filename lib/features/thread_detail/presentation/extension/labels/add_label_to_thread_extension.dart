@@ -15,6 +15,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions
 import 'package:tmail_ui_user/features/thread/domain/extensions/presentation_email_map_extension.dart';
 import 'package:tmail_ui_user/features/thread_detail/domain/extensions/list_email_in_thread_detail_info_extension.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/extension/labels/remove_label_from_thread_extension.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/thread_detail_controller.dart';
 import 'package:tmail_ui_user/main/routes/dialog_router.dart';
 
@@ -62,6 +63,7 @@ extension AddLabelToThreadExtension on ThreadDetailController {
     required bool isSelected,
     List<EmailId>? currentEmailIds,
   }) {
+    if (RestrictedDistribution.isRestrictedLabel(label)) return;
     final accountId = activeAccountId;
     final session = mailboxDashBoardController.sessionCurrent;
     final emailIds =

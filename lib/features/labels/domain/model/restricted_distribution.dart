@@ -28,6 +28,11 @@ class RestrictedDistribution {
   static bool isRestrictedLabel(Label label) =>
       _isRestrictedKeyword(label.keyword?.value);
 
+  /// Labels a user may add to or remove from an email: the server alone sets
+  /// the restricted one.
+  static List<Label> assignableLabels(Iterable<Label> labels) =>
+      labels.where((label) => !isRestrictedLabel(label)).toList();
+
   static bool hasRestrictedKeyword(Map<KeyWordIdentifier, bool>? keywords) =>
       keywords?.entries.any(
         (entry) => entry.value && _isRestrictedKeyword(entry.key.value),
