@@ -31,7 +31,11 @@ while kill -0 "$run_pid" 2>/dev/null; do
     printf '[res guard] stopping the run: avail=%sM floor=%sM oom_kills=%s\n' "$avail" "$floor" "$(( oom - oom_start ))"
     printf '[res guard] processes: %s\n[res guard] containers: %s\n' "$(top_procs 12)" "$(top_containers 20)"
     sudo -n dmesg 2>/dev/null | grep -Ei 'killed process|out of memory' | tail -n 5
-    tail -n 40 "${IT_WORK:-/nonexistent}/patrol.log" 2>/dev/null
+    if [[ -f "${IT_WORK:-/nonexistent}/patrol.log" ]]; then
+      tail -n 40 "$IT_WORK/patrol.log"
+    else
+      tail -n 40 "${RUNNER_TEMP:-/tmp}/drive-it-patrol-build.log" 2>/dev/null
+    fi
     kill -TERM "$run_pid"
     exit 0
   fi
