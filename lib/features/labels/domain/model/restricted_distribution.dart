@@ -1,3 +1,4 @@
+import 'package:jmap_dart_client/jmap/mail/email/individual_header_identifier.dart';
 import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:labels/model/label.dart';
 import 'package:model/email/email_action_type.dart';
@@ -14,6 +15,14 @@ class RestrictedDistribution {
 
   /// Keyword of a restricted email and of the label that turns the feature on.
   static const String keyword = 'dr';
+
+  static final KeyWordIdentifier keywordIdentifier = KeyWordIdentifier(keyword);
+
+  /// Read by the server at delivery to put [keyword] on each local copy.
+  static final IndividualHeaderIdentifier header =
+      IndividualHeaderIdentifier.asText('X-Twake-Restricted-Distribution');
+
+  static const String headerValue = 'true';
 
   static const Set<EmailActionType> forbiddenActions = {
     EmailActionType.forward,
@@ -45,6 +54,14 @@ class RestrictedDistribution {
         ? RestrictedDistributionStatus.on
         : RestrictedDistributionStatus.off;
   }
+
+  /// The composer option: null when not offered, else whether it is on. Offered
+  /// once the account has the feature, or while on, so that it can be turned off.
+  static bool? composerOption({
+    required RestrictedDistributionStatus status,
+    required bool isRestricted,
+  }) =>
+      status == RestrictedDistributionStatus.on || isRestricted ? isRestricted : null;
 
   /// Fails closed: while the status is unknown, the keyword alone restricts.
   static bool isRestrictedEmail(
