@@ -19,6 +19,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/mark_as_
 import 'package:tmail_ui_user/features/composer/presentation/extensions/remove_draggable_email_address_between_recipient_fields_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/delegate_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/composer_style.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/mobile_app_bar_composer_widget_style.dart';
@@ -38,6 +39,7 @@ import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tabl
 import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tablet_bottom_bar_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/sent_by_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_composer_chip.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/from_composer_drop_down_widget.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/view_entire_message_with_message_clipped_widget.dart';
@@ -216,6 +218,7 @@ class ComposerView extends GetWidget<ComposerController> {
                               }),
                               SubjectComposerWidget(
                                 focusNode: controller.subjectEmailInputFocusNode,
+                                trailing: RestrictedDistributionComposerChip(composerId: controller.composerId),
                                 textController: controller.subjectEmailInputController,
                                 onTextChange: controller.setSubjectEmail,
                                 padding: ComposerStyle.mobileSubjectPadding,
@@ -409,6 +412,7 @@ class ComposerView extends GetWidget<ComposerController> {
                       )),
                       SubjectComposerWidget(
                         focusNode: controller.subjectEmailInputFocusNode,
+                        trailing: RestrictedDistributionComposerChip(composerId: controller.composerId),
                         textController: controller.subjectEmailInputController,
                         onTextChange: controller.setSubjectEmail,
                         padding: ComposerStyle.mobileSubjectPadding,
@@ -476,6 +480,8 @@ class ComposerView extends GetWidget<ComposerController> {
                 sendMessageAction: () => controller.handleClickSendButton(context),
                 requestReadReceiptAction: () => controller.toggleRequestReadReceipt(context),
                 toggleMarkAsImportantAction: () => controller.toggleMarkAsImportant(context),
+                composerId: controller.composerId,
+                toggleRestrictedDistributionAction: () => controller.toggleRestrictedDistribution(context),
                 onOpenAiAssistantModal: controller.isAIScribeAvailable
                     ? controller.openAIAssistantModal
                     : null,

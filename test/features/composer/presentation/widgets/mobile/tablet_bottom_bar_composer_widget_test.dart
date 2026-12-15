@@ -38,6 +38,8 @@ Future<void> _pumpBottomBar(WidgetTester tester, {_Option anonymously = _notOffe
           toggleSendAnonymouslyAction: anonymously.toggle,
           isSendingOnBehalf: onBehalf.isOn,
           toggleSendOnBehalfAction: onBehalf.toggle,
+          composerId: null,
+          toggleRestrictedDistributionAction: () {},
         ),
       ),
     ),

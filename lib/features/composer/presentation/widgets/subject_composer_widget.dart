@@ -11,6 +11,7 @@ class SubjectComposerWidget extends StatelessWidget {
   final ValueChanged<String>? onTextChange;
   final EdgeInsetsGeometry? margin;
   final EdgeInsetsGeometry? padding;
+  final Widget? trailing;
 
   const SubjectComposerWidget({
     super.key,
@@ -19,6 +20,7 @@ class SubjectComposerWidget extends StatelessWidget {
     required this.onTextChange,
     this.margin,
     this.padding,
+    this.trailing,
   });
 
   @override
@@ -34,19 +36,33 @@ class SubjectComposerWidget extends StatelessWidget {
       ),
       margin: margin,
       padding: padding,
-      child: TextFieldBuilder(
-        cursorColor: SubjectComposerWidgetStyle.cursorColor,
-        focusNode: focusNode,
-        onTextChange: onTextChange,
-        maxLines: 1,
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText: AppLocalizations.of(context).subject,
-          hintStyle: SubjectComposerWidgetStyle.hintTextStyle,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Row(
+          children: [
+            Expanded(
+              child: TextFieldBuilder(
+                cursorColor: SubjectComposerWidgetStyle.cursorColor,
+                focusNode: focusNode,
+                onTextChange: onTextChange,
+                maxLines: 1,
+                decoration: InputDecoration(
+                  border: InputBorder.none,
+                  hintText: AppLocalizations.of(context).subject,
+                  hintStyle: SubjectComposerWidgetStyle.hintTextStyle,
+                ),
+                textDirection: DirectionUtils.getDirectionByLanguage(context),
+                textStyle: SubjectComposerWidgetStyle.inputTextStyle,
+                controller: textController,
+              ),
+            ),
+            if (trailing != null)
+              // Capped at half the row so a long trailing label never squeezes the subject out.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+                child: trailing,
+              ),
+          ],
         ),
-        textDirection: DirectionUtils.getDirectionByLanguage(context),
-        textStyle: SubjectComposerWidgetStyle.inputTextStyle,
-        controller: textController,
       ),
     );
   }
