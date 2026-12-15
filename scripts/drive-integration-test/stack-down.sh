@@ -25,9 +25,9 @@ remove_labelled() {
 }
 
 compose_down() (
-  local module="$1" project="tmail_drive_${owner}_$1" ids id working_dir volumes names name label
+  local module="$1" project="tmail_drive_${owner}_$1" ids id working_dir volumes names name label present=
   cd "$work/stack/$module" || return 1
-  local compose=(docker compose --env-file ../.env -f docker-compose.yml -p "$project")
+  local compose=(docker compose --progress quiet --env-file ../.env -f docker-compose.yml -p "$project")
   ids="$(docker ps -aq --filter "label=com.docker.compose.project=$project")" || return 1
   for id in $ids; do
     working_dir="$(docker inspect --format '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$id")" ||
@@ -41,11 +41,13 @@ compose_down() (
   while IFS= read -r name; do
     [[ -n "$name" ]] || continue
     if grep -Fxq -- "$name" <<< "$names"; then
+      present=1
       label="$(docker volume inspect --format '{{index .Labels "com.docker.compose.project"}}' "$name")" ||
         return 1
       [[ "$label" == "$project" ]] || return 1
     fi
   done <<< "$volumes"
+  [[ -n "$ids" || -n "$present" ]] || return 0 # the module never started
   "${compose[@]}" down -v --remove-orphans
 )
 

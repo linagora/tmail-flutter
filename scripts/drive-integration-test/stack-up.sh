@@ -111,10 +111,10 @@ owned_container() {
 proxy="$(owned_container reverse-proxy twake_auth)"
 network="$(docker inspect --format '{{json .NetworkSettings.Networks}}' "$proxy" |
   jq -er 'to_entries[] | select(.value.IPAddress == "172.27.0.100") | .key')"
-docker run -d --name drive-it-wellknown --network "$network" --network-alias wellknown-spike \
+docker run -d -q --name drive-it-wellknown --network "$network" --network-alias wellknown-spike \
   --label tmail.it=drive --label "tmail.it.run=$owner" \
   -v "$here/wellknown.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine >/dev/null
-docker run -d --name drive-it-fault-gate --network "$network" --network-alias fault-gate \
+docker run -d -q --name drive-it-fault-gate --network "$network" --network-alias fault-gate \
   --label tmail.it=drive --label "tmail.it.run=$owner" -p 127.0.0.1:8099:8080 \
   -v "$here/fault-gate.py:/gate.py:ro" python:3.12-alpine python -u /gate.py >/dev/null
 gate_up() {

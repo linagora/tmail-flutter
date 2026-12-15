@@ -76,8 +76,10 @@ cache_app_build() {
   if [[ ! -f "$out/manifest.webapp" ]]; then
     rm -rf -- "$out.tmp" "$src"
     git clone -q "$2" "$src" && git -C "$src" checkout -q --detach "$3" || cache_die "Unable to fetch $2."
-    docker run --rm --label tmail.it=drive --label "tmail.it.run=$4" -v "$src:/app" -w /app node:24 \
-      sh -c 'corepack enable && YARN_ENABLE_SCRIPTS=false yarn install --immutable && yarn build' \
+    # The container runs as root: hand the tree back so the host rm below does not fail file by file on Linux.
+    docker run --rm -q --label tmail.it=drive --label "tmail.it.run=$4" -v "$src:/app" -w /app node:24 \
+      sh -c 'corepack enable && YARN_ENABLE_SCRIPTS=false yarn install --immutable && yarn build; s=$?; chown -R "$0:$1" /app; exit $s' \
+      "$(id -u)" "$(id -g)" \
       > "$IT_WORK/$1-build.log" 2>&1 || { tail -n 30 "$IT_WORK/$1-build.log" >&2; cache_die "Unable to build $1."; }
     mkdir "$out.tmp" && cp -R "$src/build/." "$out.tmp/" && cp "$src/manifest.webapp" "$out.tmp/" &&
       mv "$out.tmp" "$out" || cache_die "Unable to store the $1 build."
