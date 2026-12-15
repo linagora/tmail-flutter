@@ -19,8 +19,10 @@ import 'package:tmail_ui_user/features/email/presentation/model/email_loaded.dar
 import 'package:tmail_ui_user/features/email/presentation/model/email_unsubscribe.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/smime_signature_status.dart';
 import 'package:tmail_ui_user/features/email/presentation/styles/email_view_app_bar_widget_styles.dart';
+import 'package:tmail_ui_user/features/email/presentation/widgets/email_attachment_indicator.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_receiver_widget.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_sender_builder.dart';
+import 'package:tmail_ui_user/features/email/presentation/widgets/email_sent_by_line.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_view_app_bar_widget.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/received_time_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -161,14 +163,9 @@ class InformationSenderAndReceiverBuilder extends StatelessWidget {
                                 onTapActionCallback: () => onEmailActionClick?.call(emailSelected, EmailActionType.unsubscribe),
                               ),
                             if (_showAttachmentIcon() && !isMobileResponsive)
-                              Padding(
+                              EmailAttachmentIndicator(
+                                imagePaths: imagePaths,
                                 padding: const EdgeInsetsDirectional.only(start: 8),
-                                child: SvgPicture.asset(
-                                  imagePaths.icAttachment,
-                                  colorFilter: AppColor.steelGray200.asFilter(),
-                                  width: 20,
-                                  height: 20,
-                                ),
                               ),
                             if (isInsideThreadDetailView && !isMobileResponsive)
                               ReceivedTimeBuilder(
@@ -228,14 +225,9 @@ class InformationSenderAndReceiverBuilder extends StatelessWidget {
                     Row(
                       children: [
                         if (_showAttachmentIcon())
-                          Padding(
+                          EmailAttachmentIndicator(
+                            imagePaths: imagePaths,
                             padding: const EdgeInsetsDirectional.only(end: 8),
-                            child: SvgPicture.asset(
-                              imagePaths.icAttachment,
-                              colorFilter: AppColor.steelGray200.asFilter(),
-                              width: 20,
-                              height: 20,
-                            ),
                           ),
                         ReceivedTimeBuilder(
                           emailSelected: emailSelected,
@@ -244,6 +236,11 @@ class InformationSenderAndReceiverBuilder extends StatelessWidget {
                         ),
                       ],
                     ),
+                  EmailSentByLine(
+                    email: emailLoaded?.emailCurrent,
+                    from: emailSelected.from,
+                    openEmailAddressDetailAction: openEmailAddressDetailAction,
+                  ),
                   if (emailSelected.countRecipients > 0 && showRecipients)
                     EmailReceiverWidget(
                       emailSelected: emailSelected,

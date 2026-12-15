@@ -32,6 +32,7 @@ class ThreadConstants {
   static final propertiesUpdatedDefault = propertiesDefault;
 
   static final propertiesGetEmailContent = Properties({
+    EmailProperty.sender,
     EmailProperty.bodyValues,
     EmailProperty.htmlBody,
     EmailProperty.attachments,
@@ -45,6 +46,7 @@ class ThreadConstants {
 
   static final propertiesGetDetailedEmail = Properties({
     EmailProperty.id,
+    EmailProperty.sender,
     EmailProperty.blobId,
     EmailProperty.subject,
     EmailProperty.from,

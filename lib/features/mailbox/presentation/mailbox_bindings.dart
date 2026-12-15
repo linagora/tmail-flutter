@@ -104,7 +104,8 @@ class MailboxBindings extends BaseBindings {
   @override
   void bindingsInteractor() {
     Get.lazyPut(() => GetAllMailboxInteractor(Get.find<MailboxRepository>()));
-    Get.lazyPut(() => GetCachedMailboxesInteractor(Get.find<MailboxRepository>()));
+    // Settings reads it after the route that first resolved it is gone.
+    Get.lazyPut(() => GetCachedMailboxesInteractor(Get.find<MailboxRepository>()), fenix: true);
     Get.lazyPut(() => RefreshAllMailboxInteractor(Get.find<MailboxRepository>()));
     Get.lazyPut(() => CreateNewMailboxInteractor(Get.find<MailboxRepository>()));
     Get.lazyPut(() => DeleteMultipleMailboxInteractor(Get.find<MailboxRepository>()));

@@ -72,6 +72,66 @@ void main() {
       });
     });
 
+    group('team-mailbox.send.anonymously', () {
+      test('parses the server string "true"', () {
+        final options = TMailServerSettingOptions.fromJson({
+          'team-mailbox.send.anonymously': 'true',
+        });
+        expect(options.sendAnonymouslyAsTeam, isTrue);
+        expect(options.isSendingAnonymouslyAsTeam, isTrue);
+      });
+
+      test('parses the server string "false"', () {
+        final options = TMailServerSettingOptions.fromJson({
+          'team-mailbox.send.anonymously': 'false',
+        });
+        expect(options.sendAnonymouslyAsTeam, isFalse);
+        expect(options.isSendingAnonymouslyAsTeam, isFalse);
+      });
+
+      test('defaults to naming the writer when the key is absent', () {
+        final options = TMailServerSettingOptions.fromJson({});
+        expect(options.sendAnonymouslyAsTeam, isNull);
+        expect(options.isSendingAnonymouslyAsTeam, isFalse);
+      });
+
+      test('serializes the value as the string the server stores', () {
+        final json = TMailServerSettingOptions(sendAnonymouslyAsTeam: true).toJson();
+        expect(json['team-mailbox.send.anonymously'], 'true');
+      });
+
+      test('omits the key while the user has not chosen', () {
+        final json = TMailServerSettingOptions().toJson();
+        expect(json.containsKey('team-mailbox.send.anonymously'), isFalse);
+      });
+
+      test('copyWith preserves the value', () {
+        final original = TMailServerSettingOptions(sendAnonymouslyAsTeam: true);
+        expect(original.copyWith(alwaysReadReceipts: true).sendAnonymouslyAsTeam, isTrue);
+      });
+
+      test('withSendAnonymouslyAsTeam sets the value and keeps the others', () {
+        final options = TMailServerSettingOptions(alwaysReadReceipts: true, sentryUserOptIn: true)
+            .withSendAnonymouslyAsTeam(true);
+        expect(options.sendAnonymouslyAsTeam, isTrue);
+        expect(options.alwaysReadReceipts, isTrue);
+        expect(options.sentryUserOptIn, isTrue);
+      });
+
+      test('withSentryUserOptIn preserves the value', () {
+        final options = TMailServerSettingOptions(sendAnonymouslyAsTeam: true)
+            .withSentryUserOptIn(true);
+        expect(options.sendAnonymouslyAsTeam, isTrue);
+      });
+
+      test('takes part in equality so a toggle is a change', () {
+        expect(
+          TMailServerSettingOptions(sendAnonymouslyAsTeam: true),
+          isNot(TMailServerSettingOptions(sendAnonymouslyAsTeam: false)),
+        );
+      });
+    });
+
     group('copyWith', () {
       test('keeps settings the patch does not mention', () {
         final updated = TMailServerSettingOptions(

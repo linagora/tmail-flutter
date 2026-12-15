@@ -6711,4 +6711,45 @@ class AppLocalizations {
       name: 'checkingTwakeDrive',
     );
   }
+
+  String get sendAnonymously {
+    return Intl.message(
+      'Send anonymously',
+      name: 'sendAnonymously',
+    );
+  }
+
+  String get turnOffSendAnonymously {
+    return Intl.message(
+      'Turn off anonymous sending',
+      name: 'turnOffSendAnonymously',
+    );
+  }
+
+  String get teamMailboxSending {
+    return Intl.message(
+      'Team mailboxes',
+      name: 'teamMailboxSending',
+    );
+  }
+
+  String get teamMailboxSendingSettingExplanation {
+    return Intl.message(
+      'When you send from a team mailbox, recipients see that you wrote the email on behalf of the team.',
+      name: 'teamMailboxSendingSettingExplanation',
+    );
+  }
+
+  String get teamMailboxSendingToggleDescription {
+    return Intl.message(
+      'Send anonymously from team mailboxes by default',
+      name: 'teamMailboxSendingToggleDescription',
+    );
+  }
+  String get sentBy {
+    return Intl.message(
+      'Sent by',
+      name: 'sentBy',
+    );
+  }
 }

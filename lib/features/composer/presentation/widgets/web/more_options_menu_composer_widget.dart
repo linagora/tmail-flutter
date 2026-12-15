@@ -26,6 +26,9 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
   final VoidCallback saveToTemplateAction;
   final VoidCallback deleteComposerAction;
   final VoidCallback toggleMarkAsImportantAction;
+  final bool isSendingAnonymously;
+  // Null hides the item: only a team identity can send anonymously.
+  final VoidCallback? toggleSendAnonymouslyAction;
 
   const MoreOptionsMenuComposerWidget({
     super.key,
@@ -43,6 +46,8 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
     required this.saveToTemplateAction,
     required this.deleteComposerAction,
     required this.toggleMarkAsImportantAction,
+    this.isSendingAnonymously = false,
+    this.toggleSendAnonymouslyAction,
   });
 
   @override
@@ -78,6 +83,14 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
           isSelected: hasRequestReadReceipt,
           onTap: toggleRequestReadReceiptAction,
         ),
+        if (toggleSendAnonymouslyAction != null)
+          _item(
+            key: const Key(UiKeys.sendAnonymouslyPopupItem),
+            icon: imagePaths.icEyeOff,
+            label: appLocalizations.sendAnonymously,
+            isSelected: isSendingAnonymously,
+            onTap: toggleSendAnonymouslyAction!,
+          ),
         if (_isPrintEnabled)
           _item(
             icon: imagePaths.icPrinter,

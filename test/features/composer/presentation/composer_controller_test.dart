@@ -33,6 +33,7 @@ import 'package:jmap_dart_client/jmap/core/error/set_error.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/core/unsigned_int.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:model/autocomplete/auto_complete_pattern.dart';
 import 'package:server_settings/server_settings/capability_server_settings.dart';
 import 'package:jmap_dart_client/jmap/identities/identity.dart';
@@ -66,6 +67,9 @@ import 'package:tmail_ui_user/features/composer/domain/state/send_email_state.da
 import 'package:tmail_ui_user/features/composer/domain/state/update_email_drafts_state.dart';
 import 'package:tmail_ui_user/features/composer/domain/usecases/get_autocomplete_interactor.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/ai_scribe/handle_ai_scribe_in_composer_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/model/composer_action_type.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_open_context_menu_extension.dart';
 import 'package:tmail_ui_user/features/email/domain/exceptions/email_exceptions.dart';
 import 'package:tmail_ui_user/features/email/domain/state/transform_html_email_content_state.dart';
 import 'package:tmail_ui_user/features/email/domain/state/get_email_content_state.dart';
@@ -75,11 +79,14 @@ import 'package:tmail_ui_user/features/composer/domain/usecases/create_new_and_s
 import 'package:tmail_ui_user/features/composer/domain/usecases/download_image_as_base64_interactor.dart';
 import 'package:tmail_ui_user/features/composer/domain/usecases/save_composer_cache_interactor.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
+import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_recipients_collapsed_extensions.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/update_screen_display_mode_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_list_identities_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/sanitize_signature_in_email_content_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/create_email_request.dart';
+import 'package:tmail_ui_user/features/sending_queue/domain/model/sending_email.dart';
+import 'package:tmail_ui_user/features/server_settings/presentation/bridge/server_settings_cache.dart';
 import 'package:tmail_ui_user/features/upload/presentation/validator/attachment_upload_validation_service.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_view_web.dart';
@@ -296,8 +303,10 @@ class MockMailboxDashBoardController extends Mock implements MailboxDashBoardCon
   @override
   int get minInputLengthAutocomplete => AppConfig.defaultMinInputLengthAutocomplete;
 
+  Map<MailboxId, PresentationMailbox> mailboxesOverride = {};
+
   @override
-  Map<MailboxId, PresentationMailbox> get mapMailboxById => {};
+  Map<MailboxId, PresentationMailbox> get mapMailboxById => mailboxesOverride;
 
   @override
   RxBool get isAppGridDialogDisplayed => false.obs;
@@ -2886,6 +2895,8 @@ void main() {
         ];
         controller.hasRequestReadReceipt.value = true;
         controller.isMarkAsImportant.value = true;
+        // An own-identity draft has no Sender header, so the choice must survive the reload as is.
+        controller.restoreSendAnonymously(false);
         controller.screenDisplayMode.value = ScreenDisplayMode.minimize;
         controller.emailIdEditing = EmailId(Id('saved-draft'));
         controller.currentTemplateEmailId = EmailId(Id('template'));
@@ -2924,12 +2935,62 @@ void main() {
         expect(restored.inlineImages?.single.blobId, Id('inline-blob'));
         expect(restored.hasRequestReadReceipt, isTrue);
         expect(restored.isMarkAsImportant, isTrue);
+        expect(restored.isSendingAnonymously, isFalse);
         expect(restored.displayMode, ScreenDisplayMode.minimize);
         expect(restored.savedEmailDraftId, EmailId(Id('saved-draft')));
         expect(restored.savedEmailTemplateId, EmailId(Id('template')));
         expect(restored.savedDraftMailboxId, isNull);
         expect(restored.savedDraftHash, 123);
         expect(restored.savedActionType, EmailActionType.compose);
+
+        ComposerArguments reloadedArguments() {
+          controller.onBeforeUnloadBrowserListener(html.Event('beforeunload'));
+          return ComposerArguments.fromSessionStorageBrowser(ComposerCache.fromJson(
+            jsonDecode(browser_html.window.sessionStorage[cacheKeyFor(composerId)]!),
+          ));
+        }
+
+        controller.restoreSendAnonymously(true);
+        expect(reloadedArguments().isSendingAnonymously, isTrue);
+
+        // Neither the user nor the settings decided yet, so the restore applies the default once it loads.
+        controller.hasChosenSendAnonymously = false;
+        controller.isSendingAnonymouslyByDefault = null;
+        expect(reloadedArguments().isSendingAnonymously, isNull);
+      });
+
+      test(
+        'the snapshot names the writer as Sender WHEN the default team identity is not applied yet',
+      () {
+        const composerId = 'reload-default-team-identity';
+        final teamRoot = PresentationMailbox(
+          MailboxId(Id('team-root')),
+          namespace: Namespace('TeamMailbox[team@domain.tld]'),
+        );
+        mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+        addTearDown(() => mockMailboxDashBoardController.mailboxesOverride = {});
+        final arguments = ComposerArguments(
+          emailActionType: EmailActionType.compose,
+          composerId: composerId,
+        );
+        final controller = createComposerController(
+          composerId: composerId,
+          arguments: arguments,
+        )..composerArguments.value = arguments;
+        controller.currentEmailActionType = arguments.emailActionType;
+        controller.listFromIdentities.value = [
+          Identity(id: IdentityId(Id('team-identity')), email: 'team@domain.tld'),
+        ];
+        controller.setTextEditorWeb('<p>hi</p>');
+        registerReloadHandler(controller, createSessionDatasource(composerId));
+
+        controller.onBeforeUnloadBrowserListener(html.Event('beforeunload'));
+
+        final cache = ComposerCache.fromJson(jsonDecode(
+          browser_html.window.sessionStorage[cacheKeyFor(composerId)]!,
+        ));
+        expect(cache.email?.from?.single.email, 'team@domain.tld');
+        expect(cache.email?.sender?.single.email, SessionFixtures.aliceSession.username.value);
       });
 
       group('inline images:', () {
@@ -3784,6 +3845,110 @@ void main() {
       }
     });
 
+    group('setupEmailContent - anonymity of a reopened email:', () {
+      const team = 'team@domain.tld';
+      const own = DelegationFixtures.aliceAddress;
+      final sender = {EmailAddress('Alice Writer', DelegationFixtures.aliceAddress)};
+      final teamRoot = PresentationMailbox(
+        MailboxId(Id('team-root')),
+        namespace: Namespace('TeamMailbox[$team]'),
+      );
+      final cases = <({String name, EmailActionType action, String from, Set<EmailAddress>? sender, bool fromCache, bool before, bool expected, bool mailboxesLoaded, bool contentHasFrom})>[
+        (name: 'reopening a team draft without a Sender header', action: EmailActionType.editDraft, from: team, sender: null, fromCache: false, before: false, expected: true, mailboxesLoaded: true, contentHasFrom: true),
+        (name: 'reopening a cached team draft without a Sender header', action: EmailActionType.editDraft, from: team, sender: null, fromCache: true, before: false, expected: true, mailboxesLoaded: true, contentHasFrom: true),
+        (name: 'reopening a team draft with a Sender header', action: EmailActionType.editDraft, from: team, sender: sender, fromCache: false, before: true, expected: false, mailboxesLoaded: true, contentHasFrom: true),
+        (name: 'reopening an own draft, which never has a Sender header', action: EmailActionType.editDraft, from: own, sender: null, fromCache: false, before: false, expected: false, mailboxesLoaded: true, contentHasFrom: true),
+        (name: 'reopening a draft without a Sender header before the mailboxes load', action: EmailActionType.editDraft, from: team, sender: null, fromCache: false, before: false, expected: true, mailboxesLoaded: false, contentHasFrom: true),
+        (name: 'editing a team email without a Sender header as new', action: EmailActionType.editAsNewEmail, from: team, sender: null, fromCache: false, before: false, expected: false, mailboxesLoaded: true, contentHasFrom: true),
+        (name: 'reopening a team draft whose content was fetched without From', action: EmailActionType.editDraft, from: team, sender: null, fromCache: false, before: false, expected: true, mailboxesLoaded: true, contentHasFrom: false),
+        (name: 'reopening a cached own draft whose content holds no From', action: EmailActionType.editDraft, from: own, sender: null, fromCache: true, before: false, expected: false, mailboxesLoaded: true, contentHasFrom: false),
+      ];
+
+      setUp(() => mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot});
+      tearDown(() => mockMailboxDashBoardController.mailboxesOverride = {});
+
+      for (final testCase in cases) {
+        test('SHOULD ${testCase.expected ? '' : 'NOT '}send anonymously WHEN ${testCase.name}', () async {
+          if (!testCase.mailboxesLoaded) mockMailboxDashBoardController.mailboxesOverride = {};
+          composerController?.currentEmailActionType = testCase.action;
+          composerController?.isSendingAnonymously.value = testCase.before;
+          final from = {EmailAddress(null, testCase.from)};
+          final email = Email(
+            id: EmailId(Id('e1')),
+            from: testCase.contentHasFrom ? from : null,
+            sender: testCase.sender,
+          );
+          when(mockGetEmailContentInteractor.execute(
+            any, any, any, any, any,
+            additionalProperties: anyNamed('additionalProperties'),
+          )).thenAnswer((_) => Stream.value(Right(testCase.fromCache
+              ? GetEmailContentFromCacheSuccess(htmlEmailContent: '<p>x</p>', emailCurrent: email)
+              : GetEmailContentSuccess(htmlEmailContent: '<p>x</p>', emailCurrent: email))));
+
+          await composerController?.setupEmailContent(ComposerArguments(
+            emailActionType: testCase.action,
+            displayMode: ScreenDisplayMode.normal,
+            presentationEmail: PresentationEmail(id: EmailId(Id('e1')), from: from),
+          ));
+
+          expect(composerController?.isSendingAnonymously.value, testCase.expected);
+        });
+      }
+
+      test('SHOULD keep the anonymity the user chose WHEN the draft content loads after the choice', () async {
+        composerController?.currentEmailActionType = EmailActionType.editDraft;
+        composerController?.isSendingAnonymously.value = false;
+        final from = {EmailAddress(null, 'team@domain.tld')};
+        when(mockGetEmailContentInteractor.execute(
+          any, any, any, any, any,
+          additionalProperties: anyNamed('additionalProperties'),
+        )).thenAnswer((_) => Stream.value(Right(GetEmailContentSuccess(
+          htmlEmailContent: '<p>x</p>',
+          emailCurrent: Email(
+            id: EmailId(Id('e1')),
+            from: from,
+            sender: {EmailAddress(null, DelegationFixtures.aliceAddress)},
+          ),
+        ))));
+
+        composerController?.toggleSendAnonymously();
+        await composerController?.setupEmailContent(ComposerArguments(
+          emailActionType: EmailActionType.editDraft,
+          displayMode: ScreenDisplayMode.normal,
+          presentationEmail: PresentationEmail(id: EmailId(Id('e1')), from: from),
+        ));
+
+        expect(composerController?.isSendingAnonymously.value, isTrue);
+      });
+
+      test('SHOULD keep my anonymity default of the new identity WHEN the draft content loads after an identity change', () async {
+        composerController?.currentEmailActionType = EmailActionType.editDraft;
+        composerController?.isSendingAnonymouslyByDefault = true;
+        composerController?.isSendingAnonymously.value = false;
+        final from = {EmailAddress(null, 'team@domain.tld')};
+        when(mockGetEmailContentInteractor.execute(
+          any, any, any, any, any,
+          additionalProperties: anyNamed('additionalProperties'),
+        )).thenAnswer((_) => Stream.value(Right(GetEmailContentSuccess(
+          htmlEmailContent: '<p>x</p>',
+          emailCurrent: Email(
+            id: EmailId(Id('e1')),
+            from: from,
+            sender: {EmailAddress(null, DelegationFixtures.aliceAddress)},
+          ),
+        ))));
+
+        await composerController?.onChangeIdentity(null);
+        await composerController?.setupEmailContent(ComposerArguments(
+          emailActionType: EmailActionType.editDraft,
+          displayMode: ScreenDisplayMode.normal,
+          presentationEmail: PresentationEmail(id: EmailId(Id('e1')), from: from),
+        ));
+
+        expect(composerController?.isSendingAnonymously.value, isTrue);
+      });
+    });
+
     group('setupEmailContent - mailto textEditorWeb:', () {
       for (final actionType in [
         EmailActionType.composeFromMailtoUri,
@@ -4406,6 +4571,9 @@ void main() {
     });
 
     group('setupEmailRequestReadReceiptFlag:', () {
+      late ProviderContainer serverSettingsContainer;
+      late ServerSettingsCache serverSettingsCache;
+
       // Extension reads capabilityServerSettings off the session (not a mockable member).
       Session sessionWithServerSettings() {
         final base = SessionFixtures.aliceSession;
@@ -4447,10 +4615,38 @@ void main() {
         when(mockUploadController.attachmentsUploaded).thenReturn([]);
         composerController!.currentEmailActionType = EmailActionType.compose;
         composerController!.hasRequestReadReceipt.value = false;
+        composerController!.isSendingAnonymously.value = false;
+        composerController!.isSendingAnonymouslyByDefault = false;
+        serverSettingsContainer = ProviderContainer();
+        serverSettingsCache = RiverpodServerSettingsCache(serverSettingsContainer);
+        Get.put<ServerSettingsCache>(serverSettingsCache);
+        mockMailboxDashBoardController.shownAccountCapabilitiesOverride =
+            ShownAccountCapabilities.of(
+          ActiveAccount.personal(DelegationFixtures.session()),
+        );
       });
 
+      tearDown(() {
+        Get.delete<ServerSettingsCache>();
+        serverSettingsContainer.dispose();
+        mockMailboxDashBoardController.shownAccountCapabilitiesOverride =
+            ShownAccountCapabilities.of(null);
+      });
+
+      Future<bool> baselineMatchesComposer() async {
+        final baseline = composerController!.savedEmailDraftHash;
+        await composerController!.updateSavedEmailDraftHash();
+        return composerController!.savedEmailDraftHash == baseline;
+      }
+
+      void stubServerSettings(TMailServerSettingOptions options) {
+        when(mockGetServerSettingInteractor.execute(any)).thenAnswer(
+          (_) => Stream.value(Right(GetServerSettingSuccess(options))),
+        );
+      }
+
       test(
-        'SHOULD NOT call getServerSettingInteractor and keep hasRequestReadReceipt false '
+        'SHOULD read my settings, apply only the anonymity default and keep hasRequestReadReceipt false '
         'WHEN a delegated account is shown',
         () async {
           mockMailboxDashBoardController.shownAccountCapabilitiesOverride =
@@ -4458,14 +4654,816 @@ void main() {
             DelegationFixtures.session(),
             DelegationFixtures.bobAccountId,
           ));
+          stubServerSettings(TMailServerSettingOptions(
+            alwaysReadReceipts: true,
+            sendAnonymouslyAsTeam: true,
+          ));
 
           composerController!.setupEmailRequestReadReceiptFlag(
             ComposerArguments(emailActionType: EmailActionType.compose),
           );
           await pumpEventQueue();
 
-          verifyNever(mockGetServerSettingInteractor.execute(any));
+          verify(mockGetServerSettingInteractor.execute(DelegationFixtures.aliceAccountId))
+              .called(1);
           expect(composerController!.hasRequestReadReceipt.value, isFalse);
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+        },
+      );
+
+      test(
+        'SHOULD apply the anonymity default of my settings '
+        'WHEN a new email is composed',
+        () async {
+          stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+          expect(composerController!.isSendingAnonymouslyByDefault, isTrue);
+        },
+      );
+
+      test(
+        'SHOULD keep the anonymity the user chose '
+        'WHEN my settings arrive later with anonymity off',
+        () async {
+          stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: false));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          composerController!.toggleSendAnonymously();
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+          expect(composerController!.isSendingAnonymouslyByDefault, isFalse);
+        },
+      );
+
+      test(
+        'SHOULD keep sending with my name '
+        'WHEN the user turns anonymity on then off while my settings load with anonymity on',
+        () async {
+          stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          composerController!.toggleSendAnonymously();
+          composerController!.toggleSendAnonymously();
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isFalse);
+        },
+      );
+
+      for (final actionType in [
+        EmailActionType.reopenComposerBrowser,
+        EmailActionType.restoreComposerFromPersistentCache,
+      ]) {
+        test(
+          'SHOULD keep the anonymity the user chose '
+          'WHEN the composer restored by $actionType without an anonymity choice gets my settings later',
+          () async {
+            composerController!.currentEmailActionType = actionType;
+            stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: false));
+
+            composerController!.setupEmailRequestReadReceiptFlag(
+              ComposerArguments(emailActionType: actionType, hasRequestReadReceipt: false),
+            );
+            composerController!.toggleSendAnonymously();
+            await pumpEventQueue();
+
+            expect(composerController!.isSendingAnonymously.value, isTrue);
+          },
+        );
+      }
+
+      test(
+        'SHOULD NOT count the anonymity default as an edit '
+        'WHEN a composer restored without an anonymity choice gets my settings',
+        () async {
+          composerController!.currentEmailActionType = EmailActionType.restoreComposerFromPersistentCache;
+          await composerController!.updateSavedEmailDraftHash();
+          stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(
+              emailActionType: EmailActionType.restoreComposerFromPersistentCache,
+              hasRequestReadReceipt: false,
+            ),
+          );
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+          expect(await baselineMatchesComposer(), isTrue);
+        },
+      );
+
+      test(
+        'SHOULD ask to save on close '
+        'WHEN the toggle changed after the saved draft was submitted',
+        () async {
+          composerController!.isSendingAnonymously.value = true;
+
+          await composerController!.updateSavedEmailDraftHash(isSendingAnonymously: false);
+
+          expect(await baselineMatchesComposer(), isFalse);
+        },
+      );
+
+      test(
+        'SHOULD keep the composer unchanged '
+        'WHEN the toggle still matches the saved draft',
+        () async {
+          composerController!.isSendingAnonymously.value = true;
+
+          await composerController!.updateSavedEmailDraftHash(isSendingAnonymously: true);
+
+          expect(await baselineMatchesComposer(), isTrue);
+        },
+      );
+
+      test(
+        'SHOULD keep the recovered content unsaved '
+        'WHEN a composer restored without a baseline gets my settings',
+        () async {
+          composerController!.currentEmailActionType = EmailActionType.restoreComposerFromPersistentCache;
+          stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(
+              emailActionType: EmailActionType.restoreComposerFromPersistentCache,
+              hasRequestReadReceipt: false,
+            ),
+          );
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+          expect(composerController!.savedEmailDraftHash, isNull);
+        },
+      );
+
+      test(
+        'SHOULD keep an edit made while the default applies unsaved '
+        'WHEN a restored composer gets my settings',
+        () async {
+          composerController!.currentEmailActionType = EmailActionType.restoreComposerFromPersistentCache;
+          await composerController!.updateSavedEmailDraftHash();
+          final firstRead = Completer<String>();
+          var reads = 0;
+          when(mockComposerRepository.removeCollapsedExpandedSignatureEffect(
+            emailContent: anyNamed('emailContent'),
+          )).thenAnswer((_) => ++reads == 1 ? firstRead.future : Future.value(''));
+          stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(
+              emailActionType: EmailActionType.restoreComposerFromPersistentCache,
+              hasRequestReadReceipt: false,
+            ),
+          );
+          await pumpEventQueue();
+          expect(reads, 1);
+          composerController!.setSubjectEmail('Edited while the default applied');
+          firstRead.complete('');
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+          expect(await baselineMatchesComposer(), isFalse);
+        },
+      );
+
+      test(
+        'SHOULD cache no anonymity choice '
+        'WHEN a reload happens while the late default applies',
+        () async {
+          composerController!.currentEmailActionType = EmailActionType.restoreComposerFromPersistentCache;
+          await composerController!.updateSavedEmailDraftHash();
+          composerController!.isSendingAnonymouslyByDefault = null;
+          final contentRead = Completer<String>();
+          when(mockComposerRepository.removeCollapsedExpandedSignatureEffect(
+            emailContent: anyNamed('emailContent'),
+          )).thenAnswer((_) => contentRead.future);
+          stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(
+              emailActionType: EmailActionType.restoreComposerFromPersistentCache,
+              hasRequestReadReceipt: false,
+            ),
+          );
+          await pumpEventQueue();
+          expect(composerController!.sendAnonymouslyToCache, isNull);
+
+          contentRead.complete('');
+          await pumpEventQueue();
+          expect(composerController!.sendAnonymouslyToCache, isTrue);
+        },
+      );
+
+      test(
+        'SHOULD apply my late default '
+        'WHEN the identity of a composer restored with an anonymity choice changes before my settings load',
+        () async {
+          composerController!.currentEmailActionType = EmailActionType.reopenComposerBrowser;
+          composerController!.isSendingAnonymouslyByDefault = null;
+          final settings = StreamController<Either<Failure, Success>>();
+          addTearDown(settings.close);
+          when(mockGetServerSettingInteractor.execute(any)).thenAnswer((_) => settings.stream);
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(
+              emailActionType: EmailActionType.reopenComposerBrowser,
+              hasRequestReadReceipt: false,
+              isSendingAnonymously: false,
+            ),
+          );
+          await composerController!.onChangeIdentity(null);
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+        },
+      );
+
+      test(
+        'SHOULD wait for my anonymity default before a team send '
+        'WHEN the user sends before my settings load',
+        () async {
+          final teamRoot = PresentationMailbox(
+            MailboxId(Id('team-root')),
+            namespace: Namespace('TeamMailbox[team@domain.tld]'),
+          );
+          mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+          addTearDown(() {
+            mockMailboxDashBoardController.mailboxesOverride = {};
+            composerController!.identitySelected.value = null;
+          });
+          composerController!.identitySelected.value = Identity(
+            id: IdentityId(Id('team-identity')),
+            email: 'team@domain.tld',
+          );
+          composerController!.isSendingAnonymouslyByDefault = null;
+          final settings = StreamController<Either<Failure, Success>>();
+          addTearDown(settings.close);
+          when(mockGetServerSettingInteractor.execute(any)).thenAnswer((_) => settings.stream);
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          var ready = false;
+          unawaited(composerController!.waitForTeamAnonymityDefault().then((_) => ready = true));
+          await pumpEventQueue();
+          expect(ready, isFalse);
+
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await pumpEventQueue();
+
+          expect(ready, isTrue);
+          expect(composerController!.teamMailboxSender, isNull);
+        },
+      );
+
+      void selectIdentity(String email) {
+        final teamRoot = PresentationMailbox(
+          MailboxId(Id('team-root')),
+          namespace: Namespace('TeamMailbox[team@domain.tld]'),
+        );
+        mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+        addTearDown(() {
+          mockMailboxDashBoardController.mailboxesOverride = {};
+          composerController!.identitySelected.value = null;
+        });
+        composerController!.identitySelected.value = Identity(
+          id: IdentityId(Id(email.split('@').first)),
+          email: email,
+        );
+      }
+
+      StreamController<Either<Failure, Success>> pendingSettings() {
+        composerController!.isSendingAnonymouslyByDefault = null;
+        final settings = StreamController<Either<Failure, Success>>();
+        addTearDown(() async {
+          if (settings.isClosed) return;
+          settings.add(Left(GetServerSettingFailure(Exception('test ended'))));
+          await settings.close();
+        });
+        when(mockGetServerSettingInteractor.execute(any)).thenAnswer((_) => settings.stream);
+        return settings;
+      }
+
+      Future<bool> isReadyBeforeSettingsLoad() async {
+        var ready = false;
+        unawaited(composerController!.waitForTeamAnonymityDefault().then((_) => ready = true));
+        await pumpEventQueue();
+        return ready;
+      }
+
+      test(
+        'SHOULD not wait for my settings '
+        'WHEN the user sends from a personal identity before they load',
+        () async {
+          selectIdentity('alice@domain.tld');
+          pendingSettings();
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+
+          expect(await isReadyBeforeSettingsLoad(), isTrue);
+        },
+      );
+
+      test(
+        'SHOULD not wait for my settings '
+        'WHEN the user already chose the anonymity of a team send',
+        () async {
+          selectIdentity('team@domain.tld');
+          pendingSettings();
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          composerController!.toggleSendAnonymously();
+
+          expect(await isReadyBeforeSettingsLoad(), isTrue);
+        },
+      );
+
+      test(
+        'SHOULD keep the restored read receipt '
+        'WHEN a composer restored without an anonymity choice gets my settings',
+        () async {
+          composerController!.currentEmailActionType = EmailActionType.restoreComposerFromPersistentCache;
+          stubServerSettings(TMailServerSettingOptions(
+            alwaysReadReceipts: true,
+            sendAnonymouslyAsTeam: true,
+          ));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(
+              emailActionType: EmailActionType.restoreComposerFromPersistentCache,
+              hasRequestReadReceipt: false,
+            ),
+          );
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+          expect(composerController!.hasRequestReadReceipt.value, isFalse);
+        },
+      );
+
+      Future<BuildContext> pumpSendContext(WidgetTester tester) async {
+        late BuildContext capturedContext;
+        await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
+          child: Builder(builder: (context) {
+            capturedContext = context;
+            return const SizedBox.shrink();
+          }),
+        ));
+        await tester.pump();
+        final validationService = MockAttachmentUploadValidationService();
+        when(validationService.isExceededMaxSizeAttachmentsPerEmail()).thenReturn(false);
+        when(mockUploadController.allUploadAttachmentsCompleted).thenReturn(true);
+        when(mockCreateNewAndSendEmailInteractor.execute(
+          createEmailRequest: anyNamed('createEmailRequest'),
+        )).thenAnswer((_) => Stream.value(
+          Left(SendEmailFailure(exception: ForbiddenToSendException())),
+        ));
+        composerController!
+          ..attachmentUploadValidationService = validationService
+          ..isEnableEmailSendButton.value = true
+          ..subjectEmail.value = 'subject'
+          ..isEmailBodyLoaded = true
+          ..composerArguments.value = ComposerArguments();
+        return capturedContext;
+      }
+
+      for (final saved in <(String, Success)>[
+        ('creates', SaveEmailAsDraftsSuccess(EmailId(Id('draft')), null)),
+        ('updates', UpdateEmailDraftsSuccess(emailId: EmailId(Id('draft')), attachments: const [], htmlBodyAttachments: const [])),
+      ]) {
+        testWidgets(
+          'SHOULD ask to save on close '
+          'WHEN my anonymous default loads while a team draft save ${saved.$1} it',
+          (tester) async {
+            final context = await pumpSendContext(tester);
+            selectIdentity('team@domain.tld');
+            final settings = pendingSettings();
+            composerController!.setupEmailRequestReadReceiptFlag(
+              ComposerArguments(emailActionType: EmailActionType.compose),
+            );
+            final save = StreamController<Either<Failure, Success>>();
+            addTearDown(save.close);
+            when(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+              createEmailRequest: anyNamed('createEmailRequest'),
+              cancelToken: anyNamed('cancelToken'),
+            )).thenAnswer((_) => save.stream);
+
+            composerController!.handleClickSaveAsDraftsButton(context);
+            await tester.pump();
+            settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+            await settings.close();
+            await tester.pump();
+            await tester.pump();
+            expect(composerController!.isSendingAnonymously.value, isTrue);
+            save.add(Right(saved.$2));
+            await tester.pumpAndSettle();
+
+            expect(await baselineMatchesComposer(), isFalse);
+          },
+        );
+      }
+
+      testWidgets(
+        'SHOULD send a team email without me as Sender '
+        'WHEN Send is clicked before my anonymous default loads',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          selectIdentity('team@domain.tld');
+          final settings = pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+
+          composerController!.handleClickSendButton(context);
+          await tester.pump();
+          await tester.pump();
+          verifyNever(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+          ));
+
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await tester.pumpAndSettle();
+
+          final request = verify(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: captureAnyNamed('createEmailRequest'),
+          )).captured.single as CreateEmailRequest;
+          expect(request.sender, isNull);
+        },
+      );
+
+      testWidgets(
+        'SHOULD not send '
+        'WHEN the composer closes while a team send waits for my anonymous default',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          selectIdentity('team@domain.tld');
+          final settings = pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+
+          composerController!.handleClickSendButton(context);
+          await tester.pump();
+          await tester.pump();
+          await tester.pumpWidget(const SizedBox.shrink());
+
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await tester.pumpAndSettle();
+
+          verifyNever(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+          ));
+        },
+      );
+
+      testWidgets(
+        'SHOULD still send a team email '
+        'WHEN my settings never load after Send is clicked',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          selectIdentity('team@domain.tld');
+          pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+
+          composerController!.handleClickSendButton(context);
+          await tester.pump(const Duration(seconds: 9));
+          verifyNever(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+          ));
+
+          await tester.pump(const Duration(seconds: 2));
+          await tester.pump();
+
+          final request = verify(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: captureAnyNamed('createEmailRequest'),
+          )).captured.single as CreateEmailRequest;
+          expect(request.sender, isNotNull);
+        },
+      );
+
+      testWidgets(
+        'SHOULD not send '
+        'WHEN Delete is tapped while a team send waits for my anonymous default',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          selectIdentity('team@domain.tld');
+          final settings = pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+
+          composerController!.handleClickSendButton(context);
+          await tester.pump();
+          await tester.pump();
+          composerController!.handleClickDeleteComposer();
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await tester.pumpAndSettle();
+
+          verifyNever(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+          ));
+        },
+      );
+
+      testWidgets(
+        'SHOULD keep Send locked '
+        'WHEN the attachment reminder is confirmed while a team send waits for my anonymous default',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          composerController!.subjectEmail.value = 'See the attached file';
+          selectIdentity('team@domain.tld');
+          final settings = pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          final reminder = find.byKey(const Key('attachment_reminder_modal'));
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          expect(reminder, findsOneWidget);
+          await tester.tap(find.descendant(
+            of: reminder,
+            matching: find.text(AppLocalizations.of(context).sendMessage),
+          ).last);
+          await tester.pumpAndSettle();
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          expect(reminder, findsNothing);
+
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await tester.pumpAndSettle();
+
+          verify(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+          )).called(1);
+        },
+      );
+
+      testWidgets(
+        'SHOULD keep Send locked '
+        'WHEN an empty subject is confirmed while a team send waits for my anonymous default',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          composerController!.subjectEmail.value = '';
+          selectIdentity('team@domain.tld');
+          final settings = pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          final sendAnyway = find.text(AppLocalizations.of(context).send_anyway);
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          expect(sendAnyway, findsOneWidget);
+          await tester.tap(sendAnyway);
+          await tester.pumpAndSettle();
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          expect(sendAnyway, findsNothing);
+
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await tester.pumpAndSettle();
+
+          verify(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+          )).called(1);
+        },
+      );
+
+      testWidgets(
+        'SHOULD unlock Send '
+        'WHEN the empty subject dialog is cancelled',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          composerController!.subjectEmail.value = '';
+          final sendAnyway = find.text(AppLocalizations.of(context).send_anyway);
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(AppLocalizations.of(context).cancel));
+          await tester.pumpAndSettle();
+          expect(sendAnyway, findsNothing);
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          expect(sendAnyway, findsOneWidget);
+        },
+      );
+
+      test(
+        'SHOULD apply the anonymity default saved in Preferences '
+        'WHEN the composer fetch of the server settings fails',
+        () async {
+          when(mockGetServerSettingInteractor.execute(any)).thenAnswer((_) async* {
+            serverSettingsCache.store(
+              DelegationFixtures.aliceAccountId,
+              TMailServerSettingOptions(sendAnonymouslyAsTeam: true),
+            );
+            yield Left(GetServerSettingFailure(Exception('offline')));
+          });
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+        },
+      );
+
+      test(
+        'SHOULD apply the anonymity default saved in Preferences '
+        'WHEN it is stored while the composer fetches the server settings',
+        () async {
+          when(mockGetServerSettingInteractor.execute(any)).thenAnswer((_) async* {
+            serverSettingsCache.store(
+              DelegationFixtures.aliceAccountId,
+              TMailServerSettingOptions(sendAnonymouslyAsTeam: true),
+            );
+            yield Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: false)));
+          });
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+          expect(composerController!.isSendingAnonymouslyByDefault, isTrue);
+        },
+      );
+
+      test(
+        'SHOULD apply the anonymity default but not the read-receipt preference '
+        'WHEN an email is edited as new',
+        () async {
+          composerController!.currentEmailActionType = EmailActionType.editAsNewEmail;
+          stubServerSettings(TMailServerSettingOptions(
+            alwaysReadReceipts: true,
+            sendAnonymouslyAsTeam: true,
+          ));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.editAsNewEmail),
+          );
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+          expect(composerController!.hasRequestReadReceipt.value, isFalse);
+        },
+      );
+
+      for (final actionType in [
+        EmailActionType.reopenComposerBrowser,
+        EmailActionType.restoreComposerFromPersistentCache,
+      ]) {
+        test(
+          'SHOULD keep the restored anonymity and only remember my default '
+          'WHEN the composer is restored by $actionType',
+          () async {
+            composerController!.currentEmailActionType = actionType;
+            stubServerSettings(TMailServerSettingOptions(
+              alwaysReadReceipts: true,
+              sendAnonymouslyAsTeam: true,
+            ));
+
+            composerController!.setupEmailRequestReadReceiptFlag(
+              ComposerArguments(
+                emailActionType: actionType,
+                hasRequestReadReceipt: false,
+                isSendingAnonymously: false,
+              ),
+            );
+            await pumpEventQueue();
+
+            expect(composerController!.isSendingAnonymously.value, isFalse);
+            expect(composerController!.hasRequestReadReceipt.value, isFalse);
+            expect(composerController!.isSendingAnonymouslyByDefault, isTrue);
+          },
+        );
+      }
+
+      final queueCases = <({String name, String from, Set<EmailAddress>? sender, bool expected})>[
+        (name: 'a team email queued without a Sender header', from: 'team@domain.tld', sender: null, expected: true),
+        (name: 'a team email queued with a Sender header', from: 'team@domain.tld', sender: {EmailAddress('Alice', DelegationFixtures.aliceAddress)}, expected: false),
+        (name: 'an own email queued without a Sender header', from: DelegationFixtures.aliceAddress, sender: null, expected: false),
+      ];
+
+      for (final testCase in queueCases) {
+        test(
+          'SHOULD ${testCase.expected ? '' : 'NOT '}send anonymously '
+          'WHEN ${testCase.name} is edited',
+          () async {
+            final teamRoot = PresentationMailbox(
+              MailboxId(Id('team-root')),
+              namespace: Namespace('TeamMailbox[team@domain.tld]'),
+            );
+            mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+            addTearDown(() => mockMailboxDashBoardController.mailboxesOverride = {});
+            composerController!.currentEmailActionType = EmailActionType.editSendingEmail;
+            stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
+
+            composerController!.setupEmailRequestReadReceiptFlag(
+              ComposerArguments(
+                emailActionType: EmailActionType.editSendingEmail,
+                sendingEmail: SendingEmail(
+                  sendingId: 'sending-id',
+                  email: Email(from: {EmailAddress(null, testCase.from)}, sender: testCase.sender),
+                  emailActionType: EmailActionType.compose,
+                  createTime: DateTime(2026),
+                ),
+              ),
+            );
+            await pumpEventQueue();
+
+            expect(composerController!.isSendingAnonymously.value, testCase.expected);
+          },
+        );
+      }
+
+      for (final actionType in [
+        EmailActionType.reopenComposerBrowser,
+        EmailActionType.restoreComposerFromPersistentCache,
+      ]) {
+        test(
+          'SHOULD apply my anonymity default '
+          'WHEN the composer restored by $actionType was cached without an anonymity choice',
+          () async {
+            composerController!.currentEmailActionType = actionType;
+            stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
+
+            composerController!.setupEmailRequestReadReceiptFlag(
+              ComposerArguments(emailActionType: actionType, hasRequestReadReceipt: false),
+            );
+            await pumpEventQueue();
+
+            expect(composerController!.isSendingAnonymously.value, isTrue);
+            expect(composerController!.hasRequestReadReceipt.value, isFalse);
+          },
+        );
+      }
+
+      test(
+        'SHOULD keep a newer cached entry '
+        'WHEN it is stored while the composer fetches the server settings',
+        () async {
+          final saved = TMailServerSettingOptions(alwaysReadReceipts: true);
+          when(mockGetServerSettingInteractor.execute(any)).thenAnswer((_) async* {
+            serverSettingsCache.store(DelegationFixtures.aliceAccountId, saved);
+            yield Right(GetServerSettingSuccess(TMailServerSettingOptions(alwaysReadReceipts: false)));
+          });
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          await pumpEventQueue();
+
+          expect(serverSettingsCache.freshOptionsOf(DelegationFixtures.aliceAccountId), saved);
+        },
+      );
+
+      test(
+        'SHOULD NOT change the draft anonymity '
+        'WHEN a draft is edited',
+        () async {
+          composerController!.currentEmailActionType = EmailActionType.editDraft;
+          composerController!.isSendingAnonymously.value = false;
+          stubServerSettings(TMailServerSettingOptions(sendAnonymouslyAsTeam: true));
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.editDraft),
+          );
+          await pumpEventQueue();
+
+          expect(composerController!.isSendingAnonymously.value, isFalse);
         },
       );
 
@@ -4496,6 +5494,186 @@ void main() {
           expect(composerController!.hasRequestReadReceipt.value, isTrue);
         },
       );
+
+      test(
+        'SHOULD NOT call getServerSettingInteractor and follow the cached setting '
+        'WHEN fresh server settings of my account are cached',
+        () async {
+          serverSettingsCache.store(
+            DelegationFixtures.aliceAccountId,
+            TMailServerSettingOptions(alwaysReadReceipts: true),
+          );
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          await pumpEventQueue();
+
+          verifyNever(mockGetServerSettingInteractor.execute(any));
+          expect(composerController!.hasRequestReadReceipt.value, isTrue);
+        },
+      );
+
+      test(
+        'SHOULD cache the fetched server settings '
+        'WHEN nothing is cached for my account',
+        () async {
+          final fetched = TMailServerSettingOptions(alwaysReadReceipts: true);
+          when(mockGetServerSettingInteractor.execute(any)).thenAnswer(
+            (_) => Stream.value(Right(GetServerSettingSuccess(fetched))),
+          );
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          await pumpEventQueue();
+
+          expect(
+            serverSettingsCache.freshOptionsOf(DelegationFixtures.aliceAccountId),
+            fetched,
+          );
+        },
+      );
+
+      test(
+        'SHOULD NOT cache anything and keep hasRequestReadReceipt false '
+        'WHEN the server settings fetch fails',
+        () async {
+          when(mockGetServerSettingInteractor.execute(any)).thenAnswer(
+            (_) => Stream.value(Left(GetServerSettingFailure(StateError('failed')))),
+          );
+
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          await pumpEventQueue();
+
+          expect(
+            serverSettingsCache.freshOptionsOf(DelegationFixtures.aliceAccountId),
+            isNull,
+          );
+          expect(composerController!.hasRequestReadReceipt.value, isFalse);
+        },
+      );
+    });
+
+    group('team mailbox sender:', () {
+      final teamIdentity = Identity(
+        id: IdentityId(Id('team-identity')),
+        name: 'Team',
+        email: 'team@domain.tld',
+      );
+      final ownIdentity = Identity(
+        id: IdentityId(Id('own-identity')),
+        name: 'Alice Writer',
+        email: DelegationFixtures.aliceAddress,
+      );
+      final teamRoot = PresentationMailbox(
+        MailboxId(Id('team-root')),
+        namespace: Namespace('TeamMailbox[team@domain.tld]'),
+      );
+
+      setUp(() {
+        mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+        composerController!.listFromIdentities.value = [teamIdentity, ownIdentity];
+        composerController!.isSendingAnonymously.value = false;
+        composerController!.isSendingAnonymouslyByDefault = false;
+      });
+
+      tearDown(() {
+        mockMailboxDashBoardController.mailboxesOverride = {};
+        composerController!.listFromIdentities.clear();
+        composerController!.identitySelected.value = null;
+      });
+
+      test('SHOULD name the signed-in user with the name of their own identity WHEN a team identity is selected', () {
+        composerController!.identitySelected.value = teamIdentity;
+
+        expect(
+          composerController!.teamMailboxSender,
+          {EmailAddress('Alice Writer', DelegationFixtures.aliceAddress)},
+        );
+      });
+
+      test('SHOULD name the signed-in user without a name WHEN they have no own identity', () {
+        composerController!.listFromIdentities.value = [teamIdentity];
+        composerController!.identitySelected.value = teamIdentity;
+
+        expect(
+          composerController!.teamMailboxSender,
+          {EmailAddress(null, DelegationFixtures.aliceAddress)},
+        );
+      });
+
+      test('SHOULD NOT name a sender WHEN the team identity sends anonymously', () {
+        composerController!.identitySelected.value = teamIdentity;
+        composerController!.toggleSendAnonymously();
+
+        expect(composerController!.isSentByShown, isFalse);
+        expect(composerController!.teamMailboxSender, isNull);
+      });
+
+      test('SHOULD NOT name a sender WHEN the user sends from their own identity', () {
+        composerController!.identitySelected.value = ownIdentity;
+
+        expect(composerController!.isTeamIdentitySelected, isFalse);
+        expect(composerController!.teamMailboxSender, isNull);
+      });
+
+      test('SHOULD offer every composer action WHEN a team identity is selected', () {
+        composerController!.identitySelected.value = teamIdentity;
+
+        expect(composerController!.contextMenuActionTypes, ComposerActionType.values);
+      });
+
+      test('SHOULD NOT offer sending anonymously WHEN an own identity is selected', () {
+        composerController!.identitySelected.value = ownIdentity;
+
+        expect(
+          composerController!.contextMenuActionTypes,
+          ComposerActionType.values.where((actionType) => actionType != ComposerActionType.sendAnonymously),
+        );
+      });
+
+      test('SHOULD show the From row WHEN a team identity is selected while From is collapsed', () {
+        composerController!.fromRecipientState.value = PrefixRecipientState.disabled;
+        composerController!.identitySelected.value = teamIdentity;
+
+        expect(composerController!.fromRowState, PrefixRecipientState.enabled);
+      });
+
+      test('SHOULD keep the From row collapsed WHEN an own identity is selected', () {
+        composerController!.fromRecipientState.value = PrefixRecipientState.disabled;
+        composerController!.identitySelected.value = ownIdentity;
+
+        expect(composerController!.fromRowState, PrefixRecipientState.disabled);
+      });
+
+      test('SHOULD put the sender into the email request WHEN a team identity is selected', () async {
+        composerController!.identitySelected.value = teamIdentity;
+        composerController!.composerArguments.value =
+            ComposerArguments(emailActionType: EmailActionType.compose);
+        composerController!.currentEmailActionType = EmailActionType.compose;
+        when(mockComposerRepository.removeCollapsedExpandedSignatureEffect(
+          emailContent: anyNamed('emailContent'),
+        )).thenAnswer((_) async => '');
+        when(mockUploadController.attachmentsUploaded).thenReturn([]);
+        when(mockUploadController.mapInlineAttachments).thenReturn({});
+
+        final request = await composerController!.buildCreateEmailRequestForAutoSave(htmlContent: '<p>body</p>');
+
+        expect(request?.sender, {EmailAddress('Alice Writer', DelegationFixtures.aliceAddress)});
+      });
+
+      test('SHOULD restore my anonymity default WHEN the user picks another identity', () async {
+        composerController!.isSendingAnonymouslyByDefault = true;
+        composerController!.identitySelected.value = teamIdentity;
+        composerController!.isSendingAnonymously.value = false;
+
+        await composerController!.onChangeIdentity(null);
+
+        expect(composerController!.isSendingAnonymously.value, isTrue);
+      });
     });
 
     group('setupListIdentities of the shown account:', () {

@@ -19,6 +19,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_r
 import 'package:tmail_ui_user/features/composer/presentation/extensions/mark_as_important_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/preview_upload_file_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/remove_draggable_email_address_between_recipient_fields_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/composer_style.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/desktop_responsive_container_view.dart';
@@ -30,6 +31,7 @@ import 'package:tmail_ui_user/features/composer/presentation/widgets/insert_imag
 import 'package:tmail_ui_user/features/composer/presentation/widgets/list_recipients_collapsed_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/from_composer_mobile_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/sent_by_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/attachment_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/attachment_drop_zone_widget.dart';
@@ -130,6 +132,10 @@ class ComposerView extends GetWidget<ComposerController> {
                       printDraftAction: () => controller.printDraft(context),
                       toggleRequestReadReceiptAction: () => controller.toggleRequestReadReceipt(context),
                       toggleMarkAsImportantAction: () => controller.toggleMarkAsImportant(context),
+                      isSendingAnonymously: controller.isSendingAnonymously.value,
+                      toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                        ? controller.toggleSendAnonymously
+                        : null,
                       saveToDraftsAction: () => controller.handleClickSaveAsDraftsButton(context),
                       saveToTemplateAction: () => controller.handleClickSaveAsTemplateButton(context),
                       deleteComposerAction: controller.handleClickDeleteComposer,
@@ -150,7 +156,7 @@ class ComposerView extends GetWidget<ComposerController> {
                         controller: controller.scrollControllerEmailAddress,
                         child: Obx(() => Column(
                           children: [
-                            if (controller.fromRecipientState.value == PrefixRecipientState.enabled)
+                            if (controller.fromRowState == PrefixRecipientState.enabled)
                               Tooltip(
                                 message: controller.identitySelected.value?.email ?? '',
                                 child: FromComposerMobileWidget(
@@ -162,6 +168,10 @@ class ComposerView extends GetWidget<ComposerController> {
                                   onTap: () => controller.openSelectIdentityBottomSheet(context)
                                 ),
                               ),
+                            _buildSentByRow(
+                              margin: ComposerStyle.mobileRecipientMargin,
+                              padding: ComposerStyle.mobileRecipientPadding,
+                            ),
                             if (controller.recipientsCollapsedState.value == PrefixRecipientState.enabled)
                               RecipientsCollapsedComposerWidget(
                                 listEmailAddress: controller.allListEmailAddressWithoutReplyTo,
@@ -388,7 +398,7 @@ class ComposerView extends GetWidget<ComposerController> {
                       controller: controller.scrollControllerEmailAddress,
                       child: Obx(() => Column(
                         children: [
-                          if (controller.fromRecipientState.value == PrefixRecipientState.enabled)
+                          if (controller.fromRowState == PrefixRecipientState.enabled)
                             FromComposerDropDownWidget(
                               items: controller.listFromIdentities,
                               itemSelected: controller.identitySelected.value,
@@ -398,6 +408,10 @@ class ComposerView extends GetWidget<ComposerController> {
                               margin: ComposerStyle.desktopRecipientMargin,
                               onChangeIdentity: controller.onChangeIdentity,
                             ),
+                          _buildSentByRow(
+                            margin: ComposerStyle.desktopRecipientMargin,
+                            padding: ComposerStyle.desktopRecipientPadding,
+                          ),
                           if (controller.recipientsCollapsedState.value == PrefixRecipientState.enabled)
                             RecipientsCollapsedComposerWidget(
                               listEmailAddress: controller.allListEmailAddressWithoutReplyTo,
@@ -567,6 +581,10 @@ class ComposerView extends GetWidget<ComposerController> {
                               printDraftAction: () => controller.printDraft(context),
                               toggleRequestReadReceiptAction: () => controller.toggleRequestReadReceipt(context),
                               toggleMarkAsImportantAction: () => controller.toggleMarkAsImportant(context),
+                              isSendingAnonymously: controller.isSendingAnonymously.value,
+                              toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                                ? controller.toggleSendAnonymously
+                                : null,
                               saveAsTemplateAction: () => controller.handleClickSaveAsTemplateButton(context),
                               onOpenInsertLink: controller.openInsertLink,
                               onOpenAiAssistantModal: controller.isAIScribeAvailable
@@ -669,7 +687,7 @@ class ComposerView extends GetWidget<ComposerController> {
                       controller: controller.scrollControllerEmailAddress,
                       child: Obx(() => Column(
                         children: [
-                          if (controller.fromRecipientState.value == PrefixRecipientState.enabled)
+                          if (controller.fromRowState == PrefixRecipientState.enabled)
                             FromComposerDropDownWidget(
                               items: controller.listFromIdentities,
                               itemSelected: controller.identitySelected.value,
@@ -679,6 +697,10 @@ class ComposerView extends GetWidget<ComposerController> {
                               margin: ComposerStyle.tabletRecipientMargin,
                               onChangeIdentity: controller.onChangeIdentity,
                             ),
+                          _buildSentByRow(
+                            margin: ComposerStyle.tabletRecipientMargin,
+                            padding: ComposerStyle.tabletRecipientPadding,
+                          ),
                           if (controller.recipientsCollapsedState.value == PrefixRecipientState.enabled)
                             RecipientsCollapsedComposerWidget(
                               listEmailAddress: controller.allListEmailAddressWithoutReplyTo,
@@ -846,6 +868,10 @@ class ComposerView extends GetWidget<ComposerController> {
                               printDraftAction: () => controller.printDraft(context),
                               toggleRequestReadReceiptAction: () => controller.toggleRequestReadReceipt(context),
                               toggleMarkAsImportantAction: () => controller.toggleMarkAsImportant(context),
+                              isSendingAnonymously: controller.isSendingAnonymously.value,
+                              toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                                ? controller.toggleSendAnonymously
+                                : null,
                               saveAsTemplateAction: () => controller.handleClickSaveAsTemplateButton(context),
                               onOpenInsertLink: controller.openInsertLink,
                               onOpenAiAssistantModal: controller.isAIScribeAvailable
@@ -937,7 +963,7 @@ class ComposerView extends GetWidget<ComposerController> {
       composerId: composerId,
       prefix: prefix,
       prefixRootState: controller.prefixRootState.value,
-      fromState: controller.fromRecipientState.value,
+      fromState: controller.fromRowState,
       toState: controller.toRecipientState.value,
       ccState: controller.ccRecipientState.value,
       bccState: controller.bccRecipientState.value,
@@ -970,5 +996,20 @@ class ComposerView extends GetWidget<ComposerController> {
       onDeleteEmailAddressTypeAction: controller.deleteEmailAddressType,
       onEnableAllRecipientsInputAction: controller.handleEnableRecipientsInputOnMobileAction,
     ));
+  }
+
+  Widget _buildSentByRow({
+    EdgeInsetsGeometry? margin,
+    EdgeInsetsGeometry? padding,
+  }) {
+    final sender = controller.teamMailboxSender?.first;
+    if (sender == null) return const SizedBox.shrink();
+    return SentByComposerWidget(
+      sender: sender,
+      imagePaths: controller.imagePaths,
+      margin: margin,
+      padding: padding,
+      onSendAnonymously: controller.toggleSendAnonymously,
+    );
   }
 }

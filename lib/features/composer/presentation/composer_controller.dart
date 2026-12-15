@@ -87,6 +87,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_em
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_template_id_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_list_identities_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_selected_identity_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/update_screen_display_mode_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/mixin/drag_drog_file_mixin.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/create_email_request.dart';
@@ -200,6 +201,15 @@ class ComposerController extends BaseController
   AccountId? fromIdentitiesAccountId;
   final isEmailChanged = Rx<bool>(false);
   final isMarkAsImportant = Rx<bool>(false);
+  final isSendingAnonymously = false.obs;
+  /// The user's "Send anonymously" preference, applied again on every identity change, null until loaded.
+  bool? isSendingAnonymouslyByDefault;
+  /// True once the anonymity comes from the user or the email, so a late default no longer replaces it.
+  bool hasChosenSendAnonymously = false;
+  /// True once the user toggled it or changed From, so a late draft restore no longer replaces it.
+  bool hasUserChosenSendAnonymously = false;
+  /// The settings read that sets [isSendingAnonymouslyByDefault], null when the server has no settings.
+  Future<void>? anonymityDefaultLoading;
   final isContentHeightExceeded = Rx<bool>(false);
   final editorTextSelection = Rxn<TextSelectionModel>();
 
@@ -295,6 +305,8 @@ class ComposerController extends BaseController
   ButtonState _closeComposerButtonState = ButtonState.enabled;
   ButtonState _saveToDraftButtonState = ButtonState.enabled;
   ButtonState _sendButtonState = ButtonState.enabled;
+  /// Set before the async close work, so a send still waiting for settings never starts.
+  bool _isClosingComposer = false;
   ButtonState printDraftButtonState = ButtonState.enabled;
   int? _savedEmailDraftHash;
   bool restoringSignatureButton = false;
@@ -615,12 +627,14 @@ class ComposerController extends BaseController
       subject: subjectEmail.value ?? '',
       emailContent: emailContent,
       fromSender: arguments.presentationEmail?.from ?? {},
+      sender: teamMailboxSender,
       toRecipients: listToEmailAddress.toSet(),
       ccRecipients: listCcEmailAddress.toSet(),
       bccRecipients: listBccEmailAddress.toSet(),
       replyToRecipients: listReplyToEmailAddress.toSet(),
       hasRequestReadReceipt: hasRequestReadReceipt.value,
       isMarkAsImportant: isMarkAsImportant.value,
+      isSendingAnonymously: sendAnonymouslyToCache,
       identity: identitySelected.value,
       attachments: uploadController.attachmentsUploaded,
       inlineAttachments: uploadController.mapInlineAttachments,
@@ -921,17 +935,24 @@ class ComposerController extends BaseController
     }
 
     if (subjectEmail.value == null || subjectEmail.isEmpty == true) {
+      // A confirmed send keeps Send locked until it settles, also while it waits for the anonymity default.
+      var isSendConfirmed = false;
       MessageDialogActionManager().showConfirmDialogAction(context,
         appLocalizations.message_dialog_send_email_without_a_subject,
         appLocalizations.send_anyway,
         cancelTitle: appLocalizations.cancel,
-        onConfirmAction: () => _prepareToSendMessages(context),
+        onConfirmAction: () {
+          isSendConfirmed = true;
+          _prepareToSendMessages(context);
+        },
         onCancelAction: popBack,
         autoPerformPopBack: false,
         title: appLocalizations.empty_subject,
         showAsBottomSheet: true,
         dialogMargin: MediaQuery.paddingOf(context).add(const EdgeInsets.only(bottom: 12)),
-      ).whenComplete(() => _sendButtonState = ButtonState.enabled);
+      ).whenComplete(() {
+        if (!isSendConfirmed) _sendButtonState = ButtonState.enabled;
+      });
       return;
     }
 
@@ -1061,10 +1082,13 @@ class ComposerController extends BaseController
     }
 
     if (attachmentKeywords.isNotEmpty) {
+      // A confirmed send keeps Send locked until it settles, also while it waits for the anonymity default.
+      var isSendConfirmed = false;
       showAttachmentReminderModal(
         context: context,
         keywords: attachmentKeywords,
         onConfirmAction: () {
+          isSendConfirmed = true;
           _sendMessageToServer(
             context: context,
             session: session,
@@ -1076,7 +1100,9 @@ class ComposerController extends BaseController
         onCancelAction: () {
           _sendButtonState = ButtonState.enabled;
         }
-      ).whenComplete(() => _sendButtonState = ButtonState.enabled);
+      ).whenComplete(() {
+        if (!isSendConfirmed) _sendButtonState = ButtonState.enabled;
+      });
       return;
     }
 
@@ -1096,6 +1122,11 @@ class ComposerController extends BaseController
     required ComposerArguments arguments,
     required String emailContent,
   }) async {
+    await waitForTeamAnonymityDefault();
+    if (!context.mounted || _isClosingComposer) {
+      _sendButtonState = ButtonState.enabled;
+      return;
+    }
     final uploadUri = _getUploadUriFromSession(session, accountId);
     final resultState = await _showSendingMessageDialog(
       session: session,
@@ -1267,12 +1298,14 @@ class ComposerController extends BaseController
           subject: subjectEmail.value ?? '',
           emailContent: emailContent,
           fromSender: arguments.presentationEmail?.from ?? {},
+          sender: teamMailboxSender,
           toRecipients: listToEmailAddress.toSet(),
           ccRecipients: listCcEmailAddress.toSet(),
           bccRecipients: listBccEmailAddress.toSet(),
           replyToRecipients: listReplyToEmailAddress.toSet(),
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
+          isSendingAnonymously: sendAnonymouslyToCache,
           identity: identitySelected.value,
           attachments: uploadController.attachmentsUploaded,
           inlineAttachments: uploadController.mapInlineAttachments,
@@ -1512,7 +1545,13 @@ class ComposerController extends BaseController
     return _savedEmailDraftHash != newDraftHash;
   }
 
-  Future<int> _hashComposingEmail({String? htmlContent}) async {
+  Future<int> _hashComposingEmail({String? htmlContent, bool? isSendingAnonymously}) async =>
+      _hashComposingSnapshot(
+        await _normalizedComposingContent(htmlContent: htmlContent),
+        isSendingAnonymously: isSendingAnonymously,
+      );
+
+  Future<String> _normalizedComposingContent({String? htmlContent}) async {
     String emailContent = htmlContent ?? await getContentInEditor();
 
     emailContent = await _composerRepository.removeCollapsedExpandedSignatureEffect(
@@ -1525,7 +1564,10 @@ class ComposerController extends BaseController
         emailContent: emailContent,
       );
     }
+    return emailContent;
+  }
 
+  int _hashComposingSnapshot(String emailContent, {bool? isSendingAnonymously}) {
     final savedEmailDraft = SavedComposingEmail(
       subject: subjectEmail.value ?? '',
       content: emailContent,
@@ -1537,6 +1579,7 @@ class ComposerController extends BaseController
       attachments: uploadController.attachmentsUploaded,
       hasReadReceipt: hasRequestReadReceipt.value,
       isMarkAsImportant: isMarkAsImportant.value,
+      isSendingAnonymously: isSendingAnonymously ?? this.isSendingAnonymously.value,
     );
     final draftAsString = savedEmailDraft.asString();
     final draftAsHasCode = draftAsString.hashCode;
@@ -1544,8 +1587,19 @@ class ComposerController extends BaseController
     return draftAsHasCode;
   }
 
-  Future<void> _updateSavedEmailDraftHash() async {
-    _savedEmailDraftHash = await _hashComposingEmail();
+  /// [isSendingAnonymously] is the value a save submitted, when a late default may have changed the toggle since.
+  Future<void> updateSavedEmailDraftHash({bool? isSendingAnonymously}) async {
+    _savedEmailDraftHash = await _hashComposingEmail(isSendingAnonymously: isSendingAnonymously);
+  }
+
+  /// Applies a default that is not an edit: an unchanged composer stays unchanged, and edits made
+  /// meanwhile or a missing baseline (recovered content) still ask to save on close.
+  Future<void> applyComposerDefault(VoidCallback applyDefault) async {
+    final content = await _normalizedComposingContent();
+    // No await from here: the check and the new baseline see the same fields.
+    final wasUnchanged = _hashComposingSnapshot(content) == _savedEmailDraftHash;
+    applyDefault();
+    if (wasUnchanged) _savedEmailDraftHash = _hashComposingSnapshot(content);
   }
 
   Future<void> initEmailDraftHash() async {
@@ -1597,6 +1651,7 @@ class ComposerController extends BaseController
     final emailContent = await getContentInEditor();
     final uploadUri = _getUploadUriFromSession(session, accountId);
     final cancelToken = CancelToken();
+    final savedAnonymously = isSendingAnonymously.value;
     final resultState = await _showSavingMessageToDraftsDialog(
       session: session,
       accountId: accountId,
@@ -1611,13 +1666,13 @@ class ComposerController extends BaseController
       _saveToDraftButtonState = ButtonState.enabled;
       emailIdEditing = resultState.emailId;
       mailboxDashBoardController.consumeState(Stream.value(Right<Failure, Success>(resultState)));
-      _updateSavedEmailDraftHash();
+      updateSavedEmailDraftHash(isSendingAnonymously: savedAnonymously);
     } else if (resultState is UpdateEmailDraftsSuccess) {
       _saveToDraftButtonState = ButtonState.enabled;
       emailIdEditing = resultState.emailId;
       mailboxDashBoardController.consumeState(Stream.value(Right<Failure, Success>(resultState)));
       autoRefreshAllAttachments(resultState.attachments, resultState.htmlBodyAttachments);
-      _updateSavedEmailDraftHash();
+      updateSavedEmailDraftHash(isSendingAnonymously: savedAnonymously);
     } else if ((resultState is SaveEmailAsDraftsFailure && resultState.exception is SavingEmailToDraftsCanceledException) ||
         (resultState is UpdateEmailDraftsFailure && resultState.exception is SavingEmailToDraftsCanceledException)) {
       _saveToDraftButtonState = ButtonState.enabled;
@@ -1747,6 +1802,7 @@ class ComposerController extends BaseController
   }
 
   Future<void> _closeComposerAction({dynamic result, bool closeOverlays = false}) async {
+    _isClosingComposer = true;
     if (PlatformInfo.isWeb && richTextWebController != null) {
       mailboxDashBoardController.updateTextFormattingMenuState(
         richTextWebController!.isFormattingOptionsEnabled,
@@ -2321,6 +2377,10 @@ class ComposerController extends BaseController
   }
 
   Future<void> onChangeIdentity(Identity? newIdentity) async {
+    isSendingAnonymously.value = isSendingAnonymouslyByDefault ?? false;
+    hasChosenSendAnonymously = false;
+    // The new identity's default wins over a draft that finishes loading later.
+    hasUserChosenSendAnonymously = true;
     await selectIdentity(newIdentity);
   }
 
@@ -2572,12 +2632,14 @@ class ComposerController extends BaseController
           subject: subjectEmail.value ?? '',
           emailContent: emailContent,
           fromSender: arguments.presentationEmail?.from ?? {},
+          sender: teamMailboxSender,
           toRecipients: listToEmailAddress.toSet(),
           ccRecipients: listCcEmailAddress.toSet(),
           bccRecipients: listBccEmailAddress.toSet(),
           replyToRecipients: listReplyToEmailAddress.toSet(),
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
+          isSendingAnonymously: sendAnonymouslyToCache,
           identity: identitySelected.value,
           attachments: uploadController.attachmentsUploaded,
           inlineAttachments: uploadController.mapInlineAttachments,

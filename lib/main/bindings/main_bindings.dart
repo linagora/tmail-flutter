@@ -14,6 +14,7 @@ import 'package:tmail_ui_user/main/bindings/network/network_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/network/network_isolate_binding.dart';
 import 'package:tmail_ui_user/main/bindings/network_connection/network_connection_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/sentry/sentry_bindings.dart';
+import 'package:tmail_ui_user/main/bindings/server_settings/server_settings_cache_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/session/session_bindings.dart';
 
 class MainBindings extends Bindings {
@@ -29,6 +30,7 @@ class MainBindings extends Bindings {
     SessionBindings().dependencies();
     DelegationBindings().dependencies();
     AccountIdentitiesBindings().dependencies();
+    ServerSettingsCacheBindings().dependencies();
     NetWorkConnectionBindings().dependencies();
     if (PlatformInfo.isMobile) {
       CompanyServerLoginInteractorBindings().dependencies();

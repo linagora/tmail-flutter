@@ -20,6 +20,7 @@ class SavedComposingEmail with EquatableMixin {
   final Identity? identity;
   final bool hasReadReceipt;
   final bool isMarkAsImportant;
+  final bool isSendingAnonymously;
 
   SavedComposingEmail({
     required this.content,
@@ -32,6 +33,7 @@ class SavedComposingEmail with EquatableMixin {
     required this.identity,
     required this.hasReadReceipt,
     this.isMarkAsImportant = false,
+    this.isSendingAnonymously = false,
   });
 
   factory SavedComposingEmail.fromJson(Map<String, dynamic> json) => _$SavedComposingEmailFromJson(json);
@@ -66,5 +68,6 @@ class SavedComposingEmail with EquatableMixin {
     identity,
     hasReadReceipt,
     isMarkAsImportant,
+    isSendingAnonymously,
   ];
 }

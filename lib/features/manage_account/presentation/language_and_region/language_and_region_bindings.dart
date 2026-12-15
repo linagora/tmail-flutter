@@ -1,4 +1,6 @@
 import 'package:get/get.dart';
+import 'package:tmail_ui_user/features/server_settings/presentation/bridge/server_settings_cache.dart';
+import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:tmail_ui_user/features/base/base_bindings.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/save_language_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/save_language_to_server_settings_interactor.dart';
@@ -20,6 +22,7 @@ class LanguageAndRegionBindings extends BaseBindings {
     Get.lazyPut(() => LanguageAndRegionController(
       Get.find<SaveLanguageInteractor>(),
       Get.find<SaveLanguageToServerSettingsInteractor>(),
+      serverSettingsCache: getBinding<ServerSettingsCache>(),
     ));
   }
   

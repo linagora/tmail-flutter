@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:model/extensions/list_presentation_mailbox_extension.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
 
@@ -207,6 +208,48 @@ void main() {
 
       expect(result.length, 500);
       expect(stopwatch.elapsedMilliseconds, lessThan(100));
+    });
+  });
+
+  group('IterablePresentationMailboxExtension - isTeamMailboxAddress', () {
+    PresentationMailbox createMailbox(String idVal, {String? namespace, String? parentIdVal}) {
+      return PresentationMailbox(
+        MailboxId(Id(idVal)),
+        namespace: namespace != null ? Namespace(namespace) : null,
+        parentId: parentIdVal != null ? MailboxId(Id(parentIdVal)) : null,
+      );
+    }
+
+    final mailboxes = [
+      createMailbox('inbox'),
+      createMailbox('team-root', namespace: 'TeamMailbox[team@example.com]'),
+      createMailbox('team-child', namespace: 'TeamMailbox[child@example.com]', parentIdVal: 'team-root'),
+      createMailbox('shared', namespace: 'Delegated[bob@example.com]'),
+    ];
+
+    test('Should be true for the address of a team mailbox root', () {
+      expect(mailboxes.isTeamMailboxAddress('team@example.com'), isTrue);
+    });
+
+    test('Should match regardless of case and surrounding spaces', () {
+      expect(mailboxes.isTeamMailboxAddress(' Team@Example.COM '), isTrue);
+    });
+
+    test('Should be false for an address that is not a team mailbox', () {
+      expect(mailboxes.isTeamMailboxAddress('alice@example.com'), isFalse);
+    });
+
+    test('Should be false for a folder shared through ACL', () {
+      expect(mailboxes.isTeamMailboxAddress('bob@example.com'), isFalse);
+    });
+
+    test('Should be false for a namespace seen only on a child folder', () {
+      expect(mailboxes.isTeamMailboxAddress('child@example.com'), isFalse);
+    });
+
+    test('Should be false for an empty or missing address', () {
+      expect(mailboxes.isTeamMailboxAddress(''), isFalse);
+      expect(mailboxes.isTeamMailboxAddress(null), isFalse);
     });
   });
 }

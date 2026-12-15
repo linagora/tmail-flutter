@@ -22,3 +22,13 @@ extension ListPresentationMailboxExtension on List<PresentationMailbox> {
   List<PresentationMailbox> get withoutVirtualMailbox =>
       whereNot((mailbox) => mailbox.isVirtualFolder).toList();
 }
+
+extension IterablePresentationMailboxExtension on Iterable<PresentationMailbox> {
+  bool isTeamMailboxAddress(String? address) {
+    final normalized = address?.trim().toLowerCase() ?? '';
+    if (normalized.isEmpty) return false;
+    return any((mailbox) =>
+        mailbox.isTeamMailboxRoot &&
+        mailbox.emailTeamMailBoxes.trim().toLowerCase() == normalized);
+  }
+}

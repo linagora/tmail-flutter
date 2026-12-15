@@ -6,6 +6,7 @@ import 'package:tmail_ui_user/features/email/domain/extensions/list_attachments_
 import 'package:tmail_ui_user/features/email/domain/extensions/list_email_header_extension.dart';
 import 'package:tmail_ui_user/features/email/domain/model/detailed_email.dart';
 import 'package:tmail_ui_user/features/offline_mode/model/detailed_email_hive_cache.dart';
+import 'package:tmail_ui_user/features/thread/data/extensions/email_address_extension.dart';
 import 'package:tmail_ui_user/features/thread/data/extensions/map_keywords_extension.dart';
 
 extension DetailedEmailExtension on DetailedEmail {
@@ -26,6 +27,7 @@ extension DetailedEmailExtension on DetailedEmail {
       identityHeader: identityHeader?.value != null
         ? {IndividualHeaderIdentifier.identityHeader.value: identityHeader!.value}
         : null,
+      sender: sender?.map((address) => address.toEmailAddressHiveCache()).toList(),
     );
   }
 
@@ -47,6 +49,7 @@ extension DetailedEmailExtension on DetailedEmail {
       inlineImages: inlineImages,
       sMimeStatusHeader: sMimeStatusHeader,
       identityHeader: identityHeader,
+      sender: sender,
     );
   }
 }

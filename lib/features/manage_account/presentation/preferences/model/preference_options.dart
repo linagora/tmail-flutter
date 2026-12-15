@@ -37,6 +37,37 @@ class ReadReceiptPreferenceOption extends ServerPreferenceOption {
       current.copyWith(alwaysReadReceipts: enabled);
 }
 
+class TeamMailboxAnonymousPreferenceOption extends ServerPreferenceOption {
+  TeamMailboxAnonymousPreferenceOption(super.updateServerSettingInteractor);
+
+  @override
+  String get id => 'team-mailbox-send-anonymously';
+
+  @override
+  String title(AppLocalizations l) => l.teamMailboxSending;
+
+  @override
+  String explanation(AppLocalizations l) => l.teamMailboxSendingSettingExplanation;
+
+  @override
+  String toggleDescription(AppLocalizations l) => l.teamMailboxSendingToggleDescription;
+
+  @override
+  bool isEnabled(PreferencesContext context) =>
+      context.serverOptions?.isSendingAnonymouslyAsTeam ?? false;
+
+  @override
+  bool isAvailable(PreferencesContext context) =>
+      context.hasTeamMailbox && super.isAvailable(context);
+
+  @override
+  TMailServerSettingOptions applyTo(
+    TMailServerSettingOptions current, {
+    required bool enabled,
+  }) =>
+      current.withSendAnonymouslyAsTeam(enabled);
+}
+
 class SenderPriorityPreferenceOption extends ServerPreferenceOption {
   SenderPriorityPreferenceOption(super.updateServerSettingInteractor);
 
