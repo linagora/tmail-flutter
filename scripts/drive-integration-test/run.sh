@@ -76,6 +76,10 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     tail -n 80 "${RUNNER_TEMP:-/tmp}/drive-it-patrol-build.log" >&2
     exit 1
   }
+  # The caches are warm: free the 6 GiB daemon and give the test run a 2 GiB one, since it stays
+  # alive for the whole instrumentation next to the stack and the emulator.
+  (cd android && ./gradlew --stop > /dev/null 2>&1) || true
+  sed -i 's/-Xmx6g/-Xmx2g/' "$HOME/.gradle/gradle.properties"
 fi
 stage bash "$here/stack-up.sh"
 stage bash "$here/emulator-up.sh"

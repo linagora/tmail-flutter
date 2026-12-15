@@ -12,15 +12,21 @@ top_containers() {
     sort -rh | head -n "$1" | awk '{printf "%s:%s ", $NF, $1}'
 }
 oom_start="$(oom_count)"
+# The guard looks every 5 s: available memory has fallen from 1.2 GiB to a dead runner in under 30 s.
+elapsed=0
 while kill -0 "$run_pid" 2>/dev/null; do
-  sleep "$interval"
+  sleep 5
+  elapsed=$(( elapsed + 5 ))
   avail=$(( $(awk '/^MemAvailable:/{print $2}' /proc/meminfo) / 1024 ))
   oom="$(oom_count)"
+  if (( elapsed >= interval )); then
+  elapsed=0
   printf '[res %s] avail=%sM %s disk=%s psi_mem_%s load=%s oom=%s patrol=%s\n' "$(date -u +%H:%M:%S)" "$avail" \
     "$(free -m | awk '/^Mem:/{printf "used=%sM", $3} /^Swap:/{printf " swap=%sM", $3}')" \
     "$(df --output=pcent / | tail -n 1 | tr -d ' ')" "$(awk '/^some/{print $2}' /proc/pressure/memory 2>/dev/null)" \
     "$(cut -d' ' -f1 /proc/loadavg)" "$oom" "$(tail -n 1 "${IT_WORK:-/nonexistent}/patrol.log" 2>/dev/null | cut -c1-80)"
   printf '[res top] %s\n[res docker] %s\n' "$(top_procs 4)" "$(top_containers 4)"
+  fi
   if (( avail < floor )) || [[ "$oom" != "$oom_start" ]]; then
     printf '[res guard] stopping the run: avail=%sM floor=%sM oom_kills=%s\n' "$avail" "$floor" "$(( oom - oom_start ))"
     printf '[res guard] processes: %s\n[res guard] containers: %s\n' "$(top_procs 12)" "$(top_containers 20)"
