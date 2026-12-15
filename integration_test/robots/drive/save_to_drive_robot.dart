@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart' show expect, isFalse;
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:patrol/patrol.dart';
+import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_item_widget.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 import '../../base/core_robot.dart';
@@ -69,5 +70,13 @@ class SaveToDriveRobot extends CoreRobot {
       await $.pump();
       return !_action(chip, _labels.saveToDrive).exists;
     }, reason: 'Expected no Save to Drive action');
+  }
+
+  /// With Save to Drive off the attachment is a plain item, with no Drive chip.
+  Future<void> expectNoDriveChip(DriveAttachment attachment) async {
+    await $(AttachmentItemWidget)
+        .which<AttachmentItemWidget>((widget) => widget.attachment.name == attachment.name)
+        .waitUntilExists(timeout: TestTimeouts.medium);
+    expect($.tester.any(_chip(attachment)), isFalse, reason: 'Expected no Drive chip');
   }
 }
