@@ -67,10 +67,11 @@ fi
 for run in $(seq 1 "${RUNS:-1}"); do
   run_id="$(date +%s)000"
   for target in "${targets[@]}"; do
-    stage bash "$here/drive-reset.sh"
-    # Each test gets a fresh Chrome (no LemonLDAP session, no first-run prompts) and no fault rules.
-    stage bash "$here/chrome-reset.sh"
+    # Each test gets a fresh Chrome (no LemonLDAP session, no first-run prompts) and no fault rules;
+    # the rules go first because the Drive reset runs through the gate.
     curl -q -s -f -X POST --noproxy '*' http://127.0.0.1:8099/__gate/reset > /dev/null || { printf 'The fault gate is down; run stack-up first.\n' >&2; exit 1; }
+    stage bash "$here/drive-reset.sh"
+    stage bash "$here/chrome-reset.sh"
     adb -s emulator-5554 logcat -G 16M
     adb -s emulator-5554 logcat -c
     printf 'Running %s, iteration %s.\n' "$target" "$run"
