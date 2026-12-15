@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Usage: resource-sampler.sh RUN_PID. Linux CI only.
 # Every IT_SAMPLE_SECONDS (30): one line of memory/disk/load/OOM, top processes, top containers.
-# Below IT_MEM_FLOOR_MIB (1024) available, or on a new OOM kill: dump state and TERM RUN_PID,
+# Below IT_MEM_FLOOR_MIB (1536) available, or on a new OOM kill: dump state and TERM RUN_PID,
 # so run.sh cleans up and the step log survives (a starved runner loses the whole log).
 set -u
-run_pid="$1" interval="${IT_SAMPLE_SECONDS:-30}" floor="${IT_MEM_FLOOR_MIB:-1024}"
+run_pid="$1" interval="${IT_SAMPLE_SECONDS:-30}" floor="${IT_MEM_FLOOR_MIB:-1536}"
 oom_count() { awk '/^oom_kill /{print $2}' /proc/vmstat; }
 top_procs() { ps -eo rss=,comm= --sort=-rss | head -n "$1" | awk '{printf "%s:%dM ", $2, $1/1024}'; }
 top_containers() {
