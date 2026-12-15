@@ -1736,6 +1736,12 @@ class AppLocalizations {
         name: 'languageMongolian');
   }
 
+  String get languageJapanese {
+    return Intl.message(
+        'Japanese',
+        name: 'languageJapanese');
+  }
+
   String get languageVietnamese {
     return Intl.message(
         'Vietnamese',

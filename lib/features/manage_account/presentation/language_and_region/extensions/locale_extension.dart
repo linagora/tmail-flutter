@@ -24,6 +24,8 @@ extension LocaleExtension on Locale {
         return appLocalizations.languageMongolian;
       case 'pt':
         return appLocalizations.languageBrazilianPortuguese;
+      case 'ja':
+        return appLocalizations.languageJapanese;
       default:
         return '';
     }
@@ -49,6 +51,8 @@ extension LocaleExtension on Locale {
         return 'Монгол';
       case 'pt':
         return 'Português (Brasil)';
+      case 'ja':
+        return '日本語';
       default:
         return '';
     }
