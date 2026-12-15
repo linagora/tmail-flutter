@@ -6030,6 +6030,27 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "saveToDrive": "Сохранить в Drive",
+  "@saveToDrive": {
+    "description": "Title of the Save to Drive preference",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveSettingExplanation": "Сохраняйте вложения писем в свой Twake Drive.",
+  "@saveToDriveSettingExplanation": {
+    "description": "Explanation of the Save to Drive preference",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveToggleDescription": "Включить «Сохранить в Drive»",
+  "@saveToDriveToggleDescription": {
+    "description": "Label for the Save to Drive toggle",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "errorReporting": "Отправка отчетов об ошибках",
   "@errorReporting": {
     "type": "text",
@@ -6609,5 +6630,71 @@
     "placeholders": {
       "delegate": {}
     }
+  },
+  "savedToTwakeDrive": "Сохранено в Twake Drive",
+  "@savedToTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotGetTheAttachment": "Не удалось получить вложение, повторите попытку",
+  "@couldNotGetTheAttachment": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotReachDrive": "Не удалось связаться с Drive, повторите попытку",
+  "@couldNotReachDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotSaveTheAttachment": "Не удалось сохранить вложение",
+  "@couldNotSaveTheAttachment": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "yourDriveIsFull": "Ваш Drive заполнен",
+  "@yourDriveIsFull": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "driveAccessDenied": "Доступ к Drive запрещён",
+  "@driveAccessDenied": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveNotAvailable": "Сохранение в Drive недоступно",
+  "@saveToDriveNotAvailable": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotConfirmTheSave": "Не удалось подтвердить сохранение, проверьте Drive перед повторной попыткой",
+  "@couldNotConfirmTheSave": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "savedButOtherDevicesWillNotShowIt": "Сохранено, но на других устройствах оно не будет отображаться как сохранённое",
+  "@savedButOtherDevicesWillNotShowIt": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "savingToTwakeDrive": "Сохранение в Twake Drive",
+  "@savingToTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "checkingTwakeDrive": "Проверка Twake Drive",
+  "@checkingTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

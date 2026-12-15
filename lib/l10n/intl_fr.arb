@@ -6012,6 +6012,27 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "saveToDrive": "Enregistrer dans Drive",
+  "@saveToDrive": {
+    "description": "Title of the Save to Drive preference",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveSettingExplanation": "Enregistrez les pièces jointes des e-mails dans votre Twake Drive.",
+  "@saveToDriveSettingExplanation": {
+    "description": "Explanation of the Save to Drive preference",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveToggleDescription": "Activer Enregistrer dans Drive",
+  "@saveToDriveToggleDescription": {
+    "description": "Label for the Save to Drive toggle",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "errorReporting": "Rapport d'erreurs",
   "@errorReporting": {
     "type": "text",
@@ -6591,5 +6612,71 @@
     "placeholders": {
       "delegate": {}
     }
+  },
+  "savedToTwakeDrive": "Enregistré dans Twake Drive",
+  "@savedToTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotGetTheAttachment": "Impossible de récupérer la pièce jointe, réessayez",
+  "@couldNotGetTheAttachment": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotReachDrive": "Impossible de joindre Drive, réessayez",
+  "@couldNotReachDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotSaveTheAttachment": "Impossible d'enregistrer la pièce jointe",
+  "@couldNotSaveTheAttachment": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "yourDriveIsFull": "Votre Drive est plein",
+  "@yourDriveIsFull": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "driveAccessDenied": "Accès à Drive refusé",
+  "@driveAccessDenied": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveNotAvailable": "Enregistrer dans Drive n'est pas disponible",
+  "@saveToDriveNotAvailable": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotConfirmTheSave": "Impossible de confirmer l'enregistrement, vérifiez Drive avant de réessayer",
+  "@couldNotConfirmTheSave": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "savedButOtherDevicesWillNotShowIt": "Enregistré, mais les autres appareils ne l'afficheront pas comme enregistré",
+  "@savedButOtherDevicesWillNotShowIt": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "savingToTwakeDrive": "Enregistrement dans Twake Drive",
+  "@savingToTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "checkingTwakeDrive": "Vérification de Twake Drive",
+  "@checkingTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

@@ -6018,6 +6018,27 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "saveToDrive": "Lưu vào Drive",
+  "@saveToDrive": {
+    "description": "Title of the Save to Drive preference",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveSettingExplanation": "Lưu tệp đính kèm email vào Twake Drive của bạn.",
+  "@saveToDriveSettingExplanation": {
+    "description": "Explanation of the Save to Drive preference",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveToggleDescription": "Bật Lưu vào Drive",
+  "@saveToDriveToggleDescription": {
+    "description": "Label for the Save to Drive toggle",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "errorReporting": "Báo cáo lỗi",
   "@errorReporting": {
     "type": "text",
@@ -6597,5 +6618,71 @@
     "placeholders": {
       "delegate": {}
     }
+  },
+  "savedToTwakeDrive": "Đã lưu vào Twake Drive",
+  "@savedToTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotGetTheAttachment": "Không thể lấy tệp đính kèm, vui lòng thử lại",
+  "@couldNotGetTheAttachment": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotReachDrive": "Không thể kết nối Drive, vui lòng thử lại",
+  "@couldNotReachDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotSaveTheAttachment": "Không thể lưu tệp đính kèm",
+  "@couldNotSaveTheAttachment": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "yourDriveIsFull": "Drive của bạn đã đầy",
+  "@yourDriveIsFull": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "driveAccessDenied": "Truy cập Drive bị từ chối",
+  "@driveAccessDenied": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveNotAvailable": "Lưu vào Drive không khả dụng",
+  "@saveToDriveNotAvailable": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotConfirmTheSave": "Không thể xác nhận việc lưu, hãy kiểm tra Drive trước khi thử lại",
+  "@couldNotConfirmTheSave": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "savedButOtherDevicesWillNotShowIt": "Đã lưu, nhưng các thiết bị khác sẽ không hiển thị là đã lưu",
+  "@savedButOtherDevicesWillNotShowIt": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "savingToTwakeDrive": "Đang lưu vào Twake Drive",
+  "@savingToTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "checkingTwakeDrive": "Đang kiểm tra Twake Drive",
+  "@checkingTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

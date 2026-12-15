@@ -5455,6 +5455,27 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "saveToDrive": "Drive-д хадгалах",
+  "@saveToDrive": {
+    "description": "Title of the Save to Drive preference",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveSettingExplanation": "Имэйлийн хавсралтыг өөрийн Twake Drive-д хадгална.",
+  "@saveToDriveSettingExplanation": {
+    "description": "Explanation of the Save to Drive preference",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveToggleDescription": "Drive-д хадгалахыг идэвхжүүлэх",
+  "@saveToDriveToggleDescription": {
+    "description": "Label for the Save to Drive toggle",
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "errorReporting": "Алдааны тайлан",
   "@errorReporting": {
     "type": "text",
@@ -6236,6 +6257,72 @@
     "placeholders": {
       "delegate": {}
     }
+  },
+  "savedToTwakeDrive": "Twake Drive-д хадгалагдлаа",
+  "@savedToTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotGetTheAttachment": "Хавсралтыг авч чадсангүй, дахин оролдоно уу",
+  "@couldNotGetTheAttachment": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotReachDrive": "Drive-д холбогдож чадсангүй, дахин оролдоно уу",
+  "@couldNotReachDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotSaveTheAttachment": "Хавсралтыг хадгалж чадсангүй",
+  "@couldNotSaveTheAttachment": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "yourDriveIsFull": "Таны Drive дүүрсэн байна",
+  "@yourDriveIsFull": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "driveAccessDenied": "Drive-д хандах эрх татгалзагдлаа",
+  "@driveAccessDenied": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveToDriveNotAvailable": "Drive-д хадгалах боломжгүй байна",
+  "@saveToDriveNotAvailable": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotConfirmTheSave": "Хадгалалтыг баталгаажуулж чадсангүй, дахин оролдохын өмнө Drive-ээ шалгана уу",
+  "@couldNotConfirmTheSave": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "savedButOtherDevicesWillNotShowIt": "Хадгалагдсан боловч бусад төхөөрөмж хадгалагдсан гэж харуулахгүй",
+  "@savedButOtherDevicesWillNotShowIt": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "savingToTwakeDrive": "Twake Drive-д хадгалж байна",
+  "@savingToTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "checkingTwakeDrive": "Twake Drive-г шалгаж байна",
+  "@checkingTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   },
   "ssoRedirectFailedMessage": "Нэг удаагийн нэвтрэлтийн (SSO) чиглүүлэлтийг гүйцээж чадсангүй. Дахин оролдоно уу.",
   "@ssoRedirectFailedMessage": {
