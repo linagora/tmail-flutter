@@ -18,7 +18,7 @@ import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
 /// The one list of what a logout clears. A feature with session state adds its
 /// handler here; logout itself never changes.
 ///
-/// The only session-end code handed the provider container (ADR-0122): logout
+/// The only session-end code handed the provider container (ADR-0124): logout
 /// runs from GetX controllers, sometimes with no widget context.
 class SessionEndBindings extends Bindings {
   SessionEndBindings({ProviderContainer? container})

@@ -206,13 +206,13 @@ notifier = container.read(composerAutoSaveProvider('test-id').notifier);
 
 `appProviderContainer` is frozen. No new `.read()` / `.listen()` / `.invalidate()` calls may be added to it. New features that need Riverpod state must use `ConsumerWidget` + `ref.watch/read` against the widget tree scope.
 
-Three exceptions are recorded. The first comes from [ADR-0114](./0114-delegated-mailbox-access.md). `DelegationBindings` hands the container once to `RiverpodActiveAccountSource`, registered as `ActiveAccountSource`, `ActiveAccountWriter` and `ShownAccountLoadReporter`, the only GetX access to the shown account and to the account switch. Its readers are GetX controllers with no `WidgetRef`, and the dashboard must write each session synchronously before any of them runs, which a delegate mounted by a view cannot guarantee.
+Four exceptions are recorded. The first comes from [ADR-0114](./0114-delegated-mailbox-access.md). `DelegationBindings` hands the container once to `RiverpodActiveAccountSource`, registered as `ActiveAccountSource`, `ActiveAccountWriter` and `ShownAccountLoadReporter`, the only GetX access to the shown account and to the account switch. Its readers are GetX controllers with no `WidgetRef`, and the dashboard must write each session synchronously before any of them runs, which a delegate mounted by a view cannot guarantee.
 
 The second is recorded in `docs/decisions.md` (2026-12-10). `AccountIdentitiesBindings` hands the container once to `RiverpodAccountIdentitiesSource`, registered as `AccountIdentitiesSource`, the only GetX access to the identities cached per account. Its readers (dashboard, email view, composer, Settings identities, identity creator) are GetX controllers with no `WidgetRef`.
 
 The third is recorded by [ADR-0123](./0123-shared-server-settings-cache.md). `ServerSettingsCacheBindings` hands the container once to `RiverpodServerSettingsCache`, registered as `ServerSettingsCache`, the only GetX access to the server settings shared by the dashboard, Preferences and the composer.
 
-[ADR-0122](./0122-session-end-registry.md) records a second exception. `SessionEndBindings` hands the container once to the session-end handlers that clear Riverpod state on logout. Logout runs from GetX controllers, sometimes without a widget context.
+The fourth is recorded by [ADR-0124](./0124-session-end-registry.md). `SessionEndBindings` hands the container once to the session-end handlers that clear Riverpod state on logout. Logout runs from GetX controllers, sometimes without a widget context.
 
 ### Existing call sites to migrate
 

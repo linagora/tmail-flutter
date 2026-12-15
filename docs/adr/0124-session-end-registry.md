@@ -1,4 +1,4 @@
-# 122. Session-end registry
+# 124. Session-end registry
 
 Date: 2026-12-09
 
