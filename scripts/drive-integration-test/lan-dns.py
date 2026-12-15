@@ -6,10 +6,16 @@ def qname(d):
     while d[i]:
         n = d[i]; parts.append(d[i+1:i+1+n].decode()); i += n + 1
     return '.'.join(parts).lower(), i + 1
-s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(('0.0.0.0', 53))
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+try:
+    s.bind(('127.0.0.1', 53))  # Linux: a wildcard bind would clash with systemd-resolved on 127.0.0.53
+except PermissionError:
+    s.bind(('0.0.0.0', 53))  # macOS refuses a non-root bind of 127.0.0.1:53, so filter by sender instead
 print('dns up', IP, flush=True)
 while True:
     d, a = s.recvfrom(2048)
+    if a[0] != '127.0.0.1':
+        continue
     try:
         name, end = qname(d); qtype = struct.unpack('!H', d[end:end+2])[0]; print(time.strftime('%H:%M:%S'), 'q', a[0], name, qtype, flush=True)
         if name.endswith('.twake.local') or name.endswith('.localtest.me') or name in ('twake.local', 'localtest.me'):

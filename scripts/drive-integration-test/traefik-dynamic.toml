@@ -63,7 +63,7 @@
 
 [http.routers.drive-gate]
   # WebSocket upgrades (realtime, JMAP push) bypass the gate: it proxies plain HTTP only.
-  rule = "HostRegexp(`{sub:[a-z0-9-]+}.localtest.me`) && !HeadersRegexp(`Upgrade`, `(?i)websocket`)"
+  rule = "HostRegexp(`{sub:[a-z0-9-]+}.localtest.me`) && !PathPrefix(`/__gate`) && !HeadersRegexp(`Upgrade`, `(?i)websocket`)"
   entryPoints = ["websecure"]
   priority = 2000
   service = "fault-gate"
