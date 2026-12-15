@@ -4,6 +4,7 @@ import 'package:core/utils/app_logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_unreachable_error.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/lookup_answer_batch.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
@@ -80,7 +81,11 @@ class DriveLookupSession extends _$DriveLookupSession {
     try {
       await _lookup(target, platformUrl, results);
     } catch (error, stack) {
-      logError('DriveLookupSession::run: failed', exception: error, stackTrace: stack);
+      if (isDriveUnreachableError(error)) {
+        logWarning('DriveLookupSession::run: Drive could not be reached: ${error.runtimeType}');
+      } else {
+        logError('DriveLookupSession::run: failed', exception: error, stackTrace: stack);
+      }
     } finally {
       _running.remove(emailKey);
       if (ref.mounted) state = {...state}..remove(emailKey);

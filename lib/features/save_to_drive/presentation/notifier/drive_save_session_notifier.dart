@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:core/utils/app_logger.dart';
-import 'package:dio/dio.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/base/handle_urgent_exception.dart';
@@ -11,6 +10,7 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_url_mint.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_unreachable_error.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_one_end.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_failure_cause.dart';
@@ -24,7 +24,6 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/driv
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
-import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
@@ -32,7 +31,6 @@ import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
-import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 
 part 'drive_save_session_notifier.g.dart';
@@ -194,7 +192,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       if (cause != null) logWarning('DriveSaveSession::save: not saved (${cause.name})');
       return end;
     } catch (error, stack) {
-      if (_isExpectedFailure(error)) {
+      if (isDriveUnreachableError(error)) {
         logWarning('DriveSaveSession::save: Drive could not be reached: ${error.runtimeType}');
       } else {
         logError('DriveSaveSession::save: failed', exception: error, stackTrace: stack);
@@ -202,13 +200,6 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       return const SaveOneNotStarted(SaveToDriveFailureCause.unreachable);
     }
   }
-
-  /// Offline, a failed token exchange or a dropped connection: the user sees a toast, Sentry does not.
-  bool _isExpectedFailure(Object error) =>
-      error is WorkplaceTokenUnavailableException ||
-      error is DioException ||
-      error is NetworkException ||
-      error is WorkplaceExchangeTokenException;
 
   /// The URL, or the end of the save when none could be minted.
   Future<({Uri? url, SaveOneEnd? end})> _mint(SaveToDriveTarget target, Id blobId) async {
