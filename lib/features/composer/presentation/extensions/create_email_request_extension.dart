@@ -16,6 +16,7 @@ import 'package:tmail_ui_user/features/composer/domain/model/email_request.dart'
 import 'package:tmail_ui_user/features/composer/presentation/extensions/identity_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/create_email_request.dart';
 import 'package:tmail_ui_user/features/email/domain/extensions/list_attachments_extension.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/model/create_new_mailbox_request.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/data/model/composer_cache.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/data/model/composer_persistent_cache.dart';
@@ -74,30 +75,24 @@ extension CreateEmailRequestExtension on CreateEmailRequest {
   Set<EmailBodyPart> createAttachments() => attachments?.toEmailBodyPart() ?? {};
 
   Map<KeyWordIdentifier, bool>? createKeywords() {
-    if (draftsMailboxId == null &&
-        templateMailboxId == null &&
-        keywords == null) {
-      return null;
-    }
+    final markers = {
+      ..._mailboxKeywords(),
+      if (isRestrictedDistribution) RestrictedDistribution.keywordIdentifier: true,
+    };
+    if (markers.isEmpty && keywords == null) return null;
 
-    final result = <KeyWordIdentifier, bool>{};
+    return {
+      ...markers,
+      for (final keyword in keywords ?? const <KeyWordIdentifier>[]) keyword: true,
+    };
+  }
 
+  Map<KeyWordIdentifier, bool> _mailboxKeywords() {
     if (draftsMailboxId != null) {
-      result.addAll({
-        KeyWordIdentifier.emailDraft: true,
-        KeyWordIdentifier.emailSeen: true,
-      });
-    } else if (templateMailboxId != null) {
-      result[KeyWordIdentifier.emailSeen] = true;
+      return {KeyWordIdentifier.emailDraft: true, KeyWordIdentifier.emailSeen: true};
     }
-
-    if (keywords != null) {
-      for (final keyword in keywords!) {
-        result[keyword] = true;
-      }
-    }
-
-    return result;
+    if (templateMailboxId != null) return {KeyWordIdentifier.emailSeen: true};
+    return {};
   }
 
   Map<MailboxId, bool>? createMailboxIds() {
@@ -208,6 +203,8 @@ extension CreateEmailRequestExtension on CreateEmailRequest {
           IndividualHeaderIdentifier.importanceHeader: const TextHeaderValue(MailPriorityHeader.highImportance),
           IndividualHeaderIdentifier.priorityHeader: const TextHeaderValue(MailPriorityHeader.urgentPriority),
         },
+        if (isRestrictedDistribution)
+          RestrictedDistribution.header: const TextHeaderValue(RestrictedDistribution.headerValue),
       },
     );
   }
