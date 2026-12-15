@@ -119,6 +119,10 @@ def fetch(host, request):  # request = (command, path, headers, body); None when
         conn.close()
 
 
+def is_bodyless(method, status):
+    return method == 'HEAD' or status in NO_BODY or status < 200
+
+
 class Gate(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
 
@@ -182,11 +186,14 @@ class Gate(BaseHTTPRequestHandler):
         data = merge_attributes(data, merge) if merge else data
         print('  ->', status, len(data), f'{(time.monotonic() - self.started) * 1000:.0f}ms',
               file=sys.stderr, flush=True)
+        self._send_upstream(status, resp_headers, data)
+
+    def _send_upstream(self, status, headers, data):
         self.send_response(status)
-        for k, v in resp_headers:
+        for k, v in headers:
             if k.lower() not in HOP:
                 self.send_header(k, v)
-        if self.command == 'HEAD' or status in NO_BODY or status < 200:
+        if is_bodyless(self.command, status):
             return self.end_headers()
         self.send_header('Content-Length', str(len(data)))
         self.end_headers()
