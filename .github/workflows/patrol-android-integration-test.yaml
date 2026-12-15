@@ -94,7 +94,7 @@ jobs:
         run: |
           export PATH="$PATH:$HOME/.pub-cache/bin"
           dart pub global activate patrol_cli 4.3.1
-          patrol build android --tags=android --exclude-tags=memory
+          patrol build android --tags=android --exclude-tags='memory || drive'
           cd android && ./gradlew --stop
 
   android:

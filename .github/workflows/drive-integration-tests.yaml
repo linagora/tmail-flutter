@@ -1,0 +1,115 @@
+name: Drive integration tests
+
+# Save to Drive end to end: the Twake Workplace stack (LemonLDAP, Cozy, TMail) and a rooted emulator
+# on one runner; scripts/drive-integration-test/run.sh brings both up and tears them down.
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/drive-integration-tests.yaml"
+      - "scripts/drive-integration-test/**"
+      - "integration_test/**/drive/**"
+      - "integration_test/utils/drive_fault_gate.dart"
+      - "lib/features/save_to_drive/**"
+      - "android/app/src/debug/**"
+  push:
+    branches: [master]
+    paths:
+      - ".github/workflows/drive-integration-tests.yaml"
+      - "scripts/drive-integration-test/**"
+      - "integration_test/**/drive/**"
+      - "integration_test/utils/drive_fault_gate.dart"
+      - "lib/features/save_to_drive/**"
+      - "android/app/src/debug/**"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  FLUTTER_VERSION: 3.47.9
+
+permissions:
+  contents: read
+
+jobs:
+  drive:
+    name: Drive integration tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Free disk space
+        # The stack images, clones and the emulator need about 30 GB.
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+          docker image prune -af > /dev/null
+          df -h /
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Let the DNS helper bind port 53
+        # emulator-up.sh serves *.twake.local on UDP 53 without root.
+        run: sudo sysctl -w net.ipv4.ip_unprivileged_port_start=53
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: "stable"
+          cache: true
+
+      - name: Setup Java
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          java-version: 17
+          distribution: temurin
+
+      - name: Use the Maven Central mirror
+        run: mkdir -p ~/.gradle/init.d && cp scripts/ci-gradle-maven-mirror.init.gradle ~/.gradle/init.d/
+
+      - name: Raise Gradle heap
+        # The project's 4 GiB cap OOMs in Jetifier transforms on this runner; two workers keep the CPU and RAM peak down.
+        run: |
+          mkdir -p ~/.gradle
+          printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g\norg.gradle.workers.max=2\n' >> ~/.gradle/gradle.properties
+
+      - name: Run prebuild
+        env:
+          PREBUILD_SKIP_WEB: 1
+        run: ./scripts/prebuild.sh
+
+      - name: Install the emulator and the API 36 image
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" --install emulator "system-images;android-36;google_apis;x86_64" > /dev/null
+
+      - name: Activate patrol_cli
+        run: |
+          dart pub global activate patrol_cli 4.3.1
+          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+
+      - name: Run the Drive integration tests
+        # Ends before the job cap so the teardown trap of run.sh still runs.
+        timeout-minutes: 75
+        env:
+          IT_FAIL_SCREENSHOT: ${{ runner.temp }}/drive-it-fail.png
+        run: bash scripts/drive-integration-test/run.sh
+
+      - name: Upload the failure screenshot
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: drive-it-fail-screenshot
+          path: ${{ runner.temp }}/drive-it-fail.png
+          retention-days: 5
+          if-no-files-found: ignore
