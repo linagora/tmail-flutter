@@ -16,6 +16,7 @@ void main() {
       {'files': 'x'},
       {'files': {'a': {'fileId': ''}}},
       {'files': {'a': 'f'}},
+      {'files': {1: null}},
     ]) {
       expect(() => parseLookupFiles(document), throwsFormatException);
     }

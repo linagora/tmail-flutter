@@ -444,6 +444,20 @@ void main() {
       expect(repository.configs, hasLength(1));
     });
 
+    test('cancelling while a chunk waits for its answer stops it at once', () async {
+      answer = (_, _) => '{}';
+      final cancel = DriveIntentCancelSignal();
+      final reference = fakeReference();
+
+      final pending = client.lookup(fakeSession(), url, [reference], cancel: cancel);
+      await pumpEventQueue();
+      expect(hosts.single.posted, hasLength(1));
+      cancel.cancel();
+      final result = await pending.timeout(const Duration(seconds: 1)) as DriveLookupAnswered;
+
+      expect(result.unanswered, {reference.id: DriveLookupGap.stopped});
+    });
+
     for (final (description, outcome, gap) in [
       ('timeout before posting', const DriveIntentUnsent(DriveIntentCut.timeout), DriveLookupGap.timeout),
       ('timeout after posting', DriveIntentUnanswered(DriveIntentCut.timeout, sentAt), DriveLookupGap.timeout),
@@ -539,6 +553,24 @@ void main() {
       expect(result.unanswered.values, [DriveLookupGap.failed]);
       expect(logger.records.where((record) => record.level == Level.warning), hasLength(1));
     });
+
+    for (final (description, error) in [
+      ('a refused token', WorkplaceTokenUnavailableException('exchange failed')),
+      ('a forbidden intent', WorkplaceIntentForbiddenException()),
+    ]) {
+      test('a chunk creation failing on $description stays a warning', () async {
+        final logger = _CapturingLogger();
+        AppLoggerRegistry.instance.registerHandler(logger);
+        addTearDown(AppLoggerRegistry.instance.resetForTesting);
+        repository.createErrors.add(error);
+
+        final result = await client.lookup(fakeSession(), url, [fakeReference('b1')]) as DriveLookupAnswered;
+
+        expect(result.unanswered.values, [DriveLookupGap.failed]);
+        expect(logger.records.where((record) => record.level == Level.warning), hasLength(1));
+        expect(logger.records.where((record) => record.level == Level.error), isEmpty);
+      });
+    }
   });
 }
 
