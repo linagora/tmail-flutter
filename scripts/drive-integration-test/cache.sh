@@ -6,14 +6,29 @@ IT_CACHE="${IT_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/tmail-drive-it}"
 
 cache_lock() {
   mkdir -p -- "$IT_CACHE"
-  # A holder that died leaves a lock older than 30 minutes behind.
   until mkdir "$IT_CACHE/.lock" 2>/dev/null; do
-    find "$IT_CACHE/.lock" -maxdepth 0 -mmin +30 -exec rmdir {} + 2>/dev/null || true
+    cache_reclaim_dead_lock
     sleep 2
   done
+  printf '%s\n' "$$" > "$IT_CACHE/.lock/pid"
 }
 
-cache_unlock() { rmdir "$IT_CACHE/.lock" 2>/dev/null || true; }
+# A lock stays while its holder lives; a cancelled run leaves a dead holder's lock to the next caller at once.
+cache_reclaim_dead_lock() {
+  local holder
+  holder="$(cat "$IT_CACHE/.lock/pid" 2>/dev/null)" || holder=
+  if [[ -n "$holder" ]]; then
+    kill -0 "$holder" 2>/dev/null || rm -rf -- "$IT_CACHE/.lock"
+  else  # the holder may still be writing its pid; only a lock without one for a minute is abandoned
+    find "$IT_CACHE/.lock" -maxdepth 0 -mmin +1 -exec rm -rf {} + 2>/dev/null || true
+  fi
+}
+
+# Only the holder removes the lock; a lock reclaimed by another runner is not ours to delete.
+cache_unlock() {
+  [[ "$(cat "$IT_CACHE/.lock/pid" 2>/dev/null)" == "$$" ]] && rm -rf -- "$IT_CACHE/.lock" 2>/dev/null
+  return 0
+}
 
 cache_die() { cache_unlock; die "$@"; }
 
