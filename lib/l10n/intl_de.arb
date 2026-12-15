@@ -5026,5 +5026,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionIsEnabled": "Eingeschränkte Verteilung ist aktiviert",
+  "@restrictedDistributionIsEnabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionIsDisabled": "Eingeschränkte Verteilung ist deaktiviert",
+  "@restrictedDistributionIsDisabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

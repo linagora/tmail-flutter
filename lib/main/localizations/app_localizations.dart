@@ -6976,4 +6976,18 @@ class AppLocalizations {
       name: 'restrictedDistributionBannerMessage',
     );
   }
+
+  String get restrictedDistributionIsEnabled {
+    return Intl.message(
+      'Restricted distribution is enabled',
+      name: 'restrictedDistributionIsEnabled',
+    );
+  }
+
+  String get restrictedDistributionIsDisabled {
+    return Intl.message(
+      'Restricted distribution is disabled',
+      name: 'restrictedDistributionIsDisabled',
+    );
+  }
 }

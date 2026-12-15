@@ -2832,5 +2832,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionIsEnabled": "Diffusione limitata è attivata",
+  "@restrictedDistributionIsEnabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionIsDisabled": "Diffusione limitata è disattivata",
+  "@restrictedDistributionIsDisabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

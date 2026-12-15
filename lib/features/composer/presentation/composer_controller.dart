@@ -79,6 +79,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/invalid_
 import 'package:tmail_ui_user/features/composer/presentation/extensions/sanitize_signature_in_email_content_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_attachments_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_content_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_important_flag_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_other_components_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_recipients_extension.dart';
@@ -452,6 +453,7 @@ class ComposerController extends BaseController
     _composerCacheListener?.cancel();
     _beforeReconnectManager.removeListener(onBeforeReconnect);
     restoreEmailInlineImagesInteractor = null;
+    disposeRestrictedDistribution();
     if (PlatformInfo.isWeb) {
       richTextWebController = null;
       responsiveContainerKey = null;
@@ -643,6 +645,7 @@ class ComposerController extends BaseController
       hasRequestReadReceipt: hasRequestReadReceipt.value,
       isMarkAsImportant: isMarkAsImportant.value,
       isSendingAnonymously: sendAnonymouslyToCache,
+      isRestrictedDistribution: isRestrictedDistribution,
       identity: identitySelected.value,
       attachments: uploadController.attachmentsUploaded,
       inlineAttachments: uploadController.mapInlineAttachments,
@@ -750,6 +753,7 @@ class ComposerController extends BaseController
     setupEmailSubject(arguments);
     setupEmailRecipients(arguments);
     setupEmailImportantFlag(arguments);
+    setupRestrictedDistribution(arguments);
     setupEmailAttachments(arguments);
     setupEmailOtherComponents(arguments);
     setupEmailRequestReadReceiptFlag(arguments);
@@ -1336,6 +1340,7 @@ class ComposerController extends BaseController
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
           isSendingAnonymously: sendAnonymouslyToCache,
+          isRestrictedDistribution: isRestrictedDistribution,
           identity: identity,
           attachments: attachments,
           inlineAttachments: inlineAttachments,
@@ -1610,6 +1615,7 @@ class ComposerController extends BaseController
       hasReadReceipt: hasRequestReadReceipt.value,
       isMarkAsImportant: isMarkAsImportant.value,
       isSendingAnonymously: isSendingAnonymously ?? this.isSendingAnonymously.value,
+      isRestrictedDistribution: isRestrictedDistribution,
     );
     final draftAsString = savedEmailDraft.asString();
     final draftAsHasCode = draftAsString.hashCode;
@@ -2670,6 +2676,7 @@ class ComposerController extends BaseController
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
           isSendingAnonymously: sendAnonymouslyToCache,
+          isRestrictedDistribution: isRestrictedDistribution,
           identity: identitySelected.value,
           attachments: uploadController.attachmentsUploaded,
           inlineAttachments: uploadController.mapInlineAttachments,
@@ -2722,6 +2729,7 @@ class ComposerController extends BaseController
           replyToRecipients: listReplyToEmailAddress.toSet(),
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
+          isRestrictedDistribution: isRestrictedDistribution,
           identity: identitySelected.value,
           attachments: uploadController.attachmentsUploaded,
           inlineAttachments: uploadController.mapInlineAttachments,
