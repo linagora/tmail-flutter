@@ -72,7 +72,7 @@ class SaveToDriveRobot extends CoreRobot {
     }, reason: 'Expected no Save to Drive action');
   }
 
-  /// With Save to Drive off the attachment is a plain item, with no Drive chip.
+  /// Without Save (preference off or upload unsupported) the attachment is a plain item, with no Drive chip.
   Future<void> expectNoDriveChip(DriveAttachment attachment) async {
     await $(AttachmentItemWidget)
         .which<AttachmentItemWidget>((widget) => widget.attachment.name == attachment.name)

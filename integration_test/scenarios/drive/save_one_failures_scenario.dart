@@ -107,7 +107,7 @@ class SaveOneFailuresScenario extends SaveToDriveE2eScenario {
     );
     await driveRobot.save(attachment);
     await driveRobot.waitForToast(_labels.saveToDriveNotAvailable);
-    await driveRobot.expectNoSaveAction(attachment);
+    await driveRobot.expectNoDriveChip(attachment);
     expectDriveFile(attachment, count: 0);
     await _end();
   }
