@@ -20,6 +20,26 @@ import 'add_label_to_thread_extension_test.mocks.dart';
 ])
 void main() {
   test('adds the label to the thread of the shown account, not of my own', _addsLabelInShownAccount);
+  for (final keyword in ['dr', 'DR']) {
+    for (final isSelected in [true, false]) {
+      test(
+        'leaves the thread untouched when the $keyword label is toggled to $isSelected',
+        () => _leavesThreadUntouched(keyword, isSelected: isSelected),
+      );
+    }
+  }
+}
+
+void _leavesThreadUntouched(String keyword, {required bool isSelected}) {
+  final controller = MockThreadDetailController();
+
+  controller.toggleLabelToThread(
+    Label(keyword: KeyWordIdentifier(keyword), displayName: 'Restricted'),
+    isSelected: isSelected,
+    currentEmailIds: [EmailId(Id('email-1'))],
+  );
+
+  verifyZeroInteractions(controller);
 }
 
 void _addsLabelInShownAccount() {
