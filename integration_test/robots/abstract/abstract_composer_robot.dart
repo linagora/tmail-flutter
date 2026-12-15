@@ -10,6 +10,7 @@ import 'abstract_composer_editor_keyboard_robot.dart';
 import 'abstract_composer_editor_link_assertion_robot.dart';
 import 'abstract_composer_recipient_robot.dart';
 import 'abstract_composer_reload_robot.dart';
+import 'abstract_composer_restricted_distribution_robot.dart';
 import 'abstract_composer_signature_robot.dart';
 import 'abstract_composer_team_sender_robot.dart';
 
@@ -17,6 +18,7 @@ abstract class AbstractComposerRobot {
   AbstractComposerRecipientRobot get recipient;
 
   AbstractComposerTeamSenderRobot get teamSender;
+  AbstractComposerRestrictedDistributionRobot get restrictedDistribution;
 
   AbstractComposerReloadRobot? get reload;
 
