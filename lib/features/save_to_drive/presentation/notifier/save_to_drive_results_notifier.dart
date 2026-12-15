@@ -87,8 +87,6 @@ class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
   }
 
   void _armEviction(String emailKey) {
-    // The store can be disposed first when the whole container goes down.
-    if (!ref.mounted) return;
     _dueWhileShown.remove(emailKey);
     _evictions.remove(emailKey)?.cancel();
     _evictions[emailKey] = Timer(evictAfter, () => _evict(emailKey));
