@@ -6,6 +6,7 @@ import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:core/presentation/views/button/default_close_button_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:labels/labels.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/list_label_with_action_modal.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/no_label_yet_widget.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -38,7 +39,9 @@ class _ChooseLabelModalState extends State<ChooseLabelModal> {
   @override
   void initState() {
     super.initState();
-    _labelListNotifier = ValueNotifier([...widget.labels]);
+    _labelListNotifier = ValueNotifier(
+      RestrictedDistribution.assignableLabels(widget.labels),
+    );
   }
 
   @override

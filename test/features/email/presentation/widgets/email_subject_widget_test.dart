@@ -1,8 +1,13 @@
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:flutter/material.dart';
+import 'package:core/presentation/views/button/tmail_button_widget.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
+import 'package:labels/model/label.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_subject_widget.dart';
+import 'package:tmail_ui_user/features/labels/presentation/widgets/label_widget.dart';
 
 import '../../../../fixtures/widget_fixtures.dart';
 
@@ -33,6 +38,8 @@ void main() {
         expect(find.byType(Text), findsNothing);
       },
     );
+
+    _testLabelChips(imagePaths);
 
     group('when platform is mobile', () {
       testWidgets(
@@ -81,5 +88,55 @@ void main() {
         },
       );
     });
+  });
+}
+
+void _testLabelChips(ImagePaths imagePaths) {
+  group('with label chips', () {
+    final workLabel = Label(
+      id: Id('work'),
+      keyword: KeyWordIdentifier('\$label_work'),
+      displayName: 'Work',
+    );
+
+    Finder removeButtonOf(String labelName) => find.descendant(
+          of: find.widgetWithText(LabelWidget, labelName),
+          matching: find.byType(TMailButtonWidget),
+        );
+
+    for (final keyword in ['dr', 'DR']) {
+      testWidgets(
+        'should offer no remove button on the $keyword label chip',
+        (tester) async {
+          final removedLabels = <Label>[];
+          await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
+            child: EmailSubjectWidget(
+              emailSubject: 'Subject',
+              imagePaths: imagePaths,
+              isMobileResponsive: false,
+              labels: [
+                workLabel,
+                Label(
+                  id: Id('restricted'),
+                  keyword: KeyWordIdentifier(keyword),
+                  displayName: 'Restricted',
+                ),
+              ],
+              onDeleteLabelAction: removedLabels.add,
+            ),
+          ));
+          await tester.pumpAndSettle();
+
+          expect(find.widgetWithText(LabelWidget, 'Restricted'), findsOneWidget);
+          expect(removeButtonOf('Restricted'), findsNothing);
+          expect(removeButtonOf('Work'), findsOneWidget);
+
+          await tester.tap(removeButtonOf('Work'));
+          await tester.pumpAndSettle();
+
+          expect(removedLabels, [workLabel]);
+        },
+      );
+    }
   });
 }
