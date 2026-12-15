@@ -1,0 +1,420 @@
+diff --git a/tmail_app/docker-compose.yml b/tmail_app/docker-compose.yml
+index 5dca93f..232e540 100644
+--- a/tmail_app/docker-compose.yml
++++ b/tmail_app/docker-compose.yml
+@@ -33,7 +33,7 @@ services:
+       retries: 5
+   # ==================== TMail Backend ====================
+   tmail-backend:
+-    image: linagora/tmail-backend:distributed-1.0.20
++    image: linagora/tmail-backend:distributed-1.0.21
+     container_name: tmail-backend
+     hostname: tmail-backend
+     restart: always
+@@ -90,7 +90,7 @@ services:
+       - "traefik.http.routers.mail-backend-jmap.service=tmail-jmap"
+ 
+       # JMAP blobs and push (/upload, /download, /eventSource)
+-      - "traefik.http.routers.mail-backend-jmap-blobs.rule=Host(`jmap.${BASE_DOMAIN}`) && (PathPrefix(`/upload`) || PathPrefix(`/download`) || PathPrefix(`/eventSource`))"
++      - "traefik.http.routers.mail-backend-jmap-blobs.rule=Host(`jmap.${BASE_DOMAIN}`) && (PathPrefix(`/upload`) || PathPrefix(`/download`) || PathPrefix(`/unauthenticatedDownload`) || PathPrefix(`/eventSource`))"
+       - "traefik.http.routers.mail-backend-jmap-blobs.entrypoints=websecure"
+       - "traefik.http.routers.mail-backend-jmap-blobs.tls=true"
+       - "traefik.http.routers.mail-backend-jmap-blobs.middlewares=cors-headers@file"
+@@ -198,7 +198,7 @@ services:
+       # JMAP on the same origin, no CORS: the prefix headers make tmail-backend
+       # advertise URLs of this host in the JMAP session
+       # (dynamic.jmap.prefix.resolution.enabled in jmap.properties)
+-      - "traefik.http.routers.mail-react-jmap.rule=Host(`mail-react.${BASE_DOMAIN}`) && (PathPrefix(`/jmap`) || PathPrefix(`/upload`) || PathPrefix(`/download`) || PathPrefix(`/eventSource`) || Path(`/.well-known/jmap`))"
++      - "traefik.http.routers.mail-react-jmap.rule=Host(`mail-react.${BASE_DOMAIN}`) && (PathPrefix(`/jmap`) || PathPrefix(`/upload`) || PathPrefix(`/download`) || PathPrefix(`/unauthenticatedDownload`) || PathPrefix(`/eventSource`) || Path(`/.well-known/jmap`))"
+       - "traefik.http.routers.mail-react-jmap.entrypoints=websecure"
+       - "traefik.http.routers.mail-react-jmap.tls=true"
+       - "traefik.http.routers.mail-react-jmap.priority=200"
+diff --git a/twake_auth/config/lmConf-1.json b/twake_auth/config/lmConf-1.json
+index e4e19e5..acd6768 100644
+--- a/twake_auth/config/lmConf-1.json
++++ b/twake_auth/config/lmConf-1.json
+@@ -129,7 +129,7 @@
+    "cfgAuthorIP" : "172.27.0.100 (maybe 172.27.0.1)",
+    "cfgDate" : 1769696804,
+    "cfgLog" : "",
+-   "cfgNum" : "2",
++   "cfgNum" : "1",
+    "cfgVersion" : "2.21.2",
+    "checkDevOpsCheckSessionAttributes" : 1,
+    "checkDevOpsDisplayNormalizedHeaders" : 1,
+@@ -270,7 +270,11 @@
+       "givenName" : "givenName",
+       "mail" : "mail",
+       "sn" : "sn",
+-      "uid" : "uid"
++      "uid" : "uid",
++      "workplaceFqdn" : "workspaceUrl",
++      "organizationId" : "twakeOrganizationId",
++      "organizationRole" : "twakeOrganizationRole",
++      "uuid" : "entryUUID"
+    },
+    "ldapGroupAttributeName" : "member",
+    "ldapGroupAttributeNameGroup" : "dn",
+@@ -377,7 +381,8 @@
+       "calendar" : {
+          "email" : "mail",
+          "name" : "cn",
+-         "preferred_username" : "uid"
++         "preferred_username" : "uid",
++         "workplaceFqdn" : "workplaceFqdn"
+       },
+       "chat" : {
+          "email" : "mail",
+@@ -388,7 +393,8 @@
+          "email" : "mail",
+          "name" : "cn",
+          "preferred_username" : "uid",
+-         "user_name" : "uid"
++         "user_name" : "uid",
++         "workplaceFqdn" : "workplaceFqdn"
+       },
+       "james" : {
+          "email" : "mail",
+@@ -407,15 +413,78 @@
+          "email" : "mail",
+          "name" : "cn",
+          "oidc_state" : "state",
++         "preferred_username" : "uid",
++         "workplaceFqdn" : "workplaceFqdn"
++      },
++      "docs" : {
++         "email" : "mail",
++         "family_name" : "sn",
++         "given_name" : "givenName",
++         "name" : "cn",
+          "preferred_username" : "uid"
+-      }
++      },
++      "grist" : {
++         "email" : "mail",
++         "family_name" : "sn",
++         "given_name" : "givenName",
++         "name" : "cn",
++         "preferred_username" : "uid"
++      },
++      "twake-mail-react" : {
++         "email" : "mail",
++         "family_name" : "sn",
++         "given_name" : "givenName",
++         "name" : "cn",
++         "preferred_username" : "uid",
++         "workplaceFqdn" : "workplaceFqdn"
++      },
++      "twaketasks" : {
++         "email" : "mail",
++         "family_name" : "sn",
++         "given_name" : "givenName",
++         "name" : "cn",
++         "org_id" : "organizationId",
++         "org_role" : "organizationRole",
++         "preferred_username" : "uid",
++         "uuid" : "uuid",
++         "workplaceFqdn" : "workplaceFqdn"
++      },
++      "twaketasks-backend" : {},
++      "twake-chat-react" : {
++         "email" : "mail",
++         "family_name" : "sn",
++         "given_name" : "givenName",
++         "name" : "cn",
++         "preferred_username" : "uid",
++         "workplaceFqdn" : "workplaceFqdn"
++      },
++      "twakespace" : {
++         "email" : "mail",
++         "family_name" : "sn",
++         "given_name" : "givenName",
++         "name" : "cn",
++         "org_id" : "organizationId",
++         "org_role" : "organizationRole",
++         "preferred_username" : "uid",
++         "uuid" : "uuid",
++         "workplaceFqdn" : "workplaceFqdn"
++      },
++      "twakespace-backend" : {}
+    },
+    "oidcRPMetaDataMacros" : {
+       "calendar" : {},
+       "cozy" : {},
+       "james" : {},
+       "linshare" : {},
+-      "meet" : {}
++      "meet" : {},
++      "docs" : {},
++      "grist" : {},
++      "twake-mail-react" : {},
++      "twaketasks" : {},
++      "twaketasks-backend" : {},
++      "twake-chat-react" : {},
++      "twakespace" : {},
++      "twakespace-backend" : {}
+    },
+    "oidcRPMetaDataOptions" : {
+       "calendar" : {
+@@ -441,9 +510,9 @@
+          "oidcRPMetaDataOptionsLogoutSessionRequired" : 0,
+          "oidcRPMetaDataOptionsLogoutType" : "front",
+          "oidcRPMetaDataOptionsNoJwtHeader" : 0,
+-         "oidcRPMetaDataOptionsPostLogoutRedirectUris" : "https://calendar.twake.local/calendar https://contacts.twake.local/contacts https://account.twake.local/account https://calendar-ng.twake.local?logout=1",
++         "oidcRPMetaDataOptionsPostLogoutRedirectUris" : "https://calendar.twake.local?logout=1 https://contacts.twake.local?logout=1 https://account.twake.local/account https://calendar-ng.twake.local?logout=1",
+          "oidcRPMetaDataOptionsPublic" : 1,
+-         "oidcRPMetaDataOptionsRedirectUris" : "https://calendar.twake.local/calendar/auth/oidc/callback https://contacts.twake.local/contacts/auth/oidc/callback https://account.twake.local/account/auth/oidc/callback https://calendar-ng.twake.local/callback",
++         "oidcRPMetaDataOptionsRedirectUris" : "https://calendar.twake.local/callback https://contacts.twake.local/callback https://account.twake.local/account/auth/oidc/callback https://calendar-ng.twake.local/callback",
+          "oidcRPMetaDataOptionsRefreshToken" : 0,
+          "oidcRPMetaDataOptionsRefreshTokenRotation" : 0,
+          "oidcRPMetaDataOptionsRequirePKCE" : 1,
+@@ -504,7 +573,7 @@
+          "oidcRPMetaDataOptionsLogoutType": "back",
+          "oidcRPMetaDataOptionsLogoutUrl": "https://oauthcallback.twake.local/oidc/default/logout",
+          "oidcRPMetaDataOptionsNoJwtHeader": 0,
+-         "oidcRPMetaDataOptionsPostLogoutRedirectUris": "https://user2-home.twake.local/",
++         "oidcRPMetaDataOptionsPostLogoutRedirectUris": "https://user2-home.twake.local/ twakedrive://afterlogout",
+          "oidcRPMetaDataOptionsPublic": 0,
+          "oidcRPMetaDataOptionsRedirectUris" : "https://oauthcallback.twake.local/oidc/redirect",
+          "oidcRPMetaDataOptionsRefreshToken" : 0,
+@@ -602,6 +671,176 @@
+          "oidcRPMetaDataOptionsRequirePKCE" : 0,
+          "oidcRPMetaDataOptionsUserInfoEncContentEncAlg" : "A256GCM",
+          "oidcRPMetaDataOptionsUserinfoRequireHeaderToken" : 0
++      },
++      "docs" : {
++         "oidcRPMetaDataOptionsAccessTokenClaims" : 1,
++         "oidcRPMetaDataOptionsAccessTokenEncContentEncAlg" : "A256GCM",
++         "oidcRPMetaDataOptionsAccessTokenJWT" : 1,
++         "oidcRPMetaDataOptionsAccessTokenSignAlg" : "RS256",
++         "oidcRPMetaDataOptionsAllowClientCredentialsGrant" : 0,
++         "oidcRPMetaDataOptionsAllowOffline" : 0,
++         "oidcRPMetaDataOptionsAllowPasswordGrant" : 0,
++         "oidcRPMetaDataOptionsAuthRequiredForAuthorize" : 0,
++         "oidcRPMetaDataOptionsAuthnRequireNonce" : 0,
++         "oidcRPMetaDataOptionsAuthnRequireState" : 0,
++         "oidcRPMetaDataOptionsBypassConsent" : 1,
++         "oidcRPMetaDataOptionsClientID" : "docs",
++         "oidcRPMetaDataOptionsClientSecret" : "docs-secret",
++         "oidcRPMetaDataOptionsIDTokenForceClaims" : 0,
++         "oidcRPMetaDataOptionsIDTokenSignAlg" : "RS256",
++         "oidcRPMetaDataOptionsIdTokenEncContentEncAlg" : "A256GCM",
++         "oidcRPMetaDataOptionsLogoutBypassConfirm" : 1,
++         "oidcRPMetaDataOptionsLogoutEncContentEncAlg" : "A256GCM",
++         "oidcRPMetaDataOptionsLogoutSessionRequired" : 0,
++         "oidcRPMetaDataOptionsLogoutType" : "front",
++         "oidcRPMetaDataOptionsLogoutUrl" : "https://docs.twake.local/api/v1.0/logout-callback/",
++         "oidcRPMetaDataOptionsNoJwtHeader" : 0,
++         "oidcRPMetaDataOptionsPostLogoutRedirectUris" : "https://docs.twake.local/api/v1.0/logout-callback/",
++         "oidcRPMetaDataOptionsPublic" : 0,
++         "oidcRPMetaDataOptionsRedirectUris" : "https://docs.twake.local/api/v1.0/callback/",
++         "oidcRPMetaDataOptionsRefreshToken" : 0,
++         "oidcRPMetaDataOptionsRefreshTokenRotation" : 0,
++         "oidcRPMetaDataOptionsRequirePKCE" : 0,
++         "oidcRPMetaDataOptionsUserInfoEncContentEncAlg" : "A256GCM",
++         "oidcRPMetaDataOptionsUserinfoRequireHeaderToken" : 0
++      },
++      "grist" : {
++         "oidcRPMetaDataOptionsAccessTokenClaims" : 1,
++         "oidcRPMetaDataOptionsAccessTokenEncContentEncAlg" : "A256GCM",
++         "oidcRPMetaDataOptionsAccessTokenJWT" : 1,
++         "oidcRPMetaDataOptionsAccessTokenSignAlg" : "RS256",
++         "oidcRPMetaDataOptionsAllowClientCredentialsGrant" : 0,
++         "oidcRPMetaDataOptionsAllowOffline" : 0,
++         "oidcRPMetaDataOptionsAllowPasswordGrant" : 0,
++         "oidcRPMetaDataOptionsAuthRequiredForAuthorize" : 0,
++         "oidcRPMetaDataOptionsAuthnRequireNonce" : 0,
++         "oidcRPMetaDataOptionsAuthnRequireState" : 0,
++         "oidcRPMetaDataOptionsBypassConsent" : 1,
++         "oidcRPMetaDataOptionsClientID" : "grist",
++         "oidcRPMetaDataOptionsClientSecret" : "grist-secret",
++         "oidcRPMetaDataOptionsIDTokenForceClaims" : 0,
++         "oidcRPMetaDataOptionsIDTokenSignAlg" : "RS256",
++         "oidcRPMetaDataOptionsIdTokenEncContentEncAlg" : "A256GCM",
++         "oidcRPMetaDataOptionsLogoutBypassConfirm" : 1,
++         "oidcRPMetaDataOptionsLogoutEncContentEncAlg" : "A256GCM",
++         "oidcRPMetaDataOptionsLogoutSessionRequired" : 0,
++         "oidcRPMetaDataOptionsLogoutType" : "front",
++         "oidcRPMetaDataOptionsNoJwtHeader" : 0,
++         "oidcRPMetaDataOptionsPostLogoutRedirectUris" : "https://grist.twake.local/signed-out",
++         "oidcRPMetaDataOptionsPublic" : 0,
++         "oidcRPMetaDataOptionsRedirectUris" : "https://grist.twake.local/oauth2/callback",
++         "oidcRPMetaDataOptionsRefreshToken" : 0,
++         "oidcRPMetaDataOptionsRefreshTokenRotation" : 0,
++         "oidcRPMetaDataOptionsRequirePKCE" : 0,
++         "oidcRPMetaDataOptionsUserInfoEncContentEncAlg" : "A256GCM",
++         "oidcRPMetaDataOptionsUserinfoRequireHeaderToken" : 0
++      },
++      "twake-mail-react" : {
++         "oidcRPMetaDataOptionsAccessTokenClaims" : 1,
++         "oidcRPMetaDataOptionsAccessTokenJWT" : 1,
++         "oidcRPMetaDataOptionsAccessTokenSignAlg" : "RS512",
++         "oidcRPMetaDataOptionsAdditionalAudiences" : "james",
++         "oidcRPMetaDataOptionsAllowClientCredentialsGrant" : 0,
++         "oidcRPMetaDataOptionsAllowOffline" : 1,
++         "oidcRPMetaDataOptionsAllowPasswordGrant" : 0,
++         "oidcRPMetaDataOptionsAuthnLevel" : 1,
++         "oidcRPMetaDataOptionsBypassConsent" : 1,
++         "oidcRPMetaDataOptionsClientID" : "twake-mail-react",
++         "oidcRPMetaDataOptionsDisplayName" : "Twake Mail (React)",
++         "oidcRPMetaDataOptionsIDTokenForceClaims" : 1,
++         "oidcRPMetaDataOptionsIDTokenSignAlg" : "RS512",
++         "oidcRPMetaDataOptionsLogoutBypassConfirm" : 0,
++         "oidcRPMetaDataOptionsLogoutSessionRequired" : 1,
++         "oidcRPMetaDataOptionsLogoutType" : "back",
++         "oidcRPMetaDataOptionsLogoutUrl" : "https://jmap.twake.local/add-revoked-token",
++         "oidcRPMetaDataOptionsOfflineSessionExpiration" : 2592000,
++         "oidcRPMetaDataOptionsPostLogoutRedirectUris" : "https://mail-react.twake.local/",
++         "oidcRPMetaDataOptionsPublic" : 1,
++         "oidcRPMetaDataOptionsRedirectUris" : "https://mail-react.twake.local/callback https://mail-react.twake.local/intents/callback",
++         "oidcRPMetaDataOptionsRefreshToken" : 1,
++         "oidcRPMetaDataOptionsRefreshTokenRotation" : 0,
++         "oidcRPMetaDataOptionsRequirePKCE" : 1
++      },
++      "twaketasks" : {
++         "oidcRPMetaDataOptionsAccessTokenSignAlg" : "RS256",
++         "oidcRPMetaDataOptionsAllowClientCredentialsGrant" : 0,
++         "oidcRPMetaDataOptionsAllowOffline" : 0,
++         "oidcRPMetaDataOptionsAllowPasswordGrant" : 0,
++         "oidcRPMetaDataOptionsAuthnLevel" : 1,
++         "oidcRPMetaDataOptionsBypassConsent" : 1,
++         "oidcRPMetaDataOptionsClientID" : "twaketasks",
++         "oidcRPMetaDataOptionsIDTokenForceClaims" : 1,
++         "oidcRPMetaDataOptionsIDTokenSignAlg" : "RS256",
++         "oidcRPMetaDataOptionsLogoutBypassConfirm" : 1,
++         "oidcRPMetaDataOptionsLogoutSessionRequired" : 1,
++         "oidcRPMetaDataOptionsLogoutType" : "back",
++         "oidcRPMetaDataOptionsLogoutUrl" : "http://twake-tasks-backend:8080/api/auth/backchannel-logout",
++         "oidcRPMetaDataOptionsPostLogoutRedirectUris" : "https://tasks.twake.local/",
++         "oidcRPMetaDataOptionsPublic" : 1,
++         "oidcRPMetaDataOptionsRedirectUris" : "https://tasks.twake.local/auth/callback",
++         "oidcRPMetaDataOptionsRefreshToken" : 1,
++         "oidcRPMetaDataOptionsRefreshTokenRotation" : 0,
++         "oidcRPMetaDataOptionsRequirePKCE" : 1
++      },
++      "twaketasks-backend" : {
++         "oidcRPMetaDataOptionsAllowClientCredentialsGrant" : 0,
++         "oidcRPMetaDataOptionsAllowOffline" : 0,
++         "oidcRPMetaDataOptionsAllowPasswordGrant" : 0,
++         "oidcRPMetaDataOptionsBypassConsent" : 1,
++         "oidcRPMetaDataOptionsClientID" : "twaketasks-backend",
++         "oidcRPMetaDataOptionsClientSecret" : "twaketasks-backend-secret",
++         "oidcRPMetaDataOptionsIDTokenSignAlg" : "RS256",
++         "oidcRPMetaDataOptionsPublic" : 0,
++         "oidcRPMetaDataOptionsRedirectUris" : "https://tasks.twake.local/auth/callback",
++         "oidcRPMetaDataOptionsRequirePKCE" : 0
++      },
++      "twake-chat-react" : {
++         "oidcRPMetaDataOptionsAllowClientCredentialsGrant" : 0,
++         "oidcRPMetaDataOptionsAllowOffline" : 0,
++         "oidcRPMetaDataOptionsAllowPasswordGrant" : 0,
++         "oidcRPMetaDataOptionsAuthnLevel" : 1,
++         "oidcRPMetaDataOptionsBypassConsent" : 1,
++         "oidcRPMetaDataOptionsClientID" : "twake-chat-react",
++         "oidcRPMetaDataOptionsDisplayName" : "Twake Chat (React)",
++         "oidcRPMetaDataOptionsIDTokenForceClaims" : 1,
++         "oidcRPMetaDataOptionsIDTokenSignAlg" : "RS512",
++         "oidcRPMetaDataOptionsPostLogoutRedirectUris" : "https://chat-react.twake.local/",
++         "oidcRPMetaDataOptionsPublic" : 1,
++         "oidcRPMetaDataOptionsRedirectUris" : "https://chat-react.twake.local/oidc/callback",
++         "oidcRPMetaDataOptionsRequirePKCE" : 1
++      },
++      "twakespace" : {
++         "oidcRPMetaDataOptionsAccessTokenSignAlg" : "RS256",
++         "oidcRPMetaDataOptionsAllowClientCredentialsGrant" : 0,
++         "oidcRPMetaDataOptionsAllowOffline" : 0,
++         "oidcRPMetaDataOptionsAllowPasswordGrant" : 0,
++         "oidcRPMetaDataOptionsAuthnLevel" : 1,
++         "oidcRPMetaDataOptionsBypassConsent" : 1,
++         "oidcRPMetaDataOptionsClientID" : "twakespace",
++         "oidcRPMetaDataOptionsIDTokenForceClaims" : 1,
++         "oidcRPMetaDataOptionsIDTokenSignAlg" : "RS256",
++         "oidcRPMetaDataOptionsLogoutBypassConfirm" : 1,
++         "oidcRPMetaDataOptionsLogoutSessionRequired" : 1,
++         "oidcRPMetaDataOptionsLogoutType" : "back",
++         "oidcRPMetaDataOptionsLogoutUrl" : "http://twake-space-backend:8080/auth/backchannel-logout",
++         "oidcRPMetaDataOptionsPostLogoutRedirectUris" : "https://space.twake.local/",
++         "oidcRPMetaDataOptionsPublic" : 1,
++         "oidcRPMetaDataOptionsRedirectUris" : "https://space.twake.local/auth/callback",
++         "oidcRPMetaDataOptionsRefreshToken" : 1,
++         "oidcRPMetaDataOptionsRefreshTokenRotation" : 0,
++         "oidcRPMetaDataOptionsRequirePKCE" : 1
++      },
++      "twakespace-backend" : {
++         "oidcRPMetaDataOptionsAllowClientCredentialsGrant" : 0,
++         "oidcRPMetaDataOptionsAllowOffline" : 0,
++         "oidcRPMetaDataOptionsAllowPasswordGrant" : 0,
++         "oidcRPMetaDataOptionsBypassConsent" : 1,
++         "oidcRPMetaDataOptionsClientID" : "twakespace-backend",
++         "oidcRPMetaDataOptionsClientSecret" : "twakespace-backend-secret",
++         "oidcRPMetaDataOptionsIDTokenSignAlg" : "RS256",
++         "oidcRPMetaDataOptionsPublic" : 0,
++         "oidcRPMetaDataOptionsRedirectUris" : "https://space.twake.local/auth/callback",
++         "oidcRPMetaDataOptionsRequirePKCE" : 0
+       }
+    },
+    "oidcRPMetaDataOptionsExtraClaims" : {
+@@ -609,14 +848,30 @@
+       "cozy" : {},
+       "james" : {},
+       "linshare" : {},
+-      "meet" : {}
++      "meet" : {},
++      "docs" : {},
++      "grist" : {},
++      "twake-mail-react" : {},
++      "twaketasks" : {},
++      "twaketasks-backend" : {},
++      "twake-chat-react" : {},
++      "twakespace" : {},
++      "twakespace-backend" : {}
+    },
+    "oidcRPMetaDataScopeRules" : {
+       "calendar" : {},
+       "cozy" : {},
+       "james" : {},
+       "linshare" : {},
+-      "meet" : {}
++      "meet" : {},
++      "docs" : {},
++      "grist" : {},
++      "twake-mail-react" : {},
++      "twaketasks" : {},
++      "twaketasks-backend" : {},
++      "twake-chat-react" : {},
++      "twakespace" : {},
++      "twakespace-backend" : {}
+    },
+    "oidcRPStateTimeout" : 600,
+    "oidcServiceAccessTokenExpiration" : 3600,
+diff --git a/twake_db/ldap/bootstrap/users.ldif b/twake_db/ldap/bootstrap/users.ldif
+index 8852dcb..31972a5 100644
+--- a/twake_db/ldap/bootstrap/users.ldif
++++ b/twake_db/ldap/bootstrap/users.ldif
+@@ -49,6 +49,8 @@ dn: uid=user1,ou=users,dc=twake,dc=local
+ objectClass: inetOrgPerson
+ objectClass: posixAccount
+ objectClass: shadowAccount
++objectClass: twakeUser
++workspaceUrl: user1.twake.local
+ uid: user1
+ cn: User One
+ sn: One
+@@ -69,6 +71,8 @@ dn: uid=user2,ou=users,dc=twake,dc=local
+ objectClass: inetOrgPerson
+ objectClass: posixAccount
+ objectClass: shadowAccount
++objectClass: twakeUser
++workspaceUrl: user2.twake.local
+ uid: user2
+ cn: User Two
+ sn: Two
+@@ -89,6 +93,8 @@ dn: uid=user3,ou=users,dc=twake,dc=local
+ objectClass: inetOrgPerson
+ objectClass: posixAccount
+ objectClass: shadowAccount
++objectClass: twakeUser
++workspaceUrl: user3.twake.local
+ uid: user3
+ cn: User Three
+ sn: Three
