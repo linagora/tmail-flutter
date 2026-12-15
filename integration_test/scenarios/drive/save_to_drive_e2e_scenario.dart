@@ -4,7 +4,6 @@ import 'package:core/presentation/views/button/multi_click_widget.dart';
 import 'package:flutter/foundation.dart';
 import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/model/account_menu_item.dart';
-import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 import '../../base/base_scenario.dart';
@@ -14,7 +13,6 @@ import '../../mixin/scenario_utils_mixin.dart';
 import '../../models/provisioning_email.dart';
 import '../../robots/drive/mobile_oidc_login_robot.dart';
 import '../../robots/drive/save_to_drive_robot.dart';
-import '../../utils/test_timeouts.dart';
 
 abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMixin {
   SaveToDriveE2eScenario(super.$, this.robots);
@@ -85,11 +83,5 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
       ],
       requestReadReceipt: false,
     );
-  }
-
-  Future<void> openEmailForLookup(String subject) async {
-    final tile = $(EmailTileBuilder)
-        .which<EmailTileBuilder>((tile) => tile.presentationEmail.subject == subject);
-    await tile.tap(visibleTimeout: TestTimeouts.long, settlePolicy: SettlePolicy.noSettle);
   }
 }

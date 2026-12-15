@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:core/utils/platform_info.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
@@ -69,12 +68,6 @@ mixin ScenarioUtilsMixin {
     final directory = await getTemporaryDirectory();
     final file = File('${directory.path}/test.txt');
     return file.writeAsString(content);
-  }
-
-  Future<File> preparingSizedFile(String name, int sizeInBytes) async {
-    final directory = await getTemporaryDirectory();
-    final file = File('${directory.path}/$name');
-    return file.writeAsBytes(Uint8List(sizeInBytes));
   }
 
   Future<File> preparingPngWithName(String pngName) async {
