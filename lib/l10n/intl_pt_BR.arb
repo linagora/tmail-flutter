@@ -3311,7 +3311,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "Use a IA para ajudar a escrever e melhorar seus e-mails. Quando você a usa, o texto selecionado é enviado ao serviço de IA da sua organização, ou o e-mail inteiro que você está escrevendo, incluindo as mensagens citadas, se nada estiver selecionado.",
+  "aiScribeSettingExplanation": "Use a IA para ajudar a escrever e melhorar seus e-mails. Quando você a usa em um texto selecionado, esse texto é enviado ao serviço de IA da sua organização. Quando você a abre pela barra de ferramentas do editor, o e-mail inteiro que você está escrevendo é enviado, incluindo as mensagens citadas.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],

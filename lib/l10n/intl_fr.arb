@@ -5312,7 +5312,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "Utiliser l'IA pour vous aider à rédiger et améliorer vos e-mails. Quand vous l'utilisez, le texte sélectionné est envoyé au service d'IA de votre organisation, ou tout l'e-mail en cours de rédaction, messages cités compris, si rien n'est sélectionné.",
+  "aiScribeSettingExplanation": "Utiliser l'IA pour vous aider à rédiger et améliorer vos e-mails. Quand vous l'utilisez sur un texte sélectionné, ce texte est envoyé au service d'IA de votre organisation. Quand vous l'ouvrez depuis la barre d'outils de l'éditeur, tout l'e-mail en cours de rédaction est envoyé, messages cités compris.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],

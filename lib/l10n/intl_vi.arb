@@ -5318,7 +5318,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "Sử dụng AI để giúp soạn thảo và cải thiện email của bạn. Khi bạn sử dụng, đoạn văn bản được chọn sẽ được gửi tới dịch vụ AI của tổ chức bạn, hoặc toàn bộ email bạn đang soạn, kể cả các thư được trích dẫn, nếu bạn không chọn gì.",
+  "aiScribeSettingExplanation": "Sử dụng AI để giúp soạn thảo và cải thiện email của bạn. Khi bạn dùng trên đoạn văn bản được chọn, đoạn văn bản đó sẽ được gửi tới dịch vụ AI của tổ chức bạn. Khi bạn mở từ thanh công cụ soạn thảo, toàn bộ email bạn đang soạn sẽ được gửi, kể cả các thư được trích dẫn.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],

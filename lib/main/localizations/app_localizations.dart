@@ -5311,7 +5311,7 @@ class AppLocalizations {
 
   String get aiScribeSettingExplanation {
     return Intl.message(
-      'Use AI to help write and improve your emails. When you use it, the text you select is sent to the AI service of your organisation, or the whole email you are writing, quoted messages included, if nothing is selected.',
+      'Use AI to help write and improve your emails. When you use it on selected text, that text is sent to the AI service of your organisation. When you open it from the composer toolbar, the whole email you are writing is sent, quoted messages included.',
       name: 'aiScribeSettingExplanation',
     );
   }
