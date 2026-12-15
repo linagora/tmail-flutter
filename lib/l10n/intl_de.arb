@@ -4903,7 +4903,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "KI zum Schreiben und Verbessern Ihrer E-Mails verwenden. Wenn Sie sie nutzen, wird der markierte Text an den KI-Dienst Ihrer Organisation gesendet, oder die gesamte E-Mail, die Sie schreiben, einschließlich zitierter Nachrichten, wenn nichts markiert ist.",
+  "aiScribeSettingExplanation": "KI zum Schreiben und Verbessern Ihrer E-Mails verwenden. Wenn Sie sie auf markierten Text anwenden, wird dieser Text an den KI-Dienst Ihrer Organisation gesendet. Wenn Sie sie über die Symbolleiste des Editors öffnen, wird die gesamte E-Mail, die Sie schreiben, gesendet, einschließlich zitierter Nachrichten.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
