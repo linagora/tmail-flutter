@@ -69,6 +69,9 @@ if [[ -n "${IT_TARGETS:-}" ]]; then
 else
   targets=(integration_test/tests/drive/drive_setup_smoke_test.dart)
 fi
+runs="${RUNS:-1}"
+[[ "$runs" =~ ^[1-9][0-9]*$ ]] || { printf 'RUNS must be a positive integer.\n' >&2; exit 2; }
+(( ${#targets[@]} > 0 )) || { printf 'IT_TARGETS selects no test.\n' >&2; exit 2; }
 if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
   # Build before the stack and the emulator exist: the Gradle memory peak must not overlap them.
   # The log stays outside IT_WORK, which stack-up.sh requires to be empty.
@@ -83,7 +86,7 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
 fi
 stage bash "$here/stack-up.sh"
 stage bash "$here/emulator-up.sh"
-for run in $(seq 1 "${RUNS:-1}"); do
+for run in $(seq 1 "$runs"); do
   run_id="$(date +%s)000"
   for target in "${targets[@]}"; do
     # Each test gets a fresh Chrome (no LemonLDAP session, no first-run prompts) and no fault rules;
