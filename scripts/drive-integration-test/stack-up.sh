@@ -24,6 +24,7 @@ stack="$IT_WORK/stack"
 ssl="$stack/twake_auth/traefik/ssl"
 cp -R -- "$(cache_clone workplace-docker https://github.com/linagora/twake-workplace-docker 17fdde3e549e9bcdf291d1d4bc3ad65978e26ef4)" "$stack"
 git -C "$stack" apply "$here/stack.patch"
+chmod -R a+rX "$stack" # containers run as non-root users; umask 077 would hide the bind mounts
 mkdir -p "$ssl"
 openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 30 \
   -subj '/CN=Drive IT Root CA' -addext 'basicConstraints=critical,CA:TRUE' \
@@ -87,9 +88,18 @@ wrapper() (
   PATH="$IT_WORK/shim:$PATH" bash wrapper.sh up -d --mail --drive
 )
 printf 'docker_daemon=%s\n' "$daemon" >> "$state"
+wrapper_failed() {
+  local log
+  for log in "$IT_WORK/wrapper.log" "$IT_WORK/wrapper-retry.log"; do
+    [[ ! -f "$log" ]] || { printf '== %s\n' "${log##*/}"; tail -n 60 "$log"; }
+  done
+  (cd "$stack/twake_db" && docker compose --env-file ../.env ps -a &&
+    docker compose --env-file ../.env logs --no-color --tail 40) || true
+  die "Stack wrapper failed."
+}
 if ! wrapper > "$IT_WORK/wrapper.log" 2>&1; then
   if ! grep -qi 'db-ensure' "$IT_WORK/wrapper.log" || ! wrapper > "$IT_WORK/wrapper-retry.log" 2>&1; then
-    die "Stack wrapper failed. See wrapper logs during a manual setup."
+    wrapper_failed >&2
   fi
 fi
 owned_container() {
