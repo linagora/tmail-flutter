@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:core/data/model/source_type/data_source_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
@@ -547,6 +549,75 @@ void main() {
         any,
         any,
       ));
+    });
+
+    test('when local cache has fewer than default limit emails but network errors '
+         'should return email from local before the error', () async {
+      final localEmails = List.generate(6, (index) => Email(id: EmailId(Id('local_$index'))));
+      stubLocalEmailCache(localEmails);
+      stubLocalState();
+      const networkError = SocketException('Connection reset by peer');
+      when(threadDataSource.getAllEmail(
+        any,
+        any,
+        limit: anyNamed('limit'),
+        position: anyNamed('position'),
+        sort: anyNamed('sort'),
+        filter: anyNamed('filter'),
+        properties: anyNamed('properties'),
+      )).thenThrow(networkError);
+
+      final responses = <EmailsResponse>[];
+      Object? streamError;
+      await threadRepository
+          .getAllEmail(
+            SessionFixtures.aliceSession,
+            AccountFixtures.aliceAccountId,
+            getLatestChanges: true,
+          )
+          .handleError((Object error) => streamError = error)
+          .forEach(responses.add);
+
+      expect(responses, hasLength(1));
+      expect(responses.single.emailList, localEmails);
+      expect(streamError, networkError);
+      verifyNever(threadDataSource.update(any, any, created: anyNamed('created')));
+      verifyNever(threadDataSource.getAllEmailChanges(
+        any,
+        any,
+        any,
+        propertiesCreated: anyNamed('propertiesCreated'),
+        propertiesUpdated: anyNamed('propertiesUpdated'),
+      ));
+    });
+
+    test('when local cache is empty and network errors should only report the error', () async {
+      stubLocalEmailCache([]);
+      stubLocalState();
+      const networkError = SocketException('Connection reset by peer');
+      when(threadDataSource.getAllEmail(
+        any,
+        any,
+        limit: anyNamed('limit'),
+        position: anyNamed('position'),
+        sort: anyNamed('sort'),
+        filter: anyNamed('filter'),
+        properties: anyNamed('properties'),
+      )).thenThrow(networkError);
+
+      final responses = <EmailsResponse>[];
+      Object? streamError;
+      await threadRepository
+          .getAllEmail(
+            SessionFixtures.aliceSession,
+            AccountFixtures.aliceAccountId,
+            getLatestChanges: true,
+          )
+          .handleError((Object error) => streamError = error)
+          .forEach(responses.add);
+
+      expect(responses, isEmpty);
+      expect(streamError, networkError);
     });
   });
 

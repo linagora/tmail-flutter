@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:core/data/network/config/dynamic_url_interceptors.dart';
 import 'package:core/presentation/resources/image_paths.dart';
+import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/views/button/default_close_button_widget.dart';
+import 'package:core/presentation/views/pull_to_refresh/pull_to_refresh_widget.dart';
 import 'package:email_recovery/email_recovery/capability_deleted_messages_vault.dart';
 import 'package:core/presentation/utils/app_toast.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
@@ -146,6 +149,7 @@ import 'package:tmail_ui_user/features/sending_queue/domain/usecases/store_sendi
 import 'package:tmail_ui_user/features/sending_queue/domain/usecases/update_sending_email_interactor.dart';
 import 'package:tmail_ui_user/features/thread/domain/constants/thread_constants.dart';
 import 'package:tmail_ui_user/features/thread/domain/model/filter_message_option.dart';
+import 'package:tmail_ui_user/features/thread/domain/state/clean_and_get_all_email_state.dart';
 import 'package:tmail_ui_user/features/thread/domain/state/get_all_email_state.dart';
 import 'package:tmail_ui_user/features/thread/domain/state/load_more_emails_state.dart';
 import 'package:tmail_ui_user/features/thread/domain/usecases/clean_and_get_emails_in_mailbox_interactor.dart';
@@ -505,6 +509,21 @@ void main() {
     providerContainer.read(workplaceFqdnUserInfoProvider.notifier).setFqdn(null);
     await tester.pump();
     return providerContainer;
+  }
+
+  void stubThreadViewDependencies() {
+    when(mailboxDashboardController.spamReportController.spamReportState).thenReturn(Rx(SpamReportState.disabled));
+    when(mailboxDashboardController.spamReportController.presentationSpamMailbox).thenReturn(Rxn(null));
+    when(mailboxDashboardController.downloadController.listDownloadTaskState).thenReturn(RxList([]));
+    when(mailboxDashboardController.labelController.isLabelSettingEnabled).thenReturn(RxBool(false));
+    when(mailboxDashboardController.labelController.labels).thenReturn(RxList([]));
+    when(composerManager.composers).thenReturn(RxMap({}));
+  }
+
+  void useLargeDesktopView(WidgetTester tester) {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    final dpi = tester.view.devicePixelRatio;
+    tester.view.physicalSize = Size(dpi * 1920 * 2, dpi * 1080 * 2);
   }
 
   group('MailboxDashboardView', () {
@@ -880,16 +899,9 @@ void main() {
         FutureOr<bool> insideCozy = true,
       }) async {
         addTearDown(() => WidgetFixtures.resetResponsive(tester));
-        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-        final dpi = tester.view.devicePixelRatio;
-        tester.view.physicalSize = Size(dpi * 1920 * 2, dpi * 1080 * 2);
+        useLargeDesktopView(tester);
 
-        when(mailboxDashboardController.spamReportController.spamReportState).thenReturn(Rx(SpamReportState.disabled));
-        when(mailboxDashboardController.spamReportController.presentationSpamMailbox).thenReturn(Rxn(null));
-        when(mailboxDashboardController.downloadController.listDownloadTaskState).thenReturn(RxList([]));
-        when(mailboxDashboardController.labelController.isLabelSettingEnabled).thenReturn(RxBool(false));
-        when(mailboxDashboardController.labelController.labels).thenReturn(RxList([]));
-        when(composerManager.composers).thenReturn(RxMap({}));
+        stubThreadViewDependencies();
         mailboxDashboardController.vacationResponse.value = VacationResponse(
           isEnabled: true,
           fromDate: UTCDate(DateTime.now().subtract(const Duration(days: 1))),
@@ -1053,12 +1065,7 @@ void main() {
         final dpi = tester.view.devicePixelRatio;
         tester.view.physicalSize = Size(dpi * (isTabletLarge ? 1000 : 700), dpi * 800);
 
-        when(mailboxDashboardController.spamReportController.spamReportState).thenReturn(Rx(SpamReportState.disabled));
-        when(mailboxDashboardController.spamReportController.presentationSpamMailbox).thenReturn(Rxn(null));
-        when(mailboxDashboardController.downloadController.listDownloadTaskState).thenReturn(RxList([]));
-        when(mailboxDashboardController.labelController.isLabelSettingEnabled).thenReturn(RxBool(false));
-        when(mailboxDashboardController.labelController.labels).thenReturn(RxList([]));
-        when(composerManager.composers).thenReturn(RxMap({}));
+        stubThreadViewDependencies();
 
         await tester.pumpWidget(makeTestableWidget(child: MailboxDashBoardView(), insideCozy: false));
         await tester.pump();
@@ -1149,16 +1156,9 @@ void main() {
         'AND old mailbox and new mailbox both have emails\n'
         'ThreadView SHOULD not load emails from the old mailbox',
       (tester) async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-        final dpi = tester.view.devicePixelRatio;
-        tester.view.physicalSize = Size(dpi * 1920 * 2, dpi * 1080 * 2);
+        useLargeDesktopView(tester);
 
-        when(mailboxDashboardController.spamReportController.spamReportState).thenReturn(Rx(SpamReportState.disabled));
-        when(mailboxDashboardController.spamReportController.presentationSpamMailbox).thenReturn(Rxn(null));
-        when(mailboxDashboardController.downloadController.listDownloadTaskState).thenReturn(RxList([]));
-        when(mailboxDashboardController.labelController.isLabelSettingEnabled).thenReturn(RxBool(false));
-        when(mailboxDashboardController.labelController.labels).thenReturn(RxList([]));
-        when(composerManager.composers).thenReturn(RxMap({}));
+        stubThreadViewDependencies();
 
         final widget = makeTestableWidget(child: MailboxDashBoardView());
         await tester.pumpWidget(widget);
@@ -1227,16 +1227,9 @@ void main() {
         'AND new mailbox has email\n'
         'ThreadView SHOULD not display empty view',
       (tester) async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-        final dpi = tester.view.devicePixelRatio;
-        tester.view.physicalSize = Size(dpi * 1920 * 2, dpi * 1080 * 2);
+        useLargeDesktopView(tester);
 
-        when(mailboxDashboardController.spamReportController.spamReportState).thenReturn(Rx(SpamReportState.disabled));
-        when(mailboxDashboardController.spamReportController.presentationSpamMailbox).thenReturn(Rxn(null));
-        when(mailboxDashboardController.downloadController.listDownloadTaskState).thenReturn(RxList([]));
-        when(mailboxDashboardController.labelController.isLabelSettingEnabled).thenReturn(RxBool(false));
-        when(mailboxDashboardController.labelController.labels).thenReturn(RxList([]));
-        when(composerManager.composers).thenReturn(RxMap({}));
+        stubThreadViewDependencies();
 
         final widget = makeTestableWidget(child: MailboxDashBoardView());
         await tester.pumpWidget(widget);
@@ -1292,16 +1285,9 @@ void main() {
         'AND old mailbox has email, new mailbox has no email\n'
         'ThreadView SHOULD display empty view',
       (tester) async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-        final dpi = tester.view.devicePixelRatio;
-        tester.view.physicalSize = Size(dpi * 1920 * 2, dpi * 1080 * 2);
+        useLargeDesktopView(tester);
 
-        when(mailboxDashboardController.spamReportController.spamReportState).thenReturn(Rx(SpamReportState.disabled));
-        when(mailboxDashboardController.spamReportController.presentationSpamMailbox).thenReturn(Rxn(null));
-        when(mailboxDashboardController.downloadController.listDownloadTaskState).thenReturn(RxList([]));
-        when(mailboxDashboardController.labelController.isLabelSettingEnabled).thenReturn(RxBool(false));
-        when(mailboxDashboardController.labelController.labels).thenReturn(RxList([]));
-        when(composerManager.composers).thenReturn(RxMap({}));
+        stubThreadViewDependencies();
 
         final widget = makeTestableWidget(child: MailboxDashBoardView());
         await tester.pumpWidget(widget);
@@ -1350,20 +1336,46 @@ void main() {
         tester.view.reset();
       });
 
+      // Only a failed list read leaves the list unknown, so only it offers a pull to refresh.
+      final pullToRefreshByFailure = <Failure, Matcher>{
+        GetAllEmailFailure(const SocketException('Connection reset by peer')): findsOneWidget,
+        CleanAndGetAllEmailFailure(const SocketException('Connection reset by peer')): findsOneWidget,
+        LoadMoreEmailsFailure(const SocketException('Connection reset by peer')): findsNothing,
+      };
+
+      for (final MapEntry(key: failure, value: pullToRefreshMatcher) in pullToRefreshByFailure.entries) {
+        testWidgets(
+          'WHEN ${failure.runtimeType} is emitted\n'
+          'AND no email is shown\n'
+          'ThreadView SHOULD show the expected pull to refresh without the empty folder message',
+        (tester) async {
+          useLargeDesktopView(tester);
+
+          stubThreadViewDependencies();
+
+          await tester.pumpWidget(makeTestableWidget(child: MailboxDashBoardView()));
+
+          mailboxDashboardController.setSelectedMailbox(MailboxFixtures.inboxMailbox.toPresentationMailbox());
+          mailboxDashboardController.updateEmailList(<PresentationEmail>[]);
+          threadController.consumeState(Stream.value(Left(failure)));
+          await tester.pump();
+
+          final threadView = find.byType(ThreadView);
+          expect(find.descendant(of: threadView, matching: find.byType(PullToRefreshWidget)), pullToRefreshMatcher);
+          expect(find.byKey(const Key(UiKeys.emptyThreadView)), findsNothing);
+
+          debugDefaultTargetPlatformOverride = null;
+          tester.view.reset();
+        });
+      }
+
       testWidgets(
         'LoadMoreButton SHOULD be displayed\n'
         'WHEN the load more action returns a full page',
       (tester) async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-        final dpi = tester.view.devicePixelRatio;
-        tester.view.physicalSize = Size(dpi * 1920 * 2, dpi * 1080 * 2);
+        useLargeDesktopView(tester);
 
-        when(mailboxDashboardController.spamReportController.spamReportState).thenReturn(Rx(SpamReportState.disabled));
-        when(mailboxDashboardController.spamReportController.presentationSpamMailbox).thenReturn(Rxn(null));
-        when(mailboxDashboardController.downloadController.listDownloadTaskState).thenReturn(RxList([]));
-        when(mailboxDashboardController.labelController.isLabelSettingEnabled).thenReturn(RxBool(false));
-        when(mailboxDashboardController.labelController.labels).thenReturn(RxList([]));
-        when(composerManager.composers).thenReturn(RxMap({}));
+        stubThreadViewDependencies();
 
         final widget = makeTestableWidget(child: MailboxDashBoardView());
         await tester.pumpWidget(widget);
@@ -1410,16 +1422,9 @@ void main() {
         'LoadMoreButton SHOULD not be displayed\n'
         'WHEN the load more action returns a empty list',
       (tester) async {
-        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
-        final dpi = tester.view.devicePixelRatio;
-        tester.view.physicalSize = Size(dpi * 1920 * 2, dpi * 1080 * 2);
+        useLargeDesktopView(tester);
 
-        when(mailboxDashboardController.spamReportController.spamReportState).thenReturn(Rx(SpamReportState.disabled));
-        when(mailboxDashboardController.spamReportController.presentationSpamMailbox).thenReturn(Rxn(null));
-        when(mailboxDashboardController.downloadController.listDownloadTaskState).thenReturn(RxList([]));
-        when(mailboxDashboardController.labelController.isLabelSettingEnabled).thenReturn(RxBool(false));
-        when(mailboxDashboardController.labelController.labels).thenReturn(RxList([]));
-        when(composerManager.composers).thenReturn(RxMap({}));
+        stubThreadViewDependencies();
 
         final widget = makeTestableWidget(child: MailboxDashBoardView());
         await tester.pumpWidget(widget);

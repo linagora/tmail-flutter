@@ -429,15 +429,7 @@ class ThreadView extends GetWidget<ThreadController>
     );
 
     if (!controller.mailboxDashBoardController.isSelectionEnabled()) {
-      listView = PullToRefreshWidget(
-        onNormalRefresh: controller.onRefresh,
-        onDeepRefresh: controller.onCleanAndRefresh,
-        pullDownToRefreshText: AppLocalizations.of(context).pullDownToRefresh,
-        normalRefreshText: AppLocalizations.of(context).refresh,
-        deepRefreshText: AppLocalizations.of(context).deepRefresh,
-        pullHarderForText: AppLocalizations.of(context).pullHarderFor,
-        child: listView,
-      );
+      listView = _buildPullToRefresh(context, child: listView);
     }
 
     return NotificationListener<ScrollNotification>(
@@ -804,7 +796,7 @@ class ThreadView extends GetWidget<ThreadController>
 
   Widget _buildEmptyEmail(BuildContext context) {
     return Obx(() => controller.viewState.value.fold(
-      (failure) => const SizedBox.shrink(),
+      (failure) => _buildEmptyEmailOnFailure(context, failure),
       (success) {
         if (success is GetAllEmailLoading ||
             success is SearchingState ||
@@ -817,13 +809,8 @@ class ThreadView extends GetWidget<ThreadController>
             controller.selectedMailbox?.isVirtualFolder != true) {
           return const SizedBox.shrink();
         } else {
-          return PullToRefreshWidget(
-            onNormalRefresh: controller.onRefresh,
-            onDeepRefresh: controller.onCleanAndRefresh,
-            pullDownToRefreshText: AppLocalizations.of(context).pullDownToRefresh,
-            normalRefreshText: AppLocalizations.of(context).refresh,
-            deepRefreshText: AppLocalizations.of(context).deepRefresh,
-            pullHarderForText: AppLocalizations.of(context).pullHarderFor,
+          return _buildPullToRefresh(
+            context,
             child: EmptyEmailsWidget(
               key: const Key(UiKeys.emptyThreadView),
               isNetworkConnectionAvailable: controller.networkConnectionController.isNetworkConnectionAvailable(),
@@ -837,6 +824,26 @@ class ThreadView extends GetWidget<ThreadController>
         }
       }
     ));
+  }
+
+  // The list failed to load: it is not known to be empty, but pulling must still retry it.
+  Widget _buildEmptyEmailOnFailure(BuildContext context, Failure failure) {
+    if (failure is GetAllEmailFailure || failure is CleanAndGetAllEmailFailure) {
+      return _buildPullToRefresh(context, child: const SizedBox.shrink());
+    }
+    return const SizedBox.shrink();
+  }
+
+  Widget _buildPullToRefresh(BuildContext context, {required Widget child}) {
+    return PullToRefreshWidget(
+      onNormalRefresh: controller.onRefresh,
+      onDeepRefresh: controller.onCleanAndRefresh,
+      pullDownToRefreshText: AppLocalizations.of(context).pullDownToRefresh,
+      normalRefreshText: AppLocalizations.of(context).refresh,
+      deepRefreshText: AppLocalizations.of(context).deepRefresh,
+      pullHarderForText: AppLocalizations.of(context).pullHarderFor,
+      child: child,
+    );
   }
 
   Widget _buildEmptyTrashBanner(BuildContext context, PresentationMailbox mailbox) {
