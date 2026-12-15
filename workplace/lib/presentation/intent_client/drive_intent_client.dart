@@ -155,8 +155,13 @@ class DriveIntentClient {
       intent = await _creator.create(session, platformUrl, config);
     } on WorkplaceIntentUnsupportedException {
       rethrow;
-    } catch (error) {
-      logWarning('DriveIntentClient::lookup: intent not created: ${error.runtimeType}');
+    } catch (error, stack) {
+      // An Error is a bug: Sentry needs it with its stack.
+      if (error is Error) {
+        logError('DriveIntentClient::lookup: intent not created', exception: error, stackTrace: stack);
+      } else {
+        logWarning('DriveIntentClient::lookup: intent not created: ${error.runtimeType}');
+      }
       return const (noFiles, DriveLookupGap.failed);
     }
     final result = await _protocol.run(DriveIntentRunRequest(
