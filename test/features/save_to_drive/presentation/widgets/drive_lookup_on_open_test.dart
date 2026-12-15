@@ -80,4 +80,11 @@ void main() {
 
     expect(_RecordingLookupSession.opened, hasLength(2));
   });
+
+  testWidgets('a rebuild of the same email does not ask again', (tester) async {
+    await pump(tester, availability(), [attachment('blob-1')]);
+    await pump(tester, availability(), [attachment('blob-1')]);
+
+    expect(_RecordingLookupSession.opened, hasLength(1));
+  });
 }

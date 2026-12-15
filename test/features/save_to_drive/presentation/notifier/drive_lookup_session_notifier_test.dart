@@ -23,6 +23,9 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
+import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
+import 'package:dio/dio.dart';
 
 import '../../../../fixtures/capturing_log_handler.dart';
 import '../../../../fixtures/delegation_fixtures.dart';
@@ -46,6 +49,7 @@ void main() {
   late FakeDriveIntentClient client;
   late FakeKeywordEmailRepository keywordRepository;
   late DriveLookupSession lookup;
+  late ProviderSubscription<Set<String>> view;
 
   Future<void> flush() => Future<void>.delayed(Duration.zero);
 
@@ -77,7 +81,7 @@ void main() {
       ],
     );
     container.read(activeAccountProvider.notifier).applySession(account.session);
-    container.listen(lookupProvider, (_, _) {});
+    view = container.listen(lookupProvider, (_, _) {});
     lookup = container.read(lookupProvider.notifier);
   });
 
@@ -259,5 +263,118 @@ void main() {
     container.invalidate(lookupProvider);
 
     expect(client.cancelSignal!.isCancelled, isTrue);
+  });
+
+  for (final (name, error) in [
+    ('offline', const NoNetworkError()),
+    ('a failed token exchange', WorkplaceExchangeTokenException()),
+    ('a dropped connection', DioException(requestOptions: RequestOptions())),
+  ]) {
+    test('a LOOKUP that cannot reach Drive ($name) logs a warning, not an error', () async {
+      final logHandler = CapturingLogHandler();
+      AppLoggerRegistry.instance.registerHandler(logHandler);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+      client.lookupAnswers.add(Future<DriveLookupAnswer>.error(error));
+
+      lookup.onOpen(targetOf());
+      await flush();
+
+      expect(container.read(lookupProvider), isEmpty);
+      expect(logHandler.errorRecords, isEmpty);
+    });
+  }
+
+  test('does not run when the email has no attachment Drive can reference', () async {
+    lookup.onOpen(DriveLookupTarget(
+      session: account.session,
+      accountId: account.accountId,
+      emailId: EmailId(Id('email-1')),
+      blobIds: const [],
+      keywords: {savedToDriveKeyword: true},
+    ));
+    await flush();
+
+    expect(client.lookedUp, isEmpty);
+    expect(container.read(lookupProvider), isEmpty);
+  });
+
+  test('does not run once Drive said LOOKUP is unsupported', () async {
+    final unsupported = ProviderContainer.test(overrides: [
+      driveIntentClientProvider.overrideWithValue(client),
+      workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+      savedToDriveKeywordRepositoryProvider.overrideWithValue(keywordRepository),
+      saveToDriveAvailabilityProvider.overrideWithValue(SaveToDriveAvailability(
+        account: account,
+        platformUrl: Uri.https('drive.example.com'),
+        unsupported: const {WorkplaceAction.lookup},
+      )),
+    ]);
+    unsupported.listen(lookupProvider, (_, _) {});
+
+    unsupported.read(lookupProvider.notifier).onOpen(targetOf());
+    await flush();
+
+    expect(client.lookedUp, isEmpty);
+  });
+
+  test('an answer that arrives after leaving the view is dropped quietly', () async {
+    final logHandler = CapturingLogHandler();
+    AppLoggerRegistry.instance.registerHandler(logHandler);
+    addTearDown(AppLoggerRegistry.instance.resetForTesting);
+    final pending = Completer<DriveLookupAnswer>();
+    client.lookupAnswers.add(pending.future);
+    lookup.onOpen(targetOf());
+    await flush();
+
+    view.close();
+    await flush();
+    pending.complete(answered({'blob-1': 'file-1'}));
+    await flush();
+
+    expect(resultOf('blob-1'), isNull);
+    expect(logHandler.errorRecords, isEmpty);
+  });
+
+  test('a LOOKUP Drive answered nothing for leaves no store entry', () async {
+    client.lookupAnswers.add(Future.value(const DriveLookupAnswered({}, {
+      'x': DriveLookupGap.timeout,
+    })));
+
+    lookup.onOpen(targetOf());
+    await flush();
+
+    expect(container.read(saveToDriveResultsProvider), isNot(contains(targetOf().emailKey)));
+  });
+
+  test('an all-null answer does not set the keyword', () async {
+    client.lookupAnswers.add(Future.value(answered({'blob-1': null, 'blob-2': null})));
+    lookup.register(targetOf(keyword: false));
+
+    await lookup.ensure(targetOf().emailKey);
+    await flush();
+
+    expect(keywordRepository.markedEmailIds, isEmpty);
+  });
+
+  test('a hit does not set the keyword the email already has', () async {
+    client.lookupAnswers.add(Future.value(answered({'blob-1': 'file-1'})));
+
+    lookup.onOpen(targetOf());
+    await flush();
+
+    expect(keywordRepository.markedEmailIds, isEmpty);
+  });
+
+  test('a keyword write that failed for a transient reason is sent again on the next hit', () async {
+    keywordRepository.nextError = Exception('set failed');
+    client.lookupAnswers.addAll(List.filled(2, Future.value(answered({'blob-1': 'file-1'}))));
+    lookup.register(targetOf(keyword: false));
+
+    await lookup.ensure(targetOf().emailKey);
+    await flush();
+    await lookup.ensure(targetOf().emailKey, force: true);
+    await flush();
+
+    expect(keywordRepository.markedEmailIds, hasLength(2));
   });
 }
