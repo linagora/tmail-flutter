@@ -5,6 +5,7 @@ import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:scribe/scribe/ai/presentation/widgets/button/ai_assistant_button.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/mobile/tablet_bottom_bar_composer_widget_style.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_option_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 class TabletBottomBarComposerWidget extends StatelessWidget {
@@ -17,6 +18,8 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
   final VoidCallback sendMessageAction;
   final VoidCallback requestReadReceiptAction;
   final VoidCallback toggleMarkAsImportantAction;
+  final String? composerId;
+  final VoidCallback toggleRestrictedDistributionAction;
   final OnOpenAiAssistantModal? onOpenAiAssistantModal;
   final bool isSendingAnonymously;
   final VoidCallback? toggleSendAnonymouslyAction;
@@ -31,6 +34,8 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
     required this.sendMessageAction,
     required this.requestReadReceiptAction,
     required this.toggleMarkAsImportantAction,
+    required this.composerId,
+    required this.toggleRestrictedDistributionAction,
     this.onOpenAiAssistantModal,
     this.isSendingAnonymously = false,
     this.toggleSendAnonymouslyAction,
@@ -108,6 +113,24 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
                 onTapActionCallback: toggleSendAnonymouslyAction,
               ),
             ],
+            RestrictedDistributionOptionBuilder(
+              composerId: composerId,
+              builder: (isRestricted) => Padding(
+                padding: const EdgeInsetsDirectional.only(start: TabletBottomBarComposerWidgetStyle.space),
+                child: TMailButtonWidget.fromIcon(
+                  key: const Key(UiKeys.composerRestrictedDistributionItem),
+                  icon: imagePaths.icLock,
+                  borderRadius: TabletBottomBarComposerWidgetStyle.iconRadius,
+                  padding: TabletBottomBarComposerWidgetStyle.iconPadding,
+                  iconSize: TabletBottomBarComposerWidgetStyle.iconSize,
+                  iconColor: isRestricted
+                    ? TabletBottomBarComposerWidgetStyle.selectedIconColor
+                    : TabletBottomBarComposerWidgetStyle.iconColor,
+                  tooltipMessage: AppLocalizations.of(context).restrictedDistribution,
+                  onTapActionCallback: toggleRestrictedDistributionAction,
+                ),
+              ),
+            ),
             const SizedBox(width: TabletBottomBarComposerWidgetStyle.space),
             TMailButtonWidget.fromIcon(
               icon: imagePaths.icSaveToDraft,

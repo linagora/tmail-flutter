@@ -10,6 +10,7 @@ import 'package:tmail_ui_user/features/base/mixin/message_dialog_action_manager.
 import 'package:tmail_ui_user/features/base/widget/dialog_picker/color_dialog_picker.dart';
 import 'package:tmail_ui_user/features/base/widget/keyboard/keyboard_handler_wrapper.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/ai_scribe/handle_ai_scribe_in_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/composer_print_draft_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_edit_recipient_extension.dart';
@@ -32,6 +33,7 @@ import 'package:tmail_ui_user/features/composer/presentation/widgets/list_recipi
 import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/from_composer_mobile_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/sent_by_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_composer_chip.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/attachment_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/attachment_drop_zone_widget.dart';
@@ -136,6 +138,7 @@ class ComposerView extends GetWidget<ComposerController> {
                       toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
                         ? controller.toggleSendAnonymously
                         : null,
+                      toggleRestrictedDistributionAction: () => controller.toggleRestrictedDistribution(context),
                       saveToDraftsAction: () => controller.handleClickSaveAsDraftsButton(context),
                       saveToTemplateAction: () => controller.handleClickSaveAsTemplateButton(context),
                       deleteComposerAction: controller.handleClickDeleteComposer,
@@ -241,6 +244,7 @@ class ComposerView extends GetWidget<ComposerController> {
                     ),
                     SubjectComposerWidget(
                       focusNode: controller.subjectEmailInputFocusNode,
+                      trailing: RestrictedDistributionComposerChip(composerId: controller.composerId),
                       textController: controller.subjectEmailInputController,
                       onTextChange: controller.setSubjectEmail,
                       padding: ComposerStyle.mobileSubjectPadding,
@@ -477,6 +481,7 @@ class ComposerView extends GetWidget<ComposerController> {
                   ),
                   SubjectComposerWidget(
                     focusNode: controller.subjectEmailInputFocusNode,
+                    trailing: RestrictedDistributionComposerChip(composerId: controller.composerId),
                     textController: controller.subjectEmailInputController,
                     onTextChange: controller.setSubjectEmail,
                     padding: ComposerStyle.desktopSubjectPadding,
@@ -585,6 +590,7 @@ class ComposerView extends GetWidget<ComposerController> {
                               toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
                                 ? controller.toggleSendAnonymously
                                 : null,
+                              toggleRestrictedDistributionAction: () => controller.toggleRestrictedDistribution(context),
                               saveAsTemplateAction: () => controller.handleClickSaveAsTemplateButton(context),
                               onOpenInsertLink: controller.openInsertLink,
                               onOpenAiAssistantModal: controller.isAIScribeAvailable
@@ -766,6 +772,7 @@ class ComposerView extends GetWidget<ComposerController> {
                   ),
                   SubjectComposerWidget(
                     focusNode: controller.subjectEmailInputFocusNode,
+                    trailing: RestrictedDistributionComposerChip(composerId: controller.composerId),
                     textController: controller.subjectEmailInputController,
                     onTextChange: controller.setSubjectEmail,
                     padding: ComposerStyle.tabletSubjectPadding,
@@ -872,6 +879,7 @@ class ComposerView extends GetWidget<ComposerController> {
                               toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
                                 ? controller.toggleSendAnonymously
                                 : null,
+                              toggleRestrictedDistributionAction: () => controller.toggleRestrictedDistribution(context),
                               saveAsTemplateAction: () => controller.handleClickSaveAsTemplateButton(context),
                               onOpenInsertLink: controller.openInsertLink,
                               onOpenAiAssistantModal: controller.isAIScribeAvailable

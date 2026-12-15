@@ -8,6 +8,7 @@ import 'package:tmail_ui_user/features/base/widget/highlight_svg_icon_on_hover.d
 import 'package:tmail_ui_user/features/base/widget/popup_item_widget.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_menu_overlay_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/mobile_app_bar_composer_widget_style.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_option_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 class MoreOptionsMenuComposerWidget extends StatelessWidget {
@@ -29,6 +30,8 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
   final bool isSendingAnonymously;
   // Null hides the item: only a team identity can send anonymously.
   final VoidCallback? toggleSendAnonymouslyAction;
+  final String? composerId;
+  final VoidCallback toggleRestrictedDistributionAction;
 
   const MoreOptionsMenuComposerWidget({
     super.key,
@@ -48,6 +51,8 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
     required this.toggleMarkAsImportantAction,
     this.isSendingAnonymously = false,
     this.toggleSendAnonymouslyAction,
+    required this.composerId,
+    required this.toggleRestrictedDistributionAction,
   });
 
   @override
@@ -91,6 +96,16 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
             isSelected: isSendingAnonymously,
             onTap: toggleSendAnonymouslyAction!,
           ),
+        RestrictedDistributionOptionBuilder(
+          composerId: composerId,
+          builder: (isRestricted) => _item(
+            key: const Key(UiKeys.composerRestrictedDistributionItem),
+            icon: imagePaths.icLock,
+            label: appLocalizations.restrictedDistribution,
+            isSelected: isRestricted,
+            onTap: toggleRestrictedDistributionAction,
+          ),
+        ),
         if (_isPrintEnabled)
           _item(
             icon: imagePaths.icPrinter,
