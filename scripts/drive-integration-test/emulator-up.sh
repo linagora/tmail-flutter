@@ -82,7 +82,7 @@ done
 gpu=host
 [[ "$(uname -s)" == Linux ]] && gpu=swiftshader_indirect
 nohup emulator -avd "$name" -datadir "$ANDROID_AVD_HOME/$name.avd" -port 5554 \
-  -no-snapshot -no-audio -no-window -gpu "$gpu" -dns-server 127.0.0.1 \
+  -no-snapshot -no-audio -no-window -cores 2 -gpu "$gpu" -dns-server 127.0.0.1 \
   > "$IT_WORK/emulator.log" 2>&1 < /dev/null &
 emulator_pid=$!
 record_pid emulator "$emulator_pid"

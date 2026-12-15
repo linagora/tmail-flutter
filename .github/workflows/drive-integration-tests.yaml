@@ -77,8 +77,10 @@ jobs:
         run: mkdir -p ~/.gradle/init.d && cp scripts/ci-gradle-maven-mirror.init.gradle ~/.gradle/init.d/
 
       - name: Raise Gradle heap
-        # The project's 4 GiB cap OOMs in Jetifier transforms on this runner.
-        run: mkdir -p ~/.gradle && echo "org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g" >> ~/.gradle/gradle.properties
+        # The project's 4 GiB cap OOMs in Jetifier transforms on this runner; two workers keep the CPU and RAM peak down.
+        run: |
+          mkdir -p ~/.gradle
+          printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g\norg.gradle.workers.max=2\n' >> ~/.gradle/gradle.properties
 
       - name: Run prebuild
         env:

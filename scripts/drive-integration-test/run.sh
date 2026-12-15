@@ -64,13 +64,21 @@ if [[ "${GITHUB_ACTIONS:-}" == true && "$(uname -s)" == Linux ]]; then
   bash "$here/resource-sampler.sh" "$$" >&2 &
   sampler_pid=$!
 fi
-stage bash "$here/stack-up.sh"
-stage bash "$here/emulator-up.sh"
 if [[ -n "${IT_TARGETS:-}" ]]; then
   read -r -a targets <<<"$IT_TARGETS"
 else
   targets=(integration_test/tests/drive/drive_setup_smoke_test.dart)
 fi
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+  # Build before the stack and the emulator exist: the Gradle memory peak must not overlap them.
+  # The log stays outside IT_WORK, which stack-up.sh requires to be empty.
+  stage patrol build android --target "${targets[0]}" > "${RUNNER_TEMP:-/tmp}/drive-it-patrol-build.log" 2>&1 || {
+    tail -n 80 "${RUNNER_TEMP:-/tmp}/drive-it-patrol-build.log" >&2
+    exit 1
+  }
+fi
+stage bash "$here/stack-up.sh"
+stage bash "$here/emulator-up.sh"
 for run in $(seq 1 "${RUNS:-1}"); do
   run_id="$(date +%s)000"
   for target in "${targets[@]}"; do
