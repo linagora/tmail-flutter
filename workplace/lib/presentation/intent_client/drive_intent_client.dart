@@ -156,9 +156,9 @@ class DriveIntentClient {
     } on WorkplaceIntentUnsupportedException {
       rethrow;
     } catch (error, stack) {
-      // An Error is a bug: Sentry needs it with its stack.
+      // An Error is a bug: Sentry needs its first throw site, not the rethrow site.
       if (error is Error) {
-        logError('DriveIntentClient::lookup: intent not created', exception: error, stackTrace: stack);
+        logError('DriveIntentClient::lookup: intent not created', exception: error, stackTrace: error.stackTrace ?? stack);
       } else {
         logWarning('DriveIntentClient::lookup: intent not created: ${error.runtimeType}');
       }

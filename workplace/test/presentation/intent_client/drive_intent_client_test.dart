@@ -586,6 +586,7 @@ void main() {
       expect(errors, hasLength(1));
       expect(errors.single.exception, same(bug));
       expect(errors.single.stackTrace, isNotNull);
+      expect(errors.single.stackTrace, bug.stackTrace);
     });
   });
 }
