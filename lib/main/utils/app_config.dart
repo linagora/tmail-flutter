@@ -86,19 +86,6 @@ class AppConfig {
   /// AI preferences. Null when unset or not an absolute http(s) URL.
   static String? get privacyNoticeUrl {
     final url = dotenv.get('PRIVACY_NOTICE_URL', fallback: '');
-    // Read on every rebuild of the AI options: validate and warn once per value.
-    if (url != _checkedPrivacyNoticeRaw) {
-      _checkedPrivacyNoticeRaw = url;
-      _checkedPrivacyNoticeUrl = _validatePrivacyNoticeUrl(url);
-    }
-    return _checkedPrivacyNoticeUrl;
-  }
-
-  static String? _checkedPrivacyNoticeRaw;
-  static String? _checkedPrivacyNoticeUrl;
-  static final Set<String> _warnedPrivacyNoticeUrls = {};
-
-  static String? _validatePrivacyNoticeUrl(String url) {
     if (url.isEmpty) return null;
 
     final uri = Uri.tryParse(url);
@@ -106,7 +93,6 @@ class AppConfig {
         (uri.isScheme('http') || uri.isScheme('https')) &&
         uri.host.isNotEmpty;
     if (isAbsoluteHttpUrl) return url;
-    if (!_warnedPrivacyNoticeUrls.add(url)) return null;
 
     logWarning(
       'AppConfig::privacyNoticeUrl: PRIVACY_NOTICE_URL must be an absolute http(s) URL, no link is shown',
