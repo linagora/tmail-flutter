@@ -71,6 +71,7 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
     required OnPreviewOrDownloadAttachmentAction onPreviewOrDownloadAction,
     bool isDialogLoadingVisible = false,
     DownloadSourceView? sourceView,
+    bool isPrintable = true,
   }) {
     final appLocalizations = AppLocalizations.of(context);
 
@@ -78,8 +79,8 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
       _previewPDFFile(
         context: context,
         attachment: attachment,
-        accountId: accountId,
-        session: session,
+        account: (accountId: accountId, session: session),
+        isPrintable: isPrintable,
       );
     } else if (attachment.isEMLFile) {
       _preparePreviewEMLFile(
@@ -130,8 +131,7 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
       _previewPDFFile(
         context: context,
         attachment: attachment,
-        accountId: accountId,
-        session: session,
+        account: (accountId: accountId, session: session),
       );
       return;
     }
@@ -212,9 +212,10 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
   Future<void> _previewPDFFile({
     required BuildContext context,
     required Attachment attachment,
-    required AccountId? accountId,
-    required Session? session,
+    required ({AccountId? accountId, Session? session}) account,
+    bool isPrintable = true,
   }) async {
+    final (:accountId, :session) = account;
     final downloadUrl = session?.getSafetyDownloadUrl(
       jmapUrl: dynamicUrlInterceptors.jmapUrl,
     );
@@ -235,7 +236,7 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
             imagePaths: imagePaths,
             downloadAction: (bytes, name) =>
                 downloadFileWeb(fileName: name, fileBytes: bytes),
-            printAction: printUtils.printPDFFile,
+            printAction: isPrintable ? printUtils.printPDFFile : null,
             mailtoAction: (uri) =>
                 pushDownloadUIAction(OpenComposerFromMailtoLinkAction(uri)),
           ),

@@ -113,6 +113,12 @@ class _PDFViewerState extends State<PDFViewer> {
     });
   }
 
+  bool _canPrint(Uint8List? bytes, BrowserName? browserName) =>
+      widget.printAction != null &&
+      bytes != null &&
+      browserName != null &&
+      isBrowserSupportedPrinting(browserName);
+
   bool isBrowserSupportedPrinting(BrowserName browserName) => !(browserName == BrowserName.edge
     || browserName == BrowserName.firefox
     || browserName == BrowserName.safari);
@@ -203,8 +209,8 @@ class _PDFViewerState extends State<PDFViewer> {
                 onDownload: bytes != null 
                   ? () => widget.downloadAction?.call(bytes, title)
                   : null,
-                onPrint: browserName != null && isBrowserSupportedPrinting(browserName) && bytes != null
-                  ? () => widget.printAction?.call(bytes, title)
+                onPrint: _canPrint(bytes, browserName)
+                  ? () => widget.printAction?.call(bytes!, title)
                   : null,
                 onClose: _closeView,
               ),

@@ -23,6 +23,7 @@ extension HandlePreviewAttachmentExtension on MailboxDashBoardController {
     required OnPreviewOrDownloadAttachmentAction onPreviewOrDownloadAction,
     bool isDialogLoadingVisible = false,
     DownloadSourceView? sourceView,
+    bool isPrintable = true,
   }) =>
       downloadController.previewAttachment(
         context: context,
@@ -33,6 +34,7 @@ extension HandlePreviewAttachmentExtension on MailboxDashBoardController {
         sourceView: sourceView,
         onPreviewOrDownloadAction: onPreviewOrDownloadAction,
         isDialogLoadingVisible: isDialogLoadingVisible,
+        isPrintable: isPrintable,
       );
 
   void previewUploadFile({
