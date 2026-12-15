@@ -425,6 +425,59 @@ class HttpTest(unittest.TestCase):
         webadmin.assert_not_called()
 
 
+    def label_request(self, token, **fields):
+        return json.dumps({"token": token, "user": "bob", "keyword": "dr", "displayName": "Restricted",
+                           **fields}).encode()
+
+    def test_label_creation_hits_the_webadmin_of_the_leased_slot(self):
+        self.start()
+        token = json.loads(self.post("/lease")[1])["token"]
+        with mock.patch.object(server, "_webadmin_ok") as webadmin:
+            self.assertEqual(self.post("/label", self.label_request(token))[0], 204)
+        webadmin.assert_called_once_with(
+            server.POOL_WEBADMIN_BASE_PORT, "POST", "/users/bob@example.com/labels",
+            data=json.dumps({"displayName": "Restricted", "keyword": "dr", "color": None}), ok=(200, 201))
+
+    def test_label_creation_forwards_its_color_and_read_only_flag(self):
+        self.start()
+        token = json.loads(self.post("/lease")[1])["token"]
+        with mock.patch.object(server, "_webadmin_ok") as webadmin:
+            request = self.label_request(token, color="#e53935", readOnly=True)
+            self.assertEqual(self.post("/label", request)[0], 204)
+        self.assertEqual(webadmin.call_args_list, [
+            mock.call(server.POOL_WEBADMIN_BASE_PORT, "POST", "/users/bob@example.com/labels",
+                      data=json.dumps({"displayName": "Restricted", "keyword": "dr", "color": "#e53935"}),
+                      ok=(200, 201)),
+            mock.call(server.POOL_WEBADMIN_BASE_PORT, "PATCH", "/users/bob@example.com/labels/dr",
+                      data=json.dumps({"displayName": "Restricted", "color": "#e53935", "description": None,
+                                       "readOnly": True})),
+        ])
+
+    def test_label_creation_rejects_a_color_that_is_not_a_hex_code(self):
+        self.start()
+        token = json.loads(self.post("/lease")[1])["token"]
+        with mock.patch.object(server, "_webadmin_ok") as webadmin:
+            for color in ["red", "#e5393", "#e53935\n", "#e53935&x=1", "#" + "0" * 100000]:
+                self.assertEqual(self.post("/label", self.label_request(token, color=color))[0], 400, color)
+        webadmin.assert_not_called()
+
+    def test_label_creation_without_a_lease_answers_404(self):
+        self.start()
+        with mock.patch.object(server, "_webadmin_ok") as webadmin:
+            self.assertEqual(self.post("/label", self.label_request("stale"))[0], 404)
+        webadmin.assert_not_called()
+
+    def test_label_creation_with_an_unknown_user_or_bad_keyword_answers_400(self):
+        self.start()
+        token = json.loads(self.post("/lease")[1])["token"]
+        with mock.patch.object(server, "_webadmin_ok") as webadmin:
+            self.assertEqual(self.post("/label", self.label_request(token, user="../domains"))[0], 400)
+            self.assertEqual(self.post("/label", self.label_request(token, keyword="d r"))[0], 400)
+            self.assertEqual(self.post("/label", self.label_request(token, keyword=""))[0], 400)
+            self.assertEqual(self.post("/label", self.label_request(token, keyword="d" * 33))[0], 400)
+            self.assertEqual(self.post("/label", self.label_request(token, displayName=""))[0], 400)
+        webadmin.assert_not_called()
+
 class WebadminTest(unittest.TestCase):
     def test_run_feeds_stdin_to_the_command(self):
         self.assertEqual(server._run(["cat"], stdin="body").stdout, "body")
