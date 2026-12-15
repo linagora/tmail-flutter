@@ -1,12 +1,15 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/lookup_answer_batch.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_email_shown_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_chip_state_provider.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
@@ -136,6 +139,13 @@ void main() {
     expect(results.isLookupFresh('account:email-2', t0), isFalse);
   });
 
+  test('a save outcome keeps the LOOKUP answer fresh', () {
+    lookup({'blob-1': null}, answeredAt: t0);
+    save('blob-2', saved);
+
+    expect(results.isLookupFresh(emailKey, t0.add(const Duration(seconds: 59))), isTrue);
+  });
+
   group('eviction', () {
     test('drops an email 5 minutes after its last write while no view shows it', () {
       fakeAsync((async) {
@@ -202,6 +212,22 @@ void main() {
       });
     });
 
+    test('a write after the 5 minutes ended while shown restarts the timer', () {
+      fakeAsync((async) {
+        results.show(emailKey);
+        save('blob-1', saved);
+        async.elapse(const Duration(minutes: 6));
+
+        save('blob-2', unreferenced);
+        results.hide(emailKey);
+        async.elapse(const Duration(minutes: 4));
+        expect(results.resultOf(emailKey, 'blob-2'), isNotNull);
+
+        async.elapse(const Duration(minutes: 1));
+        expect(results.resultOf(emailKey, 'blob-2'), isNull);
+      });
+    });
+
     test('a watching view keeps the email until it stops watching', () {
       fakeAsync((async) {
         final watch = container.listen(driveEmailShownProvider(emailKey), (_, __) {});
@@ -210,6 +236,24 @@ void main() {
         expect(results.resultOf(emailKey, 'blob-1'), isNotNull);
 
         watch.close();
+        async.flushMicrotasks();
+        async.elapse(const Duration(minutes: 5));
+        expect(results.resultOf(emailKey, 'blob-1'), isNull);
+      });
+    });
+
+    test('a chip keeps its email while it shows, past the 5 minutes', () {
+      fakeAsync((async) {
+        final key = DriveSaveScopeKey(accountId: alice, anchorId: 'email-1');
+        final chip = container.listen(
+          saveToDriveChipStateProvider(key, emailKey, 'blob-1'),
+          (_, __) {},
+        );
+        save('blob-1', saved);
+        async.elapse(const Duration(minutes: 20));
+        expect(chip.read(), LinagoraAttachmentDriveState.saved);
+
+        chip.close();
         async.flushMicrotasks();
         async.elapse(const Duration(minutes: 5));
         expect(results.resultOf(emailKey, 'blob-1'), isNull);
