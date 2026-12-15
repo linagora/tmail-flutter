@@ -1,3 +1,25 @@
+## [0.45.0] - 2026-12-15
+### Added
+- #5245 Run Drive intents in a headless mobile runner
+- #5246 Send Drive UPLOAD and check its result
+- #5248 Save one attachment to Drive with a toast
+- #5265 Mark the email saved to Drive with the savedtodrive keyword
+- #5204 Gate Save to Drive on the blob capability, Workplace and preference
+- #5280 Let team mailbox managers allow subaddressing on team folders
+
+### Fixed
+- #5172 Open the email list after a failed folder load or notification read
+- #5232 Keep the new account selected when the same basic-auth user signs in
+- #5216 Decide thread auto-load-more on web from the laid-out scroll extent
+- Composer: stop outgoing autolinks at ", backtick and >
+- Attach Android shares only from the share plugin's own copies
+
+### Changed
+- #5247 Use the Save to Drive chip from the design system
+- #5218 Reuse dashboard identities on email and composer open
+- #5217 Keep loaded emails in EmailLoadedCache across thread detail closes
+- Translate vi, ru, fr, mn
+
 ## [0.43.1] - 2026-12-08
 ### Added
 - #5022 Delegation: re-read the session on resume and leave a revoked mailbox
