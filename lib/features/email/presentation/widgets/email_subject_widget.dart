@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:labels/model/label.dart';
 import 'package:tmail_ui_user/features/email/presentation/styles/email_subject_styles.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_widget.dart';
 import 'package:tmail_ui_user/features/base/widget/labels/ai_action_tag_widget.dart';
 
@@ -154,18 +155,19 @@ class _EmailSubjectWidgetState extends State<EmailSubjectWidget> {
   }
 
   List<Widget> _buildLabelWidgets() {
-    final canRemove = widget.onDeleteLabelAction != null;
-    return _currentLabels
-            ?.map((label) => LabelWidget(
-                  label: label,
-                  actionWidget:
-                      canRemove ? _buildRemoveLabelWidget(label) : null,
-                  padding: canRemove
-                      ? const EdgeInsetsDirectional.only(start: 4, end: 2)
-                      : null,
-                ))
-            .toList() ??
-        const [];
+    return _currentLabels?.map(_buildLabelWidget).toList() ?? const [];
+  }
+
+  Widget _buildLabelWidget(Label label) {
+    final canRemove = widget.onDeleteLabelAction != null &&
+        !RestrictedDistribution.isRestrictedLabel(label);
+    return LabelWidget(
+      label: label,
+      actionWidget: canRemove ? _buildRemoveLabelWidget(label) : null,
+      padding: canRemove
+          ? const EdgeInsetsDirectional.only(start: 4, end: 2)
+          : null,
+    );
   }
 
   Widget _buildRemoveLabelWidget(Label label) {

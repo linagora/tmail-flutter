@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/unsigned_int.dart';
+import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:labels/model/label.dart';
@@ -78,6 +79,7 @@ void main() {
   group('SidebarLabelItem', () {
     _testOpensLabelAndForwardsContextMenuAnchor();
     _testHidesMenuForProtectedReadOnlyLabel();
+    _testHidesMenuForRestrictedDistributionLabel();
     _testKeepsMaterialTapFeedbackForMobileLabels();
     _testForwardsLabelLongPressOnMobile();
   });
@@ -813,6 +815,9 @@ void _testCleanPopoverUsesPrimaryConfirmInDarkRtl() {
 void _testHidesMenuForProtectedReadOnlyLabel() {
   testWidgets('does not expose a menu for a protected read-only label',
       (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
     await _pump(
       tester,
       SidebarLabelItem(
@@ -827,6 +832,7 @@ void _testHidesMenuForProtectedReadOnlyLabel() {
         onOpenContextMenu: (_, __) async {},
       ),
     );
+    debugDefaultTargetPlatformOverride = null;
 
     final row = tester.widget<LinagoraSidebarItem>(
       find.byType(LinagoraSidebarItem),
@@ -834,6 +840,67 @@ void _testHidesMenuForProtectedReadOnlyLabel() {
 
     expect(row.hoverTrailing, isNull);
   });
+}
+
+void _testHidesMenuForRestrictedDistributionLabel() {
+  for (final keyword in ['dr', 'DR']) {
+    testWidgets('does not expose a menu for the $keyword label',
+        (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      await _pump(
+        tester,
+        SidebarLabelItem(
+          label: Label(
+            id: Id('label'),
+            keyword: KeyWordIdentifier(keyword),
+            displayName: 'Restricted',
+          ),
+          imagePaths: _imagePaths,
+          onOpenLabelCallback: (_) {},
+          onOpenContextMenu: (_, __) async {},
+        ),
+      );
+      debugDefaultTargetPlatformOverride = null;
+
+      final row = tester.widget<LinagoraSidebarItem>(
+        find.byType(LinagoraSidebarItem),
+      );
+
+      expect(row.hoverTrailing, isNull);
+    });
+
+    testWidgets('ignores a mobile long press on the $keyword label',
+        (tester) async {
+      Label? longPressedLabel;
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      await _pump(
+        tester,
+        SidebarLabelItem(
+          label: Label(
+            id: Id('label'),
+            keyword: KeyWordIdentifier(keyword),
+            displayName: 'Restricted',
+          ),
+          imagePaths: _imagePaths,
+          onOpenLabelCallback: (_) {},
+          onLongPressLabelItemAction: (label) => longPressedLabel = label,
+        ),
+      );
+      debugDefaultTargetPlatformOverride = null;
+
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is GestureDetector && widget.onLongPress != null,
+        ),
+        findsNothing,
+      );
+      expect(longPressedLabel, isNull);
+    });
+  }
 }
 
 void _testOpensLabelAndForwardsContextMenuAnchor() {
