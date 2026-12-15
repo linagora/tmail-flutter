@@ -81,24 +81,24 @@ class IdentityCreatorRobot extends CoreRobot {
     }
   }
 
-  // The editor answers getText only once its document is loaded.
+  // Web editor answers getText only once loaded; mobile probes #editor.
   Future<void> _waitForSignatureEditorReady(
     IdentityCreatorController controller,
   ) =>
       waitForCondition(
         () async {
+          if (!PlatformInfo.isWeb) {
+            return await controller.richTextMobileTabletController
+                    ?.richTextController.htmlEditorApi?.webViewController
+                    .evaluateJavascript(
+                  source: 'document.getElementById("editor") != null',
+                ) ==
+                true;
+          }
           try {
             await _signatureHtml(controller).timeout(const Duration(seconds: 2));
-            return PlatformInfo.isWeb ||
-                await controller.richTextMobileTabletController?.richTextController
-                        .htmlEditorApi?.webViewController
-                        .evaluateJavascript(
-                      source: 'document.getElementById("editor") != null',
-                    ) ==
-                    true;
+            return true;
           } on TimeoutException {
-            return false;
-          } on TypeError {
             return false;
           }
         },
