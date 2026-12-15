@@ -141,6 +141,7 @@ awk '
   { print }
   END { if (found != 1) exit 1 }
 ' "$config" > "$config.it" || die "Expected one app_token_exchange map in cozy.yaml."
+chmod 644 "$config.it" # umask 077 would hide it from the cozy user of the container
 mv "$config.it" "$config"
 jq -n --arg service "$service" '{services:{($service):{extra_hosts:["jmap.${BASE_DOMAIN}:172.27.0.100"]}}}' \
   > "$stack/cozy_stack/drive-it.override.json"
