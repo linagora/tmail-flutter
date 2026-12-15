@@ -571,6 +571,22 @@ void main() {
         expect(logger.records.where((record) => record.level == Level.error), isEmpty);
       });
     }
+
+    test('an unexpected chunk creation failure is reported as an error with its stack', () async {
+      final logger = _CapturingLogger();
+      AppLoggerRegistry.instance.registerHandler(logger);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+      final bug = StateError('bug while creating the intent');
+      repository.createErrors.add(bug);
+
+      final result = await client.lookup(fakeSession(), url, [fakeReference('b1')]) as DriveLookupAnswered;
+
+      expect(result.unanswered.values, [DriveLookupGap.failed]);
+      final errors = logger.records.where((record) => record.level == Level.error).toList();
+      expect(errors, hasLength(1));
+      expect(errors.single.exception, same(bug));
+      expect(errors.single.stackTrace, isNotNull);
+    });
   });
 }
 
