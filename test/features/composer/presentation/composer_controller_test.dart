@@ -5046,6 +5046,42 @@ void main() {
         return capturedContext;
       }
 
+      for (final saved in <(String, Success)>[
+        ('creates', SaveEmailAsDraftsSuccess(EmailId(Id('draft')), null)),
+        ('updates', UpdateEmailDraftsSuccess(emailId: EmailId(Id('draft')), attachments: const [], htmlBodyAttachments: const [])),
+      ]) {
+        testWidgets(
+          'SHOULD ask to save on close '
+          'WHEN my anonymous default loads while a team draft save ${saved.$1} it',
+          (tester) async {
+            final context = await pumpSendContext(tester);
+            selectIdentity('team@domain.tld');
+            final settings = pendingSettings();
+            composerController!.setupEmailRequestReadReceiptFlag(
+              ComposerArguments(emailActionType: EmailActionType.compose),
+            );
+            final save = StreamController<Either<Failure, Success>>();
+            addTearDown(save.close);
+            when(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+              createEmailRequest: anyNamed('createEmailRequest'),
+              cancelToken: anyNamed('cancelToken'),
+            )).thenAnswer((_) => save.stream);
+
+            composerController!.handleClickSaveAsDraftsButton(context);
+            await tester.pump();
+            settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+            await settings.close();
+            await tester.pump();
+            await tester.pump();
+            expect(composerController!.isSendingAnonymously.value, isTrue);
+            save.add(Right(saved.$2));
+            await tester.pumpAndSettle();
+
+            expect(await baselineMatchesComposer(), isFalse);
+          },
+        );
+      }
+
       testWidgets(
         'SHOULD send a team email without me as Sender '
         'WHEN Send is clicked before my anonymous default loads',
