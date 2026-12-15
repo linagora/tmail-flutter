@@ -79,11 +79,6 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
         switchedOn: on,
       );
 
-  Future<File> prepareNamedTextFile(String name, String content) async {
-    final file = await preparingTxtFile(content);
-    return file.rename('${file.parent.path}/$name');
-  }
-
   Future<void> provisionAttachments(String subject, List<File> files) async {
     await robots.commonRobot().provisionEmail(
       [
@@ -102,7 +97,8 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
   Future<DriveAttachment> openCaseEmail(String caseId) async {
     final subject = 'Drive IT $caseId $runId';
     final attachment = DriveAttachment('$caseId-$runId.txt');
-    await provisionAttachments(subject, [await prepareNamedTextFile(attachment.name, subject)]);
+    final file = await preparingTxtFile(subject);
+    await provisionAttachments(subject, [await file.rename('${file.parent.path}/${attachment.name}')]);
     await robots.threadRobot().openEmailWithSubject(subject);
     return attachment;
   }
@@ -110,8 +106,8 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
   Future<void> backToInbox() => EmailRobot($).onTapBackButton();
 
   /// run.sh collects these lines and drive-verify.sh checks them against Drive.
-  void expectDriveFile(String name, {required int count, String folder = '/Downloads/Mail'}) {
-    final line = 'DRIVE_IT_EXPECT|$folder|$name|$count';
+  void expectDriveFile(DriveAttachment attachment, {required int count, String folder = '/Downloads/Mail'}) {
+    final line = 'DRIVE_IT_EXPECT|$folder|${attachment.name}|$count';
     debugPrintSynchronously(line);
     _driveExpectations.add(line);
   }

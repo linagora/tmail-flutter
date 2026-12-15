@@ -51,7 +51,7 @@ class SaveOneFailuresScenario extends SaveToDriveE2eScenario {
     await driveRobot.save(attachment);
     await driveRobot.waitForToast(toast);
     await driveRobot.waitForSaveAction(attachment);
-    expectDriveFile(attachment.name, count: 0);
+    expectDriveFile(attachment, count: 0);
     await _end();
   }
 
@@ -68,7 +68,7 @@ class SaveOneFailuresScenario extends SaveToDriveE2eScenario {
     await _gate.release(held);
     await driveRobot.waitForSaved(attachment);
     expect(await _gate.hits(held), 1, reason: 'Drive saw more than one file create');
-    expectDriveFile(attachment.name, count: 1);
+    expectDriveFile(attachment, count: 1);
     await _end();
   }
 
@@ -83,7 +83,7 @@ class SaveOneFailuresScenario extends SaveToDriveE2eScenario {
     await driveRobot.waitForSaveAction(attachment);
     await driveRobot.save(attachment);
     await driveRobot.waitForSaved(attachment);
-    expectDriveFile(attachment.name, count: 1);
+    expectDriveFile(attachment, count: 1);
     await _end();
   }
 
@@ -95,7 +95,7 @@ class SaveOneFailuresScenario extends SaveToDriveE2eScenario {
     );
     await driveRobot.save(attachment);
     await driveRobot.waitForSaved(attachment);
-    expectDriveFile(attachment.name, count: 1);
+    expectDriveFile(attachment, count: 1);
     await _end();
   }
 
@@ -108,7 +108,7 @@ class SaveOneFailuresScenario extends SaveToDriveE2eScenario {
     await driveRobot.save(attachment);
     await driveRobot.waitForToast(_labels.saveToDriveNotAvailable);
     await driveRobot.expectNoSaveAction(attachment);
-    expectDriveFile(attachment.name, count: 0);
+    expectDriveFile(attachment, count: 0);
     await _end();
   }
 }

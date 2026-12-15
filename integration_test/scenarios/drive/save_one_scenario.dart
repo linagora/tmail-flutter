@@ -18,7 +18,7 @@ class SaveOneScenario extends SaveToDriveE2eScenario {
     await drive.waitForSavedToast();
     await drive.waitForSaved(attachment);
     await waitForSavedKeyword();
-    expectDriveFile(attachment.name, count: 1);
+    expectDriveFile(attachment, count: 1);
     await backToInbox();
   }
 
@@ -28,7 +28,7 @@ class SaveOneScenario extends SaveToDriveE2eScenario {
     await robots.settingsRobot().closeSettingsFromDetail();
     final attachment = await openCaseEmail('m1-u1');
     await driveRobot.expectNoSaveAction(attachment);
-    expectDriveFile(attachment.name, count: 0);
+    expectDriveFile(attachment, count: 0);
     await backToInbox();
 
     await openDrivePreference();
