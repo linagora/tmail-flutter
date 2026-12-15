@@ -41,7 +41,9 @@ import 'package:tmail_ui_user/features/email/presentation/widgets/email_view_emp
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_view_loading_bar_widget.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/information_sender_and_receiver_builder.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/mail_unsubscribed_banner.dart';
+import 'package:tmail_ui_user/features/email/presentation/widgets/restricted_distribution_banner.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/view_entire_message_with_message_clipped_widget.dart';
+import 'package:tmail_ui_user/features/labels/presentation/extensions/restricted_distribution_reader.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/handle_ai_needs_action_extension.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/handle_open_context_menu_extension.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/labels/handle_logic_label_extension.dart';
@@ -93,11 +95,13 @@ class EmailView extends GetWidget<SingleEmailController> {
                   final isSearchEmailRunning = ref.watch(
                     searchViewStateProvider.select((state) => state.isSearchEmailRunning),
                   );
+                  final isRestrictedEmail = ref.watchIsRestrictedEmail(currentEmail);
                   return Obx(
                   () => EmailViewAppBarWidget(
                     key: const Key('email_view_app_bar_widget'),
                     presentationEmail: currentEmail,
                     mailboxContain: _getMailboxContain(currentEmail),
+                    isRestrictedEmail: isRestrictedEmail,
                     isSearchActivated: isSearchEmailRunning,
                     onBackAction: () => controller.closeEmailView(context: context),
                     onEmailActionClick: controller.handleEmailAction,
@@ -357,6 +361,7 @@ class EmailView extends GetWidget<SingleEmailController> {
             controller.mailboxDashBoardController.mapMailboxById,
           ),
         )),
+        RestrictedDistributionBanner(presentationEmail: presentationEmail),
         Obx(() => MailUnsubscribedBanner(
           presentationEmail: controller.currentEmail,
           emailUnsubscribe: controller.emailUnsubscribe.value

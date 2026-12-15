@@ -7,6 +7,7 @@ import 'package:model/email/email_action_type.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:model/extensions/presentation_mailbox_extension.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
+import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/thread/presentation/mixin/base_email_item_tile.dart';
 import 'package:tmail_ui_user/features/thread/presentation/styles/item_email_tile_styles.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -114,6 +115,7 @@ class _DesktopListEmailActionHoverWidgetState
       ],
       if (_shouldShowPopupMenu) ...[
         TMailButtonWidget.fromIcon(
+          key: const Key(UiKeys.emailTileMoreActionsButton),
           icon: imagePaths.icMoreVertical,
           iconColor: ItemEmailTileStyles.actionIconHoverColor,
           iconSize: _getIconSize(),

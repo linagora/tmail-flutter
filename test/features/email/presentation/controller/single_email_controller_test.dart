@@ -24,6 +24,8 @@ import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:jmap_dart_client/jmap/mdn/disposition.dart';
 import 'package:jmap_dart_client/jmap/mdn/mdn.dart';
+import 'package:model/email/email_action_type.dart';
+import 'package:tmail_ui_user/features/composer/presentation/manager/composer_manager.dart';
 import 'package:tmail_ui_user/features/email/domain/state/send_receipt_to_sender_state.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/email_loaded.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/email_loaded_cache.dart';
@@ -125,6 +127,7 @@ const fallbackGenerators = {
   MockSpec<ResponsiveUtils>(),
   MockSpec<Uuid>(),
   MockSpec<PrintEmailInteractor>(),
+  MockSpec<ComposerManager>(),
   MockSpec<AcceptCalendarEventInteractor>(),
   MockSpec<MaybeCalendarEventInteractor>(),
   MockSpec<RejectCalendarEventInteractor>(),
@@ -1332,6 +1335,79 @@ void main() {
       expect(find.byType(EmailAddressBottomSheetBuilder), findsOneWidget);
       expect(find.text(localizations.compose_email), findsOneWidget);
       expect(find.text(localizations.quickCreatingRule), findsNothing);
+    });
+  });
+
+  // Without a widget context the status is unknown, so an email with dr fails closed.
+  group('actions on a restricted email:', () {
+    final restrictedEmail = PresentationEmail(
+      id: EmailId(Id('restricted')),
+      keywords: {KeyWordIdentifier('dr'): true},
+    );
+    final ordinaryEmail = PresentationEmail(
+      id: EmailId(Id('ordinary')),
+      keywords: {KeyWordIdentifier.emailSeen: true},
+    );
+    final session = Session(
+      {},
+      {testAccountId: Account(AccountName('alice'), true, false, {})},
+      {},
+      UserName('alice'),
+      google,
+      google,
+      google,
+      google,
+      State('1'),
+    );
+
+    final composerManager = MockComposerManager();
+
+    setUp(() {
+      PlatformInfo.isTestingForWeb = true;
+      addTearDown(() => PlatformInfo.isTestingForWeb = false);
+      when(mailboxDashboardController.composerManager).thenReturn(composerManager);
+      when(mailboxDashboardController.twakeAppManager).thenReturn(mockTwakeAppManager);
+      clearInteractions(composerManager);
+      when(mailboxDashboardController.sessionCurrent).thenReturn(session);
+      singleEmailController.currentEmailLoaded.value = EmailLoaded(
+        htmlContent: '<p>content</p>',
+        attachments: const [],
+        inlineImages: const [],
+      );
+      when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(null));
+      when(mailboxDashboardController.emailUIAction).thenReturn(Rxn(null));
+      when(mailboxDashboardController.viewState).thenReturn(Rx(Right(UIState.idle)));
+      when(mailboxDashboardController.downloadController).thenReturn(downloadController);
+      when(downloadController.downloadUIAction).thenAnswer((_) => Rxn(DownloadUIAction.idle));
+      singleEmailController.onInit();
+      clearInteractions(printEmailInteractor);
+    });
+
+    for (final action in [EmailActionType.forward, EmailActionType.editAsNewEmail]) {
+      test('$action does not open the composer for a restricted email', () {
+        singleEmailController.handleEmailAction(restrictedEmail, action);
+        singleEmailController.pressEmailAction(action, restrictedEmail);
+
+        verifyNever(composerManager.addComposer(any));
+      });
+    }
+
+    test('printAll does not print a restricted email', () {
+      singleEmailController.handleEmailAction(restrictedEmail, EmailActionType.printAll);
+
+      verifyNever(printEmailInteractor.execute(any));
+    });
+
+    test('forward still opens the composer for an email without dr', () {
+      singleEmailController.pressEmailAction(EmailActionType.forward, ordinaryEmail);
+
+      verify(composerManager.addComposer(any)).called(1);
+    });
+
+    test('reply still opens the composer for a restricted email', () {
+      singleEmailController.handleEmailAction(restrictedEmail, EmailActionType.reply);
+
+      verify(composerManager.addComposer(any)).called(1);
     });
   });
 }

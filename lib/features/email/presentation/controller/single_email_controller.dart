@@ -103,6 +103,8 @@ import 'package:tmail_ui_user/features/thread_detail/presentation/extension/focu
 import 'package:tmail_ui_user/features/thread_detail/presentation/extension/mark_collapsed_email_unread_success.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/extension/on_thread_page_changed.dart';
 import 'package:tmail_ui_user/features/thread_detail/presentation/thread_detail_controller.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
+import 'package:tmail_ui_user/features/labels/presentation/extensions/restricted_distribution_reader.dart';
 import 'package:tmail_ui_user/main/error/capability_validator.dart';
 import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -877,10 +879,17 @@ class SingleEmailController extends BaseController
     toastManager.showMessageSuccess(success);
   }
 
+  bool _isActionAllowed(PresentationEmail email, EmailActionType action) =>
+      RestrictedDistribution.isActionAllowed(
+        action,
+        isRestrictedEmail: readIsRestrictedEmail(currentContext, email),
+      );
+
   void handleEmailAction(
     PresentationEmail presentationEmail,
     EmailActionType actionType,
   ) {
+    if (!_isActionAllowed(presentationEmail, actionType)) return;
     switch(actionType) {
       case EmailActionType.markAsUnread:
         if (session != null && accountId != null) {
@@ -1156,6 +1165,7 @@ class SingleEmailController extends BaseController
     EmailActionType emailActionType,
     PresentationEmail presentationEmail
   ) {
+    if (!_isActionAllowed(presentationEmail, emailActionType)) return;
     switch(emailActionType) {
       case EmailActionType.compose:
         mailboxDashBoardController.openComposer(ComposerArguments());
@@ -1538,6 +1548,7 @@ class SingleEmailController extends BaseController
       context: context,
       attachment: attachment,
       sourceView: DownloadSourceView.emailView,
+      isPrintable: !readIsRestrictedEmail(context, currentEmail),
       onPreviewOrDownloadAction: (attachment, isPreview) {
         handleDownloadAttachmentAction(
           attachment,

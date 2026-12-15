@@ -23,6 +23,7 @@ import 'package:tmail_ui_user/features/email/domain/model/move_action.dart';
 import 'package:tmail_ui_user/features/email/domain/model/move_to_mailbox_request.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/composer_arguments.dart';
 import 'package:tmail_ui_user/features/home/data/exceptions/session_exceptions.dart';
+import 'package:tmail_ui_user/features/labels/presentation/extensions/restricted_distribution_reader.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/exceptions/mailbox_exception.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_actions.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
@@ -61,6 +62,9 @@ mixin EmailActionController {
     PresentationEmail presentationEmail, {
     EmailId? savedEmailTemplateId,
   }) {
+    // Opening the user's own template is not an edit as new, so a restricted template still opens.
+    final isTemplate = savedEmailTemplateId != null;
+    if (!isTemplate && readIsRestrictedEmail(currentContext, presentationEmail)) return;
     mailboxDashBoardController.openComposer(
       ComposerArguments.editAsNewEmail(
         presentationEmail,
