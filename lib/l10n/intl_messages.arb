@@ -6358,5 +6358,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistribution": "Restricted distribution",
+  "@restrictedDistribution": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionBannerMessage": "This message can be neither forwarded nor printed. An answer is sent in restricted distribution as well, to the participants of the conversation only.",
+  "@restrictedDistributionBannerMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

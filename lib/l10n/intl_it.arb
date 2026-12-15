@@ -2702,5 +2702,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistribution": "Diffusione limitata",
+  "@restrictedDistribution": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionBannerMessage": "Questo messaggio non può essere né inoltrato né stampato. Anche una risposta viene inviata in diffusione limitata, ai soli partecipanti della conversazione.",
+  "@restrictedDistributionBannerMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

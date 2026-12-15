@@ -6759,4 +6759,18 @@ class AppLocalizations {
       name: 'sentBy',
     );
   }
+
+  String get restrictedDistribution {
+    return Intl.message(
+      'Restricted distribution',
+      name: 'restrictedDistribution',
+    );
+  }
+
+  String get restrictedDistributionBannerMessage {
+    return Intl.message(
+      'This message can be neither forwarded nor printed. An answer is sent in restricted distribution as well, to the participants of the conversation only.',
+      name: 'restrictedDistributionBannerMessage',
+    );
+  }
 }
