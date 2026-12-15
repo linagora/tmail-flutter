@@ -103,6 +103,10 @@ jobs:
         timeout-minutes: 75
         env:
           IT_FAIL_SCREENSHOT: ${{ runner.temp }}/drive-it-fail.png
+          IT_TARGETS: >-
+            integration_test/tests/drive/drive_setup_smoke_test.dart
+            integration_test/tests/drive/save_one_test.dart
+            integration_test/tests/drive/save_one_failures_test.dart
         run: bash scripts/drive-integration-test/run.sh
 
       - name: Upload the failure screenshot
