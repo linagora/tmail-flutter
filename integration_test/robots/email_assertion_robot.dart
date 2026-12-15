@@ -33,4 +33,35 @@ class EmailAssertionRobot extends CoreRobot
     );
     await waitForCondition(() => sentByLine.evaluate().isNotEmpty);
   }
+
+  // The checks below use evaluate(): on web the email view and its popup menu are not hit-testable.
+  @override
+  Future<void> expectRestrictedDistributionBannerVisible() async {
+    await waitForCondition(() => $(const ValueKey(UiKeys.restrictedDistributionBanner)).evaluate().isNotEmpty);
+  }
+
+  @override
+  Future<void> expectRestrictedDistributionBannerHidden() async {
+    await waitForCondition(() => $(EmailSubjectWidget).evaluate().isNotEmpty);
+    expect($(const ValueKey(UiKeys.restrictedDistributionBanner)).evaluate(), isEmpty);
+  }
+
+  @override
+  Future<void> expectForwardButtonHidden() async {
+    await waitForCondition(() => $(#reply_email_button).evaluate().isNotEmpty);
+    expect($(#forward_email_button).evaluate(), isEmpty);
+  }
+
+  @override
+  Future<void> expectForwardButtonVisible() async {
+    await waitForCondition(() => $(#forward_email_button).evaluate().isNotEmpty);
+  }
+
+  @override
+  Future<void> expectEditAsNewHiddenInMoreMenu() async {
+    await waitForCondition(
+      () => $(#markAsUnread_action).evaluate().isNotEmpty || $(#markAsRead_action).evaluate().isNotEmpty,
+    );
+    expect($(#editAsNewEmail_action).evaluate(), isEmpty);
+  }
 }
