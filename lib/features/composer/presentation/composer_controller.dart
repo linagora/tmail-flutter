@@ -935,17 +935,24 @@ class ComposerController extends BaseController
     }
 
     if (subjectEmail.value == null || subjectEmail.isEmpty == true) {
+      // A confirmed send keeps Send locked until it settles, also while it waits for the anonymity default.
+      var isSendConfirmed = false;
       MessageDialogActionManager().showConfirmDialogAction(context,
         appLocalizations.message_dialog_send_email_without_a_subject,
         appLocalizations.send_anyway,
         cancelTitle: appLocalizations.cancel,
-        onConfirmAction: () => _prepareToSendMessages(context),
+        onConfirmAction: () {
+          isSendConfirmed = true;
+          _prepareToSendMessages(context);
+        },
         onCancelAction: popBack,
         autoPerformPopBack: false,
         title: appLocalizations.empty_subject,
         showAsBottomSheet: true,
         dialogMargin: MediaQuery.paddingOf(context).add(const EdgeInsets.only(bottom: 12)),
-      ).whenComplete(() => _sendButtonState = ButtonState.enabled);
+      ).whenComplete(() {
+        if (!isSendConfirmed) _sendButtonState = ButtonState.enabled;
+      });
       return;
     }
 

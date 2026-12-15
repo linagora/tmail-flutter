@@ -5189,6 +5189,59 @@ void main() {
         },
       );
 
+      testWidgets(
+        'SHOULD keep Send locked '
+        'WHEN an empty subject is confirmed while a team send waits for my anonymous default',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          composerController!.subjectEmail.value = '';
+          selectIdentity('team@domain.tld');
+          final settings = pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+          final sendAnyway = find.text(AppLocalizations.of(context).send_anyway);
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          expect(sendAnyway, findsOneWidget);
+          await tester.tap(sendAnyway);
+          await tester.pumpAndSettle();
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          expect(sendAnyway, findsNothing);
+
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await tester.pumpAndSettle();
+
+          verify(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+          )).called(1);
+        },
+      );
+
+      testWidgets(
+        'SHOULD unlock Send '
+        'WHEN the empty subject dialog is cancelled',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          composerController!.subjectEmail.value = '';
+          final sendAnyway = find.text(AppLocalizations.of(context).send_anyway);
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(AppLocalizations.of(context).cancel));
+          await tester.pumpAndSettle();
+          expect(sendAnyway, findsNothing);
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          expect(sendAnyway, findsOneWidget);
+        },
+      );
+
       test(
         'SHOULD apply the anonymity default saved in Preferences '
         'WHEN the composer fetch of the server settings fails',
