@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:model/extensions/presentation_mailbox_extension.dart';
 import 'package:model/mailbox/mailbox_constants.dart';
@@ -173,5 +174,25 @@ class MailboxAssertionRobot extends CoreRobot implements AbstractMailboxAssertio
           .exists,
       reason: 'Subaddressing of "$folderName" was not allowed',
     );
+  }
+
+  @override
+  Future<void> expectLabelActionsOffered(PatrolFinder label) async {
+    expect(await _hasLabelActions(label), isTrue);
+  }
+
+  @override
+  Future<void> expectLabelActionsNotOffered(PatrolFinder label) async {
+    expect(await _hasLabelActions(label), isFalse);
+  }
+
+  // Desktop shows the actions as a hover button, touch layouts on long press.
+  Future<bool> _hasLabelActions(PatrolFinder label) async {
+    await waitForCondition(() => label.evaluate().isNotEmpty);
+    final row = $.tester.widget<LinagoraSidebarItem>(label.$(LinagoraSidebarItem));
+    final longPress = label.$(GestureDetector).which<GestureDetector>(
+      (detector) => detector.onLongPress != null,
+    );
+    return row.hoverTrailing != null || longPress.evaluate().isNotEmpty;
   }
 }
