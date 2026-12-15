@@ -1,0 +1,33 @@
+# 125. Restricted distribution when reading an email
+
+Date: 2026-12-15
+
+## Status
+
+Accepted
+
+## Context
+
+- An administrator can turn on restricted distribution for an account by giving it a label whose keyword is `dr`. An email that carries the `dr` keyword must then stay among the people of its conversation: it can be read and answered, not forwarded, printed or edited as a new email.
+- The client learns whether an account has that label only from `Label/get`. Until then it cannot tell an email with `dr` from an ordinary one.
+- The label controller loads the labels only while the label setting is on, and the shown account can be a delegated one, so the existing label state cannot answer the question for every account.
+
+## Decision
+
+- `restrictedDistributionLoadProvider` (Riverpod, keep-alive) runs its own `Label/get` for the shown account, whatever the label setting says. It watches the account id, so a switch to another account, delegated or not, loads that account's labels and never reuses the previous status. An account without the labels capability is `off` without any request.
+- A failed `Label/get` throws, so Riverpod retries it with its default backoff, capped at 6.4 seconds between tries and with no limit on the number of tries.
+- The provider loads again on each label change pushed for the shown account and each time the app comes back to the screen (`AppLifecycleListener.onShow`), so a `dr` label created during the session takes effect. Pushed label changes reach the client only while the label setting is on, the return to the screen covers the other case. A reload keeps the previous status until it answers, so Forward does not flicker.
+- `restrictedDistributionStatusProvider` is `on` or `off` once the labels are loaded, and `unknown` while they load or after a failure.
+- The action guards fail closed: an email with `dr` is restricted while the status is `on` or `unknown`. Forward, Print and Edit as new email leave the bottom bar, the app bar, the email menus of the reading view, the mailbox and the search results, and the thread detail, and the controller refuses them when they still arrive, from a keyboard shortcut for instance. Print also leaves the PDF preview of the email's attachments.
+- The banner is shown only while the status is `on`, so a failed load never tells the reader that a normal email is restricted.
+- Each email of a thread is judged on its own keywords. Reply, Reply all and Download as EML stay.
+- Widgets read the status with `ref.watch`. The controllers read it with `ProviderScope.containerOf` on the context they already have, not with the frozen `appProviderContainer` (ADR-0092). Without a context the status is `unknown`, so the guard stays closed.
+
+## Consequences
+
+- Forward and Print are never offered for a restricted email, not even for the moment the labels take to load.
+- On an account whose labels fail to load, every email with `dr` loses Forward, Print and Edit as new email until a retry succeeds, without a banner. An email without `dr` is never affected.
+- One extra `Label/get` per shown account, also when the label setting is off, plus one per pushed label change and per return of the app to the screen.
+- The PDF preview exists on web only. On mobile an attachment opens in the system viewer, which the app cannot restrict.
+- Composing, labels and answers in restricted distribution come in later changes of the same feature.
+- Covered by unit tests on the domain rules, the providers (load, failure, unlimited retry, reload on push and on return to the screen, account switch, delegated account without labels), the guards, the menus, the banner and the PDF viewer, and by Patrol e2e tests on the reading view and the PDF preview.
