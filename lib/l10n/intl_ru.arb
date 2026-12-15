@@ -6936,5 +6936,17 @@
     "placeholders": {
       "path": {}
     }
+  },
+  "restrictedDistribution": "Ограниченное распространение",
+  "@restrictedDistribution": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionBannerMessage": "Это сообщение нельзя ни переслать, ни распечатать. Ответ также отправляется с ограниченным распространением и только участникам переписки.",
+  "@restrictedDistributionBannerMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }
