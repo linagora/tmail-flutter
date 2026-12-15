@@ -208,13 +208,12 @@ class SearchMailboxView extends GetWidget<SearchMailboxController>
 
   List<FocusedMenuItem> _listPopupMenuItemAction(BuildContext context, PresentationMailbox mailbox) {
     final deletedMessageVaultSupported = controller.isDeletedMessageVaultSupported;
-    final isSubAddressingSupported = controller.isSubAddressingSupported;
 
     final contextMenuActions = listContextMenuItemAction(
       mailbox,
       controller.dashboardController.enableSpamReport,
       deletedMessageVaultSupported,
-      isSubAddressingSupported,
+      controller.subaddressingAccessOf(mailbox),
       controller.imagePaths,
       AppLocalizations.of(context),
     );
@@ -264,14 +263,13 @@ class SearchMailboxView extends GetWidget<SearchMailboxController>
     {RelativeRect? position}
   ) {
     final deletedMessageVaultSupported = controller.isDeletedMessageVaultSupported;
-    final isSubAddressingSupported = controller.isSubAddressingSupported;
 
     if (position == null) {
       final contextMenuActions = listContextMenuItemAction(
         mailbox,
         controller.dashboardController.enableSpamReport,
         deletedMessageVaultSupported,
-        isSubAddressingSupported,
+        controller.subaddressingAccessOf(mailbox),
         controller.imagePaths,
         AppLocalizations.of(context),
       );
@@ -299,7 +297,7 @@ class SearchMailboxView extends GetWidget<SearchMailboxController>
         mailbox,
         controller.dashboardController.enableSpamReport,
         deletedMessageVaultSupported,
-        isSubAddressingSupported,
+        controller.subaddressingAccessOf(mailbox),
       );
 
       if (popupMenuActions.isEmpty) Future.value();

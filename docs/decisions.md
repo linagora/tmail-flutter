@@ -89,6 +89,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Scope: `delegation_enabled_provider.dart`, `preferences_bindings.dart`, ADR-0114. `DelegationConfig`, `DelegationPreferenceOption` and the experimental reveal plumbing stay, unused, for a later cleanup.
 
 
+
 ## 2026-12-08, [Infra] The Jenkins PR image is built with plain `docker build` on the default builder
 
 - Decision: replaces the CPU-capped `docker-container` buildx builder of linagora/tmail-flutter#5068: the `Jenkinsfile` builds the PR image with `docker build` on the Docker daemon's default builder, with `DOCKER_BUILDKIT=1` because the `Dockerfile` mounts a BuildKit secret. The CPU cap is dropped.
@@ -172,3 +173,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5266.
 - Why: every opened email and every composer requested `Identity/get` again, and the dashboard kept its own copy of the list. One cache per account removes the repeated requests and keeps this state out of `MailboxDashBoardController`.
 - Scope: `account_identities_notifier.dart`, `riverpod_account_identities_source.dart`, `mailbox_dashboard_controller.dart`, `single_email_controller.dart`, `setup_list_identities_extension.dart`, `identities_controller.dart`, `identity_creator_controller.dart`.
+
+## 2026-12-08, [Product] Team mailbox folders take sub-addresses, changed by their managers
+
+- Decision: a folder of a team mailbox offers subaddressing on the team mailbox's address, as a personal folder does on the user's: mail sent to `team+Folder@domain` lands in it, where the detail is the folder's path under the team root, from server names (not translated ones) joined with `.`. Every team folder qualifies except the team root, its first-level system folders and any Templates folder. A manager (the user's entry in `rights` holds `a`) gets "Allow subaddressing", or "Disallow subaddressing" and "Copy subaddress". A member gets only "Copy subaddress", and only when `anyone` holds `p`. Nothing is offered when the server does not advertise `subaddressingSupported`. Folders shared through ACL (`Delegated[...]` namespace) stay without subaddressing. A personal folder's detail also comes from server names, from its top-level folder down (`INBOX.Reports`), so the UI language never changes the address, and a folder with an unknown ancestor gets no address. No subaddressing is offered, personal or team, when a name in that path has a character other than ASCII letters, digits and ``!#$&'*/=?^_`{|}~-``, or when a folder in that path is unknown. A manager can still disallow such a folder if subaddressing is already allowed on it.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5280, following twake-mail-frontend 0.20.0.
+- Why: James delivers `team+Folder@domain` to the team folder, and only a manager may change, or even see, the `anyone` rights of a team folder. A Templates folder is never offered because the composer trusts its content as the user's own templates. Tested on a local James with the `SubAddressing` mailet: a name with a space or `@` is refused at RCPT (553) and quoting the local part sends the mail to `address-error`, a `+` in the name lands the mail in INBOX, accented names are refused since James does not offer SMTPUTF8, and `#`, `!`, `_`, `-` are delivered to the folder. Both James sub-addressing mailets URL-decode the detail, so `%` would send `50%` to the error processor and `Q%41` to a folder named `QA`.
+- Scope: web and mobile folder menus (sidebar and folder search). `presentation_mailbox_extension.dart`, `subaddressing_access.dart`, `mailbox_widget_mixin.dart`, `mailbox_tree.dart`, `handle_mailbox_action_type_extension.dart`.

@@ -91,4 +91,10 @@ class MailboxFolderRobot extends CoreRobot implements AbstractMailboxFolderRobot
     await targetMailbox.tap();
     await $.pumpAndTrySettle();
   }
+
+  @override
+  Future<void> confirmAllowSubaddressing() async {
+    await $(_l10n.allow).tap();
+    await $.pumpAndTrySettle();
+  }
 }

@@ -65,6 +65,7 @@ import 'package:tmail_ui_user/features/mailbox/presentation/action/mailbox_ui_ac
 import 'package:tmail_ui_user/features/mailbox/presentation/extensions/presentation_mailbox_extension.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_actions.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_tree_builder.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/model/subaddressing_access.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/utils/mailbox_action_reactor.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/utils/mailbox_utils.dart';
 import 'package:tmail_ui_user/features/mailbox_creator/domain/usecases/verify_name_interactor.dart';
@@ -114,7 +115,14 @@ class SearchMailboxController extends BaseMailboxController
 
   bool get isDeletedMessageVaultSupported => MailboxUtils.isDeletedMessageVaultSupported(session, accountId);
 
-  bool get isSubAddressingSupported => session?.isSubAddressingSupported(accountId) ?? false;
+  SubaddressingAccess subaddressingAccessOf(PresentationMailbox mailbox) {
+    return SubaddressingAccess.of(
+      mailbox,
+      isSupported: session?.isSubAddressingSupported(accountId) ?? false,
+      userEmail: dashboardController.emailForSubaddress,
+      mailboxes: allMailboxes,
+    );
+  }
 
   bool get canCreateFilter => shownAccountCapabilities.canCreateFilter;
 
@@ -459,9 +467,9 @@ class SearchMailboxController extends BaseMailboxController
         break;
       case MailboxActions.copySubaddress:
         try {
-          final subAddress = getSubAddress(
+          final subAddress = getMailboxSubAddress(
+            mailbox,
             dashboardController.emailForSubaddress,
-            findNodePathWithSeparator(mailbox.id, '.')!,
           );
           copySubAddressAction(context, subAddress);
         } catch (error) {
@@ -473,9 +481,9 @@ class SearchMailboxController extends BaseMailboxController
         break;
       case MailboxActions.allowSubaddressing:
         try{
-          final subAddress = getSubAddress(
+          final subAddress = getMailboxSubAddress(
+            mailbox,
             dashboardController.emailForSubaddress,
-            findNodePathWithSeparator(mailbox.id, '.')!,
           );
           openConfirmationDialogSubAddressingAction(
             context,
