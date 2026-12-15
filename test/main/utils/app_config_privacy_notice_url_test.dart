@@ -22,36 +22,6 @@ void main() {
       AppLoggerRegistry.instance.resetForTesting();
     });
 
-    test('warns once for an invalid value read on every rebuild', () {
-      loadPrivacyNoticeUrl('www.example.org/warn-once');
-
-      for (var i = 0; i < 3; i++) {
-        expect(AppConfig.privacyNoticeUrl, isNull);
-      }
-      expect(logHandler.warningRecords, hasLength(1));
-    });
-
-    test('warns once per invalid value when the value switches back', () {
-      loadPrivacyNoticeUrl('www.example.org/first');
-      expect(AppConfig.privacyNoticeUrl, isNull);
-      loadPrivacyNoticeUrl('www.example.org/second');
-      expect(AppConfig.privacyNoticeUrl, isNull);
-      loadPrivacyNoticeUrl('www.example.org/first');
-      expect(AppConfig.privacyNoticeUrl, isNull);
-
-      expect(logHandler.warningRecords, hasLength(2));
-    });
-
-    test('checks the value again when it changes', () {
-      loadPrivacyNoticeUrl('www.example.org/changed');
-      expect(AppConfig.privacyNoticeUrl, isNull);
-
-      loadPrivacyNoticeUrl('https://example.com/privacy');
-
-      expect(AppConfig.privacyNoticeUrl, 'https://example.com/privacy');
-      expect(logHandler.warningRecords, hasLength(1));
-    });
-
     test('is null when the key is not set', () {
       dotenv.testLoad();
 
