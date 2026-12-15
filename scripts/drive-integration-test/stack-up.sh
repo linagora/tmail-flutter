@@ -28,6 +28,11 @@ git -C "$stack" apply "$here/stack.patch"
 sed -i.bak 's/-Xmx2000m/-Xmx1280m/; s/-Xmx768m/-Xmx512m/' "$stack/tmail_app/docker-compose.yml" && rm -f "$stack/tmail_app/docker-compose.yml.bak"
 grep -q -- '-Xmx1280m' "$stack/tmail_app/docker-compose.yml" && grep -q -- '-Xmx512m' "$stack/tmail_app/docker-compose.yml" ||
   die "The stack heap settings changed upstream; update the sed in stack-up.sh."
+# Publish the reverse proxy on loopback only: containers use 172.27.0.100, the emulator 10.0.2.2.
+auth_compose="$stack/twake_auth/docker-compose.yml"
+sed -i.bak 's/- 443:443$/- 127.0.0.1:443:443/; s/- 80:80$/- 127.0.0.1:80:80/' "$auth_compose" && rm -f "$auth_compose.bak"
+grep -q -- '- 127.0.0.1:443:443' "$auth_compose" && grep -q -- '- 127.0.0.1:80:80' "$auth_compose" ||
+  die "The reverse proxy ports changed upstream; update the loopback sed in stack-up.sh."
 chmod -R a+rX "$stack" # containers run as non-root users; umask 077 would hide the bind mounts
 mkdir -p "$ssl"
 openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 30 \
