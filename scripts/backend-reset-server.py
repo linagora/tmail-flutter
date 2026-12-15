@@ -6,6 +6,7 @@ The device (emulator, browser or Firebase Test Lab) reaches the host at the
 configured URL. Every test leases a backend, runs against it, and releases it:
   POST /lease    -> {token,url}; waits for a free backend
   POST /release  -> {token}; answers 202, the container is replaced in the background
+  POST /label    -> {token,user,keyword,displayName}; creates a label of a seeded user through WebAdmin
   POST /password -> {token,user,password}; sets the password of a seeded user of the leased backend
 
 Each slot is a tmail-backend container of backend-docker/docker-compose.pool.yaml, inside a
@@ -372,6 +373,14 @@ def stop_all(pool: Optional[Pool] = None) -> None:
         shutil.rmtree(_slot_dir, ignore_errors=True)
 
 
+_LABEL_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
+
+
+def _is_valid_label(keyword: str, display_name: str, color: Optional[str]) -> bool:
+    is_valid_color = color is None or _LABEL_COLOR.fullmatch(color) is not None
+    return bool(display_name) and keyword.isascii() and keyword.isalnum() and len(keyword) <= 32 and is_valid_color
+
+
 class ResetHandler(http.server.BaseHTTPRequestHandler):
     pool: Pool
 
@@ -412,18 +421,29 @@ class ResetHandler(http.server.BaseHTTPRequestHandler):
         self.pool.release(str(self._read_json().get("token", "")))
         self._reply(202, b"ok")
 
-    def _handle_password(self):
-        body = self._read_json()
+    def _leased_slot_and_user(self, body: dict):
+        """The leased slot and seeded user a request names, or None after replying 404/400."""
         slot = self.pool.leased_slot(str(body.get("token", "")))
         # The user lands in a WebAdmin path, so only seeded names are accepted.
         user = next((u for u in _TEST_USERS if u == body.get("user")), None)
-        password = str(body.get("password") or "")
         if slot is None:
             self._reply(404, b"no backend leased with this token")
+            return None
+        if user is None:
+            self._reply(400, b"unknown user")
+            return None
+        return slot, user
+
+    def _handle_password(self):
+        body = self._read_json()
+        password = str(body.get("password") or "")
+        target = self._leased_slot_and_user(body)
+        if target is None:
             return
-        if user is None or not password:
-            self._reply(400, b"unknown user or empty password")
+        if not password:
+            self._reply(400, b"empty password")
             return
+        slot, user = target
         _webadmin_ok(POOL_WEBADMIN_BASE_PORT + slot, "PUT", f"/users/{user}@{_TEST_DOMAIN}?force",
                      data=json.dumps({"password": password}))
         self._reply(204)
@@ -444,9 +464,33 @@ class ResetHandler(http.server.BaseHTTPRequestHandler):
                      f"/domains/{_TEST_DOMAIN}/team-mailboxes/{_TEST_TEAM}/members/{user}@{_TEST_DOMAIN}?role={role}")
         self._reply(204)
 
+    def _handle_label(self):
+        body = self._read_json()
+        keyword = str(body.get("keyword") or "")
+        display_name = str(body.get("displayName") or "")
+        color = body.get("color")
+        color = None if color is None else str(color)
+        read_only = body.get("readOnly") is True
+        target = self._leased_slot_and_user(body)
+        if target is None:
+            return
+        if not _is_valid_label(keyword, display_name, color):
+            self._reply(400, b"invalid keyword, color or empty display name")
+            return
+        slot, user = target
+        port, labels_path = POOL_WEBADMIN_BASE_PORT + slot, f"/users/{user}@{_TEST_DOMAIN}/labels"
+        _webadmin_ok(port, "POST", labels_path,
+                     data=json.dumps({"displayName": display_name, "keyword": keyword, "color": color}), ok=(200, 201))
+        if read_only:
+            # WebAdmin takes readOnly only on an update, and a label created with a keyword has it as id.
+            _webadmin_ok(port, "PATCH", f"{labels_path}/{keyword}", data=json.dumps(
+                {"displayName": display_name, "color": color, "description": None, "readOnly": True}))
+        self._reply(204)
+
     def do_POST(self):
         routes = {"/lease": self._handle_lease, "/release": self._handle_release,
-                  "/password": self._handle_password, "/team-role": self._handle_team_role}
+                  "/password": self._handle_password, "/team-role": self._handle_team_role,
+                  "/label": self._handle_label}
         handler = routes.get(self.path)
         if handler is None:
             self._reply(404)
