@@ -97,7 +97,6 @@ wait_for_boot() {
   die "Android emulator did not finish booting."
 }
 wait_for_boot
-# boot_completed still reads 1 while the old system shuts down: wait for a new boot first.
 # adbd restarts when it switches to root: wait until a shell really runs as uid 0.
 root_device() {
   local deadline=$((SECONDS + 60))
