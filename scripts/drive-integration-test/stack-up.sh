@@ -25,7 +25,7 @@ ssl="$stack/twake_auth/traefik/ssl"
 cp -R -- "$(cache_clone workplace-docker https://github.com/linagora/twake-workplace-docker 17fdde3e549e9bcdf291d1d4bc3ad65978e26ef4)" "$stack"
 git -C "$stack" apply "$here/stack.patch"
 # One runner also hosts the emulator and Gradle: trim the two biggest JVM heaps of the stack.
-sed -i 's/-Xmx2000m/-Xmx1280m/; s/-Xmx768m/-Xmx512m/' "$stack/tmail_app/docker-compose.yml"
+sed -i.bak 's/-Xmx2000m/-Xmx1280m/; s/-Xmx768m/-Xmx512m/' "$stack/tmail_app/docker-compose.yml" && rm -f "$stack/tmail_app/docker-compose.yml.bak"
 grep -q -- '-Xmx1280m' "$stack/tmail_app/docker-compose.yml" && grep -q -- '-Xmx512m' "$stack/tmail_app/docker-compose.yml" ||
   die "The stack heap settings changed upstream; update the sed in stack-up.sh."
 chmod -R a+rX "$stack" # containers run as non-root users; umask 077 would hide the bind mounts
