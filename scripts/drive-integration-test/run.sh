@@ -24,10 +24,12 @@ if [[ -n "$sdk" ]]; then
 fi
 
 stage_pid=
+sampler_pid=
 cleanup() {
   local code=$? failed=0
   trap - EXIT
   trap '' INT TERM
+  [[ -z "$sampler_pid" ]] || kill -- "-$sampler_pid" 2>/dev/null || true
   if [[ -n "$stage_pid" ]]; then
     kill -TERM -- "-$stage_pid" 2>/dev/null || true
     wait "$stage_pid" 2>/dev/null || true
@@ -57,6 +59,11 @@ stage() {
   return "$status"
 }
 
+# CI only: resource samples, and an early stop that keeps the log if memory runs out.
+if [[ "${GITHUB_ACTIONS:-}" == true && "$(uname -s)" == Linux ]]; then
+  bash "$here/resource-sampler.sh" "$$" >&2 &
+  sampler_pid=$!
+fi
 stage bash "$here/stack-up.sh"
 stage bash "$here/emulator-up.sh"
 if [[ -n "${IT_TARGETS:-}" ]]; then
