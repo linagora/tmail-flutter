@@ -65,6 +65,12 @@ class MobileComposerRobot extends ComposerRobot implements AbstractComposerRobot
   }
 
   @override
+  Future<void> expectComposerViewAbsent() async {
+    await $.pumpAndTrySettle();
+    expect($(ComposerView), findsNothing);
+  }
+
+  @override
   Future<void> expectComposerClosedDiscardingChanges() async {
     final discardButton = $(AppLocalizations().discardChanges);
     await waitForCondition(
