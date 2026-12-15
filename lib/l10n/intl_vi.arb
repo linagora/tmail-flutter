@@ -6738,5 +6738,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionIsEnabled": "Đã kích hoạt phân phối hạn chế",
+  "@restrictedDistributionIsEnabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionIsDisabled": "Đã vô hiệu phân phối hạn chế",
+  "@restrictedDistributionIsDisabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }
