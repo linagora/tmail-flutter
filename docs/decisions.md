@@ -229,3 +229,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5303.
 - Why: a quick send otherwise named the user as Sender although their setting says to hide them. The composer shows the "Sent by" row, so a failed read still sends what the user saw.
 - Scope: `team_mailbox_sender_extension.dart`, `composer_controller.dart`, `setup_email_request_read_receipt_flag_extension.dart`.
+
+## 2026-12-15, [Product] A Drive size mismatch is kept in the results store until the entry is dropped
+
+- Decision: a save that ends in a size mismatch is stored as `BlobSizeMismatchResult`. A LOOKUP hit for that file keeps the chip idle while the email's entry is stored. After the entry is dropped (5 min after its last write while no conversation view shows the email), LOOKUP shows the wrong file as saved. A collapsed email counts as not shown.
+- Decided by: Dang Dat and Dat H. Pham, in linagora/tmail-flutter#5321.
+- Why: without the stored mismatch, the LOOKUP that follows would show the wrong file as saved at once. Keeping it longer would need a persistent store, which ADR-0121 does not have.
+- Scope: `blob_drive_result.dart`, `lookup_answer_batch.dart`, `drive_save_session_notifier.dart`, ADR-0118, ADR-0121.

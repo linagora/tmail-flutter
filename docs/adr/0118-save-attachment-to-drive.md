@@ -188,8 +188,9 @@ an iOS Simulator and a real iPhone. Not proven yet:
   On resume, before a retry, or when the email shows again, a fresh LOOKUP for that file resolves it ([ADR-0121](0121-drive-lookup-saved-state.md)).
 - The stack creates the file before Drive writes its reference. A page cut between the
   two leaves a file that LOOKUP cannot find, and a retry makes a numbered copy.
-- A size mismatch stores nothing and the chip returns to idle. The wrong file stays in Drive with its reference.
-  A retry while the email's LOOKUP answer is fresh saves a numbered copy. After that, LOOKUP finds the wrong file and shows it saved.
+- A size mismatch is stored as not saved and the chip returns to idle. The wrong file stays in Drive with its reference.
+  While the email's entry is stored, a LOOKUP that finds that file keeps the chip idle, and a retry saves a numbered copy.
+  Once the entry is dropped (5 min, ADR-0121), LOOKUP finds the wrong file and shows it saved.
 - The linked token is never refreshed, per ADR-0108. On `403` from `/intents`,
   run one new exchange and retry creation once. This also covers a token
   that expires during a long queue. A second `403` stops the queue.
