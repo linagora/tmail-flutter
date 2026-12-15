@@ -1,7 +1,7 @@
-import 'dart:developer';
 import 'dart:io';
 
 import 'package:core/presentation/views/button/multi_click_widget.dart';
+import 'package:flutter/foundation.dart';
 import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/model/account_menu_item.dart';
 import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_builder.dart';
@@ -36,7 +36,7 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
   );
 
   Future<void> setUpAccount() async {
-    log('DRIVE_IT_RUN_ID=$runId');
+    debugPrint('DRIVE_IT_RUN_ID=$runId');
     await loginWithOidc(const OidcLoginPlan.first());
     await openDrivePreference();
     await setDrivePreference(on: true);
