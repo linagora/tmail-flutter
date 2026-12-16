@@ -1,9 +1,15 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jmap_dart_client/jmap/account_id.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:model/email/attachment.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/save_to_drive_attachment_chip.dart';
@@ -29,6 +35,17 @@ class DriveLookupOnOpen extends ConsumerStatefulWidget {
 class _DriveLookupOnOpenState extends ConsumerState<DriveLookupOnOpen> {
   String? _opened;
 
+  /// The list email can still lack the keyword a save of this session wrote on the server.
+  Map<KeyWordIdentifier, bool>? _keywordsOf(AccountId accountId, EmailId emailId) {
+    final saved = ref
+            .read(saveToDriveResultsProvider)[SaveToDriveTarget.emailKeyOf(accountId, emailId)]
+            ?.blobs
+            .values
+            .any((result) => result.showsSaved) ??
+        false;
+    return saved ? {...?widget.email.keywords, savedToDriveKeyword: true} : widget.email.keywords;
+  }
+
   @override
   Widget build(BuildContext context) {
     final scopeKey = DriveSaveScope.maybeOf(context);
@@ -45,7 +62,7 @@ class _DriveLookupOnOpenState extends ConsumerState<DriveLookupOnOpen> {
             if (SaveToDriveAttachmentChip.canReference(attachment, account.accountId, emailId))
               attachment.blobId!,
         ],
-        keywords: widget.email.keywords,
+        keywords: _keywordsOf(account.accountId, emailId),
       );
       final openedKey = '${scopeKey.anchorId}|${target.emailKey}|${target.hasKeyword}|${target.blobIds.length}';
       if (openedKey != _opened) {
