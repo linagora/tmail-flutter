@@ -69,9 +69,13 @@ MailAddress? _getMailAddress(String ownerEmail) {
 
     final parts = ownerEmail.split('@');
     if (parts.length != 2) return null;
-    return MailAddress(
-      localPart: parts.first,
-      domain: Domain.of(parts.last),
-    );
+    try {
+      return MailAddress(
+        localPart: parts.first,
+        domain: Domain.of(parts.last),
+      );
+    } on ArgumentError {
+      return null;
+    }
   }
 }

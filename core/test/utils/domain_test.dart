@@ -7,7 +7,7 @@ void main() {
     expect(Domain.of('Domain'), equals(Domain.of('domain')));
   });
 
-  group('Domain.of(arg) should throw an AssertionError with a list of invalid domains', () {
+  group('Domain.of(arg) should throw an ArgumentError with a list of invalid domains', () {
     final listDomainInValid = [
       'domain\$bad.com',
       '',
@@ -30,11 +30,17 @@ void main() {
       'a[aaa]a',
       '[aaa]a',
       'a[aaa]',
-      '[]'
+      '[]',
+      '131m',
+      '2m',
+      'euples.4',
+      '#1',
+      '#111111',
+      '1.2.3.4.5'
     ];
     for (var arg in listDomainInValid) {
       test(arg, () {
-        expect(() => Domain.of(arg), throwsA(const TypeMatcher<AssertionError>()));
+        expect(() => Domain.of(arg), throwsArgumentError);
       });
     }
   });
@@ -52,7 +58,8 @@ void main() {
       'ab__cd.fr',
       'domain',
       '[domain]',
-      '127.0.0.1'
+      '127.0.0.1',
+      '[127.0.0.1]'
     ];
     for (var arg in listDomainValid) {
       test(arg, () {
@@ -65,15 +72,15 @@ void main() {
     expect(Domain.of('[domain]'), equals(Domain.of('domain')));
   });
 
-  test('Domain.of(args) should throw AssertionError when args is null', () {
-    expect(() => Domain.of(null), throwsA(const TypeMatcher<AssertionError>()));
+  test('Domain.of(args) should throw ArgumentError when args is null', () {
+    expect(() => Domain.of(null), throwsArgumentError);
   });
 
   test('Domain.of(args) should allow 253 long domain', () {
     expect(Domain.of('${'aaaaaaaaa.' * 25}aaa').domainName.length, 253);
   });
 
-  test('Domain.of(args) should throw AssertionError when too long', () {
-    expect(() => Domain.of('a' * 254), throwsA(const TypeMatcher<AssertionError>()));
+  test('Domain.of(args) should throw ArgumentError when too long', () {
+    expect(() => Domain.of('a' * 254), throwsArgumentError);
   });
 }
