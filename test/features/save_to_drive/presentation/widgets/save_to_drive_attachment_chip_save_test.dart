@@ -64,7 +64,19 @@ void main() {
     viewed = [];
   });
 
+  ProviderContainer? openContainer;
+
   tearDown(Get.reset);
+
+  // Disposed inside the test so the results store's eviction timer does not outlive it.
+  void chipTest(String name, Future<void> Function(WidgetTester tester) body) {
+    testWidgets(name, (tester) async {
+      await body(tester);
+      await tester.pumpWidget(const SizedBox());
+      openContainer?.dispose();
+      openContainer = null;
+    });
+  }
 
   Future<void> pump(
     WidgetTester tester, {
@@ -85,7 +97,7 @@ void main() {
         )),
       ],
     );
-    addTearDown(container.dispose);
+    openContainer = container;
     container.read(activeAccountProvider.notifier).applySession(account.session);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
@@ -114,7 +126,7 @@ void main() {
   LinagoraAttachmentDriveState driveState(WidgetTester tester) =>
       tester.widget<LinagoraAttachmentChip>(find.byType(LinagoraAttachmentChip)).data.driveState;
 
-  testWidgets('pressing Save shows saving, then saved', (tester) async {
+  chipTest('pressing Save shows saving, then saved', (tester) async {
     final upload = Completer<DriveUploadOutcome>();
     client.outcomes['blob-1'] = upload.future;
     await pump(tester);
@@ -130,7 +142,7 @@ void main() {
     expect(driveState(tester), LinagoraAttachmentDriveState.saved);
   });
 
-  testWidgets('a file that failed to save returns to idle', (tester) async {
+  chipTest('a file that failed to save returns to idle', (tester) async {
     client.outcomes['blob-1'] =
         Future.value(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
     await pump(tester);
@@ -142,7 +154,7 @@ void main() {
     expect(driveState(tester), LinagoraAttachmentDriveState.idle);
   });
 
-  testWidgets('a tap on the file while it downloads is ignored', (tester) async {
+  chipTest('a tap on the file while it downloads is ignored', (tester) async {
     Get.put<SingleEmailController>(_LoadingController());
     await pump(tester);
 
@@ -152,7 +164,7 @@ void main() {
     expect(viewed, isEmpty);
   });
 
-  testWidgets('a tap on the file opens it when nothing runs', (tester) async {
+  chipTest('a tap on the file opens it when nothing runs', (tester) async {
     await pump(tester);
 
     await tester.tap(find.text('report.pdf'));
@@ -161,7 +173,7 @@ void main() {
     expect(viewed, [attachment]);
   });
 
-  testWidgets('a save sets the savedtodrive keyword the email lacks', (tester) async {
+  chipTest('a save sets the savedtodrive keyword the email lacks', (tester) async {
     final keywordRepository = FakeKeywordEmailRepository();
     client.outcomes['blob-1'] =
         Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
@@ -174,7 +186,7 @@ void main() {
     expect(keywordRepository.markedEmailIds, [EmailId(Id('email-1'))]);
   });
 
-  testWidgets('a save does not set the keyword the email already has', (tester) async {
+  chipTest('a save does not set the keyword the email already has', (tester) async {
     final keywordRepository = FakeKeywordEmailRepository();
     client.outcomes['blob-1'] =
         Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));

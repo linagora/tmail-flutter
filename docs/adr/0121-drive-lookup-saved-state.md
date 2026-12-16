@@ -52,13 +52,14 @@ Proposed
 ### Store
 
 - One app-level store, keyed `<accountId>:<emailId>` with the JMAP account that holds the email, owns the known save results until it drops the entry (below):
-  saved, saved without a reference, found by LOOKUP, not confirmed.
+  saved, saved without a reference, found by LOOKUP, size mismatch, not confirmed.
 - Running LOOKUPs, saves and recovery timers belong to the conversation view ([ADR-0120](0120-save-all-to-drive.md)).
   Leaving it cancels them.
 - The LOOKUP runner, the save queue and the chip are its clients. The chip never calls LOOKUP.
 - It is cleared on account switch and logout.
 - An email's entry is dropped 5 min after its last write while no conversation view shows it, as Mail React's `gcTime`.
   An entry with a not-confirmed outcome stays until its recovery LOOKUP ends.
+  A conversation view shows an email while one of its attachment chips is built; a collapsed email counts as not shown.
   The store sweeps on each email open.
 - A save or LOOKUP result that ends after the store was cleared is dropped.
 
