@@ -86,12 +86,7 @@ class EmailUtils {
       .toList();
     log('EmailUtils::parsingUnsubscribe:listMailtoLinks: $listMailtoLinks');
 
-    final regExpHttpLinks = RegExp(r'http([^>,]*)');
-    final allMatchesHttpLinks = regExpHttpLinks.allMatches(listUnsubscribe);
-    final listHttpLinks = allMatchesHttpLinks
-      .map((match) => match.group(0))
-      .nonNulls
-      .toList();
+    final listHttpLinks = _extractHttpLinksFromListUnsubscribe(listUnsubscribe);
     log('EmailUtils::parsingUnsubscribe:listHttpLinks: $listHttpLinks');
 
     if (listMailtoLinks.isNotEmpty || listHttpLinks.isNotEmpty) {
@@ -102,6 +97,28 @@ class EmailUtils {
     } else {
       return null;
     }
+  }
+
+  /// An angle-bracketed URL, which may hold commas, or a bare entry up to
+  /// the next comma.
+  static final RegExp _listUnsubscribeEntry = RegExp(r'<([^>]*)>|[^,<]+');
+
+  /// RFC 2369 lists the URLs comma separated, each one usually in angle
+  /// brackets: only an entry that is itself an http(s) URL counts, not any
+  /// `http` text inside another entry (`<mailto:unsub-http@host>`).
+  static List<String> _extractHttpLinksFromListUnsubscribe(String listUnsubscribe) {
+    return _listUnsubscribeEntry
+      .allMatches(listUnsubscribe)
+      .map((match) => (match.group(1) ?? match.group(0)!).trim())
+      .where(_isHttpUrl)
+      .toList();
+  }
+
+  static bool _isHttpUrl(String link) {
+    final uri = Uri.tryParse(link);
+    return uri != null
+      && (uri.isScheme('http') || uri.isScheme('https'))
+      && uri.host.isNotEmpty;
   }
 
   static bool checkingIfAttachmentActionIsEnabled(Either<Failure, Success>? state) {
