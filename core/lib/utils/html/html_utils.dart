@@ -32,7 +32,10 @@ class HtmlUtils {
     caseSensitive: false,
     multiLine: true,
   );
-  static final _protocolRegex = RegExp(r'^(?:https?|ftp|mailto|file)');
+  static final _protocolRegex = RegExp(
+    r'^(?:https?|ftp|mailto|file)',
+    caseSensitive: false,
+  );
   static final _tagRemovalRegex = RegExp(
     '</?(?:${validTags.map(RegExp.escape).join('|')})(?:\\s+[^>]*)?>',
     caseSensitive: false,

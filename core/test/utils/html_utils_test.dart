@@ -629,6 +629,19 @@ void main() {
       );
     });
 
+    test('keeps the href of a link whose scheme is not lower case', () {
+      const input = '<p>fTp://files.example.com HTTPS://example.com '
+          'Http://example.org MAILTO:a@example.com</p>';
+      final result = HtmlUtils.wrapPlainTextLinks(input);
+      expect(
+        result.trim(),
+        '<p><a href="fTp://files.example.com">fTp://files.example.com</a> '
+        '<a href="HTTPS://example.com">HTTPS://example.com</a> '
+        '<a href="Http://example.org">Http://example.org</a> '
+        '<a href="MAILTO:a@example.com">MAILTO:a@example.com</a></p>',
+      );
+    });
+
     test('keeps non-link text unchanged', () {
       const input = '<p>Hello world!</p>';
       final result = HtmlUtils.wrapPlainTextLinks(input);
