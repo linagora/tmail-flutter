@@ -1344,5 +1344,29 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "delegatedMailboxSendsAs": "Está en el buzón de {name} ({email}). Los correos que envíe desde aquí salen en nombre de {name}.",
+  "@delegatedMailboxSendsAs": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
+  },
+  "delegatedMailboxSendsOnBehalf": "Está en el buzón de {name} ({email}). Los correos que envíe desde aquí salen de parte de {name} y le muestran a usted como remitente.",
+  "@delegatedMailboxSendsOnBehalf": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
   }
 }

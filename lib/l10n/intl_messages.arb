@@ -6422,5 +6422,29 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "delegatedMailboxSendsAs": "You are in the mailbox of {name} ({email}). Emails you send from here go out as {name}.",
+  "@delegatedMailboxSendsAs": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
+  },
+  "delegatedMailboxSendsOnBehalf": "You are in the mailbox of {name} ({email}). Emails you send from here go out on behalf of {name}: they show you as the sender.",
+  "@delegatedMailboxSendsOnBehalf": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
   }
 }

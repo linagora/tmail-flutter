@@ -6784,5 +6784,29 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "delegatedMailboxSendsAs": "Vous êtes dans la boîte mail de {name} ({email}). Les e-mails envoyés d'ici partent au nom de {name}.",
+  "@delegatedMailboxSendsAs": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
+  },
+  "delegatedMailboxSendsOnBehalf": "Vous êtes dans la boîte mail de {name} ({email}). Les e-mails envoyés d'ici partent de la part de {name} : ils vous indiquent comme expéditeur.",
+  "@delegatedMailboxSendsOnBehalf": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
   }
 }
