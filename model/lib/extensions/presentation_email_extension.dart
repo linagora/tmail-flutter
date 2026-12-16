@@ -174,8 +174,8 @@ extension PresentationEmailExtension on PresentationEmail {
       ..searchSnippetPreview = searchSnippetPreview;
   }
 
-  PresentationEmail syncPresentationEmail({PresentationMailbox? mailboxContain, Uri? routeWeb}) {
-    return copyWith(routeWeb: routeWeb, mailboxContain: mailboxContain)
+  PresentationEmail syncPresentationEmail({PresentationMailbox? mailboxContain, Uri? routeWeb, SelectMode? selectMode}) {
+    return copyWith(routeWeb: routeWeb, mailboxContain: mailboxContain, selectMode: selectMode)
       ..searchSnippetSubject = searchSnippetSubject
       ..searchSnippetPreview = searchSnippetPreview;
   }

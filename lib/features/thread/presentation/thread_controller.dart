@@ -762,11 +762,9 @@ class ThreadController extends BaseController
       mapMailboxById: mailboxDashBoardController.mapMailboxById,
       selectedMailbox: selectedMailbox,
       searchQuery: searchController.searchQuery,
-      isSearchEmailRunning: searchController.isSearchEmailRunning
-    ).map((email) => selectedEmailIds.contains(email.id)
-      ? email.toSelectedEmail(selectMode: SelectMode.ACTIVE)
-      : email
-    ).toList();
+      isSearchEmailRunning: searchController.isSearchEmailRunning,
+      selectedEmailIds: selectedEmailIds,
+    );
     logTrace(
       'ThreadController::_getAllEmailSuccess():'
       'MailboxId = ${success.currentMailboxId?.asString}, '
