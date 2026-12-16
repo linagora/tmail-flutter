@@ -21,6 +21,8 @@ abstract class PopupMenuItemAction<T> with EquatableMixin {
   @override
   List<Object?> get props => [action, key, category, submenu];
 
+  String? get actionSecondaryName => null;
+
   String get actionName;
 
   Color get actionNameColor => Colors.black;

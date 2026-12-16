@@ -28,7 +28,10 @@ class RestrictedDistributionSubjectIcon extends ConsumerWidget {
     if (!ref.watch(composerRestrictedDistributionSentProvider(composerId))) {
       return const SizedBox.shrink();
     }
-    final label = AppLocalizations.of(context).restrictedDistribution;
+    final appLocalizations = AppLocalizations.of(context);
+    final label = ref.watch(composerRestrictedDistributionRequiredProvider(composerId))
+        ? appLocalizations.restrictedDistributionChipRequired
+        : appLocalizations.restrictedDistribution;
     return Padding(
       key: const ValueKey(UiKeys.composerRestrictedDistributionIcon),
       padding: const EdgeInsetsDirectional.only(end: 4),

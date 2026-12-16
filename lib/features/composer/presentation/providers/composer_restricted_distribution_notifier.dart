@@ -21,3 +21,20 @@ class ComposerRestrictedDistribution extends _$ComposerRestrictedDistribution {
 bool composerRestrictedDistributionSent(Ref ref, String? composerId) =>
     ref.watch(restrictedDistributionStatusProvider) != RestrictedDistributionStatus.off &&
     ref.watch(composerRestrictedDistributionProvider(composerId));
+
+/// Whether the restriction of a composer is required by the email it answers,
+/// so that it cannot be turned off nor take a new recipient, keyed like
+/// [ComposerRestrictedDistribution].
+@Riverpod(keepAlive: true)
+class ComposerRestrictedDistributionRequired extends _$ComposerRestrictedDistributionRequired {
+  @override
+  bool build(String? composerId) => false;
+
+  void set(bool isRequired) => state = isRequired;
+}
+
+/// Whether the option and the recipients are locked: the requirement lapses once the account is known to lack the dr label.
+@riverpod
+bool composerRestrictedDistributionLocked(Ref ref, String? composerId) =>
+    ref.watch(restrictedDistributionStatusProvider) != RestrictedDistributionStatus.off &&
+    ref.watch(composerRestrictedDistributionRequiredProvider(composerId));

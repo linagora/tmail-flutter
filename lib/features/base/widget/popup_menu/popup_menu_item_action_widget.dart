@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:model/email/email_action_type.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:tmail_ui_user/features/base/model/popup_menu_item_action.dart';
+import 'package:tmail_ui_user/features/base/styles/popup_item_widget_style.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_menu/hover_submenu_controller.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/popup_menu_item_email_action.dart';
 
@@ -218,7 +219,8 @@ class _PopupMenuItemActionWidgetState extends State<PopupMenuItemActionWidget> {
           },
           child: Container(
             key: _itemKey,
-            height: 48,
+            height: widget.menuAction.actionSecondaryName == null ? 48 : null,
+            constraints: const BoxConstraints(minHeight: 48),
             width: double.infinity,
             padding: widget.menuAction.itemPadding,
             child: Row(
@@ -229,16 +231,7 @@ class _PopupMenuItemActionWidgetState extends State<PopupMenuItemActionWidget> {
                     padding: const EdgeInsetsDirectional.only(end: 16),
                     child: selectedIconWidget,
                   ),
-                Expanded(
-                  child: Text(
-                    widget.menuAction.actionName,
-                    style: ThemeUtils.textStyleBodyBody3(
-                      color: widget.menuAction.actionNameColor,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
+                Expanded(child: _buildActionLabel()),
                 if (isArrangeRTL && isSelected && selectedIconWidget != null)
                   selectedIconWidget,
               ],
@@ -246,6 +239,32 @@ class _PopupMenuItemActionWidgetState extends State<PopupMenuItemActionWidget> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildActionLabel() {
+    final label = Text(
+      widget.menuAction.actionName,
+      style: ThemeUtils.textStyleBodyBody3(
+        color: widget.menuAction.actionNameColor,
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    final secondary = widget.menuAction.actionSecondaryName;
+    if (secondary == null) return label;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        label,
+        Text(
+          secondary,
+          style: PopupItemWidgetStyle.secondaryTextStyle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
     );
   }
 

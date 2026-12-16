@@ -5,7 +5,7 @@ import 'package:tmail_ui_user/features/composer/presentation/providers/composer_
 import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
 
-/// Forwards to [composerRestrictedDistributionProvider], the single source of truth, and keeps only the listeners of open composers.
+/// Forwards to [composerRestrictedDistributionProvider] and [composerRestrictedDistributionRequiredProvider], the single sources of truth, and keeps only the listeners of open composers.
 class RiverpodComposerRestrictedDistributionSource implements ComposerRestrictedDistributionSource {
   final ProviderContainer _container;
   final Map<String?, ProviderSubscription<RestrictedDistributionStatus>> _dropListeners = {};
@@ -30,7 +30,10 @@ class RiverpodComposerRestrictedDistributionSource implements ComposerRestricted
   void setRestricted(String? composerId, bool isRestricted) => _notifierOf(composerId).set(isRestricted);
 
   @override
-  void toggle(String? composerId) => _notifierOf(composerId).toggle();
+  void toggle(String? composerId) {
+    if (isRequiredOf(composerId)) return;
+    _notifierOf(composerId).toggle();
+  }
 
   @override
   void listenRestrictionDropped(String? composerId, VoidCallback onDropped) {
@@ -46,8 +49,20 @@ class RiverpodComposerRestrictedDistributionSource implements ComposerRestricted
   }
 
   @override
+  bool isRequiredOf(String? composerId) =>
+      accountStatus != RestrictedDistributionStatus.off &&
+      _container.read(composerRestrictedDistributionRequiredProvider(composerId));
+
+  @override
+  void setRequired(String? composerId, bool isRequired) {
+    _container.read(composerRestrictedDistributionRequiredProvider(composerId).notifier).set(isRequired);
+    if (isRequired) setRestricted(composerId, true);
+  }
+
+  @override
   void clear(String? composerId) {
     _dropListeners.remove(composerId)?.close();
     _container.invalidate(composerRestrictedDistributionProvider(composerId));
+    _container.invalidate(composerRestrictedDistributionRequiredProvider(composerId));
   }
 }

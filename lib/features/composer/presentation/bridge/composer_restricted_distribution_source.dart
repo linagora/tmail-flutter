@@ -14,11 +14,18 @@ abstract interface class ComposerRestrictedDistributionSource {
 
   void setRestricted(String? composerId, bool isRestricted);
 
+  /// Does nothing while the restriction is required.
   void toggle(String? composerId);
 
   /// Calls [onDropped] each time the account status turns off while [composerId] is restricted, until [clear].
   void listenRestrictionDropped(String? composerId, VoidCallback onDropped);
 
-  /// Drops the flag of [composerId] and its listener, for a closed composer.
+  /// Whether the email answered locks the restriction on, never once the account is known to lack the dr label.
+  bool isRequiredOf(String? composerId);
+
+  /// Requiring the restriction also turns it on.
+  void setRequired(String? composerId, bool isRequired);
+
+  /// Drops the flags of [composerId] and its listener, for a closed composer.
   void clear(String? composerId);
 }

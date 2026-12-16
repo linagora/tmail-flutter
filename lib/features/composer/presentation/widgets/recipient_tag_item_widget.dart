@@ -32,6 +32,7 @@ class RecipientTagItemWidget extends StatelessWidget {
   final List<EmailAddress> currentListEmailAddress;
   final OnDeleteTagAction? onDeleteTagAction;
   final OnEditRecipientAction? onEditRecipientAction;
+  final bool canEditRecipient;
   final bool isTestingForWeb;
   final String? composerId;
   final bool isMobile;
@@ -51,6 +52,7 @@ class RecipientTagItemWidget extends StatelessWidget {
     this.isRejectedByServer = false,
     this.onDeleteTagAction,
     this.onEditRecipientAction,
+    this.canEditRecipient = true,
     this.maxWidth,
     this.composerId,
     this.onClearFocusAction,
@@ -75,13 +77,15 @@ class RecipientTagItemWidget extends StatelessWidget {
             EmailAddressActionType.copy,
           );
         },
-        onEditAction: () {
-          onClose();
-          _onEditRecipientAction(
-            context,
-            EmailAddressActionType.edit,
-          );
-        },
+        onEditAction: canEditRecipient
+            ? () {
+                onClose();
+                _onEditRecipientAction(
+                  context,
+                  EmailAddressActionType.edit,
+                );
+              }
+            : null,
         onCreateRuleAction: ref.watch(shownAccountCapabilitiesProvider).canCreateFilter
             ? () {
                 onClose();

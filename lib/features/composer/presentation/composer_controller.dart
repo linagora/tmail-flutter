@@ -33,6 +33,7 @@ import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:rich_text_composer/rich_text_composer.dart';
 import 'package:scribe/scribe.dart';
 import 'package:super_tag_editor/tag_editor.dart';
+import 'package:tmail_ui_user/features/composer/domain/model/email_answering.dart';
 import 'package:tmail_ui_user/features/base/base_controller.dart';
 import 'package:tmail_ui_user/features/base/before_reconnect_handler.dart';
 import 'package:tmail_ui_user/features/base/before_reconnect_manager.dart';
@@ -308,6 +309,7 @@ class ComposerController extends BaseController
   final ComposerWebBodyCache _webBodyCache = ComposerWebBodyCache();
   double? maxWithEditor;
   EmailId? emailIdEditing;
+  EmailAnswering? answering;
   bool isAttachmentCollapsed = false;
   ButtonState _closeComposerButtonState = ButtonState.enabled;
   ButtonState _saveToDraftButtonState = ButtonState.enabled;
@@ -646,6 +648,8 @@ class ComposerController extends BaseController
       isMarkAsImportant: isMarkAsImportant.value,
       isSendingAnonymously: sendAnonymouslyToCache,
       isRestrictedDistribution: isRestrictedDistribution,
+      isRestrictedDistributionRequired: isRestrictedDistributionRequired,
+      answering: answering,
       identity: identitySelected.value,
       attachments: uploadController.attachmentsUploaded,
       inlineAttachments: uploadController.mapInlineAttachments,
@@ -826,6 +830,9 @@ class ComposerController extends BaseController
     PrefixEmailAddress prefixEmailAddress,
     List<EmailAddress> newListEmailAddress
   ) {
+    if (isRestrictedDistributionRequired) {
+      newListEmailAddress = _withoutNewRecipients(prefixEmailAddress, newListEmailAddress);
+    }
     switch(prefixEmailAddress) {
       case PrefixEmailAddress.to:
         listToEmailAddress = List.from(newListEmailAddress);
@@ -843,6 +850,20 @@ class ComposerController extends BaseController
         break;
     }
     updateStatusEmailSendButton();
+  }
+
+  List<EmailAddress> _withoutNewRecipients(
+    PrefixEmailAddress prefixEmailAddress,
+    List<EmailAddress> newListEmailAddress,
+  ) {
+    final currentListEmailAddress = switch (prefixEmailAddress) {
+      PrefixEmailAddress.to => listToEmailAddress,
+      PrefixEmailAddress.cc => listCcEmailAddress,
+      PrefixEmailAddress.bcc => listBccEmailAddress,
+      PrefixEmailAddress.replyTo => listReplyToEmailAddress,
+      _ => <EmailAddress>[],
+    };
+    return newListEmailAddress.where(currentListEmailAddress.contains).toList();
   }
 
   void updateStatusEmailSendButton() {
@@ -1341,6 +1362,8 @@ class ComposerController extends BaseController
           isMarkAsImportant: isMarkAsImportant.value,
           isSendingAnonymously: sendAnonymouslyToCache,
           isRestrictedDistribution: isRestrictedDistribution,
+          isRestrictedDistributionRequired: isRestrictedDistributionRequired,
+          answering: answering,
           identity: identity,
           attachments: attachments,
           inlineAttachments: inlineAttachments,
@@ -2024,7 +2047,8 @@ class ComposerController extends BaseController
       await _removeSignature();
     }
 
-    if (newIdentity.bcc?.isNotEmpty == true) {
+    // An answer of a restricted email takes no recipient beyond the ones it answers.
+    if (newIdentity.bcc?.isNotEmpty == true && !isRestrictedDistributionRequired) {
       _applyBccEmailAddressFromIdentity(newIdentity.bcc!);
     }
 
@@ -2689,6 +2713,8 @@ class ComposerController extends BaseController
           isMarkAsImportant: isMarkAsImportant.value,
           isSendingAnonymously: sendAnonymouslyToCache,
           isRestrictedDistribution: isRestrictedDistribution,
+          isRestrictedDistributionRequired: isRestrictedDistributionRequired,
+          answering: answering,
           identity: identitySelected.value,
           attachments: uploadController.attachmentsUploaded,
           inlineAttachments: uploadController.mapInlineAttachments,
@@ -2742,6 +2768,8 @@ class ComposerController extends BaseController
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
           isRestrictedDistribution: isRestrictedDistribution,
+          isRestrictedDistributionRequired: isRestrictedDistributionRequired,
+          answering: answering,
           identity: identitySelected.value,
           attachments: uploadController.attachmentsUploaded,
           inlineAttachments: uploadController.mapInlineAttachments,
