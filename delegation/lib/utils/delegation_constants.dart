@@ -5,4 +5,7 @@ class DelegationConstants {
 
   static final CapabilityIdentifier delegationCapability =
       CapabilityIdentifier(Uri.parse('urn:apache:james:params:jmap:delegation'));
+
+  /// Delegation capability property: the owner can let a delegate send only on their behalf.
+  static const String sendAsSupportedProperty = 'sendAsSupported';
 }

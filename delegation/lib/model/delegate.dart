@@ -11,10 +11,15 @@ class Delegate with EquatableMixin {
   final Id id;
   final String username;
 
-  Delegate({required this.id, required this.username});
+  /// False when the owner lets the delegate send only on their behalf. Servers without `sendAsSupported` omit it.
+  final bool? sendAs;
+
+  Delegate({required this.id, required this.username, this.sendAs});
 
   factory Delegate.fromJson(Map<String, dynamic> json) => _$DelegateFromJson(json);
 
+  bool get isSendingAs => sendAs != false;
+
   @override
-  List<Object?> get props => [id, username];
+  List<Object?> get props => [id, username, sendAs];
 }

@@ -12,6 +12,8 @@ class SetDelegateResponse extends SetResponse<Id> {
     super.oldState,
     super.created,
     super.notCreated,
+    super.updated,
+    super.notUpdated,
     super.destroyed,
     super.notDestroyed,
   });
@@ -30,6 +32,12 @@ class SetDelegateResponse extends SetResponse<Id> {
       notCreated: (json['notCreated'] as Map<String, dynamic>?)?.map(
         (key, value) => MapEntry(const IdConverter().fromJson(key), SetError.fromJson(value)),
       ),
+      updated: (json['updated'] as Map<String, dynamic>?)?.map(
+        (key, _) => MapEntry(const IdConverter().fromJson(key), null),
+      ),
+      notUpdated: (json['notUpdated'] as Map<String, dynamic>?)?.map(
+        (key, value) => MapEntry(const IdConverter().fromJson(key), SetError.fromJson(value)),
+      ),
       destroyed: (json['destroyed'] as List<dynamic>?)
           ?.map((id) => const IdConverter().fromJson(id as String))
           .toSet(),
@@ -41,5 +49,5 @@ class SetDelegateResponse extends SetResponse<Id> {
 
   @override
   List<Object?> get props =>
-      [accountId, oldState, newState, created, notCreated, destroyed, notDestroyed];
+      [accountId, oldState, newState, created, notCreated, updated, notUpdated, destroyed, notDestroyed];
 }

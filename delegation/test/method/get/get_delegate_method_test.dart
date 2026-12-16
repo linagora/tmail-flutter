@@ -59,6 +59,22 @@ void main() {
       expect(response.notFound, [Id('missing-id')]);
     });
 
+    test('should parse sendAs and keep it null when the server leaves it out', () async {
+      final response = await execute({
+        'accountId': 'account-a',
+        'list': [
+          {'id': 'delegate-1', 'username': 'bob@example.com', 'sendAs': false},
+          {'id': 'delegate-2', 'username': 'alice@example.com', 'sendAs': true},
+          {'id': 'delegate-3', 'username': 'carol@example.com'},
+        ],
+        'notFound': [],
+      });
+
+      expect(response!.list.map((delegate) => delegate.sendAs), [false, true, null]);
+      expect(response.list.map((delegate) => delegate.isSendingAs), [false, true, true]);
+      expect(response.list[0], isNot(Delegate(id: Id('delegate-1'), username: 'bob@example.com')));
+    });
+
     test('should return an empty list when I have no delegates', () async {
       final response = await execute({
         'accountId': 'account-a',
