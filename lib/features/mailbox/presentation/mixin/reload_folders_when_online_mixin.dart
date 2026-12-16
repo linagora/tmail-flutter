@@ -5,13 +5,13 @@ import 'package:core/presentation/state/success.dart';
 import 'package:core/presentation/views/toast/tmail_toast.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/foundation.dart';
-import 'package:tmail_ui_user/features/base/base_controller.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/bridge/active_account_reader.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/state/get_all_mailboxes_state.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
 
 /// Reloads the folders once the network is back, after they failed to load offline.
-mixin ReloadFoldersWhenOnlineMixin on BaseController {
+mixin ReloadFoldersWhenOnlineMixin on ShownAccountStateConsumer {
   StreamSubscription<void>? _reloadFoldersWhenOnline;
 
   MailboxDashBoardController get mailboxDashBoardController;
