@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 
 import '../../utils/drive_fault_gate.dart';
 import '../../utils/drive_gate_rules.dart';
@@ -20,6 +21,8 @@ class DriveLookupReopenAfterLeavingScenario extends SaveToDriveE2eScenario {
     await waitForSavedKeyword();
     expectDriveFile(attachment, count: 1);
     await backToInbox();
+    // The pre-save LOOKUP answer stays fresh this long; past it, an open asks Drive again.
+    await Future<void>.delayed(SaveToDriveResultsNotifier.lookupFreshFor);
 
     addTearDown(_gate.reset);
     await _gate.reset();
