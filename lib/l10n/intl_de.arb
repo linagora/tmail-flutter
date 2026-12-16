@@ -4942,5 +4942,23 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "sendOnBehalf": "Im Auftrag senden",
+  "@sendOnBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfEnabled": "Ihre Adresse wird als Absender angezeigt",
+  "@sendOnBehalfEnabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfDisabled": "Die Nachricht wird im Namen des Postfachinhabers gesendet",
+  "@sendOnBehalfDisabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

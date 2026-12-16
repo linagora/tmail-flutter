@@ -6493,5 +6493,23 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "sendOnBehalf": "Өмнөөс нь илгээх",
+  "@sendOnBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfEnabled": "Таны хаяг илгээгчээр харагдана",
+  "@sendOnBehalfEnabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfDisabled": "Захидал хайрцгийн эзний нэрээр илгээгдэнэ",
+  "@sendOnBehalfDisabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

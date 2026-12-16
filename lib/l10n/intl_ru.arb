@@ -6784,5 +6784,23 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "sendOnBehalf": "Отправить по поручению",
+  "@sendOnBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfEnabled": "Ваш адрес будет указан как отправитель",
+  "@sendOnBehalfEnabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfDisabled": "Письмо уйдёт от имени владельца ящика",
+  "@sendOnBehalfDisabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

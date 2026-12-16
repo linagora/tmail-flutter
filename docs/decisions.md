@@ -272,6 +272,13 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: the choice is shared live by every open composer and survives a restart, which per-controller Rx state cannot do. The bridge follows ADR-0092, so the controller never reads a container. When the rule is unknown at send time, the send waits at most 10 seconds and then sends on behalf, which never claims more than the delegate may.
 - Scope: `delegated_send_mode_provider.dart`, `delegated_send_mode.dart`, `delegated_send_mode_listener.dart`, `delegate_sender_extension.dart`, `composer_controller.dart`, `composer_view.dart`, `composer_view_web.dart`.
 
+## 2026-12-16, [UI] The composer of a delegated mailbox always shows From, and a locked "Sent by" shows the bare address
+
+- Decision: a composer writing from a delegated mailbox always shows the From row, as it does for a team identity. The "Sent by" row shows only the writer's address. It carries a lock when a team or the mailbox owner sets it, and no lock when the delegate picked "Send on behalf" from More.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5326.
+- Why: mail from a delegated mailbox goes out in the owner's name, so the user must see whose name before sending. The lock tells a line the user cannot change from one they can. This matches the reference web client.
+- Scope: `team_mailbox_sender_extension.dart`, `session_delegation_extension.dart`, `sent_by_composer_widget.dart`, `delegate_sender_extension.dart`, `delegated_send_mode.dart`.
+
 ## 2026-12-16, [UI] A delegate row in Settings puts "Send as me" on the name line from 480 px wide
 
 - Decision: in Settings › Delegation, a delegate row at least 480 px wide (the width grows by how much the system enlarges body text, read at 14 px since Android 14+ scales large sizes less) shows the name, then "Send as me" with its switch, then remove, on one line. The switch takes at most a third of that row, so a long label wraps. A narrower row puts the switch below the name and keeps remove on the name line.

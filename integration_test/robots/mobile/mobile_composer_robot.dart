@@ -19,9 +19,11 @@ import '../abstract/abstract_composer_recipient_robot.dart';
 import '../abstract/abstract_composer_reload_robot.dart';
 import '../abstract/abstract_composer_robot.dart';
 import '../abstract/abstract_composer_signature_robot.dart';
+import '../abstract/abstract_composer_send_on_behalf_robot.dart';
 import '../abstract/abstract_composer_team_sender_robot.dart';
 import '../composer_recipient_robot.dart';
 import '../composer_robot.dart';
+import '../composer_send_on_behalf_robot.dart';
 import '../composer_team_sender_robot.dart';
 import '../../utils/wait_for_condition.dart';
 
@@ -58,6 +60,10 @@ class MobileComposerRobot extends ComposerRobot implements AbstractComposerRobot
   @override
   AbstractComposerTeamSenderRobot get teamSender =>
       ComposerTeamSenderRobot($, findComposerController);
+
+  @override
+  AbstractComposerSendOnBehalfRobot get sendOnBehalf =>
+      ComposerSendOnBehalfRobot($, findComposerController);
 
   @override
   Future<void> expectComposerViewVisible() async {

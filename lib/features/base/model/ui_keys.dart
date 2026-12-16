@@ -17,8 +17,11 @@ class UiKeys {
   static const String saveDraftPopupItem = 'save_as_draft_popup_item';
   static const String sendAnonymouslyPopupItem = 'send_anonymously_popup_item';
   static const String sendAnonymouslyButton = 'send_anonymously_button';
+  static const String sendOnBehalfPopupItem = 'send_on_behalf_popup_item';
+  static const String sendOnBehalfButton = 'send_on_behalf_button';
   static const String composerSentByRow = 'composer_sent_by_row';
   static const String composerSentByHideButton = 'composer_sent_by_hide_button';
+  static const String composerSentByLockIcon = 'composer_sent_by_lock_icon';
   static const String emailSentByLine = 'email_sent_by_line';
   static const String emptyThreadView = 'empty_thread_view';
   static const String emptySearchEmailView = 'empty_search_email_view';

@@ -6809,4 +6809,25 @@ class AppLocalizations {
     );
   }
 
+  String get sendOnBehalf {
+    return Intl.message(
+      'Send on behalf',
+      name: 'sendOnBehalf',
+    );
+  }
+
+  String get sendOnBehalfEnabled {
+    return Intl.message(
+      'Your address will show as the sender',
+      name: 'sendOnBehalfEnabled',
+    );
+  }
+
+  String get sendOnBehalfDisabled {
+    return Intl.message(
+      'The message will go out as the owner of the mailbox',
+      name: 'sendOnBehalfDisabled',
+    );
+  }
+
 }
