@@ -13,6 +13,9 @@ class DriveAttachment {
   const DriveAttachment(this.name);
 
   final String name;
+
+  Selector get _chromeFile =>
+      Selector(textContains: name, pkg: 'com.android.chrome');
 }
 
 class SaveToDriveRobot extends CoreRobot {
@@ -78,5 +81,21 @@ class SaveToDriveRobot extends CoreRobot {
         .which<AttachmentItemWidget>((widget) => widget.attachment.name == attachment.name)
         .waitUntilExists(timeout: TestTimeouts.medium);
     expect($.tester.any(_chip(attachment)), isFalse, reason: 'Expected no Drive chip');
+  }
+
+  /// Opens the saved file in Drive (Chrome) and comes back.
+  Future<void> openSeeInDrive(DriveAttachment attachment) async {
+    await _tap(_action(_chip(attachment), _labels.seeInDrive));
+    await $.platform.mobile.waitUntilVisible(attachment._chromeFile, timeout: TestTimeouts.native);
+    await $.platform.android.pressBack();
+  }
+
+  /// No toast with [text] shows for [within]: a late failure toast would still fail the test.
+  Future<void> expectNoToast(String text, {Duration within = const Duration(seconds: 3)}) async {
+    final end = DateTime.now().add(within);
+    while (DateTime.now().isBefore(end)) {
+      await $.pump(const Duration(milliseconds: 200));
+      expect($(text).exists, isFalse, reason: 'Unexpected toast: $text');
+    }
   }
 }
