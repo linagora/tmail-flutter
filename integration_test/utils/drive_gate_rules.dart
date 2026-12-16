@@ -21,6 +21,15 @@ abstract final class DriveGateRules {
     ...action,
   };
 
+  /// Creating the LOOKUP intent.
+  static Map<String, Object?> lookupIntent(Map<String, Object?> action) => {
+    'method': 'POST',
+    'host': _cozy,
+    'path': '/intents',
+    'body': 'LOOKUP',
+    ...action,
+  };
+
   /// Minting the blob URL Drive downloads the attachment from.
   static Map<String, Object?> blobUrlMint(Map<String, Object?> action) => {
     'method': 'POST',

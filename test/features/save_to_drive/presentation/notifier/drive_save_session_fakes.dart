@@ -17,6 +17,8 @@ import 'package:tmail_ui_user/main/exceptions/thrower/exception_thrower.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/data/transport/workplace_access_session.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
+import 'package:workplace/domain/entity/drive_attachment_reference.dart';
+import 'package:workplace/domain/entity/drive_lookup_answer.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/domain/entity/workplace_access_mode.dart';
@@ -62,6 +64,10 @@ class FakeDriveIntentClient extends Fake implements DriveIntentClient {
   final requests = <DriveUploadRequest>[];
   DriveIntentCancelSignal? cancelSignal;
 
+  /// Each LOOKUP call takes the next prepared answer.
+  final lookupAnswers = <Future<DriveLookupAnswer>>[];
+  final lookedUp = <List<DriveAttachmentReference>>[];
+
   List<String> get uploadedBlobIds =>
       requests.map((request) => request.reference.blobId).toList();
 
@@ -75,6 +81,18 @@ class FakeDriveIntentClient extends Fake implements DriveIntentClient {
     requests.add(request);
     cancelSignal = cancel;
     return outcomes[request.reference.blobId]!;
+  }
+
+  @override
+  Future<DriveLookupAnswer> lookup(
+    WorkplaceAccessSession session,
+    Uri platformUrl,
+    List<DriveAttachmentReference> references, {
+    DriveIntentCancelSignal? cancel,
+  }) {
+    lookedUp.add(references);
+    cancelSignal = cancel;
+    return lookupAnswers.removeAt(0);
   }
 }
 

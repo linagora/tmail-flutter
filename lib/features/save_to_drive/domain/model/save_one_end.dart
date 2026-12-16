@@ -10,6 +10,9 @@ sealed class SaveOneEnd {
   DriveUploadOutcome? get outcome => null;
 
   bool get marksUnsupported => false;
+
+  /// The Drive page itself refused the intent, so no LOOKUP can work either.
+  bool get marksDriveMissing => false;
 }
 
 /// The upload ran and Drive, or the page, answered.
@@ -23,7 +26,10 @@ final class SaveOneUploaded extends SaveOneEnd {
   SaveToDriveFailureCause? get cause => causeOf(outcome);
 
   @override
-  bool get marksUnsupported => switch (outcome) {
+  bool get marksUnsupported => marksDriveMissing;
+
+  @override
+  bool get marksDriveMissing => switch (outcome) {
         DriveUploadNotSaved(:final reason) => reason == DriveNotSavedReason.unsupported,
         _ => false,
       };

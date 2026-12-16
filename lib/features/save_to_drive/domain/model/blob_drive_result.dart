@@ -6,6 +6,14 @@ sealed class BlobDriveResult {
 
   const BlobDriveResult(this.at);
 
+  String? get fileId => switch (this) {
+        BlobSavedResult(:final file) ||
+        BlobSavedUnreferencedResult(:final file) =>
+          file.fileId,
+        BlobFoundResult(:final fileId) => fileId,
+        BlobSizeMismatchResult() || BlobNotConfirmedResult() => null,
+      };
+
   /// Saved, saved without a reference, or found by LOOKUP.
   bool get showsSaved => switch (this) {
         BlobSavedResult() ||
@@ -31,6 +39,7 @@ final class BlobSavedUnreferencedResult extends BlobDriveResult {
 
 /// A LOOKUP hit.
 final class BlobFoundResult extends BlobDriveResult {
+  @override
   final String fileId;
 
   const BlobFoundResult(this.fileId, super.at);

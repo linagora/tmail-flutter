@@ -191,7 +191,7 @@ void main() {
     container.read(sessionProvider.notifier).saveOne(first);
     await flush(tester);
 
-    expect(container.read(saveToDriveSupportProvider), contains(WorkplaceAction.upload));
+    expect(container.read(saveToDriveSupportProvider), {WorkplaceAction.upload, WorkplaceAction.lookup});
     expect(toast.messages, ['error:${l.saveToDriveNotAvailable}']);
   });
 
