@@ -18,6 +18,7 @@ class DriveLookupReopenAfterLeavingScenario extends SaveToDriveE2eScenario {
     await driveRobot.save(attachment);
     await driveRobot.waitForSavedToast();
     await waitForSavedKeyword();
+    expectDriveFile(attachment, count: 1);
     await backToInbox();
 
     addTearDown(_gate.reset);
