@@ -146,7 +146,7 @@ class MailAddress with EquatableMixin {
   }
 
   String? getLocalPartDetails() {
-    int separatorPosition = localPart.indexOf(subaddressingLocalPartDelimiter);
+    int separatorPosition = _subaddressingSeparatorPosition();
     if (separatorPosition <= 0) {
       return null;
     }
@@ -154,11 +154,20 @@ class MailAddress with EquatableMixin {
   }
 
   String getLocalPartWithoutDetails() {
-    int separatorPosition = localPart.indexOf(subaddressingLocalPartDelimiter);
+    int separatorPosition = _subaddressingSeparatorPosition();
     if (separatorPosition <= 0) {
       return localPart;
     }
     return localPart.substring(0, separatorPosition);
+  }
+
+  // A "+" inside a quoted local part is part of the quoted string, not a
+  // subaddress separator: splitting there would cut the closing quote off.
+  int _subaddressingSeparatorPosition() {
+    if (localPart.startsWith('"')) {
+      return -1;
+    }
+    return localPart.indexOf(subaddressingLocalPartDelimiter);
   }
 
   MailAddress stripDetails() {
