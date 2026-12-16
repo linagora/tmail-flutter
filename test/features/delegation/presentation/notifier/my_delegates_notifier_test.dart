@@ -210,6 +210,8 @@ void main() {
       await reload;
 
       expect(notifier().lastUsernames, {DelegationFixtures.bobAddress});
+      expect(stateOf(), isA<AsyncData<List<Delegate>>>());
+      expect(stateOf().value, [bob]);
     });
 
     test('should not take the list of a stale read', () async {
@@ -220,6 +222,130 @@ void main() {
       await load;
 
       expect(notifier().lastUsernames, {DelegationFixtures.bobAddress});
+    });
+  });
+
+  group('updateSendAs', () {
+    final bobOnBehalf = Delegate(id: Id('bob-delegate'), username: DelegationFixtures.bobAddress, sendAs: false);
+
+    test('should update the delegate on my account and show the list re-read with it', () async {
+      notifier().show([bob, carol]);
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+
+      expect(repository.updateSendAsCalls, [(DelegationFixtures.aliceAccountId, bob, false)]);
+      repository.pendingSendAsUpdates.single.complete([bobOnBehalf, carol]);
+
+      expect(await update, isTrue);
+      expect(stateOf().value, [bobOnBehalf, carol]);
+      expect(repository.getCalls, isEmpty);
+    });
+
+    test('should read the list again when the re-read of the request failed', () async {
+      notifier().show([bob]);
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      repository.pendingSendAsUpdates.single.complete(null);
+
+      expect(await update, isTrue);
+      await untilRepositoryCalled();
+      expect(repository.getCalls, [DelegationFixtures.aliceAccountId]);
+      repository.pendingGets.single.complete([bobOnBehalf]);
+      await untilRepositoryCalled();
+
+      expect(stateOf().value, [bobOnBehalf]);
+    });
+
+    test('should read the list again instead of showing an earlier change that finishes after a later one', () async {
+      final carolOnBehalf = Delegate(id: Id('carol-delegate'), username: DelegationFixtures.carolAddress, sendAs: false);
+      notifier().show([bob, carol]);
+      final bobUpdate = notifier().updateSendAs(session, bob, false);
+      final carolUpdate = notifier().updateSendAs(session, carol, false);
+      await untilRepositoryCalled();
+      repository.pendingSendAsUpdates.last.complete([bobOnBehalf, carolOnBehalf]);
+      expect(await carolUpdate, isTrue);
+
+      repository.pendingSendAsUpdates.first.complete([bobOnBehalf, carol]);
+      expect(await bobUpdate, isTrue);
+      await untilRepositoryCalled();
+
+      expect(stateOf().value, [bobOnBehalf, carolOnBehalf]);
+      expect(repository.getCalls, [DelegationFixtures.aliceAccountId]);
+    });
+
+    test('should read the list again instead of bringing back a delegate removed while the change ran', () async {
+      notifier().show([bob, carol]);
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      notifier().show([bob]);
+
+      repository.pendingSendAsUpdates.single.complete([bobOnBehalf, carol]);
+      expect(await update, isTrue);
+      await untilRepositoryCalled();
+      expect(repository.getCalls, [DelegationFixtures.aliceAccountId]);
+      repository.pendingGets.single.complete([bobOnBehalf]);
+      await untilRepositoryCalled();
+
+      expect(stateOf().value, [bobOnBehalf]);
+    });
+
+    test('should show the change at once, the other delegates kept, while the list is read again', () async {
+      notifier().show([bob, carol]);
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      repository.pendingSendAsUpdates.single.complete(null);
+
+      expect(await update, isTrue);
+      expect(stateOf().value, [bobOnBehalf, carol]);
+      expect(notifier().lastUsernames, {DelegationFixtures.bobAddress, DelegationFixtures.carolAddress});
+    });
+
+    test('should keep the change on screen when the list read again fails', () async {
+      notifier().show([bob]);
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      repository.pendingSendAsUpdates.single.complete(null);
+      expect(await update, isTrue);
+      await untilRepositoryCalled();
+
+      repository.pendingGets.single.completeError(Exception('boom'));
+      await untilRepositoryCalled();
+
+      expect(stateOf(), isA<AsyncData<List<Delegate>>>());
+      expect(stateOf().value, [bobOnBehalf]);
+    });
+
+    test('should read the list WHEN none was shown yet', () async {
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      repository.pendingSendAsUpdates.single.complete(null);
+
+      expect(await update, isTrue);
+      expect(stateOf(), isA<AsyncLoading<List<Delegate>>>());
+      await untilRepositoryCalled();
+      expect(repository.getCalls, [DelegationFixtures.aliceAccountId]);
+    });
+
+    test('should report a failure and keep the shown list when the server refuses', () async {
+      notifier().show([bob]);
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      repository.pendingSendAsUpdates.single.completeError(Exception('refused'));
+
+      expect(await update, isFalse);
+      expect(stateOf().value, [bob]);
+      expect(repository.getCalls, isEmpty);
+    });
+
+    test('should drop an update that finishes after dispose', () async {
+      notifier().show([bob]);
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      container.dispose();
+      repository.pendingSendAsUpdates.single.complete([bobOnBehalf]);
+
+      expect(await update, isFalse);
+      expect(repository.getCalls, isEmpty);
     });
   });
 }

@@ -4896,5 +4896,51 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "sendAsMe": "Als ich senden",
+  "@sendAsMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "letDelegateSendAsYou": "{name} erlauben, als Sie zu senden; wenn aus, zeigen die Nachrichten, dass sie in Ihrem Auftrag gesendet wurden",
+  "@letDelegateSendAsYou": {
+    "type": "text",
+    "placeholders_order": [
+      "name"
+    ],
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "youSendAsThem": "Sie senden als diese Person",
+  "@youSendAsThem": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "youSendOnTheirBehalf": "Sie senden im Auftrag dieser Person",
+  "@youSendOnTheirBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendAsYou": "Diese Person kann E-Mails als Sie senden.",
+  "@delegatesCanSendAsYou": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendOnlyOnYourBehalf": "Diese Person kann E-Mails nur in Ihrem Auftrag senden: ihre E-Mails nennen sie als Absender.",
+  "@delegatesCanSendOnlyOnYourBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotChangeDelegateSendAs": "Die Einstellung konnte nicht geändert werden.",
+  "@couldNotChangeDelegateSendAs": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

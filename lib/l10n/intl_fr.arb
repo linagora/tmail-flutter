@@ -6685,6 +6685,52 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "sendAsMe": "Envoyer en mon nom",
+  "@sendAsMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "letDelegateSendAsYou": "Permettre à {name} d'envoyer en votre nom ; désactivé, ses messages indiquent qu'ils sont envoyés de votre part",
+  "@letDelegateSendAsYou": {
+    "type": "text",
+    "placeholders_order": [
+      "name"
+    ],
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "youSendAsThem": "Vous envoyez en son nom",
+  "@youSendAsThem": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "youSendOnTheirBehalf": "Vous envoyez de sa part",
+  "@youSendOnTheirBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendAsYou": "Cette personne peut envoyer des e-mails en votre nom.",
+  "@delegatesCanSendAsYou": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendOnlyOnYourBehalf": "Cette personne peut seulement envoyer des e-mails de votre part : ses e-mails l'indiquent comme expéditeur.",
+  "@delegatesCanSendOnlyOnYourBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotChangeDelegateSendAs": "Le réglage n'a pas pu être modifié.",
+  "@couldNotChangeDelegateSendAs": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "sendAnonymously": "Envoyer anonymement",
   "@sendAnonymously": {
     "type": "text",

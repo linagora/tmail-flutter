@@ -1,4 +1,5 @@
 import 'package:core/presentation/extensions/color_extension.dart';
+import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/app_toast.dart';
 import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:core/presentation/views/dialog/modal_list_action_button_widget.dart';
@@ -9,6 +10,8 @@ import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:model/extensions/email_address_extension.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/base/widget/switch_label_button_widget.dart';
+import 'package:tmail_ui_user/features/delegation/domain/extensions/session_delegation_extension.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/add_delegates_result.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/add_delegates_form.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/add_delegates_notifier.dart';
@@ -27,6 +30,7 @@ typedef OnDelegatesAdded = void Function(AddDelegatesResult result);
 /// Pick addresses as chips, then Add sends one `Delegate/set`. See ADR-0115.
 class AddDelegatesDialog extends ConsumerWidget {
   static final LinagoraDialogStyle _tokens = DelegationDialogFrame.tokens;
+  static final ImagePaths _imagePaths = ImagePaths();
 
   final Session session;
   final DelegateSuggestionLoader loadSuggestions;
@@ -97,6 +101,38 @@ class AddDelegatesDialog extends ConsumerWidget {
         if (form.hasDroppedTeamMailboxes && form.refusal?.reason != DelegateAddressRefusal.teamMailbox)
           _buildError(l10n.cannotDelegateToTeamMailbox, key: UiKeys.addDelegatesDroppedTeamMailboxesMessage),
         if (hasRejected) _buildError(l10n.someDelegatesCouldNotBeAdded),
+        if (session.supportsDelegateSendAs) ...[
+          SizedBox(height: _tokens.contentGap),
+          _buildSendAsSwitch(ref, l10n, form),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSendAsSwitch(WidgetRef ref, AppLocalizations l10n, AddDelegatesForm form) {
+    final onToggle = form.isSubmitting ? null : () => ref.read(addDelegatesProvider.notifier).setSendAs(!form.sendAs);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        MergeSemantics(
+          child: Semantics(
+            toggled: form.sendAs,
+            enabled: onToggle != null,
+            onTap: onToggle,
+            child: SwitchLabelButtonWidget(
+              key: const ValueKey(UiKeys.addDelegatesSendAsSwitch),
+              imagePaths: _imagePaths,
+              isActive: form.sendAs,
+              label: l10n.sendAsMe,
+              onSwitchAction: onToggle,
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          form.sendAs ? l10n.delegatesCanSendAsYou : l10n.delegatesCanSendOnlyOnYourBehalf,
+          style: ThemeUtils.textStyleBodyBody3(color: AppColor.steelGrayA540),
+        ),
       ],
     );
   }

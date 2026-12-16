@@ -90,6 +90,10 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
     state = state.copyWith(candidates: state.candidates.where((item) => item != candidate).toList());
   }
 
+  void setSendAs(bool sendAs) {
+    if (!state.isSubmitting) state = state.copyWith(sendAs: sendAs);
+  }
+
   /// Says why a typed address is refused as soon as it is a whole address, so Add never offers it.
   void typeAddress(
     String text, {
@@ -129,13 +133,14 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
   Future<AddDelegatesSubmission> submit(Session session) async {
     if (state.isSubmitting || !_hasChipsToSend) return const AddDelegatesIgnored();
     final usernames = state.candidates.map((candidate) => candidate.username).toSet();
+    final sendAs = state.sendAs;
     final interactor = ref.read(addDelegatesInteractorProvider);
     state = state.copyWith(isSubmitting: true, clearRefusal: true);
 
     AddDelegatesResult? result;
     var wasRoutedAsUrgent = false;
     await consumeInteractor(InteractorConsumeRequest(
-      run: () => interactor.execute(session, usernames).last,
+      run: () => interactor.execute(session, usernames, sendAs: sendAs).last,
       // The dialog cannot close while this runs, and a created delegate must reach the caller anyway.
       isStale: () => false,
       onSuccess: (success) {
@@ -162,6 +167,6 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
         .toList();
     // Nothing rejected closes the dialog, so the chips stay while it fades out.
     if (rejected.isEmpty) return state.copyWith(isSubmitting: false);
-    return AddDelegatesForm(candidates: rejected);
+    return AddDelegatesForm(candidates: rejected, sendAs: state.sendAs);
   }
 }

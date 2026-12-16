@@ -3,8 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/base/widget/switch_label_button_widget.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/widgets/delegate_send_as_switch.dart';
 
 import '../base/core_robot.dart';
+import '../utils/wait_for_condition.dart';
 import 'abstract/abstract_delegation_settings_assertion_robot.dart';
 
 class DelegationSettingsAssertionRobot extends CoreRobot
@@ -26,6 +29,18 @@ class DelegationSettingsAssertionRobot extends CoreRobot
     final addButton = $(const ValueKey(UiKeys.myDelegatesEmptyCard)).$(LinagoraEmptyCard.actionKey);
     await addButton.waitUntilVisible();
     expect($.tester.widget<LinagoraButton>(addButton).onPressed, isNotNull);
+  }
+
+  @override
+  Future<void> expectDelegateSendAs(String delegateAddress, {required bool sendAs}) async {
+    final toggle = $(DelegateSendAsSwitch.keyFor(delegateAddress));
+    await waitForCondition(
+      () {
+        final shown = toggle.evaluate().map((element) => element.widget).whereType<SwitchLabelButtonWidget>();
+        return shown.length == 1 && shown.single.isActive == sendAs && shown.single.onSwitchAction != null;
+      },
+      reason: 'Send as me of $delegateAddress should settle on $sendAs',
+    );
   }
 
   @override

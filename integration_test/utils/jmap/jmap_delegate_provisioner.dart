@@ -1,3 +1,4 @@
+import 'package:delegation/model/delegate.dart';
 import 'package:tmail_ui_user/features/delegation/data/network/delegate_api.dart';
 
 import 'jmap_test_client.dart';
@@ -20,6 +21,18 @@ class JmapDelegateProvisioner {
     if (result.rejectedUsernames.isNotEmpty) {
       throw StateError('Delegates rejected: ${result.rejectedUsernames.keys}');
     }
+  }
+
+  /// Whether [delegateAddress] may send as me, as the server stores it.
+  Future<bool?> sendsAs(String delegateAddress) async {
+    final client = await _connect();
+    return (await _delegate(DelegateApi(client.httpClient), client, delegateAddress)).sendAs;
+  }
+
+  Future<Delegate> _delegate(DelegateApi api, JmapTestClient client, String delegateAddress) async {
+    final delegates = await api.getDelegates(client.accountId);
+    return delegates.where((delegate) => delegate.username == delegateAddress).firstOrNull ??
+        (throw StateError('No delegate $delegateAddress'));
   }
 
   Future<void> removeAll() async {

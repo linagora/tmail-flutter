@@ -592,4 +592,69 @@ void main() {
       expect(await submit, isA<AddDelegatesSucceeded>().having((done) => done.result, 'result', expected));
     });
   });
+
+  group('sendAs', () {
+    setUp(() => pick(DelegationFixtures.bobAddress));
+
+    test('should let new delegates send as me by default', () async {
+      expect(form().sendAs, isTrue);
+
+      await submitWith(() => AddDelegatesResult(addedUsernames: [DelegationFixtures.bobAddress], rejectedUsernames: const {}));
+
+      expect(repository.addSendAs, [true]);
+    });
+
+    test('should send sendAs false once it is switched off', () async {
+      notifier().setSendAs(false);
+
+      await submitWith(() => AddDelegatesResult(addedUsernames: [DelegationFixtures.bobAddress], rejectedUsernames: const {}));
+
+      expect(repository.addSendAs, [false]);
+    });
+
+    test('should send sendAs true when it is switched off then on again', () async {
+      notifier()
+        ..setSendAs(false)
+        ..setSendAs(true);
+
+      await submitWith(() => AddDelegatesResult(addedUsernames: [DelegationFixtures.bobAddress], rejectedUsernames: const {}));
+
+      expect(repository.addSendAs, [true]);
+    });
+
+    test('should not change sendAs while submitting', () async {
+      notifier().setSendAs(false);
+      final submit = notifier().submit(session);
+      await _untilRepositoryCalled();
+
+      notifier().setSendAs(true);
+
+      expect(form().sendAs, isFalse);
+      repository.pendingAdds.single.complete(AddDelegatesResult(addedUsernames: [DelegationFixtures.bobAddress], rejectedUsernames: const {}));
+      await submit;
+      expect(repository.addSendAs, [false]);
+    });
+
+    test('should keep sendAs on the form of the rejected chips', () async {
+      notifier().setSendAs(false);
+
+      await submitWith(() => AddDelegatesResult(
+            addedUsernames: const [],
+            rejectedUsernames: {DelegationFixtures.bobAddress: SetError(SetError.invalidArguments)},
+          ));
+
+      expect(form().sendAs, isFalse);
+      expect(form().candidates.single.isRejected, isTrue);
+    });
+
+    test('should keep sendAs after a failed request', () async {
+      notifier().setSendAs(false);
+      final submit = notifier().submit(session);
+      await _untilRepositoryCalled();
+      repository.pendingAdds.single.completeError(Exception('boom'));
+      await submit;
+
+      expect(form().sendAs, isFalse);
+    });
+  });
 }

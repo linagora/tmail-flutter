@@ -12,19 +12,25 @@ class DelegationPersonTile extends ConsumerWidget {
   final String emailAddress;
   final LinagoraPersonTileAction? action;
 
+  /// Under the address, such as what the person may do.
+  final String? detail;
+
   const DelegationPersonTile({
     super.key,
     required this.session,
     required this.emailAddress,
     this.action,
+    this.detail,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final contactName = ref.watch(contactNameProvider(session, emailAddress)).value;
+    final subtitleLines = [if (contactName != null) emailAddress, ?detail];
     return LinagoraPersonTile(
       name: contactName ?? emailAddress,
-      subtitle: contactName == null ? null : emailAddress,
+      subtitle: subtitleLines.isEmpty ? null : subtitleLines.join('\n'),
+      subtitleMaxLines: detail == null ? 2 : 3,
       avatar: accountSwitcherAvatar(emailAddress, 40, name: contactName),
       action: action,
     );

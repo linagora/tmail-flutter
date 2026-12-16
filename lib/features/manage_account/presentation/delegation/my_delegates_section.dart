@@ -12,12 +12,15 @@ import 'package:model/extensions/session_extension.dart';
 import 'package:tmail_ui_user/features/base/widget/circle_loading_widget.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/composer/domain/state/get_autocomplete_state.dart';
+import 'package:tmail_ui_user/features/delegation/domain/extensions/session_delegation_extension.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/my_delegates_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/widgets/delegate_send_as_switch.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/widgets/delegation_person_tile.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/add_delegates/add_delegates_dialog.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/remove_delegate_dialog.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/main/providers/app_toast_provider.dart';
 
 /// "By me" tab of Settings › Delegation: my delegates, who can use my mailbox. See ADR-0115.
 class MyDelegatesSection extends ConsumerStatefulWidget {
@@ -30,6 +33,15 @@ class MyDelegatesSection extends ConsumerStatefulWidget {
 }
 
 class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
+  /// Delegates whose send-as change is on its way: each switch waits for its own.
+  final Set<String> _changingSendAsIds = {};
+
+  /// From this width the name and address keep about 200 px beside the switch and remove button.
+  static const double _inlineSendAsMinWidth = 480;
+
+  /// The body text size of a delegate row, where the system text scale is read.
+  static const double _rowFontSize = 14;
+
   static final Widget _shareIllustration = SvgPicture.asset(
     LinagoraDesignImages.emptyCardShareIcon,
     package: LinagoraDesignImages.packageName,
@@ -107,18 +119,98 @@ class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
     return LinagoraTileGroup(
       key: const ValueKey(UiKeys.myDelegatesList),
       children: [
-        for (final delegate in delegates)
-          DelegationPersonTile(
-            session: widget.session,
-            emailAddress: delegate.username,
-            action: LinagoraPersonTileAction(
-              key: LinagoraPersonTile.actionKeyFor(delegate.username),
-              tooltip: l10n.removeAccess,
-              onPressed: () => _openRemoveDialog(delegate),
-            ),
-          ),
+        for (final delegate in delegates) _buildRow(l10n, delegate),
       ],
     );
+  }
+
+  Widget _buildRow(AppLocalizations l10n, Delegate delegate) {
+    final removeAction = LinagoraPersonTileAction(
+      key: LinagoraPersonTile.actionKeyFor(delegate.username),
+      tooltip: l10n.removeAccess,
+      onPressed: () => _openRemoveDialog(delegate),
+    );
+    // Before the server has it, every delegate sends as me.
+    if (!widget.session.supportsDelegateSendAs) return _buildTile(delegate, action: removeAction);
+    final sendAsSwitch = DelegateSendAsSwitch(
+      session: widget.session,
+      username: delegate.username,
+      sendAs: delegate.isSendingAs,
+      onChanged: _changingSendAsIds.contains(delegate.id.value) ? null : (sendAs) => _changeSendAs(delegate, sendAs),
+    );
+    return LayoutBuilder(
+      // Larger text needs more room beside the name, so the breakpoint grows with it.
+      builder: (context, constraints) =>
+          constraints.maxWidth >= _inlineSendAsMinWidth * _textGrowthOf(context)
+          ? _buildInlineRow(delegate, sendAsSwitch, removeAction)
+          : _buildStackedRow(delegate, sendAsSwitch, removeAction),
+    );
+  }
+
+  // Android 14+ scales text nonlinearly and leaves large sizes almost unchanged, so the growth is read at the row's text size, never at the width.
+  static double _textGrowthOf(BuildContext context) => MediaQuery.textScalerOf(context).scale(_rowFontSize) / _rowFontSize;
+
+  Widget _buildTile(Delegate delegate, {LinagoraPersonTileAction? action}) =>
+      DelegationPersonTile(session: widget.session, emailAddress: delegate.username, action: action);
+
+  /// One line like the web reference: name, then "Send as me" and its switch, then remove.
+  Widget _buildInlineRow(Delegate delegate, Widget sendAsSwitch, LinagoraPersonTileAction removeAction) {
+    final tokens = LinagoraPersonTileStyle.material();
+    return Row(
+      children: [
+        Expanded(child: _buildTile(delegate)),
+        sendAsSwitch,
+        Padding(
+          padding: EdgeInsetsDirectional.only(start: tokens.avatarGap, end: tokens.actionEndPadding),
+          child: _buildRemoveButton(tokens, removeAction),
+        ),
+      ],
+    );
+  }
+
+  /// A narrow screen keeps the whole line for the name and address, so the switch goes below.
+  Widget _buildStackedRow(Delegate delegate, Widget sendAsSwitch, LinagoraPersonTileAction removeAction) {
+    final tokens = LinagoraPersonTileStyle.material();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildTile(delegate, action: removeAction),
+        Padding(
+          padding: tokens.padding.copyWith(start: tokens.padding.start + tokens.avatarSize + tokens.avatarGap, top: 0),
+          child: sendAsSwitch,
+        ),
+      ],
+    );
+  }
+
+  /// The tile's own remove button, which it cannot place after a trailing widget.
+  // shortcut: copies the design-system tile's action, replace it once LinagoraPersonTile offers a trailing slot.
+  Widget _buildRemoveButton(LinagoraPersonTileStyle tokens, LinagoraPersonTileAction action) => IconButton(
+        key: action.key,
+        tooltip: action.tooltip,
+        onPressed: action.onPressed,
+        constraints: BoxConstraints.tightFor(width: tokens.actionButtonSize, height: tokens.actionButtonSize),
+        padding: EdgeInsets.zero,
+        style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        icon: SvgPicture.asset(
+          LinagoraDesignImages.deleteIcon,
+          package: LinagoraDesignImages.packageName,
+          width: tokens.actionIconSize,
+          height: tokens.actionIconSize,
+          colorFilter: ColorFilter.mode(tokens.actionIconColor, BlendMode.srcIn),
+        ),
+      );
+
+  Future<void> _changeSendAs(Delegate delegate, bool sendAs) async {
+    // A second tap can land before the rebuild that disables the switch.
+    if (_changingSendAsIds.contains(delegate.id.value)) return;
+    setState(() => _changingSendAsIds.add(delegate.id.value));
+    final isChanged = await ref.read(myDelegatesProvider.notifier).updateSendAs(widget.session, delegate, sendAs);
+    if (!mounted) return;
+    setState(() => _changingSendAsIds.remove(delegate.id.value));
+    if (!isChanged) {
+      ref.read(appToastProvider).showToastErrorMessage(context, AppLocalizations.of(context).couldNotChangeDelegateSendAs);
+    }
   }
 
   Widget _buildAddButton(AppLocalizations l10n) {

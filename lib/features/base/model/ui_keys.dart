@@ -45,6 +45,8 @@ class UiKeys {
   static const String myDelegatesList = 'my_delegates_list';
   static const String myDelegatesEmptyCard = 'my_delegates_empty_card';
   static const String myDelegatesAddButton = 'my_delegates_add_button';
+  static const String delegateSendAsSwitchPrefix = 'delegate_send_as_switch_';
+  static const String addDelegatesSendAsSwitch = 'add_delegates_send_as_switch';
   static const String addDelegatesDialog = 'add_delegates_dialog';
   static const String addDelegatesAddressField = 'add_delegates_address_field';
   static const String addDelegatesRefusalMessage = 'add_delegates_refusal_message';

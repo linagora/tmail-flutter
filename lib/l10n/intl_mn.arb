@@ -6447,5 +6447,51 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "sendAsMe": "Миний нэрээр илгээх",
+  "@sendAsMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "letDelegateSendAsYou": "{name}-д таны нэрээр илгээхийг зөвшөөрөх; унтраасан үед захидал нь таны өмнөөс илгээсэн гэж харагдана",
+  "@letDelegateSendAsYou": {
+    "type": "text",
+    "placeholders_order": [
+      "name"
+    ],
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "youSendAsThem": "Та энэ хүний нэрээр илгээнэ",
+  "@youSendAsThem": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "youSendOnTheirBehalf": "Та энэ хүний өмнөөс илгээнэ",
+  "@youSendOnTheirBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendAsYou": "Таны нэрээр имэйл илгээх боломжтой.",
+  "@delegatesCanSendAsYou": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendOnlyOnYourBehalf": "Зөвхөн таны өмнөөс имэйл илгээх боломжтой: имэйлд нь илгээгчээр харагдана.",
+  "@delegatesCanSendOnlyOnYourBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotChangeDelegateSendAs": "Тохиргоог өөрчилж чадсангүй.",
+  "@couldNotChangeDelegateSendAs": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

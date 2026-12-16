@@ -9,6 +9,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/base/widget/circle_loading_widget.dart';
 import 'package:tmail_ui_user/features/base/mixin/message_dialog_action_manager.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/delegation/domain/extensions/session_delegation_extension.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/delegated_to_me_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/widgets/delegation_person_tile.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -122,6 +123,12 @@ class _DelegatedToMeSectionState extends ConsumerState<DelegatedToMeSection> {
           DelegationPersonTile(
             session: widget.session,
             emailAddress: delegatedAccount.username,
+            // Before the server has it, every delegate sends as the owner.
+            detail: !widget.session.supportsDelegateSendAs
+                ? null
+                : delegatedAccount.isSendingAs
+                    ? l10n.youSendAsThem
+                    : l10n.youSendOnTheirBehalf,
             action: LinagoraPersonTileAction(
               key: LinagoraPersonTile.actionKeyFor(delegatedAccount.username),
               tooltip: l10n.removeAccess,

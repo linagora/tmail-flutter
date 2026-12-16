@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:model/autocomplete/auto_complete_pattern.dart';
@@ -17,6 +18,8 @@ import 'package:tmail_ui_user/features/composer/domain/usecases/get_autocomplete
 import 'package:tmail_ui_user/features/delegation/domain/model/add_delegates_result.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/remove_delegate_result.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/widgets/delegate_send_as_switch.dart';
+import 'package:tmail_ui_user/features/base/widget/switch_label_button_widget.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/add_delegates/add_delegates_dialog.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/my_delegates_section.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/delegation/remove_delegate_dialog.dart';
@@ -80,7 +83,7 @@ void main() {
     ]);
   }
 
-  Future<void> pumpSection(WidgetTester tester) async {
+  Future<void> pumpSection(WidgetTester tester, {Session? session, TextScaler? textScaler}) async {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: GetMaterialApp(
@@ -92,7 +95,10 @@ void main() {
         ],
         supportedLocales: LocalizationService.supportedLocales,
         locale: LocalizationService.defaultLocale,
-        home: Scaffold(body: MyDelegatesSection(session: DelegationFixtures.session())),
+        builder: textScaler == null
+            ? null
+            : (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: textScaler), child: child!),
+        home: Scaffold(body: MyDelegatesSection(session: session ?? DelegationFixtures.session())),
       ),
     ));
     await tester.pump();
@@ -474,4 +480,177 @@ void main() {
 
     expect(await dialog.loadSuggestions('bo'), isEmpty);
   });
+
+  group('send as me', () {
+    final sendAsSession = DelegationFixtures.withSendAs(DelegationFixtures.session());
+    final bobOnBehalf = Delegate(id: Id('bob-delegate'), username: DelegationFixtures.bobAddress, sendAs: false);
+    final carolSendingAs = Delegate(id: Id('carol-delegate'), username: DelegationFixtures.carolAddress, sendAs: true);
+
+    SwitchLabelButtonWidget switchOf(WidgetTester tester, String username) =>
+        tester.widget<SwitchLabelButtonWidget>(find.byKey(DelegateSendAsSwitch.keyFor(username)));
+
+    Future<void> tapSwitch(WidgetTester tester, String username) async {
+      await tester.tap(find.descendant(of: find.byKey(DelegateSendAsSwitch.keyFor(username)), matching: find.byType(InkWell)));
+      await tester.pump();
+      await tester.runAsync(untilRepositoryCalled);
+    }
+
+    testWidgets('should show no switch when the server cannot limit a delegate to sending on my behalf', (tester) async {
+      await pumpSection(tester);
+      await completeLoad(tester, [bob, carol]);
+
+      expect(find.byType(DelegateSendAsSwitch), findsNothing);
+      expect(find.text(l10n.sendAsMe), findsNothing);
+    });
+
+    testWidgets('should show one switch per delegate, on unless the delegate only sends on my behalf', (tester) async {
+      await pumpSection(tester, session: sendAsSession);
+      await completeLoad(tester, [bobOnBehalf, carol]);
+
+      expect(find.text(l10n.sendAsMe), findsNWidgets(2));
+      expect(switchOf(tester, DelegationFixtures.bobAddress).isActive, isFalse);
+      expect(switchOf(tester, DelegationFixtures.carolAddress).isActive, isTrue);
+      expect(switchOf(tester, DelegationFixtures.carolAddress).onSwitchAction, isNotNull);
+    });
+
+    Offset centerOf(WidgetTester tester, Finder finder) => tester.getCenter(finder);
+
+    Finder removeButtonOf(String username) => find.byKey(LinagoraPersonTile.actionKeyFor(username));
+
+    testWidgets('should put the switch, its label first, between the name and the remove button on a wide screen', (tester) async {
+      await pumpSection(tester, session: sendAsSession);
+      await completeLoad(tester, [carolSendingAs]);
+
+      final name = centerOf(tester, find.text(DelegationFixtures.carolAddress));
+      final label = centerOf(tester, find.text(l10n.sendAsMe));
+      final toggle = centerOf(tester, find.descendant(of: find.byKey(DelegateSendAsSwitch.keyFor(DelegationFixtures.carolAddress)), matching: find.byType(InkWell)));
+      final remove = centerOf(tester, removeButtonOf(DelegationFixtures.carolAddress));
+      expect(toggle.dy, moreOrLessEquals(name.dy, epsilon: 1));
+      expect([name.dx < label.dx, label.dx < toggle.dx, toggle.dx < remove.dx], [isTrue, isTrue, isTrue]);
+    });
+
+    testWidgets('should put the switch below the name and keep the remove button on its line on a narrow screen', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpSection(tester, session: sendAsSession);
+      await completeLoad(tester, [carolSendingAs]);
+
+      final name = tester.getRect(find.text(DelegationFixtures.carolAddress));
+      final toggle = centerOf(tester, find.descendant(of: find.byKey(DelegateSendAsSwitch.keyFor(DelegationFixtures.carolAddress)), matching: find.byType(InkWell)));
+      final remove = centerOf(tester, removeButtonOf(DelegationFixtures.carolAddress));
+      expect(toggle.dy, greaterThan(name.bottom));
+      expect(remove.dy, moreOrLessEquals(name.center.dy, epsilon: 1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('should put the switch below the name on a wide screen WHEN the text is twice as large', (tester) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpSection(tester, session: sendAsSession);
+      await completeLoad(tester, [carolSendingAs]);
+
+      final name = tester.getRect(find.text(DelegationFixtures.carolAddress));
+      final toggle = centerOf(tester, find.descendant(of: find.byKey(DelegateSendAsSwitch.keyFor(DelegationFixtures.carolAddress)), matching: find.byType(InkWell)));
+      expect(toggle.dy, greaterThan(name.bottom));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('should put the switch below the name on a wide screen WHEN only body text grows, as Android scales it', (tester) async {
+      await pumpSection(tester, session: sendAsSession, textScaler: const _BodyOnlyTextScaler());
+      await completeLoad(tester, [carolSendingAs]);
+
+      final name = tester.getRect(find.text(DelegationFixtures.carolAddress));
+      final toggle = centerOf(tester, find.descendant(of: find.byKey(DelegateSendAsSwitch.keyFor(DelegationFixtures.carolAddress)), matching: find.byType(InkWell)));
+      expect(toggle.dy, greaterThan(name.bottom));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('should name the delegate in the switch label read by screen readers', (tester) async {
+      await pumpSection(tester, session: sendAsSession);
+      await completeLoad(tester, [carolSendingAs]);
+
+      expect(
+        find.bySemanticsLabel(l10n.letDelegateSendAsYou(DelegationFixtures.carolAddress)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('should send the change, disable only that switch meanwhile, then show the list re-read', (tester) async {
+      await pumpSection(tester, session: sendAsSession);
+      await completeLoad(tester, [carolSendingAs, bob]);
+
+      await tapSwitch(tester, DelegationFixtures.carolAddress);
+
+      expect(repository.updateSendAsCalls, [(DelegationFixtures.aliceAccountId, carolSendingAs, false)]);
+      expect(switchOf(tester, DelegationFixtures.carolAddress).onSwitchAction, isNull);
+      expect(switchOf(tester, DelegationFixtures.bobAddress).onSwitchAction, isNotNull);
+
+      repository.pendingSendAsUpdates.single.complete([
+        Delegate(id: Id('carol-delegate'), username: DelegationFixtures.carolAddress, sendAs: false),
+        bob,
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(switchOf(tester, DelegationFixtures.carolAddress).isActive, isFalse);
+      expect(switchOf(tester, DelegationFixtures.carolAddress).onSwitchAction, isNotNull);
+      expect(appToast.errorMessages, isEmpty);
+    });
+
+    testWidgets('should send one change only WHEN the switch fires twice before the rebuild that disables it', (tester) async {
+      await pumpSection(tester, session: sendAsSession);
+      await completeLoad(tester, [carolSendingAs]);
+      final toggle = switchOf(tester, DelegationFixtures.carolAddress).onSwitchAction!;
+
+      toggle();
+      toggle();
+      await tester.pump();
+      await tester.runAsync(untilRepositoryCalled);
+
+      expect(repository.updateSendAsCalls, [(DelegationFixtures.aliceAccountId, carolSendingAs, false)]);
+    });
+
+    testWidgets('should let a delegate send as me again', (tester) async {
+      await pumpSection(tester, session: sendAsSession);
+      await completeLoad(tester, [bobOnBehalf]);
+
+      await tapSwitch(tester, DelegationFixtures.bobAddress);
+
+      expect(repository.updateSendAsCalls, [(DelegationFixtures.aliceAccountId, bobOnBehalf, true)]);
+    });
+
+    testWidgets('should show an error, keep the switch and enable it again when the change fails', (tester) async {
+      await pumpSection(tester, session: sendAsSession);
+      await completeLoad(tester, [carolSendingAs]);
+
+      await tapSwitch(tester, DelegationFixtures.carolAddress);
+      repository.pendingSendAsUpdates.single.completeError(Exception('refused'));
+      await tester.pumpAndSettle();
+
+      expect(appToast.errorMessages, [l10n.couldNotChangeDelegateSendAs]);
+      expect(switchOf(tester, DelegationFixtures.carolAddress).isActive, isTrue);
+      expect(switchOf(tester, DelegationFixtures.carolAddress).onSwitchAction, isNotNull);
+    });
+
+    testWidgets('should send nothing on a second tap while the change runs', (tester) async {
+      await pumpSection(tester, session: sendAsSession);
+      await completeLoad(tester, [carolSendingAs]);
+
+      await tapSwitch(tester, DelegationFixtures.carolAddress);
+      await tapSwitch(tester, DelegationFixtures.carolAddress);
+
+      expect(repository.updateSendAsCalls, hasLength(1));
+    });
+  });
+}
+
+/// Doubles body text and leaves large sizes as they are, like Android 14+ at a 200% font size.
+class _BodyOnlyTextScaler extends TextScaler {
+  const _BodyOnlyTextScaler();
+
+  @override
+  double scale(double fontSize) => fontSize <= 30 ? fontSize * 2 : fontSize;
+
+  @override
+  double get textScaleFactor => 2;
 }

@@ -7,8 +7,11 @@ class SwitchLabelButtonWidget extends StatelessWidget {
   final ImagePaths imagePaths;
   final bool isActive;
   final String label;
-  final VoidCallback onSwitchAction;
+  final VoidCallback? onSwitchAction;
   final EdgeInsetsGeometry? padding;
+
+  /// Label then switch, as wide as they are, to sit inline in a row.
+  final bool isLabelFirst;
 
   const SwitchLabelButtonWidget({
     super.key,
@@ -17,28 +20,36 @@ class SwitchLabelButtonWidget extends StatelessWidget {
     required this.label,
     required this.onSwitchAction,
     this.padding,
+    this.isLabelFirst = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final bodyWidget = Row(
-      children: [
-        InkWell(
-          onTap: onSwitchAction,
-          child: DefaultSwitchIconWidget(
-            imagePaths: imagePaths,
-            isEnabled: isActive,
-          ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Text(
-            label,
-            style: ThemeUtils.textStyleBodyBody2(color: Colors.black),
-          ),
-        )
-      ],
+    final switchButton = InkWell(
+      onTap: onSwitchAction,
+      child: DefaultSwitchIconWidget(
+        imagePaths: imagePaths,
+        isEnabled: isActive,
+      ),
     );
+    final labelStyle = ThemeUtils.textStyleBodyBody2(color: Colors.black);
+    final bodyWidget = isLabelFirst
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // A long translation or large text wraps instead of overflowing the row.
+              Flexible(child: Text(label, style: labelStyle)),
+              const SizedBox(width: 8),
+              switchButton,
+            ],
+          )
+        : Row(
+            children: [
+              switchButton,
+              const SizedBox(width: 16),
+              Expanded(child: Text(label, style: labelStyle)),
+            ],
+          );
 
     if (padding != null) {
       return Padding(padding: padding!, child: bodyWidget);

@@ -66,7 +66,7 @@ void main() {
     Get.reset();
   });
 
-  Future<void> pumpSection(WidgetTester tester) async {
+  Future<void> pumpSection(WidgetTester tester, {bool sendAsSupported = false}) async {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: GetMaterialApp(
@@ -80,7 +80,7 @@ void main() {
         locale: LocalizationService.defaultLocale,
         home: Scaffold(
           body: DelegatedToMeSection(
-            session: DelegationFixtures.session(listsCarol: false),
+            session: DelegationFixtures.withSendAs(DelegationFixtures.session(listsCarol: false), supported: sendAsSupported),
             onSessionReloaded: reloadedSessions.add,
           ),
         ),
@@ -157,6 +157,7 @@ void main() {
     final tile = tester.widget<LinagoraPersonTile>(find.byType(LinagoraPersonTile));
     expect(tile.name, 'Bob Builder');
     expect(tile.subtitle, DelegationFixtures.bobAddress);
+    expect(tile.subtitleMaxLines, 2);
 
     await tester.tap(find.byKey(LinagoraPersonTile.actionKeyFor(bobDelegation.username)));
     await tester.pumpAndSettle();
@@ -207,5 +208,53 @@ void main() {
     expect(find.text(DelegationFixtures.bobAddress), findsOneWidget);
     expect(appToast.errorMessages, [l10n.couldNotRemoveYourAccess]);
     expect(reloadedSessions, isEmpty);
+  });
+
+  group('what I may send', () {
+    String? subtitleOf(WidgetTester tester) => tester.widget<LinagoraPersonTile>(find.byType(LinagoraPersonTile)).subtitle;
+
+    testWidgets('should say I send as the owner when the owner allows it', (tester) async {
+      await pumpSection(tester, sendAsSupported: true);
+      await completeLoad(tester, [DelegatedAccount(id: Id('bob-delegation'), username: DelegationFixtures.bobAddress, sendAs: true)]);
+
+      expect(subtitleOf(tester), l10n.youSendAsThem);
+    });
+
+    testWidgets('should say I send as the owner when the server leaves sendAs out', (tester) async {
+      await pumpSection(tester, sendAsSupported: true);
+      await completeLoad(tester, [bobDelegation]);
+
+      expect(subtitleOf(tester), l10n.youSendAsThem);
+    });
+
+    testWidgets('should say I send on their behalf when the owner limits me to it', (tester) async {
+      await pumpSection(tester, sendAsSupported: true);
+      await completeLoad(tester, [DelegatedAccount(id: Id('bob-delegation'), username: DelegationFixtures.bobAddress, sendAs: false)]);
+
+      expect(subtitleOf(tester), l10n.youSendOnTheirBehalf);
+    });
+
+    testWidgets('should put what I may send under the address of a named owner, on a third line', (tester) async {
+      container.dispose();
+      useContainer(extraOverrides: [
+        contactNameProvider(DelegationFixtures.withSendAs(DelegationFixtures.session(listsCarol: false)), DelegationFixtures.bobAddress)
+            .overrideWith((ref) async => 'Bob Builder'),
+      ]);
+      await pumpSection(tester, sendAsSupported: true);
+      await completeLoad(tester, [DelegatedAccount(id: Id('bob-delegation'), username: DelegationFixtures.bobAddress, sendAs: false)]);
+
+      final tile = tester.widget<LinagoraPersonTile>(find.byType(LinagoraPersonTile));
+      expect(tile.name, 'Bob Builder');
+      expect(tile.subtitle, '${DelegationFixtures.bobAddress}\n${l10n.youSendOnTheirBehalf}');
+      expect(tile.subtitleMaxLines, 3);
+    });
+
+    testWidgets('should say nothing about sending when the server cannot limit it', (tester) async {
+      await pumpSection(tester);
+      await completeLoad(tester, [DelegatedAccount(id: Id('bob-delegation'), username: DelegationFixtures.bobAddress, sendAs: false)]);
+
+      expect(subtitleOf(tester), isNull);
+      expect(find.text(l10n.youSendOnTheirBehalf), findsNothing);
+    });
   });
 }
