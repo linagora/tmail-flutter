@@ -83,6 +83,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       final outcome = end.outcome;
       // Results outlive the view: a save that finished while leaving is kept.
       if (end.marksUnsupported) support.markUnsupported(WorkplaceAction.upload);
+      if (end.marksDriveMissing) support.markUnsupported(WorkplaceAction.lookup);
       if (outcome != null) _writeOutcome(results, target, outcome, generation);
       if (outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced) {
         _markEmailSaved(emailRepository, target);
