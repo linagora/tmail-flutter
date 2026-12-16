@@ -7,24 +7,29 @@ BACKEND_PORTS_REGEX='^(80|8000|9999|810[0-9]|811[0-5]|820[0-9]|821[0-5])$'
 command -v ss >/dev/null || [ -r /proc/net/tcp ] || { echo "ERROR: neither ss nor /proc/net/tcp available; cannot check agent ports."; exit 1; }
 command -v ss >/dev/null || echo "ss not found; reading listening ports from /proc/net/tcp."
 
-# Prints the listening backend ports; /proc fallback for agents without iproute2 (state 0A = LISTEN, port in hex).
+# Prints the listening backend ports; fails if the listener table cannot be read.
+# /proc fallback for agents without iproute2 (state 0A = LISTEN, port in hex).
 listening_backend_ports() {
     if command -v ss >/dev/null; then
         ss -Hltn "$BACKEND_PORTS_FILTER"
         return
     fi
-    local port
-    for port in $(awk 'FNR > 1 && $4 == "0A" { split($2, a, ":"); print a[2] }' /proc/net/tcp /proc/net/tcp6 2>/dev/null | sort -u); do
+    local files=(/proc/net/tcp) raw port
+    [ -r /proc/net/tcp6 ] && files+=(/proc/net/tcp6)
+    raw=$(awk 'FNR > 1 && $4 == "0A" { split($2, a, ":"); print a[2] }' "${files[@]}") || return 1
+    for port in $(printf '%s\n' "$raw" | sort -u); do
         port=$((16#$port))
         [[ $port =~ $BACKEND_PORTS_REGEX ]] && echo "$port"
     done
+    return 0
 }
 
-# Busy if a port is bound, the container is running, or docker cannot answer.
+# Busy if a port is bound, the port scan or docker cannot answer, or the container is running.
 # A stopped leftover shares nothing; compose recreates it.
 agent_busy() {
-    listening_backend_ports | grep -q . && return 0
-    local ids
+    local ports ids
+    ports=$(listening_backend_ports) || return 0
+    [ -n "$ports" ] && return 0
     ids=$(docker ps -q --filter 'name=^tmail-backend$') || return 0
     [ -z "$ids" ] || return 0
     ids=$(docker ps -q --filter label=tmail.ci.pool=1) || return 0
