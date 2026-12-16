@@ -6830,4 +6830,19 @@ class AppLocalizations {
     );
   }
 
+  String delegatedMailboxSendsAs(String name, String email) {
+    return Intl.message(
+      'You are in the mailbox of $name ($email). Emails you send from here go out as $name.',
+      name: 'delegatedMailboxSendsAs',
+      args: [name, email],
+    );
+  }
+
+  String delegatedMailboxSendsOnBehalf(String name, String email) {
+    return Intl.message(
+      'You are in the mailbox of $name ($email). Emails you send from here go out on behalf of $name: they show you as the sender.',
+      name: 'delegatedMailboxSendsOnBehalf',
+      args: [name, email],
+    );
+  }
 }

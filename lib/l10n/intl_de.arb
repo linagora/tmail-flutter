@@ -4960,5 +4960,29 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "delegatedMailboxSendsAs": "Sie befinden sich im Postfach von {name} ({email}). E-Mails, die Sie von hier senden, werden im Namen von {name} verschickt.",
+  "@delegatedMailboxSendsAs": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
+  },
+  "delegatedMailboxSendsOnBehalf": "Sie befinden sich im Postfach von {name} ({email}). E-Mails, die Sie von hier senden, werden im Auftrag von {name} verschickt und nennen Sie als Absender.",
+  "@delegatedMailboxSendsOnBehalf": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
   }
 }

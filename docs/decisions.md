@@ -300,3 +300,9 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: a username that is not an address would make the server refuse the `Sender`, a late answer would put back a permission or a delegate the user already changed, and a server that keeps failing should cost three reads per composer, not ten.
 - Scope: `active_account.dart`, `delegated_send_mode_provider.dart`, `delegated_send_mode_tracker.dart`, `my_delegates_notifier.dart`, `delegated_send_as_provider.dart`.
 
+## 2026-12-16, [UI] The "Viewing" chip says whose name mail sent from a delegated mailbox goes out in
+
+- Decision: the tooltip of the "Viewing [owner]" chip says that mail sent from the delegated mailbox goes out as the owner, or on their behalf when the server has `sendAsSupported` and the owner set `sendAs` to false. The delegate's own "Send on behalf" choice does not change it, and a failed or pending read says "as the owner".
+- Decided by: Dat Vu, in linagora/tmail-flutter#5326.
+- Why: the user should know before writing which name their mail carries. The text and the rule match the reference web client's mailbox banner, translations included.
+- Scope: `viewing_owner_banner.dart`, `app_localizations.dart`, `intl_*.arb`.
