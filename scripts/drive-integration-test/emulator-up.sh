@@ -11,12 +11,19 @@ die() {
   exit 1
 }
 : "${IT_WORK:?Set IT_WORK to the Drive IT scratch directory}"
+mode="${1:-all}"
+case "$mode" in
+  all|boot|configure) ;;
+  *) printf 'Usage: emulator-up.sh [boot|configure|all]\n' >&2; exit 2 ;;
+esac
 IT_WORK="$(cd "$IT_WORK" && pwd -P)"
 state="$IT_WORK/.it-state"
 if [[ ! -f "$state" || -L "$state" ]] || ! grep -Fxq "work=$IT_WORK" "$state"; then
   die "Run stack-up.sh first."
 fi
-if grep -Fxq 'emulator_started=1' "$state"; then
+if [[ "$mode" == configure ]]; then
+  grep -Fxq 'emulator_started=1' "$state" || die "Run emulator-up.sh boot first."
+elif grep -Fxq 'emulator_started=1' "$state"; then
   die "Emulator setup already started in this scratch directory."
 fi
 
@@ -35,82 +42,85 @@ case "$(uname -m)" in
   *) die "No Android image selected for this host architecture." ;;
 esac
 image="${IT_ANDROID_IMAGE:-system-images;android-36;google_apis;$arch}"
-devices="$(adb devices)"
-if grep -Eq "^${serial}[[:space:]]" <<< "$devices"; then
-  die "$serial is already in use."
-fi
-python3 - <<'PY' || die "Emulator ports 5554 and 5555 must be free."
+if [[ "$mode" != configure ]]; then
+  devices="$(adb devices)"
+  if grep -Eq "^${serial}[[:space:]]" <<< "$devices"; then
+    die "$serial is already in use."
+  fi
+  python3 - <<'PY' || die "Emulator ports 5554 and 5555 must be free."
 import socket
 with socket.socket() as console, socket.socket() as adb:
     console.bind(("127.0.0.1", 5554))
     adb.bind(("127.0.0.1", 5555))
 PY
 
-printf 'emulator_started=1\n' >> "$state"
-mkdir -p "$ANDROID_AVD_HOME"
-sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-# An installed image needs no download; sdkmanager would only re-check the remote list.
-[[ -n "$sdk_root" && -f "$sdk_root/${image//;//}/source.properties" ]] ||
-  sdkmanager "$image" > "$IT_WORK/sdkmanager.log" 2>&1 || die "Unable to install the Android image $image."
-printf 'no\n' | avdmanager create avd -n "$name" -k "$image" \
-  -p "$ANDROID_AVD_HOME/$name.avd" > "$IT_WORK/avdmanager.log" 2>&1 || die "Unable to create $name."
+  printf 'emulator_started=1\n' >> "$state"
+  mkdir -p "$ANDROID_AVD_HOME"
+  sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+  # An installed image needs no download; sdkmanager would only re-check the remote list.
+  [[ -n "$sdk_root" && -f "$sdk_root/${image//;//}/source.properties" ]] ||
+    sdkmanager "$image" > "$IT_WORK/sdkmanager.log" 2>&1 || die "Unable to install the Android image $image."
+  printf 'no\n' | avdmanager create avd -n "$name" -k "$image" \
+    -p "$ANDROID_AVD_HOME/$name.avd" > "$IT_WORK/avdmanager.log" 2>&1 || die "Unable to create $name."
 
-# The Drive page in Chrome pushes the default 2 GB guest into the low-memory killer.
-avd_config="$ANDROID_AVD_HOME/$name.avd/config.ini"
-sed -i.bak '/^hw.ramSize/d' "$avd_config" && rm -f "$avd_config.bak"
-printf 'hw.ramSize=4096\n' >> "$avd_config"
+  # The Drive page in Chrome pushes the default 2 GB guest into the low-memory killer.
+  avd_config="$ANDROID_AVD_HOME/$name.avd/config.ini"
+  sed -i.bak '/^hw.ramSize/d' "$avd_config" && rm -f "$avd_config.bak"
+  printf 'hw.ramSize=4096\n' >> "$avd_config"
 
-record_pid() {
-  local role="$1" pid="$2" started
-  started="$(ps -p "$pid" -o lstart=)" || die "$role exited during startup."
-  printf '%s_pid=%s\n%s_start=%s\n' "$role" "$pid" "$role" "$started" >> "$state"
-}
+  record_pid() {
+    local role="$1" pid="$2" started
+    started="$(ps -p "$pid" -o lstart=)" || die "$role exited during startup."
+    printf '%s_pid=%s\n%s_start=%s\n' "$role" "$pid" "$role" "$started" >> "$state"
+  }
 
-here="$(cd "$(dirname "$0")" && pwd -P)"
-nohup python3 -I "$here/lan-dns.py" 10.0.2.2 > "$IT_WORK/dns.log" 2>&1 < /dev/null &
-dns_pid=$!
-record_pid dns "$dns_pid"
-deadline=$((SECONDS + 10))
-until grep -Fxq 'dns up 10.0.2.2' "$IT_WORK/dns.log"; do
-  if ! kill -0 "$dns_pid" 2>/dev/null || (( SECONDS >= deadline )); then
-    die "LAN DNS could not bind UDP port 53. Check port availability and bind permissions."
-  fi
-  sleep 1
-done
-
-# Headless Linux runners have no host GPU.
-gpu=host
-[[ "$(uname -s)" == Linux ]] && gpu=swiftshader_indirect
-nohup emulator -avd "$name" -datadir "$ANDROID_AVD_HOME/$name.avd" -port 5554 \
-  -no-snapshot -no-audio -no-window -cores 2 -gpu "$gpu" -dns-server 127.0.0.1 \
-  > "$IT_WORK/emulator.log" 2>&1 < /dev/null &
-emulator_pid=$!
-record_pid emulator "$emulator_pid"
-wait_for_boot() {
-  local deadline=$((SECONDS + 300)) boot
-  while (( SECONDS < deadline )); do
-    kill -0 "$emulator_pid" 2>/dev/null || die "Android emulator exited during boot."
-    boot="$(device shell getprop sys.boot_completed 2>/dev/null || true)"
-    [[ "${boot//$'\r'/}" == 1 ]] && return 0
-    sleep 2
-  done
-  die "Android emulator did not finish booting."
-}
-wait_for_boot
-# adbd restarts when it switches to root: wait until a shell really runs as uid 0.
-root_device() {
-  local deadline=$((SECONDS + 60))
-  while (( SECONDS < deadline )); do
-    device root > /dev/null 2>&1 || true
-    device wait-for-device
-    [[ "$(device shell id -u 2>/dev/null | tr -d '\r')" == 0 ]] && return 0
+  here="$(cd "$(dirname "$0")" && pwd -P)"
+  nohup python3 -I "$here/lan-dns.py" 10.0.2.2 > "$IT_WORK/dns.log" 2>&1 < /dev/null &
+  dns_pid=$!
+  record_pid dns "$dns_pid"
+  deadline=$((SECONDS + 10))
+  until grep -Fxq 'dns up 10.0.2.2' "$IT_WORK/dns.log"; do
+    if ! kill -0 "$dns_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+      die "LAN DNS could not bind UDP port 53. Check port availability and bind permissions."
+    fi
     sleep 1
   done
-  die "adbd did not switch to root."
-}
+
+  # Headless Linux runners have no host GPU.
+  gpu=host
+  [[ "$(uname -s)" == Linux ]] && gpu=swiftshader_indirect
+  nohup emulator -avd "$name" -datadir "$ANDROID_AVD_HOME/$name.avd" -port 5554 \
+    -no-snapshot -no-audio -no-window -cores 2 -gpu "$gpu" -dns-server 127.0.0.1 \
+    > "$IT_WORK/emulator.log" 2>&1 < /dev/null &
+  emulator_pid=$!
+  record_pid emulator "$emulator_pid"
+  wait_for_boot() {
+    local deadline=$((SECONDS + 300)) boot
+    while (( SECONDS < deadline )); do
+      kill -0 "$emulator_pid" 2>/dev/null || die "Android emulator exited during boot."
+      boot="$(device shell getprop sys.boot_completed 2>/dev/null || true)"
+      [[ "${boot//$'\r'/}" == 1 ]] && return 0
+      sleep 2
+    done
+    die "Android emulator did not finish booting."
+  }
+  wait_for_boot
+  # adbd restarts when it switches to root: wait until a shell really runs as uid 0.
+  root_device() {
+    local deadline=$((SECONDS + 60))
+    while (( SECONDS < deadline )); do
+      device root > /dev/null 2>&1 || true
+      device wait-for-device
+      [[ "$(device shell id -u 2>/dev/null | tr -d '\r')" == 0 ]] && return 0
+      sleep 1
+    done
+    die "adbd did not switch to root."
+  }
+  root_device
+fi
+[[ "$mode" != boot ]] || exit 0
 ca="$IT_WORK/stack/twake_auth/traefik/ssl/root-ca.crt"
 hash="$(openssl x509 -subject_hash_old -noout -in "$ca")"
-root_device
 # No reboot: stage the system CAs plus ours in a copy and bind it over the Conscrypt APEX store,
 # which is what Dart, Chrome and the WebView read on API 34+.
 apex_certs=/apex/com.android.conscrypt/cacerts

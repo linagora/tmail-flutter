@@ -24,16 +24,18 @@ if [[ -n "$sdk" ]]; then
 fi
 
 stage_pid=
+stage_pids=()
 sampler_pid=
 cleanup() {
   local code=$? failed=0
   trap - EXIT
   trap '' INT TERM
   [[ -z "$sampler_pid" ]] || kill -- "-$sampler_pid" 2>/dev/null || true
-  if [[ -n "$stage_pid" ]]; then
-    kill -TERM -- "-$stage_pid" 2>/dev/null || true
-    wait "$stage_pid" 2>/dev/null || true
-  fi
+  local pid
+  for pid in ${stage_pid:+"$stage_pid"} "${stage_pids[@]}"; do
+    kill -TERM -- "-$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
   bash "$here/emulator-down.sh" || failed=1
   bash "$here/stack-down.sh" || failed=1
   # The downloads stay for any run still queued; the last one out clears them, pass or fail.
@@ -57,6 +59,39 @@ stage() {
   wait "$stage_pid" || status=$?
   stage_pid=
   return "$status"
+}
+
+# The emulator boots while the stack builds; stack-up must have written .it-state first.
+bring_up() {
+  bash "$here/stack-up.sh" &
+  local stack_pid=$!
+  stage_pids=("$stack_pid")
+  local deadline=$((SECONDS + 30))
+  until grep -q "^work=" "$IT_WORK/.it-state" 2>/dev/null; do
+    if ! kill -0 "$stack_pid" 2>/dev/null || (( SECONDS >= deadline )); then
+      printf 'stack-up did not start.\n' >&2
+      return 1
+    fi
+    sleep 1
+  done
+  bash "$here/emulator-up.sh" boot &
+  local boot_pid=$!
+  stage_pids+=("$boot_pid")
+  # Poll both: a failed stage stops the wait at once, and a PID is waited on only once.
+  local running=("$stack_pid" "$boot_pid") pid next
+  while (( ${#running[@]} > 0 )); do
+    next=()
+    for pid in "${running[@]}"; do
+      if kill -0 "$pid" 2>/dev/null; then
+        next+=("$pid")
+      else
+        wait "$pid" || return $?  # stage_pids stays set so cleanup stops the other stage
+      fi
+    done
+    running=("${next[@]}")
+    sleep 1
+  done
+  stage_pids=()
 }
 
 # CI only: resource samples, and an early stop that keeps the log if memory runs out.
@@ -84,8 +119,8 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
   (cd android && ./gradlew --stop > /dev/null 2>&1) || true
   sed -i 's/-Xmx6g/-Xmx2g/' "$HOME/.gradle/gradle.properties"
 fi
-stage bash "$here/stack-up.sh"
-stage bash "$here/emulator-up.sh"
+bring_up || exit "$?"
+stage bash "$here/emulator-up.sh" configure
 for run in $(seq 1 "$runs"); do
   run_id="$(date +%s)000"
   for target in "${targets[@]}"; do
