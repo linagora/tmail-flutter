@@ -593,7 +593,8 @@ class ComposerView extends GetWidget<ComposerController> {
   }
 
   Widget _buildSentByRow() {
-    return ComposerSendModeBuilder(mailbox: controller.sendRightMailbox, builder: (_, sendMode) {
+    return ComposerSendModeBuilder(mailbox: controller.sendRightMailbox, builder: (_, watchedMode) {
+      final sendMode = watchedMode?.shown;
       final sender = controller.composerSenderFor(controller.identitySelected.value, mode: sendMode)?.first;
       if (sender == null) return const SizedBox.shrink();
       return SentByComposerWidget(

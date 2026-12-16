@@ -33,7 +33,10 @@ extension DelegateSenderExtension on ComposerController {
   /// [mode] is the one a widget watches, else the last one handed to this composer.
   Set<EmailAddress>? composerSenderFor(Identity? identity, {DelegatedSendMode? mode}) {
     final sendMode = mode ?? delegatedSendMode;
-    if (sendMode != null && sendMode.isSendingOnBehalf) return {sendMode.writer};
+    if (sendMode != null && sendMode.isSendingOnBehalf) {
+      // No address of mine is known: send no Sender and let the server refuse it, never a made-up one.
+      return sendMode.writer.email?.isNotEmpty == true ? {sendMode.writer} : null;
+    }
     return teamMailboxSenderFor(identity);
   }
 
@@ -62,6 +65,9 @@ extension DelegateSenderExtension on ComposerController {
   }
 
   Future<void> waitForDelegateSendRight() async => delegatedSendRight?.waitForRead();
+
+  /// Both reads at once, so Send waits for the slower one only, never for the two timeouts in a row.
+  Future<void> waitForSendRules() => Future.wait([waitForTeamAnonymityDefault(), waitForDelegateSendRight()]);
 
   /// Kept for my next messages from this mailbox, in every composer.
   void toggleSendOnBehalf(BuildContext context) {

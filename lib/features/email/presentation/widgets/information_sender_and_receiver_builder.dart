@@ -239,6 +239,7 @@ class InformationSenderAndReceiverBuilder extends StatelessWidget {
                   EmailSentByLine(
                     email: emailLoaded?.emailCurrent,
                     from: emailSelected.from,
+                    isMobileResponsive: isMobileResponsive,
                     openEmailAddressDetailAction: openEmailAddressDetailAction,
                   ),
                   if (emailSelected.countRecipients > 0 && showRecipients)

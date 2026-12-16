@@ -26,10 +26,20 @@ class ComposerSendOnBehalfRobot extends CoreRobot implements AbstractComposerSen
       reason: 'The owner should let me choose how to send',
     );
     if (_findComposerController()!.isSendOnBehalfChosen == onBehalf) return;
+    final tabletButton = $(const Key(UiKeys.sendOnBehalfButton));
+    if (tabletButton.exists) {
+      // The native tablet bottom bar has the toggle and no More menu.
+      await tabletButton.tap();
+    } else {
+      await _chooseFromMoreMenu();
+    }
+    await $.pumpAndSettle();
+  }
+
+  Future<void> _chooseFromMoreMenu() async {
     await $(const Key(UiKeys.composerMoreButton)).tap();
     await $.pumpAndSettle();
     await $(const Key(UiKeys.sendOnBehalfPopupItem)).tap();
-    await $.pumpAndSettle();
   }
 
   @override
