@@ -101,6 +101,17 @@ void main() {
       expect(session.values.containsKey(key), isFalse);
       expect(client.item, isNull);
     });
+
+    test('clear empties the Hive box when clearing it fails', () async {
+      await manager.storeAuthenticationInfo(info);
+      client.item = info;
+      client.clearFailures = 1;
+
+      await manager.clear();
+
+      expect(session.values.containsKey(key), isFalse);
+      expect(client.item, isNull);
+    });
   });
 
   group('mobile', () {
@@ -245,6 +256,17 @@ void main() {
     test('clear removes the secure value and empties the Hive box', () async {
       await manager.storeAuthenticationInfo(info);
       client.item = info;
+
+      await manager.clear();
+
+      expect(await readSecure(), isNull);
+      expect(client.item, isNull);
+    });
+
+    test('clear empties the Hive box when clearing it fails', () async {
+      await manager.storeAuthenticationInfo(info);
+      client.item = info;
+      client.clearFailures = 1;
 
       await manager.clear();
 
