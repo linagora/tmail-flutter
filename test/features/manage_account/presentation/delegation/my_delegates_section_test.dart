@@ -597,6 +597,25 @@ void main() {
       expect(appToast.errorMessages, isEmpty);
     });
 
+    testWidgets('should read the list again WHEN a remove re-read older than a send-as change arrives after it', (tester) async {
+      await pumpSection(tester, session: sendAsSession);
+      await completeLoad(tester, [carolSendingAs, bob]);
+      await tapSwitch(tester, DelegationFixtures.carolAddress);
+      final dialog = await openRemoveDialog(tester, bob);
+
+      repository.pendingSendAsUpdates.single.complete([
+        Delegate(id: Id('carol-delegate'), username: DelegationFixtures.carolAddress, sendAs: false),
+        bob,
+      ]);
+      await tester.pump();
+      dialog.onDelegateRemoved(RemoveDelegateResult(removedDelegate: bob, delegates: [carolSendingAs]));
+      await tester.pump();
+      await tester.runAsync(untilRepositoryCalled);
+
+      expect(repository.getCalls, hasLength(2));
+      expect(switchOf(tester, DelegationFixtures.carolAddress).isActive, isFalse);
+    });
+
     testWidgets('should send one change only WHEN the switch fires twice before the rebuild that disables it', (tester) async {
       await pumpSection(tester, session: sendAsSession);
       await completeLoad(tester, [carolSendingAs]);

@@ -271,3 +271,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5326.
 - Why: the one-line row matches the reference web client, but on a phone it would leave too little room for the name and address.
 - Scope: `my_delegates_section.dart`, `switch_label_button_widget.dart`, `delegate_send_as_switch.dart`.
+
+## 2026-12-16, [UX] Settings › Delegation keeps a stale list on screen only after a "Send as me" change
+
+- Decision: when a reload of My delegates fails, the section shows the error with Retry. Only the reload that follows a "Send as me" change the server accepted keeps the list on screen, with the new switch value. After an add or remove, the list the request re-read is shown only if no other list was shown since its dialog opened, otherwise the list is read again.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5338.
+- Why: a failed reload after an add, a remove or a Retry left an outdated list that looked current, and an older re-read could hide a change shown meanwhile. After a "Send as me" change the shown list is known to match the server.
+- Scope: `my_delegates_notifier.dart`, `my_delegates_section.dart`.

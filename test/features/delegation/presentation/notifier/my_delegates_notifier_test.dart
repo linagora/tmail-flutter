@@ -178,6 +178,39 @@ void main() {
     });
   });
 
+  group('showReread', () {
+    test('should show the re-read list without reading WHEN nothing was shown since the dialog opened', () {
+      notifier().show([bob]);
+      final listVersion = notifier().listVersion;
+
+      notifier().showReread(session, [carol], listVersion: listVersion);
+
+      expect(stateOf().value, [carol]);
+      expect(repository.getCalls, isEmpty);
+    });
+
+    test('should read the list again instead of the re-read one WHEN a newer list was shown since the dialog opened', () async {
+      notifier().show([bob]);
+      final listVersion = notifier().listVersion;
+      notifier().show([bob, carol]);
+
+      notifier().showReread(session, [bob], listVersion: listVersion);
+      await untilRepositoryCalled();
+
+      expect(stateOf().value, [bob, carol]);
+      expect(repository.getCalls, hasLength(1));
+    });
+
+    test('should read the list again WHEN the request could not re-read it', () async {
+      notifier().show([bob]);
+
+      notifier().showReread(session, null, listVersion: notifier().listVersion);
+      await untilRepositoryCalled();
+
+      expect(repository.getCalls, hasLength(1));
+    });
+  });
+
   group('lastUsernames', () {
     test('should be empty before any list is shown', () {
       expect(notifier().lastUsernames, isEmpty);
@@ -198,7 +231,7 @@ void main() {
       expect(notifier().lastUsernames, {DelegationFixtures.bobAddress});
     });
 
-    test('should keep the last list while a reload runs and after it fails', () async {
+    test('should keep the last usernames while a reload runs and after it fails', () async {
       notifier().show([bob]);
       final reload = notifier().load(session);
       await untilRepositoryCalled();
@@ -210,8 +243,39 @@ void main() {
       await reload;
 
       expect(notifier().lastUsernames, {DelegationFixtures.bobAddress});
+    });
+
+    test('should show the error with Retry WHEN a reload of a shown list fails, since the list may no longer be right', () async {
+      notifier().show([bob]);
+      final reload = notifier().load(session);
+      await untilRepositoryCalled();
+
+      repository.pendingGets.single.completeError(Exception('boom'));
+      await reload;
+
+      expect(stateOf(), isA<AsyncError<List<Delegate>>>());
+    });
+
+    test('should keep the shown list WHEN a reload asked to keep it fails', () async {
+      notifier().show([bob]);
+      final reload = notifier().load(session, keepListOnFailure: true);
+      await untilRepositoryCalled();
+
+      repository.pendingGets.single.completeError(Exception('boom'));
+      await reload;
+
       expect(stateOf(), isA<AsyncData<List<Delegate>>>());
       expect(stateOf().value, [bob]);
+    });
+
+    test('should show the error WHEN a first read asked to keep the list fails, since there is no list', () async {
+      final load = notifier().load(session, keepListOnFailure: true);
+      await untilRepositoryCalled();
+
+      repository.pendingGets.single.completeError(Exception('boom'));
+      await load;
+
+      expect(stateOf(), isA<AsyncError<List<Delegate>>>());
     });
 
     test('should not take the list of a stale read', () async {

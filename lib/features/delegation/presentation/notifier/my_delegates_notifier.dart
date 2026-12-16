@@ -15,15 +15,20 @@ part 'my_delegates_notifier.g.dart';
 @riverpod
 class MyDelegatesNotifier extends _$MyDelegatesNotifier with InteractorConsumer {
   int _latestLoadId = 0;
+  int _shownListCount = 0;
   Set<String> _lastUsernames = const {};
 
   /// The usernames of the last list shown, kept while a reload runs or after it failed.
   Set<String> get lastUsernames => _lastUsernames;
 
+  /// Changes whenever a list is shown, so a caller can tell whether a list shown since is newer than its own.
+  int get listVersion => _shownListCount;
+
   @override
   AsyncValue<List<Delegate>> build() => const AsyncLoading();
 
-  Future<void> load(Session session) async {
+  /// Reads the list. A failure shows the error with Retry, unless [keepListOnFailure] keeps a list already on screen.
+  Future<void> load(Session session, {bool keepListOnFailure = false}) async {
     final loadId = ++_latestLoadId;
     // A reload keeps the current list on screen instead of a spinner.
     if (!state.hasValue) state = const AsyncLoading();
@@ -36,8 +41,7 @@ class MyDelegatesNotifier extends _$MyDelegatesNotifier with InteractorConsumer 
         if (success is GetDelegatesSuccess) _showList(success.delegates);
       },
       onFailure: (error, stackTrace) {
-        // A failed reload keeps the list on screen: it was right when read, and only the first read has nothing to show.
-        if (state.hasValue) return;
+        if (keepListOnFailure && state.hasValue) return;
         state = AsyncError(error, stackTrace);
       },
     ));
@@ -56,13 +60,23 @@ class MyDelegatesNotifier extends _$MyDelegatesNotifier with InteractorConsumer 
         if (delegates != null && loadIdAtStart == _latestLoadId) return show(delegates);
         // The server took it, so the switch must not come back on the old value while a failed or outdated re-read is read again.
         _showSendAs(delegate.id, sendAs);
-        unawaited(load(session));
+        unawaited(load(session, keepListOnFailure: true));
       },
       onFailure: (_, __) {},
     ));
   }
 
-  /// Shows a list read elsewhere, such as the one an add or remove request re-reads, and drops any older read in flight.
+  /// Shows the list an add or remove request re-read. Reads it again when there is none, or when a newer list was shown
+  /// since [listVersion], so an older snapshot never hides a change made meanwhile.
+  void showReread(Session session, List<Delegate>? delegates, {required int listVersion}) {
+    if (delegates == null || listVersion != _shownListCount) {
+      unawaited(load(session));
+      return;
+    }
+    show(delegates);
+  }
+
+  /// Shows a list read elsewhere and drops any older read in flight.
   void show(List<Delegate> delegates) {
     _latestLoadId++;
     _showList(delegates);
@@ -78,6 +92,7 @@ class MyDelegatesNotifier extends _$MyDelegatesNotifier with InteractorConsumer 
   }
 
   void _showList(List<Delegate> delegates) {
+    _shownListCount++;
     _lastUsernames = delegates.map((delegate) => delegate.username).toSet();
     state = AsyncData(delegates);
   }

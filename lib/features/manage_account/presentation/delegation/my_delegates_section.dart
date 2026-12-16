@@ -230,29 +230,29 @@ class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
   }
 
   void _openAddDialog() {
+    final listVersion = ref.read(myDelegatesProvider.notifier).listVersion;
     AddDelegatesDialog.show(AddDelegatesDialog(
       session: widget.session,
       loadSuggestions: _loadSuggestions,
-      onDelegatesAdded: (result) => _showReread(result.delegates),
+      onDelegatesAdded: (result) => _showReread(result.delegates, listVersion),
       onAddFailed: _load,
     ));
   }
 
   void _openRemoveDialog(Delegate delegate) {
+    final listVersion = ref.read(myDelegatesProvider.notifier).listVersion;
     RemoveDelegateDialog.show(RemoveDelegateDialog(
       session: widget.session,
       delegate: delegate,
-      onDelegateRemoved: (result) => _showReread(result.delegates),
+      onDelegateRemoved: (result) => _showReread(result.delegates, listVersion),
       onRemoveFailed: _load,
     ));
   }
 
-  /// Shows the list the add or remove request re-read.
-  void _showReread(List<Delegate>? delegates) {
+  /// Shows the list the add or remove request re-read, as of the list shown when its dialog opened.
+  void _showReread(List<Delegate>? delegates, int listVersion) {
     if (!mounted) return;
-    // A failed re-read leaves the list stale, so read it again.
-    if (delegates == null) return _load();
-    ref.read(myDelegatesProvider.notifier).show(delegates);
+    ref.read(myDelegatesProvider.notifier).showReread(widget.session, delegates, listVersion: listVersion);
   }
 
   Future<List<EmailAddress>> _loadSuggestions(String query, {int? limit}) async {
