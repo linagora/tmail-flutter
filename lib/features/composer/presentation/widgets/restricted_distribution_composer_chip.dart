@@ -17,6 +17,8 @@ class RestrictedDistributionComposerChip extends ConsumerWidget {
     if (!ref.watch(composerRestrictedDistributionSentProvider(composerId))) {
       return const SizedBox.shrink();
     }
+    final isRequired = ref.watch(composerRestrictedDistributionRequiredProvider(composerId));
+    final appLocalizations = AppLocalizations.of(context);
     final style = LinagoraStatusBadgeStyle.material();
     return Row(
       key: const ValueKey(UiKeys.composerRestrictedDistributionChip),
@@ -26,7 +28,9 @@ class RestrictedDistributionComposerChip extends ConsumerWidget {
         const SizedBox(width: 4),
         Flexible(
           child: LinagoraStatusBadge(
-            label: AppLocalizations.of(context).restrictedDistribution,
+            label: isRequired
+                ? appLocalizations.restrictedDistributionChipRequired
+                : appLocalizations.restrictedDistribution,
             style: style,
           ),
         ),

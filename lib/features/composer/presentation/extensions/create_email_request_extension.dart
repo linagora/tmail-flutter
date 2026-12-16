@@ -12,6 +12,7 @@ import 'package:model/email/email_action_type.dart';
 import 'package:model/email/mail_priority_header.dart';
 import 'package:model/extensions/email_address_extension.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
+import 'package:tmail_ui_user/features/composer/domain/model/email_answering.dart';
 import 'package:tmail_ui_user/features/composer/domain/model/email_request.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/identity_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/create_email_request.dart';
@@ -51,7 +52,7 @@ extension CreateEmailRequestExtension on CreateEmailRequest {
       return replyToRecipients;
     }
 
-    if (isNotReplyTo) return null;
+    if (isNotReplyTo || isRestrictedDistributionRequired) return null;
 
     if (identity?.replyTo?.isNotEmpty == true) {
       return identity!.replyTo!.map((address) {
@@ -205,9 +206,15 @@ extension CreateEmailRequestExtension on CreateEmailRequest {
         },
         if (isRestrictedDistribution)
           RestrictedDistribution.header: const TextHeaderValue(RestrictedDistribution.headerValue),
+        if (isDraft && _draftAnswering != null)
+          EmailAnswering.header: TextHeaderValue(_draftAnswering!.headerValue),
       },
     );
   }
+
+  // A locked draft can have lost what it answers, and must still reopen locked.
+  EmailAnswering? get _draftAnswering =>
+      answering ?? (isRestrictedDistributionRequired ? EmailAnswering.unknown : null);
 
   EmailRequest createEmailRequest({required Email emailObject}) {
     if (emailActionType == EmailActionType.editSendingEmail) {

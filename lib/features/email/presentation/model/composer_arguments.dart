@@ -6,6 +6,7 @@ import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:model/model.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 
+import 'package:tmail_ui_user/features/composer/domain/model/email_answering.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/screen_display_mode.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/data/model/composer_cache.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/data/model/composer_persistent_cache.dart';
@@ -45,6 +46,8 @@ class ComposerArguments extends RouterArguments {
   final MailboxId? savedDraftMailboxId;
   /// The account a restored draft was saved in, `null` composes in the shown account.
   final AccountId? accountId;
+  /// The email a restored composer answers, read from its `X-Twake-Answering` header.
+  final EmailAnswering? answering;
 
   ComposerArguments({
     this.emailActionType = EmailActionType.compose,
@@ -76,6 +79,7 @@ class ComposerArguments extends RouterArguments {
     this.savedEmailTemplateId,
     this.savedDraftMailboxId,
     this.accountId,
+    this.answering,
   });
 
   factory ComposerArguments.fromSendingEmail(SendingEmail sendingEmail) =>
@@ -149,6 +153,7 @@ class ComposerArguments extends RouterArguments {
       selectedIdentityId: composerCache.email?.identityIdFromHeader,
       inlineImages: classified?.inlineImages,
       messageId: composerCache.email?.inReplyTo,
+      answering: EmailAnswering.fromEmail(composerCache.email),
       references: composerCache.email?.references,
       hasRequestReadReceipt: composerCache.hasRequestReadReceipt,
       displayMode: composerCache.displayMode,
@@ -253,6 +258,7 @@ class ComposerArguments extends RouterArguments {
       emailActionType: EmailActionType.restoreComposerFromPersistentCache,
       presentationEmail: cache.email?.toPresentationEmail(),
       messageId: cache.email?.inReplyTo,
+      answering: EmailAnswering.fromEmail(cache.email),
       references: cache.email?.references,
       emailContents: cache.email?.emailContentList.asHtmlString,
       attachments: classified?.attachments,
@@ -317,6 +323,7 @@ class ComposerArguments extends RouterArguments {
     sendingEmailActionType,
     savedDraftMailboxId,
     accountId,
+    answering,
   ];
 
   ComposerArguments copyWith({
@@ -349,6 +356,7 @@ class ComposerArguments extends RouterArguments {
     EmailId? savedEmailTemplateId,
     MailboxId? savedDraftMailboxId,
     AccountId? accountId,
+    EmailAnswering? answering,
   }) {
     return ComposerArguments(
       emailActionType: emailActionType ?? this.emailActionType,
@@ -380,6 +388,7 @@ class ComposerArguments extends RouterArguments {
       savedEmailTemplateId: savedEmailTemplateId ?? this.savedEmailTemplateId,
       savedDraftMailboxId: savedDraftMailboxId ?? this.savedDraftMailboxId,
       accountId: accountId ?? this.accountId,
+      answering: answering ?? this.answering,
     );
   }
 }

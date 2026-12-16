@@ -11,7 +11,12 @@ import 'package:tmail_ui_user/main/localizations/localization_service.dart';
 void main() {
   final emailAddress = EmailAddress('Recipient', 'recipient@example.com');
 
-  Future<void> pumpMenu(WidgetTester tester, {required bool isMobile, VoidCallback? onCreateRuleAction}) =>
+  Future<void> pumpMenu(
+    WidgetTester tester, {
+    required bool isMobile,
+    VoidCallback? onCreateRuleAction,
+    VoidCallback? onEditAction,
+  }) =>
       tester.pumpWidget(GetMaterialApp(
         locale: LocalizationService.defaultLocale,
         localizationsDelegates: const [
@@ -28,7 +33,7 @@ void main() {
             isMobile: isMobile,
             width: 361,
             onCopyAction: () {},
-            onEditAction: () {},
+            onEditAction: onEditAction,
             onCreateRuleAction: onCreateRuleAction,
             onCloseAction: () {},
           ),
@@ -41,7 +46,7 @@ void main() {
 
     testWidgets('$layout menu offers create a rule and runs it when an action is given', (tester) async {
       var created = 0;
-      await pumpMenu(tester, isMobile: isMobile, onCreateRuleAction: () => created++);
+      await pumpMenu(tester, isMobile: isMobile, onEditAction: () {}, onCreateRuleAction: () => created++);
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Create a rule'));
@@ -51,11 +56,30 @@ void main() {
     });
 
     testWidgets('$layout menu does not offer create a rule when no action is given', (tester) async {
-      await pumpMenu(tester, isMobile: isMobile);
+      await pumpMenu(tester, isMobile: isMobile, onEditAction: () {});
       await tester.pumpAndSettle();
 
       expect(find.text('Create a rule'), findsNothing);
       expect(find.text(editLabel), findsOneWidget);
+    });
+
+    testWidgets('$layout menu runs the edit action when it is given', (tester) async {
+      var edited = 0;
+      await pumpMenu(tester, isMobile: isMobile, onEditAction: () => edited++);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(editLabel));
+      await tester.pump();
+
+      expect(edited, 1);
+    });
+
+    testWidgets('$layout menu does not offer edit when no edit action is given', (tester) async {
+      await pumpMenu(tester, isMobile: isMobile);
+      await tester.pumpAndSettle();
+
+      expect(find.text(editLabel), findsNothing);
+      expect(find.text(emailAddress.email!), findsWidgets);
     });
   }
 }

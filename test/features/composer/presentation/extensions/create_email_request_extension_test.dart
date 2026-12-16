@@ -10,6 +10,7 @@ import 'package:jmap_dart_client/jmap/mail/email/email_header_value.dart';
 import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:model/model.dart';
+import 'package:tmail_ui_user/features/composer/domain/model/email_answering.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/create_email_request_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/create_email_request.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/screen_display_mode.dart';
@@ -766,6 +767,92 @@ void main() {
         buildRequest(isRestrictedDistribution: true),
         buildRequest(isRestrictedDistribution: true),
       );
+    });
+
+    group('answering:', () {
+      final answering = EmailAnswering(EmailAnswering.answeredKeyword, EmailId(Id('original-1')));
+
+      Email generateDraft(CreateEmailRequest request) => request.generateEmail(
+        newEmailContent: request.emailContent,
+        newEmailAttachments: {},
+        userAgent: 'userAgent',
+        partId: PartId('value'),
+        isDraft: true,
+      );
+
+      CreateEmailRequest buildAnswer({
+        MailboxId? draftsMailboxId,
+        bool isRequired = false,
+        EmailAnswering? answering,
+      }) => CreateEmailRequest(
+        session: SessionFixtures.aliceSession,
+        accountId: AccountFixtures.aliceAccountId,
+        emailActionType: EmailActionType.reply,
+        ownEmailAddress: 'user@example.com',
+        subject: 'subject',
+        emailContent: 'content',
+        draftsMailboxId: draftsMailboxId,
+        isRestrictedDistribution: isRequired,
+        isRestrictedDistributionRequired: isRequired,
+        answering: answering,
+      );
+
+      test('should write what a draft answers into X-Twake-Answering', () {
+        final email = generateDraft(buildAnswer(
+          draftsMailboxId: MailboxId(Id('drafts')),
+          answering: answering,
+        ));
+
+        expect(email.individualHeaders[EmailAnswering.header], const TextHeaderValue(r'$answered original-1'));
+      });
+
+      test('should not write X-Twake-Answering WHEN sending', () {
+        final email = generate(buildAnswer(answering: answering));
+
+        expect(email.individualHeaders.containsKey(EmailAnswering.header), isFalse);
+      });
+
+      test('should not write X-Twake-Answering WHEN the draft answers nothing', () {
+        final email = generateDraft(buildAnswer(draftsMailboxId: MailboxId(Id('drafts'))));
+
+        expect(email.individualHeaders.containsKey(EmailAnswering.header), isFalse);
+      });
+
+      test('should write the unknown email WHEN a locked draft lost what it answers', () {
+        final email = generateDraft(buildAnswer(
+          draftsMailboxId: MailboxId(Id('drafts')),
+          isRequired: true,
+        ));
+
+        expect(
+          EmailAnswering.fromEmail(email),
+          EmailAnswering.unknown,
+        );
+      });
+
+      final typed = {EmailAddress(null, 'typed@example.com')};
+      final replyToCases = <({String name, Set<EmailAddress>? typed})>[
+        (name: 'should not add the Reply-To of the identity', typed: null),
+        (name: 'should keep a Reply-To the author typed', typed: typed),
+      ];
+
+      for (final replyToCase in replyToCases) {
+        test('${replyToCase.name} WHEN the restriction is required', () {
+          final request = CreateEmailRequest(
+            session: SessionFixtures.aliceSession,
+            accountId: AccountFixtures.aliceAccountId,
+            emailActionType: EmailActionType.reply,
+            ownEmailAddress: 'user@example.com',
+            subject: 'subject',
+            emailContent: 'content',
+            identity: Identity(name: 'Alice', replyTo: {EmailAddress(null, 'reply@example.com')}),
+            replyToRecipients: replyToCase.typed,
+            isRestrictedDistributionRequired: true,
+          );
+
+          expect(request.createReplyToRecipients(), replyToCase.typed);
+        });
+      }
     });
   });
 }

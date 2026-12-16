@@ -29,6 +29,7 @@ void main() {
   ProviderContainer createContainer({
     required RestrictedDistributionStatus status,
     bool isRestricted = false,
+    bool isRequired = false,
   }) {
     final created = ProviderContainer(
       overrides: [
@@ -39,6 +40,7 @@ void main() {
       ],
     );
     created.read(composerRestrictedDistributionProvider(_composerId).notifier).set(isRestricted);
+    created.read(composerRestrictedDistributionRequiredProvider(_composerId).notifier).set(isRequired);
     return created;
   }
 
@@ -53,9 +55,13 @@ void main() {
     menuController.dispose();
   });
 
-  void useContainer({required RestrictedDistributionStatus status, bool isRestricted = false}) {
+  void useContainer({
+    required RestrictedDistributionStatus status,
+    bool isRestricted = false,
+    bool isRequired = false,
+  }) {
     container.dispose();
-    container = createContainer(status: status, isRestricted: isRestricted);
+    container = createContainer(status: status, isRestricted: isRestricted, isRequired: isRequired);
   }
 
   Future<void> pump(WidgetTester tester, Widget child) async {
@@ -105,6 +111,15 @@ void main() {
       await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
 
       expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsNothing);
+    });
+
+    testWidgets('should tell the restriction is required WHEN answering a restricted email', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+
+      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+
+      expect(find.text('Restricted distribution, required by the original message'), findsOneWidget);
+      expect(find.text('Restricted distribution'), findsNothing);
     });
 
     testWidgets('should follow the flag of its own composer only', (tester) async {
@@ -234,6 +249,29 @@ void main() {
 
       expect(find.byKey(_optionKey), findsNothing);
     });
+
+    testWidgets('should show the option checked with its reason and no template WHEN it is required', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+      await openMoreMenu(tester);
+
+      final option = tester.widget<PopupItemWidget>(find.byKey(_optionKey));
+      expect(option.isSelected, isTrue);
+      expect(option.nameAction, 'Restricted distribution');
+      expect(option.secondaryName, 'Required by the original message');
+      expect(find.text('Required by the original message'), findsOneWidget);
+      expect(find.byKey(const Key(UiKeys.saveTemplatePopupItem)), findsNothing);
+    });
+
+    testWidgets('should not toggle the option WHEN it is required', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+      await openMoreMenu(tester);
+
+      await tester.tap(find.byKey(_optionKey), warnIfMissed: false);
+      await tester.pump();
+
+      expect(toggleCount, 0);
+      expect(tester.getSemantics(find.byKey(_optionKey)), isSemantics(isEnabled: false, hasEnabledState: true));
+    });
   });
 
   group('TabletBottomBarComposerWidget', () {
@@ -271,6 +309,13 @@ void main() {
       await pump(tester, bar());
 
       expect(find.byKey(_optionKey), findsOneWidget);
+    });
+
+    testWidgets('should tell why the option stays on WHEN it is required', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+      await pump(tester, bar());
+
+      expect(find.byTooltip('Restricted distribution, required by the original message'), findsOneWidget);
     });
   });
 }
