@@ -19,6 +19,8 @@ class DriveLookupReopenAfterLeavingScenario extends SaveToDriveE2eScenario {
     await driveRobot.waitForSavedToast();
     await waitForSavedKeyword();
     await backToInbox();
+    // The save writes the keyword on the server only: refresh so the list email carries it.
+    await robots.threadRobot().pullToRefreshByEmailSubject(_subject);
 
     addTearDown(_gate.reset);
     await _gate.reset();
@@ -39,6 +41,7 @@ class DriveLookupReopenAfterLeavingScenario extends SaveToDriveE2eScenario {
     await backToInbox();
   }
 
-  Future<void> _reopen() =>
-      robots.threadRobot().openEmailWithSubject('Drive IT m2-c4 $runId');
+  String get _subject => 'Drive IT m2-c4 $runId';
+
+  Future<void> _reopen() => robots.threadRobot().openEmailWithSubject(_subject);
 }
