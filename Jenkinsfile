@@ -1,6 +1,6 @@
 pipeline {
     agent {
-        label 'flutter-web'
+        label 'ci-debug'
     }
 
     tools {
