@@ -1,6 +1,7 @@
 # 125. Restricted distribution when reading an email
 
 Date: 2026-12-18
+Updated: 2026-12-18
 
 ## Status
 
@@ -24,6 +25,8 @@ Accepted
 - The composer offers Restricted distribution in its More menu on web, mobile and tablet while the status is `on`, and also while its own email is restricted, so an option turned on can still be turned off when the labels fail to load. A lock chip next to the subject shows that it is on, also while the labels load or after they fail to load, since the email is still sent restricted then. The account turning out to lack the `dr` label drops the restriction without counting as an edit, so an unedited draft does not ask to be saved on close, while a save keeps the restriction it submitted as its baseline.
 - A restricted composer email is sent and saved as a draft with the `dr` keyword and the header `X-Twake-Restricted-Distribution: true`. A draft, an email edited as new, a composer reopened after a reload and an email of the sending queue start with the restriction of their own keywords. Every other composer starts without it.
 - The composer flag lives in `composerRestrictedDistributionProvider`, a keep-alive Riverpod family keyed by composer id and reset to off when the composer closes. A restricted template keeps the keyword, so a composer opened from it is restricted. Widgets watch it. `ComposerController` has no context when it sets the flag up or builds the email, so it reaches the flag through `ComposerRestrictedDistributionSource`, which `ComposerRestrictedDistributionBindings` hands the container once (an exception of ADR-0092).
+- A reply to a restricted email is forced restricted: the option is on and locked, recipients can be removed but not added or edited, the identity adds no Bcc or Reply-To, and Print and Save as template are gone. A forward is never locked.
+- A draft of a reply records what it answers in the header `X-Twake-Answering: $answered <emailId>`, the format of the React client. A reopened draft, or a restored composer, starts locked and is released only once it is known not to answer a restricted email: the answered email is read with `GetEmailByIdInteractor` and has no `dr`, or the draft has neither that header nor In-Reply-To. An answered email that is gone or cannot be read keeps the lock, and so does a draft loaded from the cache without its headers. The interactor is resolved with `Get.find`, as the composer extension that needs it has no constructor to inject into.
 - Widgets read the status with `ref.watch`. The controllers read it with `ProviderScope.containerOf` on the context they already have, not with the frozen `appProviderContainer` (ADR-0092). Without a context the status is `unknown`, so the guard stays closed.
 
 ## Consequences
@@ -32,6 +35,9 @@ Accepted
 - On an account whose labels fail to load, every email with `dr` loses Forward, Print and Edit as new email until a retry or a later reload succeeds, without a banner. An email without `dr` is never affected.
 - One extra `Label/get` per shown account, also when the label setting is off, plus one per pushed label change and per return of the app to the screen.
 - The PDF preview exists on web only. On mobile an attachment opens in the system viewer, which the app cannot restrict.
-- A composer email is restricted only by the sender's choice: nothing turns the option on by itself before the answers part of the feature.
-- Labels and answers in restricted distribution come in later changes of the same feature.
+- Outside an answer to a restricted email, a composer email is restricted only by the sender's choice. A reply the author restricted by hand stays free once reopened.
+- The lock is a client-side rule. Keeping the message inside the platform is the server's job.
 - Covered by unit tests on the domain rules, the providers (load, failure, bounded retry, reload on push and on return to the screen, account switch, delegated account without labels), the guards, the menus, the banner and the PDF viewer, including a status change while the preview is open, and by Patrol e2e tests on the reading view, the PDF preview and the composer (option hidden without the `dr` label, keyword and header on the Sent copy, nothing left once turned off).
+- A locked draft that no longer names what it answers is saved with `X-Twake-Answering: $answered unknown` and stays locked, also when the restriction was set by hand and the draft was read from a cache without headers. An email queued offline from a draft stays locked too.
+- A draft that is not restricted is never locked when reopened, even when it answers a restricted email, for example one saved by an older app: the lock is set when the reply opens, as in the React client, and no other mail client checks it again either.
+- A forward draft is never locked when reopened, whatever its restriction.

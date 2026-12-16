@@ -285,3 +285,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5263.
 - Why: the controller sets the flag up when the composer opens (`onReady`) and reads it while it builds the email to send or save, both without a `BuildContext`, so `ProviderScope.containerOf` cannot reach it. Keeping the state in Riverpod rather than a GetX `Rx` field keeps the move off GetX on track.
 - Scope: `composer_restricted_distribution_source.dart`, `riverpod_composer_restricted_distribution_source.dart`, `composer_restricted_distribution_bindings.dart`, `main_bindings.dart`, `restricted_distribution_composer_extension.dart`. See ADR-0092.
+
+## 2026-12-16, [Product] An answer to a restricted distribution email is forced restricted
+
+- Decision: a reply to an email with the `dr` keyword starts restricted and cannot be made ordinary. Recipients can be removed but not added, the identity adds no Bcc or Reply-To, and Print and Save as template are hidden. A draft of a reply names the answered email in the header `X-Twake-Answering: $answered <emailId>`, and once reopened it stays locked unless that email is read and is not restricted, or the draft answers nothing.
+- Decided by: chibenwa, in linagora/tmail-flutter#5263, following the contract of the React client (Crash--/twake-mail-frontend#1252). The header over another way to remember the answered email: Dat Vu.
+- Why: an answer quotes the restricted message, so an ordinary reply or a new recipient would take it out of its conversation. The React header keeps drafts compatible between the two clients.
+- Scope: `email_answering.dart`, `restricted_distribution_composer_extension.dart`, `composer_controller.dart`, `create_email_request_extension.dart`, `setup_email_content_extension.dart`, the recipient fields and the composer More menus. See ADR-0125.
