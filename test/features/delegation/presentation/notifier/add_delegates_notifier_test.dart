@@ -40,6 +40,19 @@ void main() {
         teamMailboxEmails: teamMailboxes,
       );
 
+  void type(
+    String text, {
+    String ownUsername = DelegationFixtures.aliceAddress,
+    Set<String> delegates = const {},
+    Set<String> teamMailboxes = const {},
+  }) =>
+      notifier().typeAddress(
+        text,
+        ownUsername: ownUsername,
+        delegateUsernames: delegates,
+        teamMailboxEmails: teamMailboxes,
+      );
+
   Future<AddDelegatesSubmission> submitWith(AddDelegatesResult Function() reply) async {
     final submit = notifier().submit(session);
     await _untilRepositoryCalled();
@@ -156,7 +169,7 @@ void main() {
     test('should drop the shown refusal once the typed text changes', () {
       pick('bob@other.tld');
 
-      notifier().typeAddress('bob@');
+      type('bob@');
 
       expect(form().refusal, isNull);
     });
@@ -194,7 +207,7 @@ void main() {
       notifier().unpick(form().candidates.single);
       expect(form().hasDroppedTeamMailboxes, isTrue);
 
-      notifier().typeAddress('carol');
+      type('carol');
       expect(form().hasDroppedTeamMailboxes, isFalse);
     });
 
@@ -207,6 +220,24 @@ void main() {
       expect(form().candidates, hasLength(1));
       expect(form().refusal?.reason, DelegateAddressRefusal.otherDomain);
       expect(form().hasDroppedTeamMailboxes, isFalse);
+    });
+
+    test('should refuse the typed address once the list shows it is a team mailbox', () {
+      type(teamAddress);
+
+      notifier().refuseTeamMailboxes({'Team@Domain.tld'});
+
+      expect(form().refusal, (reason: DelegateAddressRefusal.teamMailbox, address: teamAddress));
+      expect(form().canAdd, isFalse);
+    });
+
+    test('should leave a typed address alone when it is not a team mailbox', () {
+      type(daveAddress);
+
+      notifier().refuseTeamMailboxes({teamAddress});
+
+      expect(form().refusal, isNull);
+      expect(form().canAdd, isTrue);
     });
 
     test('should not drop a chip while submitting', () async {
@@ -239,19 +270,123 @@ void main() {
     });
   });
 
+  group('typeAddress', () {
+    test('should refuse a typed address of another domain at once', () {
+      type(' eve@other.org ');
+
+      expect(form().refusal, (reason: DelegateAddressRefusal.otherDomain, address: 'eve@other.org'));
+    });
+
+    test('should refuse my own address typed in another case at once', () {
+      type(DelegationFixtures.aliceAddress.toUpperCase());
+
+      expect(form().refusal?.reason, DelegateAddressRefusal.yourself);
+    });
+
+    test('should refuse my own address typed when my username is in another case', () {
+      type(DelegationFixtures.aliceAddress, ownUsername: 'Alice@Domain.tld');
+
+      expect(form().refusal?.reason, DelegateAddressRefusal.yourself);
+    });
+
+    test('should keep the refusal shown on Add when the same text is reported again', () {
+      type('char');
+      pick('char');
+      type('char');
+
+      expect(form().refusal?.reason, DelegateAddressRefusal.invalid);
+    });
+
+    test('should refuse a typed team mailbox at once', () {
+      type('team@domain.tld', teamMailboxes: {'Team@Domain.tld'});
+
+      expect(form().refusal?.reason, DelegateAddressRefusal.teamMailbox);
+    });
+
+    test('should refuse a typed current delegate at once', () {
+      type(DelegationFixtures.bobAddress, delegates: {DelegationFixtures.bobAddress});
+
+      expect(form().refusal?.reason, DelegateAddressRefusal.alreadyDelegate);
+    });
+
+    test('should say at once that a typed address is already a chip', () {
+      pick(DelegationFixtures.bobAddress);
+      type(DelegationFixtures.bobAddress);
+
+      expect(form().refusal?.reason, DelegateAddressRefusal.alreadyPicked);
+    });
+
+    test('should not refuse text that is not a whole address yet', () {
+      type('eve@other');
+
+      expect(form().refusal, isNull);
+      expect(form().pendingAddress, 'eve@other');
+    });
+
+    test('should keep Add off without a message while the own domain is still being typed', () {
+      type('bob@domain.tl');
+
+      expect(form().refusal, (reason: DelegateAddressRefusal.unfinishedOwnDomain, address: 'bob@domain.tl'));
+      expect(form().canAdd, isFalse);
+      expect(pick('bob@domain.tl'), DelegateAddressRefusal.otherDomain);
+    });
+
+    test('should say another domain at once when the typed domain only starts with mine', () {
+      type('bob@domain.tldx');
+
+      expect(form().refusal?.reason, DelegateAddressRefusal.otherDomain);
+    });
+
+    test('should not keep a refusal for text typed during a request once it fails', () async {
+      pick(DelegationFixtures.bobAddress);
+      final submit = notifier().submit(session);
+      await _untilRepositoryCalled();
+      type(daveAddress);
+      repository.pendingAdds.last.completeError(Exception('boom'));
+      await submit;
+
+      expect(form().refusal, isNull);
+      expect(form().canAdd, isTrue);
+    });
+
+    test('should not refuse a typed address the rules allow', () {
+      type(daveAddress);
+
+      expect(form().refusal, isNull);
+    });
+
+    test('should drop the refusal once a refused typed address is edited into an allowed one', () {
+      type('eve@other.org');
+      type(daveAddress);
+
+      expect(form().refusal, isNull);
+    });
+
+    test('should clear the dropped team mailboxes flag when a refused address is typed', () {
+      pick('team@domain.tld');
+      pick(DelegationFixtures.bobAddress);
+      notifier().refuseTeamMailboxes({'team@domain.tld'});
+
+      type('eve@other.org');
+
+      expect(form().hasDroppedTeamMailboxes, isFalse);
+      expect(form().refusal?.reason, DelegateAddressRefusal.otherDomain);
+    });
+  });
+
   group('canAdd', () {
     test('should be false without a chip or typed text', () {
       expect(form().canAdd, isFalse);
     });
 
     test('should be false for blank typed text', () {
-      notifier().typeAddress('   ');
+      type('   ');
 
       expect(form().canAdd, isFalse);
     });
 
     test('should be true for typed text alone', () {
-      notifier().typeAddress(DelegationFixtures.bobAddress);
+      type(DelegationFixtures.bobAddress);
 
       expect(form().canAdd, isTrue);
     });
@@ -261,10 +396,65 @@ void main() {
 
       expect(form().canAdd, isTrue);
     });
+
+    test('should be true for a typed localhost address', () {
+      type('bob@localhost', ownUsername: 'alice');
+
+      expect(form().canAdd, isTrue);
+    });
+
+    test('should be true for a typed localhost address in upper case', () {
+      type('Bob@LOCALHOST', ownUsername: 'alice');
+
+      expect(form().canAdd, isTrue);
+    });
+
+    test('should be false for typed text that is not an address', () {
+      type('char');
+
+      expect(form().canAdd, isFalse);
+    });
+
+    test('should be false for typed text that is not an address, even with a chip', () {
+      pick(DelegationFixtures.bobAddress);
+      type('char');
+
+      expect(form().canAdd, isFalse);
+    });
+
+    test('should be false as soon as the typed address is refused', () {
+      type('eve@other.org');
+
+      expect(form().canAdd, isFalse);
+    });
+
+    test('should be true again once the refused typed address is edited', () {
+      type('eve@other.org');
+      type(daveAddress);
+
+      expect(form().canAdd, isTrue);
+    });
+
+    test('should be true when the typed address is already a chip', () {
+      pick(DelegationFixtures.bobAddress);
+      type(DelegationFixtures.bobAddress);
+      pick(DelegationFixtures.bobAddress);
+
+      expect(form().refusal?.reason, DelegateAddressRefusal.alreadyPicked);
+      expect(form().canAdd, isTrue);
+    });
+
+    test('should be true for the typed address when the refusal is for another address', () {
+      type(daveAddress);
+      pick(DelegationFixtures.aliceAddress);
+
+      expect(form().refusal?.reason, DelegateAddressRefusal.yourself);
+      expect(form().canAdd, isTrue);
+    });
   });
 
   test('should ignore submit and send nothing without a chip, even with typed text', () async {
-    notifier().typeAddress(DelegationFixtures.bobAddress);
+    type(DelegationFixtures.bobAddress);
 
     expect(await notifier().submit(session), isA<AddDelegatesIgnored>());
     expect(repository.addCalls, isEmpty);

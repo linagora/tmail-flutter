@@ -1,4 +1,3 @@
-import 'package:get/get_utils/get_utils.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:model/extensions/email_address_extension.dart';
@@ -10,7 +9,6 @@ import 'package:tmail_ui_user/features/delegation/domain/state/add_delegates_sta
 import 'package:tmail_ui_user/features/delegation/presentation/model/add_delegates_form.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
-import 'package:tmail_ui_user/main/utils/app_utils.dart';
 
 part 'add_delegates_notifier.g.dart';
 
@@ -46,9 +44,7 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
   ) {
     // The request already holds its chips, so a chip picked now would never be sent.
     if (state.isSubmitting) return DelegateAddressRefusal.submitting;
-    if (!GetUtils.isEmail(username) && !AppUtils.isEmailLocalhost(username)) {
-      return DelegateAddressRefusal.invalid;
-    }
+    if (!isWellFormedDelegateAddress(username)) return DelegateAddressRefusal.invalid;
     // A username-only owner has no domain to compare, so the server decides.
     final ownDomain = EmailUtils.getDomainByEmailAddress(ownUsername);
     if (ownDomain.isNotEmpty && EmailUtils.getDomainByEmailAddress(username) != ownDomain) {
@@ -70,11 +66,18 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
   void refuseTeamMailboxes(Set<String> teamMailboxEmails) {
     // The request already holds its chips, so the server refuses them instead.
     if (state.isSubmitting) return;
+    _refuseTypedTeamMailbox(teamMailboxEmails);
     final kept = state.candidates
         .where((candidate) => !_containsIgnoreCase(teamMailboxEmails, candidate.username.toLowerCase()))
         .toList();
     if (kept.length == state.candidates.length) return;
     state = state.copyWith(candidates: kept, hasDroppedTeamMailboxes: true);
+  }
+
+  void _refuseTypedTeamMailbox(Set<String> teamMailboxEmails) {
+    final typedAddress = state.pendingAddress.trim();
+    if (!_containsIgnoreCase(teamMailboxEmails, typedAddress.toLowerCase())) return;
+    state = state.copyWith(refusal: (reason: DelegateAddressRefusal.teamMailbox, address: typedAddress));
   }
 
   void _refuseLoadedTeamMailboxes(Session session) {
@@ -87,9 +90,38 @@ class AddDelegatesNotifier extends _$AddDelegatesNotifier with InteractorConsume
     state = state.copyWith(candidates: state.candidates.where((item) => item != candidate).toList());
   }
 
-  void typeAddress(String text) {
-    if (text != state.pendingAddress) state = state.copyWith(pendingAddress: text, clearRefusal: true);
+  /// Says why a typed address is refused as soon as it is a whole address, so Add never offers it.
+  void typeAddress(
+    String text, {
+    required String ownUsername,
+    required Set<String> delegateUsernames,
+    required Set<String> teamMailboxEmails,
+  }) {
+    if (text == state.pendingAddress) return;
+    final address = text.trim();
+    final refusal = _refusalWhileTyping(address.toLowerCase(), ownUsername.toLowerCase(), delegateUsernames, teamMailboxEmails);
+    final typed = state.copyWith(pendingAddress: text, clearRefusal: true);
+    state = refusal == null ? typed : typed.copyWith(refusal: (reason: refusal, address: address));
   }
+
+  DelegateAddressRefusal? _refusalWhileTyping(
+    String username,
+    String ownUsername,
+    Set<String> delegateUsernames,
+    Set<String> teamMailboxEmails,
+  ) {
+    final refusal = _refusalOf(username, ownUsername, delegateUsernames, teamMailboxEmails);
+    return switch (refusal) {
+      // Text still being typed is not an address yet, so it is only refused on Add.
+      DelegateAddressRefusal.invalid || DelegateAddressRefusal.submitting => null,
+      DelegateAddressRefusal.otherDomain when _isOwnDomainPrefix(username, ownUsername) =>
+        DelegateAddressRefusal.unfinishedOwnDomain,
+      _ => refusal,
+    };
+  }
+
+  bool _isOwnDomainPrefix(String username, String ownUsername) =>
+      EmailUtils.getDomainByEmailAddress(ownUsername).startsWith(EmailUtils.getDomainByEmailAddress(username));
 
   bool get _hasChipsToSend => state.candidates.isNotEmpty && state.canAdd;
 

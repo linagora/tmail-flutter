@@ -229,3 +229,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5303.
 - Why: a quick send otherwise named the user as Sender although their setting says to hide them. The composer shows the "Sent by" row, so a failed read still sends what the user saw.
 - Scope: `team_mailbox_sender_extension.dart`, `composer_controller.dart`, `setup_email_request_read_receipt_flag_extension.dart`.
+
+## 2026-12-14, [UX] The add delegates dialog enables Add only for typed text it would accept
+
+- Decision: Add stays disabled while the typed text is not a whole address, or is one the dialog refuses (another domain, a team mailbox, the user's own address, a current delegate). Such an address shows its reason under the field as soon as it is typed, not only after Add, and again when the team mailbox list loads after it was typed. Partial text, and a domain that may still grow into the user's own one, show nothing until Enter. With chips picked, text that is not an address also keeps Add disabled, because Add picks the typed text first.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5317.
+- Why: Add was enabled for any text, so a tap only led to an error. Gating it on the same check the Add handler runs keeps the button and the handler in agreement.
+- Scope: `add_delegates_form.dart`, `add_delegates_notifier.dart`, `add_delegates_dialog.dart`, ADR-0115.
