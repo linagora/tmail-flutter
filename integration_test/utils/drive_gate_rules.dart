@@ -1,0 +1,32 @@
+/// Fault-gate rule specs for the Drive and JMAP requests Save to Drive makes.
+/// `action` adds `status`, `hold`, `rewrite`, `times` (see drive_fault_gate.dart).
+abstract final class DriveGateRules {
+  static const _cozy = 'localtest.me';
+
+  /// Creating the file `name` in Drive.
+  static Map<String, Object?> fileCreate(String name, Map<String, Object?> action) => {
+    'method': 'POST',
+    'host': _cozy,
+    'path': '/files/',
+    'query': {'Type': 'file', 'Name': name},
+    ...action,
+  };
+
+  /// Creating the UPLOAD intent.
+  static Map<String, Object?> uploadIntent(Map<String, Object?> action) => {
+    'method': 'POST',
+    'host': _cozy,
+    'path': '/intents',
+    'body': 'UPLOAD',
+    ...action,
+  };
+
+  /// Minting the blob URL Drive downloads the attachment from.
+  static Map<String, Object?> blobUrlMint(Map<String, Object?> action) => {
+    'method': 'POST',
+    'host': 'jmap.',
+    'path': '/jmap',
+    'body': 'UnauthenticatedBlobAccess/set',
+    ...action,
+  };
+}

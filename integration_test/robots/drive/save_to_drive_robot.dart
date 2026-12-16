@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart' show expect, isFalse;
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:patrol/patrol.dart';
+import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_item_widget.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 import '../../base/core_robot.dart';
@@ -48,14 +50,33 @@ class SaveToDriveRobot extends CoreRobot {
   Future<void> save(DriveAttachment attachment) =>
       _tap(_action(_chip(attachment), _labels.saveToDrive));
 
+  /// A chip with a save in flight shows its Drive action but takes no taps.
+  Future<void> expectBusyActionIgnoresTaps(DriveAttachment attachment) async {
+    final action = _chip(attachment).$(LinagoraAttachmentDriveAction);
+    await action.waitUntilExists(timeout: TestTimeouts.medium);
+    expect($.tester.any(action.hitTestable()), isFalse, reason: 'Expected the busy action to ignore taps');
+  }
+
   Future<void> waitForSavedToast() =>
       _savedToast.waitUntilVisible(timeout: TestTimeouts.medium);
 
   Future<void> waitForToast(String text) => $(text).waitUntilVisible(timeout: TestTimeouts.medium);
 
-  /// Neither the Drive chip nor a Save to Drive action is on screen.
-  Future<void> expectNoSaveAction() => waitForCondition(() async {
-    await $.pump();
-    return !$(Semantics).which<Semantics>((widget) => widget.properties.label == _labels.saveToDrive).exists;
-  }, reason: 'Expected no Save to Drive action');
+  /// The attachment's chip is on screen and offers no Save to Drive action.
+  Future<void> expectNoSaveAction(DriveAttachment attachment) async {
+    final chip = _chip(attachment);
+    await chip.waitUntilExists(timeout: TestTimeouts.medium);
+    await waitForCondition(() async {
+      await $.pump();
+      return !_action(chip, _labels.saveToDrive).exists;
+    }, reason: 'Expected no Save to Drive action');
+  }
+
+  /// Without Save (preference off or upload unsupported) the attachment is a plain item, with no Drive chip.
+  Future<void> expectNoDriveChip(DriveAttachment attachment) async {
+    await $(AttachmentItemWidget)
+        .which<AttachmentItemWidget>((widget) => widget.attachment.name == attachment.name)
+        .waitUntilExists(timeout: TestTimeouts.medium);
+    expect($.tester.any(_chip(attachment)), isFalse, reason: 'Expected no Drive chip');
+  }
 }
