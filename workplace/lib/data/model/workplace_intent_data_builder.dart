@@ -8,12 +8,14 @@ abstract final class WorkplaceIntentDataBuilder {
       switch (config) {
         WorkplacePickIntentConfig() => WorkplaceAction.pick,
         WorkplaceUploadIntentConfig() => WorkplaceAction.upload,
+        WorkplaceLookupIntentConfig() => WorkplaceAction.lookup,
       };
 
   static Map<String, dynamic> dataOf(WorkplaceIntentConfig config) =>
       switch (config) {
         WorkplacePickIntentConfig() => _pickData(config),
         WorkplaceUploadIntentConfig() => _uploadData(config),
+        WorkplaceLookupIntentConfig() => _lookupData(config),
       };
 
   static Map<String, dynamic> _uploadData(WorkplaceUploadIntentConfig config) => {
@@ -21,6 +23,10 @@ abstract final class WorkplaceIntentDataBuilder {
         'folderId': WorkplaceMagicFolder.mail.value,
         'name': config.request.name,
         'reference': config.request.reference.toJson(),
+      };
+
+  static Map<String, dynamic> _lookupData(WorkplaceLookupIntentConfig config) => {
+        'references': [for (final ref in config.references) ref.toJson()],
       };
 
   static Map<String, dynamic> _pickData(WorkplacePickIntentConfig config) =>
