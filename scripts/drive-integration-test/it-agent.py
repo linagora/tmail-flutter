@@ -1,0 +1,81 @@
+"""Host helper for the Drive IT: the emulator reaches it at http://10.0.2.2:8098.
+
+POST /reset  puts the stack back in a known state (gate rules, Drive files, Chrome).
+POST /verify checks the DRIVE_IT_EXPECT lines in the body against Drive.
+Single-threaded: one test talks to it at a time. Nothing from a body reaches a command line
+except the path of a temp file this script names.
+"""
+import itertools
+import os
+import pathlib
+import subprocess
+import sys
+import urllib.request
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+HERE = pathlib.Path(__file__).resolve().parent
+WORK = pathlib.Path(os.environ['IT_WORK'])
+GATE_RESET = 'http://127.0.0.1:8099/__gate/reset'
+TIMEOUT = 180
+counter = itertools.count(1)
+
+
+def run(command):
+    """None on success, else the tail of the output."""
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return f'{command[-1]} timed out after {TIMEOUT}s'
+    if done.returncode == 0:
+        return None
+    return '\n'.join((done.stdout + done.stderr).splitlines()[-40:])
+
+
+def reset_gate():
+    request = urllib.request.Request(GATE_RESET, method='POST')
+    try:
+        with urllib.request.urlopen(request, timeout=10):
+            return None
+    except OSError as error:
+        return f'The fault gate is down: {error}'
+
+
+def reset(_body):
+    # The gate rules go first: the Drive reset runs through the gate.
+    return (reset_gate()
+            or run(['bash', str(HERE / 'drive-reset.sh')])
+            or run(['bash', str(HERE / 'chrome-reset.sh')]))
+
+
+def verify(body):
+    lines = body.decode('utf-8', 'replace')
+    expect = WORK / f'expect-{next(counter)}'
+    expect.write_text(lines)
+    # The smoke test saves nothing, so only a test that logged expectations must find them.
+    flags = ['--require'] if 'DRIVE_IT_EXPECT|' in lines else []
+    return run(['bash', str(HERE / 'drive-verify.sh'), *flags, str(expect)])
+
+
+ROUTES = {'/reset': reset, '/verify': verify}
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(204 if self.path == '/health' else 404)
+        self.end_headers()
+
+    def do_POST(self):
+        handler = ROUTES.get(self.path)
+        body = self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 1 << 20))
+        error = handler(body) if handler else 'Unknown route'
+        self.send_response(404 if handler is None else 500 if error else 204)
+        self.end_headers()
+        if error:
+            self.wfile.write(error.encode())
+
+    def log_message(self, fmt, *args):
+        print(fmt % args, file=sys.stderr, flush=True)
+
+
+if __name__ == '__main__':
+    HTTPServer(('127.0.0.1', 8098), Handler).serve_forever()

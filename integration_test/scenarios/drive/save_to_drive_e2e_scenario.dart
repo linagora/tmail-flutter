@@ -21,12 +21,15 @@ import '../../models/provisioning_email.dart';
 import '../../robots/drive/mobile_oidc_login_robot.dart';
 import '../../robots/email_robot.dart';
 import '../../robots/drive/save_to_drive_robot.dart';
+import '../../utils/drive_it_agent.dart';
 import '../../utils/jmap/jmap_test_client.dart';
 import '../../utils/wait_for_condition.dart';
 
 abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMixin {
   SaveToDriveE2eScenario(super.$, this.robots) {
-    addTearDown(() => debugPrintSynchronously('DRIVE_IT_EXPECT_TOTAL|${_driveExpectations.length}'));
+    addTearDown(
+      () => DriveItAgent().verify([..._driveExpectations, 'DRIVE_IT_EXPECT_TOTAL|${_driveExpectations.length}']),
+    );
   }
 
   static const _email = 'user1@twake.local';
@@ -47,6 +50,7 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
   );
 
   Future<void> setUpAccount() async {
+    await DriveItAgent().reset();
     debugPrint('DRIVE_IT_RUN_ID=$runId');
     await loginWithOidc(const OidcLoginPlan.first());
     await openDrivePreference();
@@ -105,7 +109,7 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
 
   Future<void> backToInbox() => EmailRobot($).onTapBackButton();
 
-  /// run.sh collects these lines and drive-verify.sh checks them against Drive.
+  /// The IT agent checks these lines against Drive when the test ends.
   void expectDriveFile(DriveAttachment attachment, {required int count, String folder = '/Downloads/Mail'}) {
     final line = 'DRIVE_IT_EXPECT|$folder|${attachment.name}|$count';
     debugPrintSynchronously(line);
