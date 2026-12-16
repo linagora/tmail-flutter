@@ -127,7 +127,7 @@ docker run -d -q --name drive-it-wellknown --network "$network" --network-alias 
   -v "$here/wellknown.conf:/etc/nginx/conf.d/default.conf:ro" nginx:alpine >/dev/null
 docker run -d -q --name drive-it-fault-gate --network "$network" --network-alias fault-gate \
   --label tmail.it=drive --label "tmail.it.run=$owner" -p 127.0.0.1:8099:8080 \
-  -v "$here/fault-gate.py:/gate.py:ro" python:3.12-alpine python -u /gate.py >/dev/null
+  -v "$here/fault-gate.py:/gate.py:ro" -v "$here/gate_drive_files.py:/gate_drive_files.py:ro" python:3.12-alpine python -u /gate.py >/dev/null
 gate_up() {
   local response
   response="$(curl -q -s -o /dev/null -D - -w '%{http_code}' --noproxy '*' \

@@ -1,6 +1,6 @@
 """Host helper for the Drive IT: the emulator reaches it at http://10.0.2.2:8098.
 
-POST /reset  puts the stack back in a known state (gate rules, Drive files, Chrome).
+POST /reset  puts the stack back in a known state (gate rules, Drive files, the gate's Drive token, Chrome).
 POST /verify checks the DRIVE_IT_EXPECT lines in the body against Drive.
 POST /verify-nothing-saved is the same for a test that saves nothing (the smoke test).
 Single-threaded: one test talks to it at a time. Nothing from a body reaches a command line
@@ -52,6 +52,7 @@ def reset(_body):
     # The gate rules go first: the Drive reset runs through the gate.
     return (reset_gate()
             or run(['bash', str(HERE / 'drive-reset.sh')])
+            or run(['bash', str(HERE / 'gate-token.sh')])
             or run(['bash', str(HERE / 'chrome-reset.sh')]))
 
 
