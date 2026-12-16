@@ -228,6 +228,46 @@ void main() {
       expect(CssScopeUtils.scope(css, root), scoped(css.replaceFirst('@font-face', '@dropped-font-face')));
     });
 
+    // A `{}` inside `(`, `[` or a function belongs to the prelude or value
+    // around it, so it neither starts nor ends a rule.
+    test('should rewrite body in a grouping rule whose prelude nests a {} block in parentheses', () {
+      expect(
+        CssScopeUtils.scope('@media all, (x{}) { body { margin: 0 } }', root),
+        scoped('@media all, (x{}) { ${scopeRoot('body')} { margin: 0 } }'),
+      );
+    });
+
+    test('should rewrite html after a {} block nested in a function of the same selector', () {
+      expect(
+        CssScopeUtils.scope(':is({}@x, *) html{color:red}', root),
+        scoped(':is({}@x, *) ${scopeRoot('html')}{color:red}'),
+      );
+      expect(
+        CssScopeUtils.scope(r'htmlurl(\body{margin:0}@media)html', root),
+        scoped(r'htmlurl(\body{margin:0}@media)' + scopeRoot('html')),
+      );
+    });
+
+    test('should not rewrite body in a declaration after a {} block nested in a function', () {
+      const css = 'a:is({}@media){font-family: body} [x{}] html {}';
+
+      expect(
+        CssScopeUtils.scope(css, root),
+        scoped('a:is({}@media){font-family: body} [x{}] ${scopeRoot('html')} {}'),
+      );
+    });
+
+    // The stack scan this replaced took about 7 s on this input.
+    test('should scope braces nested deep in blocks and parentheses within 2 seconds', () {
+      final css = '${'{' * 40000}(${'{}' * 40000}';
+
+      final stopwatch = Stopwatch()..start();
+      CssScopeUtils.scope(css, root);
+      stopwatch.stop();
+
+      expect(stopwatch.elapsedMilliseconds, lessThan(2000));
+    });
+
     test('should restart selector detection after a statement at-rule', () {
       expect(
         CssScopeUtils.scope('@charset "utf-8"; body {}', root),

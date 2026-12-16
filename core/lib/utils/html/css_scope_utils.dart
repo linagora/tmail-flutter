@@ -231,6 +231,8 @@ class _CssBlockConfiner {
 
   final List<_CodeUnit> _codeUnits;
   final List<_CodeUnit> _expectedClosings = [];
+  /// How many `(` and `[` of [_expectedClosings] are open.
+  int _openGroupings = 0;
   final List<_Identifier> _rewrites = [];
   final _RuleContext _rules = _RuleContext();
   int _index = 0;
@@ -303,11 +305,13 @@ class _CssBlockConfiner {
   void _consumeDelimiter(_CodeUnit current) {
     final closing = _CodeUnit.closingOf[current];
     if (closing != null) {
+      _rules.onToken(_isRuleBlockBrace(current, _CodeUnit.openBrace) ? _TokenKind.openBrace : _TokenKind.other);
       _expectedClosings.add(closing);
-      _rules.onToken(current == _CodeUnit.openBrace ? _TokenKind.openBrace : _TokenKind.other);
+      _countGrouping(closing, 1);
     } else if (_isExpectedClosing(current)) {
       _expectedClosings.removeLast();
-      _rules.onToken(current == _CodeUnit.closeBrace ? _TokenKind.closeBrace : _TokenKind.other);
+      _countGrouping(current, -1);
+      _rules.onToken(_isRuleBlockBrace(current, _CodeUnit.closeBrace) ? _TokenKind.closeBrace : _TokenKind.other);
     } else if (_isUnmatchedCloseBrace(current)) {
       _codeUnits[_index] = _CodeUnit.space;
     } else {
@@ -339,6 +343,18 @@ class _CssBlockConfiner {
       _rules.onToken(_TokenKind.atKeyword);
     }
   }
+
+  void _countGrouping(_CodeUnit closing, int delta) {
+    if (closing != _CodeUnit.closeBrace) {
+      _openGroupings += delta;
+    }
+  }
+
+  /// A `{` or `}` inside `(`, `[` or a function is part of the prelude or
+  /// value around it (CSS Syntax 3, consume a simple block), so it neither
+  /// starts nor ends a rule.
+  bool _isRuleBlockBrace(_CodeUnit codeUnit, _CodeUnit brace) =>
+      codeUnit == brace && _openGroupings == 0;
 
   bool _isExpectedClosing(_CodeUnit codeUnit) =>
       _expectedClosings.isNotEmpty && _expectedClosings.last == codeUnit;
