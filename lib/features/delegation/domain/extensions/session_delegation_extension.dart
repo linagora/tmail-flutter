@@ -2,6 +2,7 @@ import 'package:delegation/utils/delegation_constants.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/account/account.dart';
 import 'package:jmap_dart_client/jmap/core/capability/capability_identifier.dart';
+import 'package:jmap_dart_client/jmap/core/capability/default_capability.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:model/extensions/session_extension.dart';
 
@@ -17,6 +18,13 @@ extension SessionDelegationExtension on Session {
       accountId != null && isDelegatedAccount(accountId) ? accountId : this.accountId;
 
   bool get supportsDelegation => capabilities.containsKey(DelegationConstants.delegationCapability);
+
+  /// The owner can let a delegate send only on their behalf. Without it every delegate sends as the owner.
+  bool get supportsDelegateSendAs {
+    final capability = capabilities[DelegationConstants.delegationCapability];
+    return capability is DefaultCapability &&
+        capability.properties?[DelegationConstants.sendAsSupportedProperty] == true;
+  }
 
   /// Owner mailboxes on this session that [isDelegatedAccount] accepts.
   Iterable<MapEntry<AccountId, Account>> get delegatedAccounts =>

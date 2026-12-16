@@ -67,6 +67,35 @@ void main() {
     });
   });
 
+  group('DelegateRepositoryImpl.addDelegates with sendAs', () {
+    test('should pass sendAs false through to the API', () async {
+      final addResult = AddDelegatesResult(addedUsernames: ['bob@example.com'], rejectedUsernames: {}, delegates: []);
+      when(api.addDelegates(accountId, usernames, sendAs: false)).thenAnswer((_) async => addResult);
+
+      expect(await repository.addDelegates(accountId, usernames, sendAs: false), addResult);
+      verify(api.addDelegates(accountId, usernames, sendAs: false)).called(1);
+      verifyNever(api.addDelegates(accountId, usernames, sendAs: true));
+    });
+  });
+
+  group('DelegateRepositoryImpl.updateDelegateSendAs', () {
+    test('should pass accountId, delegate and sendAs through to the API', () async {
+      when(api.updateDelegateSendAs(accountId, delegate, false)).thenAnswer((_) async => [delegate]);
+
+      expect(await repository.updateDelegateSendAs(accountId, delegate, false), [delegate]);
+      verify(api.updateDelegateSendAs(accountId, delegate, false)).called(1);
+    });
+
+    test('should rethrow the API exception', () async {
+      when(api.updateDelegateSendAs(accountId, delegate, true)).thenThrow(StateError('refused'));
+
+      await expectLater(
+        repository.updateDelegateSendAs(accountId, delegate, true),
+        throwsA(isA<StateError>()),
+      );
+    });
+  });
+
   group('DelegateRepositoryImpl.removeDelegate', () {
     final removeResult = RemoveDelegateResult(removedDelegate: delegate, delegates: []);
 

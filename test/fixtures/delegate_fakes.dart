@@ -11,9 +11,12 @@ class FakeDelegateRepository implements DelegateRepository {
   final List<AccountId> getCalls = [];
   final List<Completer<List<Delegate>>> pendingGets = [];
   final List<Set<String>> addCalls = [];
+  final List<bool> addSendAs = [];
   final List<Completer<AddDelegatesResult>> pendingAdds = [];
   final List<(AccountId, Delegate)> removeCalls = [];
   final List<Completer<RemoveDelegateResult>> pendingRemoves = [];
+  final List<(AccountId, Delegate, bool)> updateSendAsCalls = [];
+  final List<Completer<List<Delegate>?>> pendingSendAsUpdates = [];
 
   @override
   Future<List<Delegate>> getDelegates(AccountId accountId) {
@@ -24,8 +27,9 @@ class FakeDelegateRepository implements DelegateRepository {
   }
 
   @override
-  Future<AddDelegatesResult> addDelegates(AccountId accountId, Set<String> usernames) {
+  Future<AddDelegatesResult> addDelegates(AccountId accountId, Set<String> usernames, {bool sendAs = true}) {
     addCalls.add(usernames);
+    addSendAs.add(sendAs);
     final add = Completer<AddDelegatesResult>();
     pendingAdds.add(add);
     return add.future;
@@ -37,5 +41,13 @@ class FakeDelegateRepository implements DelegateRepository {
     final remove = Completer<RemoveDelegateResult>();
     pendingRemoves.add(remove);
     return remove.future;
+  }
+
+  @override
+  Future<List<Delegate>?> updateDelegateSendAs(AccountId accountId, Delegate delegate, bool sendAs) {
+    updateSendAsCalls.add((accountId, delegate, sendAs));
+    final update = Completer<List<Delegate>?>();
+    pendingSendAsUpdates.add(update);
+    return update.future;
   }
 }

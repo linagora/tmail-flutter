@@ -4,6 +4,7 @@ import 'package:jmap_dart_client/http/http_client.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/error/set_error.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:jmap_dart_client/jmap/core/patch_object.dart';
 import 'package:jmap_dart_client/jmap/core/request/request_invocation.dart';
 import 'package:jmap_dart_client/jmap/core/response/response_object.dart';
 import 'package:jmap_dart_client/jmap/jmap_request.dart';
@@ -31,7 +32,7 @@ class DelegateApi with HandleSetErrorMixin {
     return response?.list ?? [];
   }
 
-  Future<AddDelegatesResult> addDelegates(AccountId accountId, Set<String> usernames) async {
+  Future<AddDelegatesResult> addDelegates(AccountId accountId, Set<String> usernames, {bool sendAs = true}) async {
     final builder = JmapRequestBuilder(_httpClient, ProcessingInvocation());
     final setMethod = SetDelegateMethod(accountId);
     final creationIdToUsername = <Id, String>{};
@@ -39,7 +40,7 @@ class DelegateApi with HandleSetErrorMixin {
     for (final username in usernames) {
       final creationId = Id('c$index');
       creationIdToUsername[creationId] = username;
-      setMethod.addCreate(creationId, DelegateCreation(username: username));
+      setMethod.addCreate(creationId, DelegateCreation(username: username, sendAs: sendAs));
       index++;
     }
     final setInvocation = builder.invocation(setMethod);
@@ -96,6 +97,29 @@ class DelegateApi with HandleSetErrorMixin {
       removedDelegate: delegate,
       delegates: _readDelegatesOrNull(result, getInvocation.methodCallId),
     );
+  }
+
+  /// Lets [delegate] send as me, or only on my behalf. Returns the list re-read in the same request, null when that read failed.
+  Future<List<Delegate>?> updateDelegateSendAs(AccountId accountId, Delegate delegate, bool sendAs) async {
+    final builder = JmapRequestBuilder(_httpClient, ProcessingInvocation());
+    final setMethod = SetDelegateMethod(accountId)
+      ..addUpdates({delegate.id: PatchObject({'sendAs': sendAs})});
+    final setInvocation = builder.invocation(setMethod);
+    final getMethod = GetDelegateMethod(accountId);
+    final getInvocation = builder.invocation(getMethod);
+
+    final result = await (builder..usings(setMethod.requiredCapabilities)).build().execute();
+
+    final setResponse = result.parse<SetDelegateResponse>(
+      setInvocation.methodCallId,
+      SetDelegateResponse.deserialize,
+    );
+
+    if (setResponse?.updated?.containsKey(delegate.id) != true) {
+      throw parseErrorForSetResponse(setResponse, delegate.id);
+    }
+
+    return _readDelegatesOrNull(result, getInvocation.methodCallId);
   }
 
   /// The list re-read in the same request, null when that read failed.

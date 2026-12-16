@@ -19,8 +19,14 @@ class DelegateDatasourceImpl extends DelegateDatasource {
   }
 
   @override
-  Future<AddDelegatesResult> addDelegates(AccountId accountId, Set<String> usernames) {
-    return Future.sync(() => _delegateApi.addDelegates(accountId, usernames))
+  Future<AddDelegatesResult> addDelegates(AccountId accountId, Set<String> usernames, {bool sendAs = true}) {
+    return Future.sync(() => _delegateApi.addDelegates(accountId, usernames, sendAs: sendAs))
+        .catchError(_exceptionThrower.throwException);
+  }
+
+  @override
+  Future<List<Delegate>?> updateDelegateSendAs(AccountId accountId, Delegate delegate, bool sendAs) {
+    return Future.sync(() => _delegateApi.updateDelegateSendAs(accountId, delegate, sendAs))
         .catchError(_exceptionThrower.throwException);
   }
 

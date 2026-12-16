@@ -6,7 +6,9 @@ import 'package:tmail_ui_user/features/delegation/domain/model/remove_delegate_r
 abstract class DelegateDatasource {
   Future<List<Delegate>> getDelegates(AccountId accountId);
 
-  Future<AddDelegatesResult> addDelegates(AccountId accountId, Set<String> usernames);
+  Future<AddDelegatesResult> addDelegates(AccountId accountId, Set<String> usernames, {bool sendAs = true});
+
+  Future<List<Delegate>?> updateDelegateSendAs(AccountId accountId, Delegate delegate, bool sendAs);
 
   Future<RemoveDelegateResult> removeDelegate(AccountId accountId, Delegate delegate);
 }

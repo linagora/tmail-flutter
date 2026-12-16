@@ -252,6 +252,122 @@ void main() {
     });
   });
 
+  group('DelegateApi.addDelegates with sendAs', () {
+    test('should send sendAs false on every create when the delegates may only send on my behalf', () async {
+      replyToSetThenGet(
+        request: {
+          'using': using,
+          'methodCalls': [
+            [
+              'Delegate/set',
+              {
+                'accountId': 'account-a',
+                'create': {
+                  'c0': {'username': 'bob@example.com', 'sendAs': false},
+                },
+              },
+              'c0',
+            ],
+            ['Delegate/get', {'accountId': 'account-a'}, 'c1'],
+          ],
+        },
+        setResponse: {
+          'accountId': 'account-a',
+          'newState': 's2',
+          'created': {
+            'c0': {'id': 'delegate-1'},
+          },
+        },
+        getResponse: {
+          'accountId': 'account-a',
+          'list': [
+            {'id': 'delegate-1', 'username': 'bob@example.com', 'sendAs': false},
+          ],
+          'notFound': [],
+        },
+      );
+
+      final result = await api.addDelegates(accountId, {'bob@example.com'}, sendAs: false);
+
+      expect(result.addedUsernames, ['bob@example.com']);
+      expect(result.delegates!.single.sendAs, isFalse);
+    });
+  });
+
+  group('DelegateApi.updateDelegateSendAs', () {
+    Map<String, dynamic> updateRequest(bool sendAs) => {
+      'using': using,
+      'methodCalls': [
+        [
+          'Delegate/set',
+          {
+            'accountId': 'account-a',
+            'update': {
+              'delegate-1': {'sendAs': sendAs},
+            },
+          },
+          'c0',
+        ],
+        ['Delegate/get', {'accountId': 'account-a'}, 'c1'],
+      ],
+    };
+    const updatedBob = {'updated': {'delegate-1': null}};
+
+    void replyToUpdate(bool sendAs, Map<String, Object?> setOutcome, {Object? getResponse, List<Object> list = const []}) =>
+        replyToSetThenGet(
+          request: updateRequest(sendAs),
+          setResponse: {'accountId': 'account-a', 'newState': 's2', ...setOutcome},
+          getResponse: getResponse ?? {'accountId': 'account-a', 'list': list, 'notFound': []},
+        );
+
+    test('should send the patch then get in one request and return the refreshed list', () async {
+      replyToUpdate(false, updatedBob, list: [
+        {'id': 'delegate-1', 'username': 'bob@example.com', 'sendAs': false},
+      ]);
+
+      final delegates = await api.updateDelegateSendAs(accountId, bob, false);
+
+      expect(httpCallCount, 1);
+      expect(delegates, [Delegate(id: Id('delegate-1'), username: 'bob@example.com', sendAs: false)]);
+    });
+
+    test('should send sendAs true when the owner lets the delegate send as them again', () async {
+      replyToUpdate(true, updatedBob, list: [
+        {'id': 'delegate-1', 'username': 'bob@example.com', 'sendAs': true},
+      ]);
+
+      final delegates = await api.updateDelegateSendAs(accountId, bob, true);
+
+      expect(delegates!.single.sendAs, isTrue);
+    });
+
+    for (final (description, setOutcome) in [
+      ('should throw when the server does not update the delegate', <String, Object?>{
+        'notUpdated': {
+          'delegate-1': {'type': 'notFound'},
+        },
+      }),
+      ('should throw when the server updates another delegate only', <String, Object?>{
+        'updated': {'delegate-2': null},
+      }),
+    ]) {
+      test(description, () async {
+        replyToUpdate(false, setOutcome);
+
+        await expectLater(
+          api.updateDelegateSendAs(accountId, bob, false),
+          throwsA(isA<UnknownMethodResponse>()),
+        );
+      });
+    }
+
+    test('should return delegates null when get answers an error after a successful update', () async {
+      replyToUpdate(false, updatedBob, getResponse: ['error', {'type': 'serverFail'}, 'c1']);
+
+      expect(await api.updateDelegateSendAs(accountId, bob, false), isNull);
+    });
+  });
+
   group('DelegateApi.removeDelegate', () {
     final setThenGetDestroyRequest = {
       'using': using,

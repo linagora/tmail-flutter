@@ -12,10 +12,10 @@ class AddDelegatesInteractor {
   AddDelegatesInteractor(this._repository);
 
   /// Always acts on my personal account: the server refuses a delegated one.
-  Stream<Either<Failure, Success>> execute(Session session, Set<String> usernames) async* {
+  Stream<Either<Failure, Success>> execute(Session session, Set<String> usernames, {bool sendAs = true}) async* {
     try {
       yield Right(AddingDelegates());
-      final result = await _repository.addDelegates(session.accountId, usernames);
+      final result = await _repository.addDelegates(session.accountId, usernames, sendAs: sendAs);
       yield Right(AddDelegatesSuccess(result));
     } catch (e) {
       yield Left(AddDelegatesFailure(e));
