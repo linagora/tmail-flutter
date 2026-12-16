@@ -274,10 +274,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-16, [UI] The composer of a delegated mailbox always shows From, and a locked "Sent by" shows the bare address
 
-- Decision: a composer writing from a delegated mailbox always shows the From row, as it does for a team identity. The "Sent by" row shows only the writer's address. It carries a lock when a team or the mailbox owner sets it, and no lock when the delegate picked "Send on behalf" from More.
+- Decision: a composer writing from a delegated mailbox always shows the From row, as it does for a team identity. The "Sent by" row shows only the writer's address. It carries a lock when a team or the mailbox owner sets it, and no lock when the delegate picked "Send on behalf" from More. While the owner's rule is still loading, the row already shows the locked on-behalf line, the way Send goes out if the rule never comes. The row uses the label and address text of the To row, and the email view draws its "Sent by" line like its To line.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5326.
 - Why: mail from a delegated mailbox goes out in the owner's name, so the user must see whose name before sending. The lock tells a line the user cannot change from one they can. This matches the reference web client.
-- Scope: `team_mailbox_sender_extension.dart`, `session_delegation_extension.dart`, `sent_by_composer_widget.dart`, `delegate_sender_extension.dart`, `delegated_send_mode.dart`.
+- Scope: `team_mailbox_sender_extension.dart`, `session_delegation_extension.dart`, `sent_by_composer_widget.dart`, `delegate_sender_extension.dart`, `delegated_send_mode.dart`, `email_sent_by_line.dart`, `email_recipient_line_styles.dart`.
 
 ## 2026-12-16, [UI] A delegate row in Settings puts "Send as me" on the name line from 480 px wide
 
@@ -295,7 +295,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-16, [Tech] The delegated Sender is my own address and an outdated send-as answer triggers a reload
 
-- Decision: the `Sender` of a delegated send is the signed-in user's address from the session (`ActiveAccount.writerEmailAddress`), named after their own identity unless that name only repeats the address. When the list changes in Settings (another send-as change, an add or a remove) while a send-as change runs, that change reads the list again instead of showing the list it re-read. The owner's rule is read once and retried at most twice when it fails.
+- Decision: the `Sender` of a delegated send is the signed-in user's address from the session (`ActiveAccount.writerEmailAddress`), named after their own identity unless that name only repeats the address. When the session names no address of the user, no `Sender` is sent (never the bare username), so the server decides. Send waits for the owner's rule and the team anonymity default at the same time. When the list changes in Settings (another send-as change, an add or a remove) while a send-as change runs, that change reads the list again instead of showing the list it re-read. The owner's rule is read once and retried at most twice when it fails.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5326.
 - Why: a username that is not an address would make the server refuse the `Sender`, a late answer would put back a permission or a delegate the user already changed, and a server that keeps failing should cost three reads per composer, not ten.
 - Scope: `active_account.dart`, `delegated_send_mode_provider.dart`, `delegated_send_mode_tracker.dart`, `my_delegates_notifier.dart`, `delegated_send_as_provider.dart`.

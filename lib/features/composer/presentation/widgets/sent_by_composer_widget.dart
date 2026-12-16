@@ -7,6 +7,7 @@ import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:model/extensions/email_address_extension.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/mobile/from_composer_mobile_widget_style.dart';
+import 'package:tmail_ui_user/features/composer/presentation/styles/recipient_composer_widget_style.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 /// Read-only "Sent by" line shown under From for a team identity, or when I send on the owner's behalf.
@@ -34,6 +35,7 @@ class SentByComposerWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final appLocalizations = AppLocalizations.of(context);
     final onSendAnonymously = this.onSendAnonymously;
+    // Same label and address text as the To row, so every header row reads alike.
     return Container(
       key: const Key(UiKeys.composerSentByRow),
       decoration: const BoxDecoration(border: FromComposerMobileWidgetStyle.border),
@@ -44,9 +46,9 @@ class SentByComposerWidget extends StatelessWidget {
         children: [
           Text(
             '${appLocalizations.sentBy}:',
-            style: FromComposerMobileWidgetStyle.prefixTextStyle,
+            style: RecipientComposerWidgetStyle.prefixLabelTextStyle,
           ),
-          const SizedBox(width: FromComposerMobileWidgetStyle.space),
+          const SizedBox(width: RecipientComposerWidgetStyle.space),
           if (isLocked)
             const Padding(
               key: Key(UiKeys.composerSentByLockIcon),
@@ -62,7 +64,7 @@ class SentByComposerWidget extends StatelessWidget {
                 maxLines: 1,
                 softWrap: false,
                 overflow: CommonTextStyle.defaultTextOverFlow,
-                style: FromComposerMobileWidgetStyle.buttonSubTitleTextStyle,
+                style: RecipientComposerWidgetStyle.inputTextStyle,
               ),
             ),
           ),

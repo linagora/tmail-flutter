@@ -27,6 +27,9 @@ class DelegatedSendMode with EquatableMixin {
   DelegatedSendMode get onBehalfOnly =>
       DelegatedSendMode(right: DelegateSendRight.onBehalfOnly, isOnBehalfChosen: isOnBehalfChosen, writer: writer);
 
+  /// What the Sent by row shows: while the rule loads, the on-behalf send that Send falls back to if it never comes.
+  DelegatedSendMode get shown => isPending ? onBehalfOnly : this;
+
   @override
   List<Object?> get props => [right, isOnBehalfChosen, writer];
 }

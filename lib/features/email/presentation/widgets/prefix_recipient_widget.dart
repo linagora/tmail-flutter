@@ -1,8 +1,7 @@
-import 'package:core/presentation/extensions/color_extension.dart';
-import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:model/email/prefix_email_address.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/prefix_email_address_extension.dart';
+import 'package:tmail_ui_user/features/email/presentation/styles/email_recipient_line_styles.dart';
 
 class PrefixRecipientWidget extends StatelessWidget {
   final PrefixEmailAddress prefixEmailAddress;
@@ -20,12 +19,7 @@ class PrefixRecipientWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final bodyWidget = Text(
       '${prefixEmailAddress.asName(context)}:',
-      style: ThemeUtils.textStyleInter400.copyWith(
-        fontSize: 14,
-        height: 1,
-        letterSpacing: -0.14,
-        color: isMobileResponsive ? AppColor.gray6D7885 : AppColor.gray9AA7B6,
-      ),
+      style: EmailRecipientLineStyles.labelTextStyle(isMobileResponsive: isMobileResponsive),
     );
 
     if (padding != null) {

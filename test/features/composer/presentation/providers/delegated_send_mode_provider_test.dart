@@ -275,5 +275,16 @@ void main() {
         mode(DelegateSendRight.onBehalfOnly, chosen: true),
       );
     });
+
+    test('SHOULD show the on-behalf fallback WHEN the rule is still loading', () {
+      expect(mode(DelegateSendRight.pending).shown, mode(DelegateSendRight.onBehalfOnly));
+      expect(mode(DelegateSendRight.pending).shown.isSendingOnBehalf, isTrue);
+    });
+
+    test('SHOULD show the known rule as it is WHEN it has loaded', () {
+      for (final right in DelegateSendRight.values.where((right) => right != DelegateSendRight.pending)) {
+        expect(mode(right, chosen: true).shown, mode(right, chosen: true));
+      }
+    });
   });
 }

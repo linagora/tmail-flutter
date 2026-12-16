@@ -1129,8 +1129,7 @@ class ComposerController extends BaseController
     required ComposerArguments arguments,
     required String emailContent,
   }) async {
-    await waitForTeamAnonymityDefault();
-    await waitForDelegateSendRight();
+    await waitForSendRules();
     if (!context.mounted || _isClosingComposer) {
       _sendButtonState = ButtonState.enabled;
       return;

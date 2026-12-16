@@ -29,11 +29,9 @@ extension SessionDelegationExtension on Session {
   /// The owner of [accountId] may have limited me to sending on their behalf.
   bool mayLimitSendAs(AccountId accountId) => supportsDelegateSendAs && isDelegatedAccount(accountId);
 
-  /// The signed-in user's address, the only `Sender` the server accepts, even when the username is not an address.
-  String get writerEmailAddress {
-    final address = getOwnEmailAddressOrEmpty();
-    return address.isEmpty ? username.value : address;
-  }
+  /// The signed-in user's address, the only `Sender` the server accepts. Empty when the session names none:
+  /// a username that is not an address would only make the server refuse the `Sender`.
+  String get writerEmailAddress => getOwnEmailAddressOrEmpty();
 
   /// A delegated mailbox sends in its owner's name, so its composer always shows From.
   bool composerAlwaysShowsFrom(AccountId accountId) => isDelegatedAccount(accountId);

@@ -5913,6 +5913,17 @@ void main() {
         expect(composerController!.composerSender, {aliceWriter});
       });
 
+      test('SHOULD NOT name a Sender WHEN the owner allows only on-behalf and no address of mine is known', () async {
+        await showBob();
+        mockMailboxDashBoardController.currentSession = DelegationFixtures.withSendAs(DelegationFixtures.sessionWithoutMyAddress());
+        composerController!.setupDelegateSendRight();
+
+        await answerDelegations([bobDelegation(sendAs: false)]);
+
+        expect(composerController!.isSendingOnBehalf, isTrue);
+        expect(composerController!.composerSender, isNull);
+      });
+
       test('SHOULD put me as Sender into the email request WHEN the owner allows only on-behalf', () async {
         await showBob();
         composerController!.setupDelegateSendRight();
@@ -6098,6 +6109,32 @@ void main() {
               isOnBehalfChosen: false,
               writer: EmailAddress(null, DelegationFixtures.aliceAddress),
             ));
+          });
+        });
+
+        test('SHOULD wait once for both rules WHEN neither the owner\'s rule nor the team default ever loads', () async {
+          await showBob();
+          final teamRoot = PresentationMailbox(MailboxId(Id('team-root')), namespace: Namespace('TeamMailbox[team@domain.tld]'));
+          mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+          addTearDown(() {
+            mockMailboxDashBoardController.mailboxesOverride = {};
+            composerController!.anonymityDefaultLoading = null;
+          });
+          composerController!.identitySelected.value = Identity(id: IdentityId(Id('team-identity')), email: 'team@domain.tld');
+          composerController!.isSendingAnonymouslyByDefault = null;
+          composerController!.anonymityDefaultLoading = Completer<void>().future;
+          fakeAsync((async) {
+            composerController!.setupDelegateSendRight();
+            var ready = false;
+            unawaited(composerController!.waitForSendRules().then((_) => ready = true));
+
+            // Both waits are 10 s: one second short of that, then the last second, never 20 s in a row.
+            async.elapse(const Duration(seconds: 9));
+            expect(ready, isFalse);
+            async.elapse(const Duration(seconds: 1));
+
+            expect(ready, isTrue);
+            expect(composerController!.delegatedSendMode?.right, DelegateSendRight.onBehalfOnly);
           });
         });
 

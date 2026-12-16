@@ -1,6 +1,7 @@
 import 'package:delegation/utils/delegation_constants.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/account/account.dart';
+import 'package:jmap_dart_client/jmap/core/capability/capability_properties.dart';
 import 'package:jmap_dart_client/jmap/core/capability/capability_identifier.dart';
 import 'package:jmap_dart_client/jmap/core/capability/default_capability.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
@@ -46,25 +47,25 @@ class DelegationFixtures {
     );
   }
 
+  /// A session where my username `alice` is not an address and my own account names none.
+  static Session sessionWithoutMyAddress() {
+    final base = session(username: 'alice');
+    final mine = base.accounts[aliceAccountId]!;
+    return _copy(base, accounts: {
+      ...base.accounts,
+      aliceAccountId: Account(AccountName('alice'), mine.isPersonal, mine.isReadOnly, mine.accountCapabilities),
+    });
+  }
+
   /// [session] whose delegation capability says the owner may limit a delegate to sending on their behalf, when [supported].
   static Session withSendAs(Session session, {bool supported = true}) {
     if (!supported) return session;
-    return Session(
-      {
-        ...session.capabilities,
-        DelegationConstants.delegationCapability: DefaultCapability(<String, dynamic>{
-          DelegationConstants.sendAsSupportedProperty: true,
-        }),
-      },
-      session.accounts,
-      session.primaryAccounts,
-      session.username,
-      session.apiUrl,
-      session.downloadUrl,
-      session.uploadUrl,
-      session.eventSourceUrl,
-      session.state,
-    );
+    return _copy(session, capabilities: {
+      ...session.capabilities,
+      DelegationConstants.delegationCapability: DefaultCapability(<String, dynamic>{
+        DelegationConstants.sendAsSupportedProperty: true,
+      }),
+    });
   }
 
   /// Same as [session] but without `urn:apache:james:params:jmap:delegation`.
@@ -74,18 +75,9 @@ class DelegationFixtures {
     bool listsBob = true,
     bool listsCarol = true,
   }) {
-    return Session(
-      {
-        personalOnlyCapability: DefaultCapability(<String, dynamic>{}),
-      },
-      _accounts(listsBob: listsBob, listsCarol: listsCarol),
-      {},
-      UserName(username),
-      Uri.parse('http://domain.com/jmap'),
-      Uri.parse('http://domain.com/download/{accountId}/{blobId}/?type={type}&name={name}'),
-      Uri.parse('http://domain.com/upload/{accountId}'),
-      Uri.parse('http://domain.com/eventSource?types={types}&closeAfter={closeafter}&ping={ping}'),
-      State(state),
+    return _copy(
+      session(username: username, state: state, listsBob: listsBob, listsCarol: listsCarol),
+      capabilities: {personalOnlyCapability: DefaultCapability(<String, dynamic>{})},
     );
   }
 
@@ -97,9 +89,9 @@ class DelegationFixtures {
   }) {
     final base = session();
     final mine = base.accounts[aliceAccountId]!;
-    return Session(
-      base.capabilities,
-      {
+    return _copy(
+      base,
+      accounts: {
         ...base.accounts,
         aliceAccountId: Account(mine.name, true, false, {
           ...mine.accountCapabilities,
@@ -109,15 +101,21 @@ class DelegationFixtures {
           for (final capability in capabilities) capability: DefaultCapability(<String, dynamic>{}),
         }),
       },
-      base.primaryAccounts,
-      base.username,
-      base.apiUrl,
-      base.downloadUrl,
-      base.uploadUrl,
-      base.eventSourceUrl,
-      base.state,
     );
   }
+
+  static Session _copy(Session base, {Map<CapabilityIdentifier, CapabilityProperties>? capabilities, Map<AccountId, Account>? accounts}) =>
+      Session(
+        capabilities ?? base.capabilities,
+        accounts ?? base.accounts,
+        base.primaryAccounts,
+        base.username,
+        base.apiUrl,
+        base.downloadUrl,
+        base.uploadUrl,
+        base.eventSourceUrl,
+        base.state,
+      );
 
   static Map<AccountId, Account> _accounts({
     required bool listsBob,
