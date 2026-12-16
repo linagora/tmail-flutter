@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jmap_dart_client/jmap/core/account/account.dart';
+import 'package:jmap_dart_client/jmap/core/session/session.dart';
+import 'package:jmap_dart_client/jmap/core/user_name.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
@@ -57,6 +60,39 @@ void main() {
         () => ActiveAccount.delegated(session, DelegationFixtures.aliceAccountId),
         throwsA(isA<AssertionError>()),
       );
+    });
+  });
+
+  group('writerEmailAddress', () {
+    test('is my username WHEN it is an address', () {
+      expect(ActiveAccount.delegated(session, DelegationFixtures.bobAccountId).writerEmailAddress, DelegationFixtures.aliceAddress);
+    });
+
+    test('is the address of my own account WHEN my username is not an address', () {
+      final mailbox = ActiveAccount.delegated(DelegationFixtures.session(username: 'alice'), DelegationFixtures.bobAccountId);
+
+      expect(mailbox.writerEmailAddress, DelegationFixtures.aliceAddress);
+    });
+
+    test('falls back to my username WHEN no address of mine is known', () {
+      final base = DelegationFixtures.session(username: 'alice');
+      final mine = base.accounts[DelegationFixtures.aliceAccountId]!;
+      final nameless = Session(
+        base.capabilities,
+        {
+          ...base.accounts,
+          DelegationFixtures.aliceAccountId: Account(AccountName('alice'), mine.isPersonal, mine.isReadOnly, mine.accountCapabilities),
+        },
+        base.primaryAccounts,
+        UserName('alice'),
+        base.apiUrl,
+        base.downloadUrl,
+        base.uploadUrl,
+        base.eventSourceUrl,
+        base.state,
+      );
+
+      expect(ActiveAccount.delegated(nameless, DelegationFixtures.bobAccountId).writerEmailAddress, 'alice');
     });
   });
 

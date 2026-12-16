@@ -265,6 +265,13 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: once a user logs out, as much of the account's data as possible must go. Tests pinning the logout before the registry showed two places where the registry left more on disk: the caches waited for the credential delete, and on web an unreadable token box was kept.
 - Scope: `session_end_handler.dart`, `credentials_session_teardown.dart`, `session_end_bindings.dart`, `token_oidc_cache_manager.dart`, `test/features/base/logout_regression_test.dart`.
 
+## 2026-12-16, [Architecture] The delegated send mode lives in Riverpod and the composer keeps a snapshot of it
+
+- Decision: in a delegated mailbox, the owner's rule (`delegatedSendAsProvider`), the delegate's remembered "Send on behalf" choice (`sendOnBehalfChoiceProvider`, keyed and stored in SharedPreferences per user and owner address, so a session reload keeps it) and the writer identity are combined by `delegatedSendModeProvider`. The composer UI watches it through `ComposerSendModeBuilder`. `ComposerController` holds only a plain `DelegatedSendMode?` snapshot, filled by the `DelegatedSendModeListener` bridge widget with `listenManual`, for the request it builds off the tree (send, draft, auto-save, reload snapshot). The composer holds one plain field, a `DelegatedSendModeTracker` set once in `onInit` before the first frame: it keeps the mailbox that keys the providers, the last mode the bridge hands over and the wait before Send, so `ComposerController` adds no Rx, no `Obx` and no send-mode logic. Its widgets get only the mailbox and a callback, never the controller. `isSendingAnonymously` stays Rx as decided on 2026-12-09.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5326.
+- Why: the choice is shared live by every open composer and survives a restart, which per-controller Rx state cannot do. The bridge follows ADR-0092, so the controller never reads a container. When the rule is unknown at send time, the send waits at most 10 seconds and then sends on behalf, which never claims more than the delegate may.
+- Scope: `delegated_send_mode_provider.dart`, `delegated_send_mode.dart`, `delegated_send_mode_listener.dart`, `delegate_sender_extension.dart`, `composer_controller.dart`, `composer_view.dart`, `composer_view_web.dart`.
+
 ## 2026-12-16, [UI] A delegate row in Settings puts "Send as me" on the name line from 480 px wide
 
 - Decision: in Settings › Delegation, a delegate row at least 480 px wide (the width grows by how much the system enlarges body text, read at 14 px since Android 14+ scales large sizes less) shows the name, then "Send as me" with its switch, then remove, on one line. The switch takes at most a third of that row, so a long label wraps. A narrower row puts the switch below the name and keeps remove on the name line.
@@ -278,3 +285,11 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5338.
 - Why: a failed reload after an add, a remove or a Retry left an outdated list that looked current, and an older re-read could hide a change shown meanwhile. After a "Send as me" change the shown list is known to match the server.
 - Scope: `my_delegates_notifier.dart`, `my_delegates_section.dart`.
+
+## 2026-12-16, [Tech] The delegated Sender is my own address and an outdated send-as answer triggers a reload
+
+- Decision: the `Sender` of a delegated send is the signed-in user's address from the session (`ActiveAccount.writerEmailAddress`), named after their own identity unless that name only repeats the address. When the list changes in Settings (another send-as change, an add or a remove) while a send-as change runs, that change reads the list again instead of showing the list it re-read. The owner's rule is read once and retried at most twice when it fails.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5326.
+- Why: a username that is not an address would make the server refuse the `Sender`, a late answer would put back a permission or a delegate the user already changed, and a server that keeps failing should cost three reads per composer, not ten.
+- Scope: `active_account.dart`, `delegated_send_mode_provider.dart`, `delegated_send_mode_tracker.dart`, `my_delegates_notifier.dart`, `delegated_send_as_provider.dart`.
+

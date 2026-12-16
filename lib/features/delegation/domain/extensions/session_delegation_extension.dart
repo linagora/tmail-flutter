@@ -26,6 +26,18 @@ extension SessionDelegationExtension on Session {
         capability.properties?[DelegationConstants.sendAsSupportedProperty] == true;
   }
 
+  /// The owner of [accountId] may have limited me to sending on their behalf.
+  bool mayLimitSendAs(AccountId accountId) => supportsDelegateSendAs && isDelegatedAccount(accountId);
+
+  /// The signed-in user's address, the only `Sender` the server accepts, even when the username is not an address.
+  String get writerEmailAddress {
+    final address = getOwnEmailAddressOrEmpty();
+    return address.isEmpty ? username.value : address;
+  }
+
+  /// A delegated mailbox sends in its owner's name, so its composer always shows From.
+  bool composerAlwaysShowsFrom(AccountId accountId) => isDelegatedAccount(accountId);
+
   /// Owner mailboxes on this session that [isDelegatedAccount] accepts.
   Iterable<MapEntry<AccountId, Account>> get delegatedAccounts =>
       accounts.entries.where((entry) => _isOpenableDelegatedAccount(entry.value));

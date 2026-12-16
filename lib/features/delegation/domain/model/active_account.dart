@@ -23,6 +23,9 @@ class ActiveAccount with EquatableMixin {
       ? session.accounts[accountId]!.name.value
       : session.getOwnEmailAddressOrEmpty();
 
+  /// The signed-in user's address, the only `Sender` the server accepts.
+  String get writerEmailAddress => session.writerEmailAddress;
+
   bool supportsCapability(CapabilityIdentifier capability) =>
       capability.isSupported(session, accountId);
 
