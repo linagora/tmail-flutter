@@ -2,8 +2,15 @@ import 'dart:io';
 
 import 'package:core/presentation/views/button/multi_click_widget.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart' show addTearDown;
+import 'package:get/get.dart';
+import 'package:jmap_dart_client/jmap/core/properties/properties.dart';
+import 'package:jmap_dart_client/jmap/mail/email/get/get_email_method.dart';
+import 'package:jmap_dart_client/jmap/mail/email/get/get_email_response.dart';
 import 'package:patrol/patrol.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/model/account_menu_item.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 import '../../base/base_scenario.dart';
@@ -12,12 +19,18 @@ import '../../factories/robot_factory.dart';
 import '../../mixin/scenario_utils_mixin.dart';
 import '../../models/provisioning_email.dart';
 import '../../robots/drive/mobile_oidc_login_robot.dart';
+import '../../robots/email_robot.dart';
 import '../../robots/drive/save_to_drive_robot.dart';
+import '../../utils/jmap/jmap_test_client.dart';
+import '../../utils/wait_for_condition.dart';
 
 abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMixin {
-  SaveToDriveE2eScenario(super.$, this.robots);
+  SaveToDriveE2eScenario(super.$, this.robots) {
+    addTearDown(() => debugPrintSynchronously('DRIVE_IT_EXPECT_TOTAL|${_driveExpectations.length}'));
+  }
 
   static const _email = 'user1@twake.local';
+  final _driveExpectations = <String>{};
 
   // Android Test Orchestrator starts each case in a separate process.
   final int runId = int.tryParse(const String.fromEnvironment('DRIVE_IT_RUN_ID')) ??
@@ -66,11 +79,6 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
         switchedOn: on,
       );
 
-  Future<File> prepareNamedTextFile(String name, String content) async {
-    final file = await preparingTxtFile(content);
-    return file.rename('${file.parent.path}/$name');
-  }
-
   Future<void> provisionAttachments(String subject, List<File> files) async {
     await robots.commonRobot().provisionEmail(
       [
@@ -82,6 +90,42 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
         ),
       ],
       requestReadReceipt: false,
+    );
+  }
+
+  /// Provisions `Drive IT <caseId> <runId>` with `<caseId>-<runId>.txt` and opens it.
+  Future<DriveAttachment> openCaseEmail(String caseId) async {
+    final subject = 'Drive IT $caseId $runId';
+    final attachment = DriveAttachment('$caseId-$runId.txt');
+    final file = await preparingTxtFile(subject);
+    await provisionAttachments(subject, [await file.rename('${file.parent.path}/${attachment.name}')]);
+    await robots.threadRobot().openEmailWithSubject(subject);
+    return attachment;
+  }
+
+  Future<void> backToInbox() => EmailRobot($).onTapBackButton();
+
+  /// run.sh collects these lines and drive-verify.sh checks them against Drive.
+  void expectDriveFile(DriveAttachment attachment, {required int count, String folder = '/Downloads/Mail'}) {
+    final line = 'DRIVE_IT_EXPECT|$folder|${attachment.name}|$count';
+    debugPrintSynchronously(line);
+    _driveExpectations.add(line);
+  }
+
+  Future<void> waitForSavedKeyword() async {
+    final emailId = Get.find<MailboxDashBoardController>().selectedEmail.value!.id!;
+    final client = await JmapTestClient.current();
+    await waitForCondition(
+      () async {
+        final response = await client.execute(
+          GetEmailMethod(client.accountId)
+            ..addIds({emailId.id})
+            ..addProperties(Properties({'id', 'keywords'})),
+          GetEmailResponse.deserialize,
+        );
+        return response.list.single.keywords?[savedToDriveKeyword] == true;
+      },
+      reason: 'Expected JMAP to store the savedtodrive keyword',
     );
   }
 }
