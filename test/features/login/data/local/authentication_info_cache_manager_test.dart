@@ -102,15 +102,16 @@ void main() {
       expect(client.item, isNull);
     });
 
-    test('clear empties the Hive box when clearing it fails', () async {
+    test('clear removes the session value but keeps the Hive box and fails when clearing it fails',
+        () async {
       await manager.storeAuthenticationInfo(info);
       client.item = info;
       client.clearFailures = 1;
 
-      await manager.clear();
+      await expectLater(manager.clear(), throwsA(anything));
 
       expect(session.values.containsKey(key), isFalse);
-      expect(client.item, isNull);
+      expect(client.item, info);
     });
   });
 

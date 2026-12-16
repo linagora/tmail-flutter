@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:core/utils/platform_info.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
@@ -42,12 +43,14 @@ class FakeHiveLoginBox {
       }
       item = null;
     });
-    // Same as the real client: a box that cannot be cleared has its file
-    // deleted, so it is empty either way.
+    // Same as the real client: on mobile a box that cannot be cleared has its
+    // file deleted, so it is empty either way; on web it is kept and the clear
+    // error is rethrown.
     when(mock.clearAllDataOrDeleteBox(isolated: anyNamed('isolated'))).thenAnswer((_) async {
       clearCalls++;
       if (clearFailures > 0) {
         clearFailures--;
+        if (PlatformInfo.isWeb) throw Exception('clear failed');
       }
       item = null;
     });
