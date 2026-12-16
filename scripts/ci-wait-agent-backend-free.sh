@@ -3,12 +3,27 @@
 
 # Ports the backend (80, 8000), reset server (9999) and backend pool (8100-8115 JMAP, 8200-8215 WebAdmin) bind on the host.
 BACKEND_PORTS_FILTER='( sport = :80 or sport = :8000 or sport = :9999 or ( sport >= :8100 and sport <= :8115 ) or ( sport >= :8200 and sport <= :8215 ) )'
-command -v ss >/dev/null || { echo "ERROR: ss not found; cannot check agent ports."; exit 1; }
+BACKEND_PORTS_REGEX='^(80|8000|9999|810[0-9]|811[0-5]|820[0-9]|821[0-5])$'
+command -v ss >/dev/null || [ -r /proc/net/tcp ] || { echo "ERROR: neither ss nor /proc/net/tcp available; cannot check agent ports."; exit 1; }
+command -v ss >/dev/null || echo "ss not found; reading listening ports from /proc/net/tcp."
+
+# Prints the listening backend ports; /proc fallback for agents without iproute2 (state 0A = LISTEN, port in hex).
+listening_backend_ports() {
+    if command -v ss >/dev/null; then
+        ss -Hltn "$BACKEND_PORTS_FILTER"
+        return
+    fi
+    local port
+    for port in $(awk 'FNR > 1 && $4 == "0A" { split($2, a, ":"); print a[2] }' /proc/net/tcp /proc/net/tcp6 2>/dev/null | sort -u); do
+        port=$((16#$port))
+        [[ $port =~ $BACKEND_PORTS_REGEX ]] && echo "$port"
+    done
+}
 
 # Busy if a port is bound, the container is running, or docker cannot answer.
 # A stopped leftover shares nothing; compose recreates it.
 agent_busy() {
-    ss -Hltn "$BACKEND_PORTS_FILTER" | grep -q . && return 0
+    listening_backend_ports | grep -q . && return 0
     local ids
     ids=$(docker ps -q --filter 'name=^tmail-backend$') || return 0
     [ -z "$ids" ] || return 0
@@ -40,7 +55,7 @@ remove_orphaned_backend
 while agent_busy; do
     if (( SECONDS >= deadline )); then
         echo "ERROR: agent backend still busy after 45 min:"
-        ss -Hltnp "$BACKEND_PORTS_FILTER" || true
+        if command -v ss >/dev/null; then ss -Hltnp "$BACKEND_PORTS_FILTER" || true; else listening_backend_ports || true; fi
         docker ps -a --filter 'name=^tmail-backend$' --format '{{.Names}} {{.Status}} {{.Label "com.docker.compose.project.working_dir"}}' || true
         exit 1
     fi
