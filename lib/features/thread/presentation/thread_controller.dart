@@ -754,12 +754,19 @@ class ThreadController extends BaseController
       if (currentMailboxId != selectedMailboxId) return;
     }
     mailboxDashBoardController.setCurrentEmailState(success.currentEmailState);
+    // A reload landing after the user selected must not silently drop the selection.
+    final selectedEmailIds = mailboxDashBoardController.isSelectionEnabled()
+      ? listEmailSelected.map((email) => email.id).toSet()
+      : <EmailId?>{};
     final newListEmail = success.emailList.syncPresentationEmail(
       mapMailboxById: mailboxDashBoardController.mapMailboxById,
       selectedMailbox: selectedMailbox,
       searchQuery: searchController.searchQuery,
       isSearchEmailRunning: searchController.isSearchEmailRunning
-    );
+    ).map((email) => selectedEmailIds.contains(email.id)
+      ? email.toSelectedEmail(selectMode: SelectMode.ACTIVE)
+      : email
+    ).toList();
     logTrace(
       'ThreadController::_getAllEmailSuccess():'
       'MailboxId = ${success.currentMailboxId?.asString}, '
@@ -775,7 +782,13 @@ class ThreadController extends BaseController
       _syncLoadMoreStatus();
     }
     if (mailboxDashBoardController.isSelectionEnabled()) {
-      mailboxDashBoardController.listEmailSelected.value = listEmailSelected;
+      if (newListEmail.isAllSelectionInActive) {
+        // Selected emails left the list: leave select mode instead of an empty toolbar.
+        mailboxDashBoardController.currentSelectMode.value = SelectMode.INACTIVE;
+        mailboxDashBoardController.listEmailSelected.clear();
+      } else {
+        mailboxDashBoardController.listEmailSelected.value = listEmailSelected;
+      }
     }
 
     if (shouldJumpToFirstEmail && listEmailController.hasClients) {
