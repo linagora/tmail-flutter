@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_builder.dart';
 
 import '../../utils/drive_fault_gate.dart';
 import '../../utils/drive_gate_rules.dart';
@@ -21,7 +20,7 @@ class DriveLookupReopenAfterLeavingScenario extends SaveToDriveE2eScenario {
     await waitForSavedKeyword();
     await backToInbox();
     // The save writes the keyword on the server only: refresh so the list email carries it.
-    await _refreshList();
+    await robots.threadRobot().pullToRefreshByEmailSubject(_subject);
 
     addTearDown(_gate.reset);
     await _gate.reset();
@@ -43,14 +42,6 @@ class DriveLookupReopenAfterLeavingScenario extends SaveToDriveE2eScenario {
   }
 
   String get _subject => 'Drive IT m2-c4 $runId';
-
-  /// Flings the email tile itself: the subject text also appears outside the list.
-  Future<void> _refreshList() async {
-    final tile = $(EmailTileBuilder).which<EmailTileBuilder>((view) => view.presentationEmail.subject == _subject);
-    await tile.waitUntilVisible();
-    await $.tester.fling(tile, const Offset(0, 300), 1000);
-    await $.pumpAndSettle();
-  }
 
   Future<void> _reopen() => robots.threadRobot().openEmailWithSubject(_subject);
 }
