@@ -6766,5 +6766,23 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "sendOnBehalf": "Envoyer de sa part",
+  "@sendOnBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfEnabled": "Votre adresse apparaîtra comme expéditeur",
+  "@sendOnBehalfEnabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfDisabled": "Le message partira au nom du propriétaire de la boîte",
+  "@sendOnBehalfDisabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

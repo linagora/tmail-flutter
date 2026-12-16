@@ -87,6 +87,8 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_em
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_template_id_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_list_identities_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_selected_identity_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/delegate_sender_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/manager/delegated_send_mode_tracker.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/update_screen_display_mode_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/mixin/drag_drog_file_mixin.dart';
@@ -210,6 +212,9 @@ class ComposerController extends BaseController
   bool hasUserChosenSendAnonymously = false;
   /// The settings read that sets [isSendingAnonymouslyByDefault], null when the server has no settings.
   Future<void>? anonymityDefaultLoading;
+  /// The owner's rule for the delegated mailbox this composer writes from, null outside one. Set once in [onInit],
+  /// before the first frame, so the view keys its send mode providers on it without watching it.
+  DelegatedSendModeTracker? delegatedSendRight;
   final isContentHeightExceeded = Rx<bool>(false);
   final editorTextSelection = Rxn<TextSelectionModel>();
 
@@ -406,6 +411,8 @@ class ComposerController extends BaseController
     if (PlatformInfo.isAndroid) {
       initMobileAutoSave();
     }
+    final arguments = PlatformInfo.isWeb ? composerArgs : Get.arguments;
+    setupDelegateSendRight(arguments is ComposerArguments ? arguments.accountId : null);
   }
 
   @override
@@ -627,7 +634,7 @@ class ComposerController extends BaseController
       subject: subjectEmail.value ?? '',
       emailContent: emailContent,
       fromSender: arguments.presentationEmail?.from ?? {},
-      sender: teamMailboxSender,
+      sender: composerSender,
       toRecipients: listToEmailAddress.toSet(),
       ccRecipients: listCcEmailAddress.toSet(),
       bccRecipients: listBccEmailAddress.toSet(),
@@ -1123,6 +1130,7 @@ class ComposerController extends BaseController
     required String emailContent,
   }) async {
     await waitForTeamAnonymityDefault();
+    await waitForDelegateSendRight();
     if (!context.mounted || _isClosingComposer) {
       _sendButtonState = ButtonState.enabled;
       return;
@@ -1298,7 +1306,7 @@ class ComposerController extends BaseController
           subject: subjectEmail.value ?? '',
           emailContent: emailContent,
           fromSender: arguments.presentationEmail?.from ?? {},
-          sender: teamMailboxSender,
+          sender: composerSender,
           toRecipients: listToEmailAddress.toSet(),
           ccRecipients: listCcEmailAddress.toSet(),
           bccRecipients: listBccEmailAddress.toSet(),
@@ -2632,7 +2640,7 @@ class ComposerController extends BaseController
           subject: subjectEmail.value ?? '',
           emailContent: emailContent,
           fromSender: arguments.presentationEmail?.from ?? {},
-          sender: teamMailboxSender,
+          sender: composerSender,
           toRecipients: listToEmailAddress.toSet(),
           ccRecipients: listCcEmailAddress.toSet(),
           bccRecipients: listBccEmailAddress.toSet(),

@@ -8,6 +8,7 @@ enum ComposerActionType {
   markAsImportant,
   requestReadReceipt,
   sendAnonymously,
+  sendOnBehalf,
   saveAsDraft,
   saveAsTemplate,
   delete;
@@ -20,6 +21,8 @@ enum ComposerActionType {
         return appLocalizations.requestReadReceipt;
       case ComposerActionType.sendAnonymously:
         return appLocalizations.sendAnonymously;
+      case ComposerActionType.sendOnBehalf:
+        return appLocalizations.sendOnBehalf;
       case ComposerActionType.saveAsDraft:
         return appLocalizations.saveAsDraft;
       case ComposerActionType.saveAsTemplate:
@@ -37,6 +40,8 @@ enum ComposerActionType {
         return imagePath.icReadReceipt;
       case ComposerActionType.sendAnonymously:
         return imagePath.icEyeOff;
+      case ComposerActionType.sendOnBehalf:
+        return imagePath.icUser;
       case ComposerActionType.saveAsDraft:
         return imagePath.icSaveToDraft;
       case ComposerActionType.saveAsTemplate:
@@ -72,6 +77,8 @@ enum ComposerActionType {
         return const Key('read_receipt_popup_item');
       case ComposerActionType.sendAnonymously:
         return const Key(UiKeys.sendAnonymouslyPopupItem);
+      case ComposerActionType.sendOnBehalf:
+        return const Key(UiKeys.sendOnBehalfPopupItem);
       case ComposerActionType.saveAsDraft:
         return const Key(UiKeys.saveDraftPopupItem);
       case ComposerActionType.saveAsTemplate:
@@ -88,6 +95,7 @@ enum ComposerActionType {
       case ComposerActionType.markAsImportant:
       case ComposerActionType.requestReadReceipt:
       case ComposerActionType.sendAnonymously:
+      case ComposerActionType.sendOnBehalf:
         return true;
       case ComposerActionType.saveAsDraft:
       case ComposerActionType.saveAsTemplate:

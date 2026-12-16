@@ -6,6 +6,8 @@ import 'package:model/extensions/email_extension.dart';
 import 'package:model/extensions/list_presentation_mailbox_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
+import 'package:tmail_ui_user/features/composer/presentation/utils/writer_address.dart';
+import 'package:tmail_ui_user/features/delegation/domain/extensions/session_delegation_extension.dart';
 
 extension TeamMailboxSenderExtension on ComposerController {
 
@@ -15,21 +17,23 @@ extension TeamMailboxSenderExtension on ComposerController {
   bool isTeamIdentity(Identity? identity) =>
       mailboxDashBoardController.mapMailboxById.values.isTeamMailboxAddress(identity?.email);
 
+  bool get isFromAlwaysShown {
+    final accountId = composerAccountId;
+    return accountId != null && (mailboxDashBoardController.sessionCurrent?.composerAlwaysShowsFrom(accountId) ?? false);
+  }
+
   bool get isSentByShown => isTeamIdentitySelected && !isSendingAnonymously.value;
 
-  // A team identity can come from a default or a reply while From is collapsed, and the user must see who sends.
-  PrefixRecipientState get fromRowState => isTeamIdentitySelected
+  // A team identity or a delegated mailbox sends in someone else's name, so the user must see who sends.
+  PrefixRecipientState get fromRowState => isTeamIdentitySelected || isFromAlwaysShown
       ? PrefixRecipientState.enabled
       : fromRecipientState.value;
 
   /// The signed-in user, the only `Sender` the server accepts, even in a delegated view.
   EmailAddress? get writerAddress {
-    final username = mailboxDashBoardController.sessionCurrent?.username.value ?? '';
-    if (username.isEmpty) return null;
-    final ownIdentity = listFromIdentities.firstWhereOrNull((identity) =>
-        identity.email?.trim().toLowerCase() == username.toLowerCase());
-    final name = ownIdentity?.name?.trim() ?? '';
-    return EmailAddress(name.isEmpty ? null : name, username);
+    final address = mailboxDashBoardController.sessionCurrent?.writerEmailAddress ?? '';
+    if (address.isEmpty) return null;
+    return writerAddressFor(address, listFromIdentities);
   }
 
   Set<EmailAddress>? get teamMailboxSender => teamMailboxSenderFor(identitySelected.value);

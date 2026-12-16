@@ -20,6 +20,9 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
   final OnOpenAiAssistantModal? onOpenAiAssistantModal;
   final bool isSendingAnonymously;
   final VoidCallback? toggleSendAnonymouslyAction;
+  final bool isSendingOnBehalf;
+  /// Null unless the owner of the delegated mailbox lets me choose.
+  final VoidCallback? toggleSendOnBehalfAction;
 
   const TabletBottomBarComposerWidget({
     super.key,
@@ -34,6 +37,8 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
     this.onOpenAiAssistantModal,
     this.isSendingAnonymously = false,
     this.toggleSendAnonymouslyAction,
+    this.isSendingOnBehalf = false,
+    this.toggleSendOnBehalfAction,
   });
 
   @override
@@ -106,6 +111,21 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
                   ? AppLocalizations.of(context).turnOffSendAnonymously
                   : AppLocalizations.of(context).sendAnonymously,
                 onTapActionCallback: toggleSendAnonymouslyAction,
+              ),
+            ],
+            if (toggleSendOnBehalfAction != null) ...[
+              const SizedBox(width: TabletBottomBarComposerWidgetStyle.space),
+              TMailButtonWidget.fromIcon(
+                key: const ValueKey(UiKeys.sendOnBehalfButton),
+                icon: imagePaths.icUser,
+                borderRadius: TabletBottomBarComposerWidgetStyle.iconRadius,
+                padding: TabletBottomBarComposerWidgetStyle.iconPadding,
+                iconSize: TabletBottomBarComposerWidgetStyle.iconSize,
+                iconColor: isSendingOnBehalf
+                  ? TabletBottomBarComposerWidgetStyle.selectedIconColor
+                  : TabletBottomBarComposerWidgetStyle.iconColor,
+                tooltipMessage: AppLocalizations.of(context).sendOnBehalf,
+                onTapActionCallback: toggleSendOnBehalfAction,
               ),
             ],
             const SizedBox(width: TabletBottomBarComposerWidgetStyle.space),

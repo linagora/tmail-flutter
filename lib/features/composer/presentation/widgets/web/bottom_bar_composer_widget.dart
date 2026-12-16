@@ -41,6 +41,9 @@ class BottomBarComposerWidget extends StatelessWidget {
   final bool isSendingAnonymously;
   // Null hides the item: only a team identity can send anonymously.
   final VoidCallback? toggleSendAnonymouslyAction;
+  final bool isSendingOnBehalf;
+  /// Null unless the owner of the delegated mailbox lets me choose.
+  final VoidCallback? toggleSendOnBehalfAction;
 
   const BottomBarComposerWidget({
     super.key,
@@ -68,6 +71,8 @@ class BottomBarComposerWidget extends StatelessWidget {
     this.onOpenAiAssistantModal,
     this.isSendingAnonymously = false,
     this.toggleSendAnonymouslyAction,
+    this.isSendingOnBehalf = false,
+    this.toggleSendOnBehalfAction,
   });
 
   @override
@@ -231,6 +236,21 @@ class BottomBarComposerWidget extends StatelessWidget {
                   onCallbackAction: () {
                     menuMoreOptionController.hideMenu();
                     toggleSendAnonymouslyAction!();
+                  },
+                ),
+              if (toggleSendOnBehalfAction != null)
+                PopupItemWidget(
+                  key: const Key(UiKeys.sendOnBehalfPopupItem),
+                  iconAction: imagePaths.icUser,
+                  nameAction: AppLocalizations.of(context).sendOnBehalf,
+                  styleName: BottomBarComposerWidgetStyle.popupItemTextStyle,
+                  padding: BottomBarComposerWidgetStyle.popupItemPadding,
+                  colorIcon: BottomBarComposerWidgetStyle.iconColor,
+                  selectedIcon: imagePaths.icFilterSelected,
+                  isSelected: isSendingOnBehalf,
+                  onCallbackAction: () {
+                    menuMoreOptionController.hideMenu();
+                    toggleSendOnBehalfAction!();
                   },
                 ),
               if (_isPrintEnabled)

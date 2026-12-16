@@ -29,6 +29,9 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
   final bool isSendingAnonymously;
   // Null hides the item: only a team identity can send anonymously.
   final VoidCallback? toggleSendAnonymouslyAction;
+  final bool isSendingOnBehalf;
+  /// Null unless the owner of the delegated mailbox lets me choose.
+  final VoidCallback? toggleSendOnBehalfAction;
 
   const MoreOptionsMenuComposerWidget({
     super.key,
@@ -48,6 +51,8 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
     required this.toggleMarkAsImportantAction,
     this.isSendingAnonymously = false,
     this.toggleSendAnonymouslyAction,
+    this.isSendingOnBehalf = false,
+    this.toggleSendOnBehalfAction,
   });
 
   @override
@@ -90,6 +95,14 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
             label: appLocalizations.sendAnonymously,
             isSelected: isSendingAnonymously,
             onTap: toggleSendAnonymouslyAction!,
+          ),
+        if (toggleSendOnBehalfAction != null)
+          _item(
+            key: const Key(UiKeys.sendOnBehalfPopupItem),
+            icon: imagePaths.icUser,
+            label: appLocalizations.sendOnBehalf,
+            isSelected: isSendingOnBehalf,
+            onTap: toggleSendOnBehalfAction!,
           ),
         if (_isPrintEnabled)
           _item(
