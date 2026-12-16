@@ -8,7 +8,7 @@ class DriveItAgent {
 
   final Uri _base;
 
-  // Above the agent's worst case, a 10 s gate reset and two 180 s scripts.
+  // Above the agent's worst case, a 10 s gate reset and three 180 s scripts.
   static const _timeout = Duration(seconds: 400);
 
   Future<void> reset() => itHttpCall(_base, 'POST', '/reset', expect: 204, timeout: _timeout);

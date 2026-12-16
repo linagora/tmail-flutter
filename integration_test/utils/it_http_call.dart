@@ -14,12 +14,13 @@ Future<({int status, Object? json})> itHttpCall(
   String path, {
   Object? body,
   String? text,
+  Map<String, String>? query,
   int expect = 200,
   Duration timeout = const Duration(seconds: 30),
 }) async {
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
   try {
-    final request = await client.openUrl(method, base.replace(path: path));
+    final request = await client.openUrl(method, base.replace(path: path, queryParameters: query));
     if (body != null) {
       request.headers.contentType = ContentType.json;
       request.write(jsonEncode(body));

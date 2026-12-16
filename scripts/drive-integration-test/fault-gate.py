@@ -4,9 +4,12 @@ Pass-through by default. Tests add rules over /__gate/* (see drive_fault_gate.da
 A rule matches on method, host, path prefix, query pairs and a body substring.
 Every match is counted in `hits`; the rule acts on the first `times` matches (all when omitted).
 Actions: count (forward), status (answer `status`), hold (park until released), rewrite.
+Controls: POST drive/token (the Drive token), POST drive/delete?name= (remove a saved file from Drive).
 """
 import http.client, itertools, json, re, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import gate_drive_files
 
 COZY = ('cozyt', 8080)
 JMAP = ('tmail-backend', 9081)
@@ -246,6 +249,15 @@ class Gate(BaseHTTPRequestHandler):
             return self._reply(404)
         self._json(200, rule.state())
 
+    def _drive_token(self, found, body):
+        gate_drive_files.set_token(body)
+        self._reply(204)
+
+    def _drive_delete(self, found, body):
+        query = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+        name = query.get('name', [''])[0]
+        self._reply(gate_drive_files.delete(fetch, name))
+
     def _release(self, found, body):
         rule = rules.get(found[1])
         if rule is None:
@@ -260,6 +272,8 @@ CONTROL = [
     (re.compile(r'GET rules/none'), Gate._probe),
     (re.compile(r'GET rules/(\d+)'), Gate._state),
     (re.compile(r'POST rules/(\d+)/release'), Gate._release),
+    (re.compile(r'POST drive/token'), Gate._drive_token),
+    (re.compile(r'POST drive/delete'), Gate._drive_delete),
 ]
 
 print('gate up', flush=True)
