@@ -82,6 +82,27 @@ jobs:
           mkdir -p ~/.gradle
           printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g\norg.gradle.workers.max=2\n' >> ~/.gradle/gradle.properties
 
+      - name: Restore the Gradle caches
+        # Saved by the patrol Android workflow; restore only, so a miss behaves like today.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
+          key: gradle-android-it-v1-${{ hashFiles('android/**/*.gradle', 'android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: gradle-android-it-v1-
+
+      - name: Cache the Drive and Mail downloads
+        # The clones and builds are pinned by SHA inside stack-up.sh, so its hash keys them.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tmail-drive-it/clone-*
+            ~/.cache/tmail-drive-it/build-*
+          key: drive-it-downloads-v1-${{ hashFiles('scripts/drive-integration-test/stack-up.sh', 'scripts/drive-integration-test/cache.sh') }}
+
       - name: Run prebuild
         env:
           PREBUILD_SKIP_WEB: 1
@@ -102,6 +123,7 @@ jobs:
         # Ends before the job cap so the teardown trap of run.sh still runs.
         timeout-minutes: 75
         env:
+          IT_CACHE_KEEP: 1
           IT_FAIL_SCREENSHOT: ${{ runner.temp }}/drive-it-fail.png
           IT_TARGETS: >-
             integration_test/tests/drive/drive_setup_smoke_test.dart
