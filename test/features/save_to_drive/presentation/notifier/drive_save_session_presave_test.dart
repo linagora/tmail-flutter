@@ -12,6 +12,8 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/lookup_answer_batch.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
@@ -124,12 +126,39 @@ void main() {
     expect(client.uploadedBlobIds, ['blob-1']);
   });
 
-  test('a fresh stored answer is reused by the next save', () async {
+  test('a fresh stored answer is reused by a later run', () async {
     client.lookupAnswers.add(Future.value(answered({'blob-1': null, 'blob-2': null})));
-    await saveBothBlobs();
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+    save();
+    await flush();
+    await flush();
+    expect(container.read(saveProvider), isEmpty);
+
+    client.outcomes['blob-2'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'g')));
+    container.read(saveProvider.notifier).saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush();
+    await flush();
 
     expect(client.lookedUp, hasLength(1));
     expect(client.uploadedBlobIds, ['blob-1', 'blob-2']);
+  });
+
+  test('a stored answer older than 60 s asks Drive again', () async {
+    final results = container.read(saveToDriveResultsProvider.notifier);
+    final answeredAt = DateTime.now()
+        .subtract(SaveToDriveResultsNotifier.lookupFreshFor + const Duration(seconds: 1));
+    results.writeLookup(
+      EmailResultsScope(accountId: account.accountId, emailKey: target.emailKey, generation: results.generation),
+      LookupAnswerBatch(fileIdByBlobId: const {'blob-1': null}, startedAt: answeredAt, answeredAt: answeredAt),
+    );
+    client.lookupAnswers.add(Future.value(answered({'blob-1': null})));
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+
+    save();
+    await flush();
+
+    expect(client.lookedUp, hasLength(1));
+    expect(client.uploadedBlobIds, ['blob-1']);
   });
 
   test('a save joins the LOOKUP already running', () async {
