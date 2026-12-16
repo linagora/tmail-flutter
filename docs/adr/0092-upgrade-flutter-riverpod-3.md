@@ -212,7 +212,7 @@ The second is recorded in `docs/decisions.md` (2026-12-10). `AccountIdentitiesBi
 
 The third is recorded by [ADR-0123](./0123-shared-server-settings-cache.md). `ServerSettingsCacheBindings` hands the container once to `RiverpodServerSettingsCache`, registered as `ServerSettingsCache`, the only GetX access to the server settings shared by the dashboard, Preferences and the composer.
 
-The fourth is recorded by [ADR-0124](./0124-session-end-registry.md). `SessionEndBindings` hands the container once to the session-end handlers that clear Riverpod state on logout. Logout runs from GetX controllers, sometimes without a widget context.
+The fourth is recorded by [ADR-0124](./0124-session-end-registry.md). `SessionEndBindings` hands the container once to the session-end handlers that clear Riverpod state on logout. Logout runs from GetX controllers, sometimes without a widget context. `TwakeAppManager`, a GetX service, also reads `appProviderContainer` by default, only to write `workplaceFqdnUserInfoProvider` when the OIDC user info is set or cleared, so the `/userInfo` value and its FQDN never disagree; tests pass their own container.
 
 ### Existing call sites to migrate
 
