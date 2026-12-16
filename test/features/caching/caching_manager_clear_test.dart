@@ -66,6 +66,7 @@ void main() {
   late MockOidcConfigurationCacheManager oidcConfiguration;
   late MockAuthenticationInfoCacheManager authenticationInfo;
   late MockSentryConfigurationCacheManager sentryConfiguration;
+  late MockKeychainSharingManager keychain;
   late CachingManager cachingManager;
 
   /// Every Hive-backed clear the manager runs on a web or desktop logout.
@@ -95,6 +96,7 @@ void main() {
     oidcConfiguration = MockOidcConfigurationCacheManager();
     authenticationInfo = MockAuthenticationInfoCacheManager();
     sentryConfiguration = MockSentryConfigurationCacheManager();
+    keychain = MockKeychainSharingManager();
 
     for (final clear in webClears()) {
       when(clear()).thenAnswer((_) async {});
@@ -115,7 +117,7 @@ void main() {
       fileUtils,
       sendingEmail,
       session,
-      MockKeychainSharingManager(),
+      keychain,
       tokenOidc,
       oidcConfiguration,
       MockEncryptionKeyCacheManager(),
@@ -201,6 +203,27 @@ void main() {
       verify(session.clear()).called(1);
       verify(sentryConfiguration.clearSentryConfiguration()).called(1);
       verify(fileUtils.removeFolder(any)).called(2);
+    });
+
+    test('also deletes the shared keychain entry on iOS, not on Android', () async {
+      for (final clear in [
+        newEmail.clear,
+        openedEmail.clear,
+        sendingEmail.clear,
+        session.clear,
+        sentryConfiguration.clearSentryConfiguration,
+      ]) {
+        when(clear()).thenAnswer((_) async {});
+      }
+      when(keychain.delete()).thenAnswer((_) async {});
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await cachingManager.clearAllOrThrow();
+      verifyNever(keychain.delete());
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await cachingManager.clearAllOrThrow();
+      verify(keychain.delete()).called(1);
     });
 
     test('fails on Android when a mobile-only cache is left on disk', () async {

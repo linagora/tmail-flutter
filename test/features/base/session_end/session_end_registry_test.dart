@@ -25,7 +25,7 @@ class _Teardown implements SessionTeardownHandler {
 }
 
 class _Prepare implements SessionPrepareHandler {
-  _Prepare(this.name, this.triggers, this.events, {this.error});
+  _Prepare(this.name, this.triggers, this.events, {this.error, this.gate});
 
   @override
   final String name;
@@ -33,10 +33,12 @@ class _Prepare implements SessionPrepareHandler {
   final Set<SessionEndTrigger> triggers;
   final List<String> events;
   final Object? error;
+  final Future<void>? gate;
 
   @override
   Future<void> onPrepare(SessionEndContext context) async {
     events.add(name);
+    await gate;
     if (error != null) throw error!;
   }
 }
@@ -121,6 +123,21 @@ void main() {
       await registry.prepare(const SessionEndContext(trigger: SessionEndTrigger.userSignOut));
 
       expect(events, ['both', 'signOut']);
+    });
+
+    test('starts a handler only after the one before it is done', () async {
+      final gate = Completer<void>();
+      registry
+        ..registerPrepare(_Prepare('composers', {SessionEndTrigger.userSignOut}, events, gate: gate.future))
+        ..registerPrepare(_Prepare('mailCache', {SessionEndTrigger.userSignOut}, events));
+
+      final prepare = registry.prepare(const SessionEndContext(trigger: SessionEndTrigger.userSignOut));
+      await pumpEventQueue();
+
+      expect(events, ['composers']);
+      gate.complete();
+      await prepare;
+      expect(events, ['composers', 'mailCache']);
     });
 
     test('a failing handler does not stop the next one', () async {
