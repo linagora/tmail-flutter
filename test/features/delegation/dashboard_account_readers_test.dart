@@ -61,6 +61,8 @@ const _ownEmailAddressReaders = <String, int>{
   // Definitions.
   'lib/features/base/mixin/own_email_address_mixin.dart': 4,
   'lib/features/delegation/domain/model/active_account.dart': 1,
+  // My own address as the Sender of a delegated or team mailbox send.
+  'lib/features/delegation/domain/extensions/session_delegation_extension.dart': 1,
   'lib/features/home/domain/extensions/session_extensions.dart': 1,
   // Personal display: nav, avatar, profile, premium, Settings, session sync.
   'lib/features/delegation/presentation/utils/account_switch_failure_toast.dart': 1,
