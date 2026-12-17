@@ -14,6 +14,7 @@ services:
       - ./jmap.properties:/root/conf/jmap.properties
       - ./deletedMessageVault.properties:/root/conf/deletedMessageVault.properties
       - ./listeners.xml:/root/conf/listeners.xml
+      - ./usersrepository.xml:/root/conf/usersrepository.xml
       - ./linagora-ecosystem.properties:/root/conf/linagora-ecosystem.properties
       - ./openpaas.properties:/root/conf/openpaas.properties
       - ../provisioning/integration_test/provisioning.sh:/root/conf/integration_test/provisioning.sh
