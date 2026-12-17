@@ -15,6 +15,7 @@ class SaveVacationWithEmptyMessageScenario extends BaseTestScenario {
     await robots.mailboxMenuRobot().openSetting();
     await robots.settingsRobot().openSettingsDetail(AccountMenuItem.vacation);
     await vacationRobot.waitForMobileEditorReady();
+    await vacationRobot.waitForVacationLoaded();
 
     await vacationRobot.turnOnResponder();
     await vacationRobot.pickStartDate();

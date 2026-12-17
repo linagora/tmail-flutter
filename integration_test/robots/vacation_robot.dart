@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/base/widget/label_border_button_field.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/manage_account_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/vacation/vacation_controller.dart';
 
 import '../base/core_robot.dart';
@@ -36,6 +37,12 @@ class VacationRobot extends CoreRobot {
       () => Get.find<VacationController>().vacationMessageHtmlText?.isNotEmpty == true,
     );
   }
+
+  /// A late VacationResponse/get answer resets the form, so edits start after it.
+  Future<void> waitForVacationLoaded() => waitForCondition(
+        () => Get.find<ManageAccountDashBoardController>().vacationResponse.value != null,
+        reason: 'stored vacation response loaded',
+      );
 
   Future<void> turnOnResponder() async {
     await $(const ValueKey(UiKeys.vacationResponderSwitch)).$(InkWell).tap();
