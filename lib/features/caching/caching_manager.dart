@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/utils/app_logger.dart';
 import 'package:core/utils/file_utils.dart';
 import 'package:core/utils/platform_info.dart';
@@ -22,6 +24,7 @@ import 'package:tmail_ui_user/features/offline_mode/manager/sending_email_cache_
 import 'package:tmail_ui_user/features/push_notification/data/keychain/keychain_sharing_manager.dart';
 import 'package:tmail_ui_user/features/push_notification/data/local/fcm_cache_manager.dart';
 import 'package:tmail_ui_user/features/thread/data/local/email_cache_manager.dart';
+import 'package:tmail_ui_user/features/caching/exceptions/cache_clear_exception.dart';
 
 class CachingManager {
   final MailboxCacheManager _mailboxCacheManager;
@@ -80,7 +83,7 @@ class CachingManager {
   /// throws if any box was neither cleared nor deleted, so the account's data
   /// is still on disk.
   Future<void> clearAllOrThrow() =>
-      [..._mailDataClears(), ..._accountDataClears()].wait;
+      _waitForAll([..._mailDataClears(), ..._accountDataClears()]);
 
   Future<void> clearMailDataCached() async {
     try {
@@ -104,6 +107,20 @@ class CachingManager {
         ],
         if (PlatformInfo.isIOS) _keychainSharingManager.delete(),
       ];
+
+  /// Waits for every clear, then throws a [CacheClearException] naming each
+  /// one that failed, where a `ParallelWaitError` would show only the first.
+  Future<void> _waitForAll(List<Future<void>> clears) async {
+    try {
+      await clears.wait;
+    } on ParallelWaitError<List<void>, List<AsyncError?>> catch (error) {
+      final failures = error.errors.nonNulls.toList();
+      Error.throwWithStackTrace(
+        CacheClearException([for (final failure in failures) failure.error]),
+        failures.first.stackTrace,
+      );
+    }
+  }
 
   /// Web basic auth: invalidates the login copies held by other tabs.
   void revokeOtherTabs() => _authenticationInfoCacheManager.revokeOtherTabs();

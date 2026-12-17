@@ -7,6 +7,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:tmail_ui_user/features/caching/config/hive_cache_config.dart';
 import 'package:tmail_ui_user/features/caching/utils/cache_account_key.dart';
 import 'package:tmail_ui_user/features/caching/utils/cache_utils.dart';
+import 'package:tmail_ui_user/features/caching/exceptions/cache_clear_exception.dart';
 
 typedef KeyDeleteCancelled = bool Function();
 
@@ -407,14 +408,26 @@ abstract class HiveCacheClient<T> {
   Future<void> clearAllDataOrDeleteBox({bool isolated = true}) async {
     try {
       await clearAllData(isolated: isolated);
-    } catch (clearError) {
+    } catch (clearError, clearStackTrace) {
       // Every caller logs the error, so it is not logged here as well.
-      if (PlatformInfo.isWeb) rethrow;
+      if (PlatformInfo.isWeb) {
+        Error.throwWithStackTrace(
+          CacheBoxClearException(tableName, clearError),
+          clearStackTrace,
+        );
+      }
       logWarning(
         '$runtimeType::clearAllDataOrDeleteBox: cannot clear "$tableName", '
         'deleting it from disk | $clearError',
       );
-      await deleteBox(isolated: isolated);
+      try {
+        await deleteBox(isolated: isolated);
+      } catch (deleteError, deleteStackTrace) {
+        Error.throwWithStackTrace(
+          CacheBoxClearException(tableName, deleteError),
+          deleteStackTrace,
+        );
+      }
     }
   }
 

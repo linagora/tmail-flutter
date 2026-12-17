@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:tmail_ui_user/features/caching/config/hive_cache_client.dart';
 import 'package:tmail_ui_user/features/caching/config/hive_cache_config.dart';
+import 'package:tmail_ui_user/features/caching/exceptions/cache_clear_exception.dart';
 
 const _tableName = 'ClearOrDeleteTestCache';
 
@@ -120,7 +121,9 @@ void main() {
 
     await expectLater(
       client.clearAllDataOrDeleteBox(isolated: false),
-      throwsA(same(deleteError)),
+      throwsA(isA<CacheBoxClearException>()
+          .having((error) => error.boxName, 'boxName', _tableName)
+          .having((error) => error.cause, 'cause', same(deleteError))),
     );
     expect(client.openAttempts, greaterThan(0),
         reason: 'clearing is tried before deleting');
@@ -158,7 +161,10 @@ void main() {
 
     await expectLater(
       client.clearAllDataOrDeleteBox(isolated: false),
-      throwsA(same(_corruptBoxError)),
+      throwsA(isA<CacheBoxClearException>()
+          .having((error) => error.boxName, 'boxName', _tableName)
+          .having((error) => error.cause, 'cause', same(_corruptBoxError))
+          .having((error) => error.toString(), 'message', contains(_tableName))),
     );
     expect(client.deleteCalls, 0);
   });

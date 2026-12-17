@@ -26,6 +26,7 @@ import 'package:tmail_ui_user/features/push_notification/data/keychain/keychain_
 import 'package:tmail_ui_user/features/push_notification/data/local/fcm_cache_manager.dart';
 import 'package:tmail_ui_user/features/thread/data/local/email_cache_manager.dart';
 import 'package:tmail_ui_user/features/caching/utils/caching_constants.dart';
+import 'package:tmail_ui_user/features/caching/exceptions/cache_clear_exception.dart';
 
 import 'caching_manager_clear_test.mocks.dart';
 
@@ -145,11 +146,23 @@ void main() {
 
       await expectLater(
         cachingManager.clearAllOrThrow(),
-        throwsA(isA<ParallelWaitError>().having(
-          (error) => (error.errors as List).whereType<AsyncError>().map((e) => e.error),
-          'errors',
-          [boxError],
-        )),
+        throwsA(isA<CacheClearException>()
+            .having((error) => error.errors, 'errors', [boxError])),
+      );
+    });
+
+    test('names every cache left on disk, not only the first', () async {
+      final mailboxError = StateError('mailbox box left on disk');
+      final accountError = StateError('account box left on disk');
+      when(mailbox.clear()).thenAnswer((_) => Future.error(mailboxError));
+      when(account.clear()).thenAnswer((_) => Future.error(accountError));
+
+      await expectLater(
+        cachingManager.clearAllOrThrow(),
+        throwsA(isA<CacheClearException>()
+            .having((error) => error.errors, 'errors', [mailboxError, accountError])
+            .having((error) => error.toString(), 'message',
+                allOf(contains('mailbox box'), contains('account box')))),
       );
     });
 
