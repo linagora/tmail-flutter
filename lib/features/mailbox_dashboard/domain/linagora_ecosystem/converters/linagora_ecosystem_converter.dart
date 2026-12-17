@@ -35,6 +35,7 @@ class LinagoraEcosystemConverter {
         LinagoraEcosystemIdentifier.driveAttachment: DriveAttachmentLinagoraEcosystem.deserialize,
         LinagoraEcosystemIdentifier.workplaceFqdnFallback: ApiUrlLinagoraEcosystem.deserialize,
         LinagoraEcosystemIdentifier.calendarUrlTemplate: ApiUrlLinagoraEcosystem.deserialize,
+        LinagoraEcosystemIdentifier.privacyNoticeUrl: ApiUrlLinagoraEcosystem.deserialize,
       });
   }
 

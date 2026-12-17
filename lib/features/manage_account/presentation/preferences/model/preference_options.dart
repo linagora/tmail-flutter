@@ -7,7 +7,6 @@ import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/s
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/thread_detail_config.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/preferences/model/preference_option.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
-import 'package:tmail_ui_user/main/utils/app_config.dart';
 
 // --- Server-backed options ---
 
@@ -112,7 +111,7 @@ class AILabelCategorizationPreferenceOption extends ServerPreferenceOption {
   String toggleDescription(AppLocalizations l) => l.aiLabelCategorizationToggleDescription;
 
   @override
-  String? get privacyNoticeUrl => AppConfig.privacyNoticeUrl;
+  bool get linksPrivacyNotice => true;
 
   @override
   bool isEnabled(PreferencesContext context) =>
@@ -196,7 +195,7 @@ class AIScribePreferenceOption extends LocalPreferenceOption {
   String toggleDescription(AppLocalizations l) => l.aiScribeToggleDescription;
 
   @override
-  String? get privacyNoticeUrl => AppConfig.privacyNoticeUrl;
+  bool get linksPrivacyNotice => true;
 
   @override
   bool isEnabled(PreferencesContext context) =>

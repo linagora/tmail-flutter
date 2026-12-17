@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:server_settings/server_settings/tmail_server_settings.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/ai_scribe_config.dart';
@@ -13,14 +14,17 @@ import 'package:tmail_ui_user/features/manage_account/presentation/preferences/m
 import 'package:tmail_ui_user/features/manage_account/presentation/preferences/widgets/preferences_option_item.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/localizations/localization_service.dart';
+import 'package:tmail_ui_user/main/providers/privacy_notice/privacy_notice_url_provider.dart';
 
 import '../../../../../fixtures/preference_option_fixtures.dart';
 
 void main() {
   const privacyNoticeUrl = 'https://example.com/privacy';
+  const ecosystemPrivacyNoticeUrl = 'https://legal.example.org/ai';
   const linkLabel = 'How your data is processed';
   const urlLauncherChannel = MethodChannel('plugins.flutter.io/url_launcher');
   late List<Map<dynamic, dynamic>> launchCalls;
+  late ProviderContainer container;
 
   final aiOptions = <PreferenceOption>[
     AILabelCategorizationPreferenceOption(FakeUpdateServerSettingInteractor()),
@@ -34,27 +38,34 @@ void main() {
     WidgetTester tester,
     PreferenceOption option, {
     PreferencesContext? context,
+    String? ecosystemUrl,
   }) async {
+    container
+        .read(privacyNoticeEcosystemUrlProvider.notifier)
+        .setUrl(ecosystemUrl);
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: const [
-          AppLocalizationsDelegate(),
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        supportedLocales: LocalizationService.supportedLocales,
-        // The Preferences view lists its options in a ListView.
-        home: Scaffold(
-          body: ListView(
-            children: [
-              PreferencesOptionItem(
-                imagePaths: ImagePaths(),
-                option: option,
-                preferencesContext: context ?? preferencesContext(),
-                onTapPreferencesOptionAction: (_, __) {},
-              ),
-            ],
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          localizationsDelegates: const [
+            AppLocalizationsDelegate(),
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: LocalizationService.supportedLocales,
+          // The Preferences view lists its options in a ListView.
+          home: Scaffold(
+            body: ListView(
+              children: [
+                PreferencesOptionItem(
+                  imagePaths: ImagePaths(),
+                  option: option,
+                  preferencesContext: context ?? preferencesContext(),
+                  onTapPreferencesOptionAction: (_, __) {},
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -78,6 +89,7 @@ void main() {
 
   setUp(() {
     launchCalls = [];
+    container = ProviderContainer();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(urlLauncherChannel, (call) async {
       if (call.method == 'launch' || call.method == 'launchUrl') {
@@ -88,6 +100,7 @@ void main() {
   });
 
   tearDown(() {
+    container.dispose();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(urlLauncherChannel, null);
     dotenv.clean();
@@ -226,6 +239,34 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'WHEN only the ecosystem sets a privacy notice, as in a mobile store build\n'
+      'THEN ${option.id} links the ecosystem URL',
+      (tester) async {
+        dotenv.testLoad();
+        await pumpOptionItem(tester, option, ecosystemUrl: ecosystemPrivacyNoticeUrl);
+
+        await tester.tap(find.text(linkLabel));
+        await tester.pump();
+
+        expect(launchCalls.single['url'], ecosystemPrivacyNoticeUrl);
+      },
+    );
+
+    testWidgets(
+      'WHEN both the ecosystem and env.file set a privacy notice\n'
+      'THEN ${option.id} links the ecosystem URL',
+      (tester) async {
+        dotenv.testLoad(mergeWith: {'PRIVACY_NOTICE_URL': privacyNoticeUrl});
+        await pumpOptionItem(tester, option, ecosystemUrl: ecosystemPrivacyNoticeUrl);
+
+        await tester.tap(find.text(linkLabel));
+        await tester.pump();
+
+        expect(launchCalls.single['url'], ecosystemPrivacyNoticeUrl);
+      },
+    );
 
     testWidgets(
       'WHEN no privacy notice is configured\n'

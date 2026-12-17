@@ -69,6 +69,9 @@ extension LinagoraEcosystemExtension on LinagoraEcosystem {
   String? get calendarUrlTemplate =>
       _apiUrlTemplate(LinagoraEcosystemIdentifier.calendarUrlTemplate);
 
+  String? get privacyNoticeUrl =>
+      _apiUrlTemplate(LinagoraEcosystemIdentifier.privacyNoticeUrl);
+
   String? _apiUrlTemplate(LinagoraEcosystemIdentifier identifier) {
     final property = properties?[identifier];
     if (property is! ApiUrlLinagoraEcosystem) return null;

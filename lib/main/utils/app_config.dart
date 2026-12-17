@@ -1,10 +1,10 @@
 import 'dart:io';
 
-import 'package:core/utils/app_logger.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:tmail_ui_user/features/login/data/network/config/oidc_constant.dart';
+import 'package:tmail_ui_user/main/utils/privacy_notice_url.dart';
 
 class AppConfig {
   const AppConfig._();
@@ -82,24 +82,12 @@ class AppConfig {
   static bool get isForceEmailQueryEnabled =>
       dotenv.get('FORCE_EMAIL_QUERY', fallback: 'false') == 'true';
 
-  /// The deployment's privacy notice (`PRIVACY_NOTICE_URL`), linked from the
-  /// AI preferences. Null when unset or not an absolute http(s) URL.
-  static String? get privacyNoticeUrl {
-    final url = dotenv.get('PRIVACY_NOTICE_URL', fallback: '');
-    if (url.isEmpty) return null;
-
-    final uri = Uri.tryParse(url);
-    final isAbsoluteHttpUrl = uri != null &&
-        (uri.isScheme('http') || uri.isScheme('https')) &&
-        uri.host.isNotEmpty;
-    if (isAbsoluteHttpUrl) return url;
-
-    logWarning(
-      'AppConfig::privacyNoticeUrl: PRIVACY_NOTICE_URL must be an absolute http(s) URL, no link is shown',
-      webConsoleEnabled: true,
-    );
-    return null;
-  }
+  /// The privacy notice set in `env.file` (`PRIVACY_NOTICE_URL`), or null
+  /// when unset or not an absolute http(s) URL.
+  static String? get privacyNoticeUrl => validPrivacyNoticeUrl(
+        dotenv.get('PRIVACY_NOTICE_URL', fallback: ''),
+        source: 'PRIVACY_NOTICE_URL',
+      );
 
   static final RegExp _languageRegionSeparator = RegExp('[-_]');
 

@@ -83,7 +83,7 @@ void main() {
         expect(
           logHandler.warningRecords.map((record) => record.rawMessage),
           [
-            'AppConfig::privacyNoticeUrl: PRIVACY_NOTICE_URL must be an absolute http(s) URL, no link is shown',
+            'validPrivacyNoticeUrl: PRIVACY_NOTICE_URL must be an absolute http(s) URL, no link is shown',
           ],
         );
       });
