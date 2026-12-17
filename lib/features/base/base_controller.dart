@@ -191,7 +191,11 @@ abstract class BaseController extends GetxController
     if (exception is ConnectionError) {
       _handleConnectionErrorException();
     } else if (_isStaleAuthErrorOnSignInRoute(failure, exception)) {
-      log('$runtimeType::handleUrgentExceptionOnMobile: ignored ${exception.runtimeType} on ${Get.currentRoute}');
+      logError(
+        '$runtimeType::handleUrgentExceptionOnMobile: will_logout=false | '
+        'ignored ${exception.runtimeType} on ${Get.currentRoute}',
+        extras: {'auth_error_type': 'stale_auth_error_on_sign_in_route'},
+      );
     } else if (exception is BadCredentialsException) {
       handleBadCredentialsException();
     } else if (exception is RefreshTokenFailedException) {
