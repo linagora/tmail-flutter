@@ -19,6 +19,8 @@ import '../search_email_action_robot.dart';
 class WebSearchEmailActionRobot extends SearchEmailActionRobot {
   WebSearchEmailActionRobot(super.$);
 
+  VoidCallback? _stopActionLogs;
+
   @override
   Future<void> markSelectedEmailsAsRead() =>
       _triggerSelectedEmailAction(EmailSelectionActionType.markAsRead);
@@ -89,17 +91,21 @@ class WebSearchEmailActionRobot extends SearchEmailActionRobot {
       throw StateError('Selected email action ${type.name} is unavailable');
     }
     _logSearchState('before ${type.name}');
-    // Move result and search-list update land after the tap; log them until teardown.
+    // Results land after the tap; log them until the next action or teardown.
+    _stopActionLogs?.call();
     final dashboardSubscription = Get.find<MailboxDashBoardController>()
         .viewState
         .stream
         .listen((state) => _logActionResult(type, state));
-    addTearDown(dashboardSubscription.cancel);
     final searchSubscription = appProviderContainer.listen(
       searchEmailPresentationProvider,
       (_, __) => _logSearchState('changed after ${type.name}'),
     );
-    addTearDown(searchSubscription.close);
+    _stopActionLogs = () {
+      dashboardSubscription.cancel();
+      searchSubscription.close();
+    };
+    addTearDown(_stopActionLogs!);
     onTap();
     await $.pump();
   }
