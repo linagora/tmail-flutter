@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/delegated_send_mode.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/delegated_send_mode_provider.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegated_send_as_provider.dart';
 
 typedef DelegatedSendModeWidgetBuilder = Widget Function(BuildContext context, DelegatedSendMode? mode);
 
@@ -26,6 +27,9 @@ class _DelegatedSendModeListenerState extends ConsumerState<DelegatedSendModeLis
     super.initState();
     final mailbox = widget.mailbox;
     if (mailbox == null) return;
+    // Another widget, like the Viewing banner, may keep an old rule alive: read the owner's rule again for each composer.
+    // ref.invalidate looks the scope up as a dependency, which initState forbids.
+    ProviderScope.containerOf(context, listen: false).invalidate(delegatedSendAsProvider(mailbox));
     ref.listenManual(
       delegatedSendModeProvider(mailbox),
       (_, mode) => widget.onSendMode(mode),

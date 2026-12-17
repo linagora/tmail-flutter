@@ -34,7 +34,8 @@ class SendOnBehalfChoice extends _$SendOnBehalfChoice {
     state = isOnBehalf;
     final preferences = ref.read(sharedPreferencesProvider);
     try {
-      await (isOnBehalf ? preferences.setBool(_key, true) : preferences.remove(_key));
+      final isStored = await (isOnBehalf ? preferences.setBool(_key, true) : preferences.remove(_key));
+      if (!isStored) logWarning('SendOnBehalfChoice: the device did not store the choice');
     } catch (error, stackTrace) {
       logError('SendOnBehalfChoice: could not store the choice', exception: error, stackTrace: stackTrace);
     }

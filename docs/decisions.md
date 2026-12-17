@@ -306,3 +306,17 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5326.
 - Why: the user should know before writing which name their mail carries. The text and the rule match the reference web client's mailbox banner, translations included.
 - Scope: `viewing_owner_banner.dart`, `app_localizations.dart`, `intl_*.arb`.
+
+## 2026-12-17, [Product] "Send anonymously" is not offered while sending on behalf of a delegated mailbox's owner
+
+- Decision: replaces part of the 2026-12-09 decision on "Send anonymously" in a delegated view. The composer offers "Send anonymously" for a team identity only while it does not send on behalf of the owner, in the More menu, the web toolbar menu and the tablet bar. The flag keeps its value and applies again once sending on behalf stops.
+- Decided by: Dat H. Pham, in linagora/tmail-flutter#5339.
+- Why: on behalf, the signed-in user is the `Sender` whatever the identity, so the option could be ticked but changed nothing.
+- Scope: `delegate_sender_extension.dart`, `handle_open_context_menu_extension.dart`, `composer_view.dart`, `composer_view_web.dart`.
+
+## 2026-12-17, [Tech] Each composer of a delegated mailbox reads the owner's send-as rule again
+
+- Decision: when a composer opens in a delegated mailbox, it invalidates `delegatedSendAsProvider` for that mailbox, so the owner's rule is read again even while the "Viewing" chip keeps the provider alive. Until the new answer comes, the composer uses the rule already read.
+- Decided by: Dat H. Pham, in linagora/tmail-flutter#5339.
+- Why: the chip watches the rule for as long as the mailbox is open on desktop, so without this a rule the owner changed meanwhile would never reach a new composer, and a revoked send-as would only fail on the server.
+- Scope: `delegated_send_mode_listener.dart`, `delegated_send_as_provider.dart`.

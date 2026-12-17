@@ -38,7 +38,7 @@ class SwitchDelegatedMailboxWorkplaceScenario extends BaseTestScenario
     );
 
     await robots.threadRobot().openComposer();
-    await $(const ValueKey('prefix_to_recipient_from_button')).tap();
+    // A delegated mailbox sends in the owner's name, so From shows without opening it.
     await $(FromComposerDropDownWidget).waitUntilVisible();
     await waitForCondition(
       () => $(FromComposerDropDownWidget)

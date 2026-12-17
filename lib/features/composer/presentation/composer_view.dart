@@ -480,7 +480,7 @@ class ComposerView extends GetWidget<ComposerController> {
                     ? controller.openAIAssistantModal
                     : null,
                 isSendingAnonymously: controller.isSendingAnonymously.value,
-                toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                toggleSendAnonymouslyAction: controller.canSendAnonymouslyFor(sendMode)
                     ? controller.toggleSendAnonymously
                     : null,
                 isSendingOnBehalf: sendMode?.isOnBehalfChosen ?? false,

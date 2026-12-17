@@ -31,15 +31,21 @@ class _LoadedIdentities extends AccountIdentitiesNotifier {
       identities == null ? null : GetAllIdentitiesSuccess(identities, null);
 }
 
+typedef _WriteResult = Future<bool> Function();
+
 class _UnwritablePreferences extends Fake implements SharedPreferences {
+  final _WriteResult writeResult;
+
+  _UnwritablePreferences(this.writeResult);
+
   @override
   bool? getBool(String key) => null;
 
   @override
-  Future<bool> setBool(String key, bool value) => Future.error(Exception('disk full'));
+  Future<bool> setBool(String key, bool value) => writeResult();
 
   @override
-  Future<bool> remove(String key) => Future.error(Exception('disk full'));
+  Future<bool> remove(String key) => writeResult();
 }
 
 void main() {
@@ -225,21 +231,25 @@ void main() {
   });
 
   group('sendOnBehalfChoiceProvider WHEN the device cannot store it:', () {
-    late ProviderContainer container;
+    final writeFailures = <String, _WriteResult>{
+      'the write throws': () => Future.error(Exception('disk full')),
+      'the write returns false': () => Future.value(false),
+    };
 
-    setUp(() => container = ProviderContainer.test(overrides: [
-          sharedPreferencesProvider.overrideWithValue(_UnwritablePreferences()),
-        ]));
+    for (final failure in writeFailures.entries) {
+      test('SHOULD still apply each turn for this run without throwing WHEN ${failure.key}', () async {
+        final container = ProviderContainer.test(overrides: [
+          sharedPreferencesProvider.overrideWithValue(_UnwritablePreferences(failure.value)),
+        ]);
+        final choice = container.read(sendOnBehalfChoiceOf(bobMailbox).notifier);
 
-    test('SHOULD still apply each turn for this run without throwing', () async {
-      final choice = container.read(sendOnBehalfChoiceOf(bobMailbox).notifier);
+        await choice.toggle();
+        expect(container.read(sendOnBehalfChoiceOf(bobMailbox)), isTrue);
 
-      await choice.toggle();
-      expect(container.read(sendOnBehalfChoiceOf(bobMailbox)), isTrue);
-
-      await choice.toggle();
-      expect(container.read(sendOnBehalfChoiceOf(bobMailbox)), isFalse);
-    });
+        await choice.toggle();
+        expect(container.read(sendOnBehalfChoiceOf(bobMailbox)), isFalse);
+      });
+    }
   });
 
   group('DelegatedSendMode', () {
