@@ -10,6 +10,7 @@ on:
       - "integration_test/**/drive/**"
       - "integration_test/utils/drive_*.dart"
       - "integration_test/utils/it_http_call.dart"
+      - "integration_test/utils/jmap/jmap_saved_keyword.dart"
       - "lib/features/save_to_drive/**"
       - "android/app/src/debug/**"
   push:
@@ -20,6 +21,7 @@ on:
       - "integration_test/**/drive/**"
       - "integration_test/utils/drive_*.dart"
       - "integration_test/utils/it_http_call.dart"
+      - "integration_test/utils/jmap/jmap_saved_keyword.dart"
       - "lib/features/save_to_drive/**"
       - "android/app/src/debug/**"
   workflow_dispatch:
