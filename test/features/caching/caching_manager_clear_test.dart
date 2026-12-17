@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:core/utils/file_utils.dart';
+import 'package:core/utils/logging/app_logger_registry.dart';
+import 'package:core/utils/logging/log_handler.dart';
+import 'package:core/utils/logging/log_level.dart';
+import 'package:core/utils/logging/log_record.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mockito/annotations.dart';
@@ -52,6 +56,16 @@ import 'caching_manager_clear_test.mocks.dart';
   MockSpec<AuthenticationInfoCacheManager>(),
   MockSpec<SentryConfigurationCacheManager>(),
 ])
+class _WarningRecorder extends LogHandler {
+  final messages = <String>[];
+
+  @override
+  bool acceptsLevel(Level level) => level == Level.warning;
+
+  @override
+  void handle(LogRecord record) => messages.add(record.rawMessage);
+}
+
 void main() {
   late MockMailboxCacheManager mailbox;
   late MockStateCacheManager state;
@@ -290,6 +304,41 @@ void main() {
       await expectLater(result, completes);
       expect(settled, isTrue);
     });
+  });
+
+  group('clearMailDataCached logging', () {
+    late _WarningRecorder recorder;
+
+    setUp(() {
+      recorder = _WarningRecorder();
+      AppLoggerRegistry.instance.registerHandler(recorder);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+    });
+
+    test('logs every mail cache left on disk, not only the first', () async {
+      when(state.clear()).thenAnswer((_) => Future.error(StateError('state box left on disk')));
+      when(mailbox.clear()).thenAnswer((_) => Future.error(StateError('mailbox box left on disk')));
+
+      await cachingManager.clearMailDataCached();
+
+      expect(
+        recorder.messages.where((message) => message.contains('clearMailDataCached')),
+        [allOf(contains('state box'), contains('mailbox box'))],
+      );
+    });
+  });
+
+  test('clearAllOrThrow lists the boxes a manager failed on, not the manager error', () async {
+    final fcmBoxError = StateError('fcm box left on disk');
+    final registrationBoxError = StateError('registration box left on disk');
+    when(fcm.clear()).thenAnswer(
+        (_) => Future.error(CacheClearException([fcmBoxError, registrationBoxError])));
+
+    await expectLater(
+      cachingManager.clearAllOrThrow(),
+      throwsA(isA<CacheClearException>()
+          .having((error) => error.errors, 'errors', [fcmBoxError, registrationBoxError])),
+    );
   });
 
   group('clearDetailedEmailCache', () {

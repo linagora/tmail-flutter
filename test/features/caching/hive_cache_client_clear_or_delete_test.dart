@@ -112,7 +112,7 @@ void main() {
     expect(await Hive.boxExists(_tableName), isFalse);
   });
 
-  test('throws the delete error when the file cannot be deleted either, '
+  test('throws the delete error, naming the box, when the file cannot be deleted either, '
       'so the caller knows the data is still on disk', () async {
     const deleteError = FileSystemException('Operation not permitted');
     client
@@ -153,7 +153,7 @@ void main() {
     expect(await client.getItem('a'), isNull);
   });
 
-  test('on web, logs and rethrows the clear error without deleting the box, '
+  test('on web, throws the clear error naming the box, without deleting the box, '
       'because an IndexedDB delete waits for every other tab to close it',
       () async {
     PlatformInfo.isTestingForWeb = true;

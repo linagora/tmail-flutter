@@ -25,18 +25,22 @@ import 'package:tmail_ui_user/features/offline_mode/manager/opened_email_cache_m
 import 'package:tmail_ui_user/features/offline_mode/manager/sending_email_cache_manager.dart';
 import 'package:tmail_ui_user/features/push_notification/data/local/fcm_cache_manager.dart';
 import 'package:tmail_ui_user/features/thread/data/local/email_cache_manager.dart';
+import 'package:tmail_ui_user/features/caching/exceptions/cache_clear_exception.dart';
 
 /// Records which clear a manager asked for, without touching Hive.
 mixin _RecordsClears<T> on HiveCacheClient<T> {
   final calls = <String>[];
+  Object? clearError;
 
   @override
   Future<void> clearAllData({bool isolated = true}) async =>
       calls.add('clearAllData');
 
   @override
-  Future<void> clearAllDataOrDeleteBox({bool isolated = true}) async =>
-      calls.add('clearAllDataOrDeleteBox');
+  Future<void> clearAllDataOrDeleteBox({bool isolated = true}) async {
+    calls.add('clearAllDataOrDeleteBox');
+    if (clearError case final error?) throw error;
+  }
 }
 
 class _EmailClient extends EmailCacheClient with _RecordsClears {}
@@ -152,6 +156,19 @@ void main() {
       await manager.clear();
       expect(fcm.calls, _clearOrDelete);
       expect(registration.calls, _clearOrDelete);
+    });
+
+    test('clear names both boxes it left on disk', () async {
+      final fcmError = StateError('fcm box left on disk');
+      final registrationError = StateError('registration box left on disk');
+      fcm.clearError = fcmError;
+      registration.clearError = registrationError;
+
+      await expectLater(
+        manager.clear(),
+        throwsA(isA<CacheClearException>()
+            .having((error) => error.errors, 'errors', [fcmError, registrationError])),
+      );
     });
 
     test('clearAllStateToRefresh deletes the state box it cannot clear', () async {

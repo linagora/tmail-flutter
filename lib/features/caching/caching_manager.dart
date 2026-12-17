@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:core/utils/app_logger.dart';
 import 'package:core/utils/file_utils.dart';
 import 'package:core/utils/platform_info.dart';
@@ -83,11 +81,11 @@ class CachingManager {
   /// throws if any box was neither cleared nor deleted, so the account's data
   /// is still on disk.
   Future<void> clearAllOrThrow() =>
-      _waitForAll([..._mailDataClears(), ..._accountDataClears()]);
+      waitForEveryClear([..._mailDataClears(), ..._accountDataClears()]);
 
   Future<void> clearMailDataCached() async {
     try {
-      await _mailDataClears().wait;
+      await waitForEveryClear(_mailDataClears());
     } catch (e) {
       logWarning('CachingManager::clearMailDataCached: Cannot clear mail data cache: $e');
     }
@@ -107,20 +105,6 @@ class CachingManager {
         ],
         if (PlatformInfo.isIOS) _keychainSharingManager.delete(),
       ];
-
-  /// Waits for every clear, then throws a [CacheClearException] naming each
-  /// one that failed, where a `ParallelWaitError` would show only the first.
-  Future<void> _waitForAll(List<Future<void>> clears) async {
-    try {
-      await clears.wait;
-    } on ParallelWaitError<List<void>, List<AsyncError?>> catch (error) {
-      final failures = error.errors.nonNulls.toList();
-      Error.throwWithStackTrace(
-        CacheClearException([for (final failure in failures) failure.error]),
-        failures.first.stackTrace,
-      );
-    }
-  }
 
   /// Web basic auth: invalidates the login copies held by other tabs.
   void revokeOtherTabs() => _authenticationInfoCacheManager.revokeOtherTabs();

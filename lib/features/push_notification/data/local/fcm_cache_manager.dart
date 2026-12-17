@@ -11,6 +11,7 @@ import 'package:tmail_ui_user/features/caching/interaction/cache_manager_interac
 import 'package:tmail_ui_user/features/caching/utils/cache_utils.dart';
 import 'package:tmail_ui_user/features/push_notification/data/model/firebase_registration_cache.dart';
 import 'package:tmail_ui_user/features/push_notification/domain/exceptions/fcm_exception.dart';
+import 'package:tmail_ui_user/features/caching/exceptions/cache_clear_exception.dart';
 
 class FCMCacheManager extends CacheManagerInteraction {
   final FcmCacheClient _fcmCacheClient;
@@ -82,12 +83,10 @@ class FCMCacheManager extends CacheManagerInteraction {
     );
   }
 
-  Future<void> clear() async {
-    await Future.wait([
-      _fcmCacheClient.clearAllDataOrDeleteBox(),
-      _firebaseRegistrationCacheClient.clearAllDataOrDeleteBox(),
-    ]);
-  }
+  Future<void> clear() => waitForEveryClear([
+        _fcmCacheClient.clearAllDataOrDeleteBox(),
+        _firebaseRegistrationCacheClient.clearAllDataOrDeleteBox(),
+      ]);
 
   @override
   Future<void> migrateHiveToIsolatedHive() async {

@@ -404,7 +404,8 @@ abstract class HiveCacheClient<T> {
   ///
   /// Web never deletes: an IndexedDB delete waits until every other tab closes
   /// the database, which Hive never does, so logout would hang on it. The clear
-  /// error is rethrown instead, and the data stays until the next clear.
+  /// error is thrown as a [CacheBoxClearException] naming the box, and the data
+  /// stays until the next clear.
   Future<void> clearAllDataOrDeleteBox({bool isolated = true}) async {
     try {
       await clearAllData(isolated: isolated);

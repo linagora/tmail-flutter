@@ -61,9 +61,12 @@ Proposed
 - A logout ends the account switch session and clears the ecosystem state with or without a context or dashboard.
 - `closeHive` now runs even when a storage handler failed; before, one failure skipped it.
 - On mobile, a cache box that cannot be cleared has its file deleted instead, so a corrupt box no longer keeps the
-  previous account's data on disk. This holds for every cache manager `clear()`, not only logout. If the file cannot be
-  deleted either, the cache handler fails and the registry logs it. Web does not delete: an IndexedDB delete waits for
-  every other tab to close the database, which Hive never does, so the clear error is rethrown and logged instead.
+  previous account's data on disk. This holds for every cache manager `clear()`, not only logout, except the recent
+  search and recent login ones, which still only clear their box. If the file cannot be deleted either, the cache handler
+  fails with a `CacheClearException` that names every box left on disk, and the registry logs it. Web does not delete:
+  an IndexedDB delete waits for every other tab to close the database, which Hive never does, so the clear error is
+  thrown as a `CacheBoxClearException` naming the box, and logged instead. The Sentry configuration and user boxes are
+  cleared the same way, but `clearSentryConfiguration` logs their failure itself and does not fail the cache handler.
   The recovery of an unreadable token box (`token_oidc_cache_manager.dart`) is the exception: it still deletes that box
   on every platform, web included, as before.
 - The logout cache clear waits for every box before it returns, even after one failed, so `closeHive` never runs under a
