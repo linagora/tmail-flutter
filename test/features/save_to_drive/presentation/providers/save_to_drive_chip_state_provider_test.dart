@@ -146,6 +146,66 @@ void main() {
       expect(container.read(dueChipState), LinagoraAttachmentDriveState.idle);
     });
 
+    DriveLookupTarget targetOf({required bool keyword}) => DriveLookupTarget(
+          session: account.session,
+          accountId: account.accountId,
+          emailId: EmailId(Id('email-1')),
+          blobIds: [Id('blob-1')],
+          keywords: {if (keyword) savedToDriveKeyword: true},
+        );
+
+    void writeLookup(Map<String, String?> fileIdByBlobId, {required bool complete}) {
+      final results = container.read(saveToDriveResultsProvider.notifier);
+      results.writeLookup(
+        EmailResultsScope(
+          accountId: account.accountId,
+          emailKey: emailKey,
+          generation: results.generation,
+        ),
+        LookupAnswerBatch(
+          fileIdByBlobId: fileIdByBlobId,
+          startedAt: DateTime.now(),
+          answeredAt: DateTime.now(),
+          complete: complete,
+          savingBlobIds: const {},
+        ),
+      );
+    }
+
+    test('onOpen marks the email asked when the stored LOOKUP is fresh', () {
+      container.listen(dueChipState, (_, _) {});
+      container.listen(driveLookupSessionProvider(key), (_, _) {});
+      writeLookup(const {'blob-1': null}, complete: true);
+
+      container.read(driveLookupSessionProvider(key).notifier).onOpen(targetOf(keyword: true));
+
+      expect(container.read(driveLookupAskedProvider(key)), contains(emailKey));
+      expect(container.read(driveLookupSessionProvider(key)), isEmpty);
+      expect(container.read(dueChipState), LinagoraAttachmentDriveState.idle);
+    });
+
+    test('stays idle once asked when the stored LOOKUP is stale', () {
+      container.listen(dueChipState, (_, _) {});
+      container.read(driveLookupAskedProvider(key).notifier).mark(emailKey);
+
+      expect(container.read(dueChipState), LinagoraAttachmentDriveState.idle);
+    });
+
+    test('onOpen without the keyword marks the email asked', () {
+      container.listen(chipState, (_, _) {});
+
+      container.read(driveLookupSessionProvider(key).notifier).onOpen(targetOf(keyword: false));
+
+      expect(container.read(driveLookupAskedProvider(key)), contains(emailKey));
+      expect(container.read(chipState), LinagoraAttachmentDriveState.idle);
+    });
+
+    test('is checking for a saved result on another file without the keyword', () {
+      writeLookup(const {'blob-2': 'file-1'}, complete: false);
+
+      expect(container.read(chipState), LinagoraAttachmentDriveState.checking);
+    });
+
     test('is idle when LOOKUP is unsupported', () {
       final unsupported = ProviderContainer.test(
         overrides: [
