@@ -17,6 +17,7 @@ class LinagoraEcosystemIdentifier with EquatableMixin {
   static final driveAttachment = LinagoraEcosystemIdentifier('driveAttachment');
   static final workplaceFqdnFallback = LinagoraEcosystemIdentifier('workplaceFqdnFallback');
   static final calendarUrlTemplate = LinagoraEcosystemIdentifier('calendarUrlTemplate');
+  static final privacyNoticeUrl = LinagoraEcosystemIdentifier('privacyNoticeUrl');
 
   final String value;
 

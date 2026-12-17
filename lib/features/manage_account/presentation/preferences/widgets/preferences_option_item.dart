@@ -3,15 +3,17 @@ import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tmail_ui_user/features/base/widget/default_switch_icon_widget.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/preferences/model/preference_option.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/main/providers/privacy_notice/privacy_notice_url_provider.dart';
 import 'package:tmail_ui_user/main/utils/app_utils.dart';
 
 typedef OnTapPreferencesOptionAction =
     Function(PreferenceOption option, bool currentValue);
 
-class PreferencesOptionItem extends StatelessWidget {
+class PreferencesOptionItem extends ConsumerWidget {
   final ImagePaths imagePaths;
   final PreferenceOption option;
   final PreferencesContext preferencesContext;
@@ -26,10 +28,11 @@ class PreferencesOptionItem extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final appLocalizations = AppLocalizations.of(context);
     final isEnabled = option.isEnabled(preferencesContext);
-    final privacyNoticeUrl = option.privacyNoticeUrl;
+    final privacyNoticeUrl =
+        option.linksPrivacyNotice ? ref.watch(privacyNoticeUrlProvider) : null;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
