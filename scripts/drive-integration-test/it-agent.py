@@ -18,6 +18,8 @@ WORK = pathlib.Path(os.environ['IT_WORK'])
 GATE_RESET = 'http://127.0.0.1:8099/__gate/reset'
 TIMEOUT = 180
 counter = itertools.count(1)
+# Loopback only: never route through an env proxy, like the curl calls' --noproxy.
+DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def run(command):
@@ -35,7 +37,7 @@ def run(command):
 def reset_gate():
     request = urllib.request.Request(GATE_RESET, method='POST')
     try:
-        with urllib.request.urlopen(request, timeout=10):
+        with DIRECT.open(request, timeout=10):
             return None
     except OSError as error:
         return f'The fault gate is down: {error}'
