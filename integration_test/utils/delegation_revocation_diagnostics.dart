@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_switch_notifier.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/session_reload_notifier.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
@@ -16,7 +18,9 @@ Future<void> printAccessEndedDiag(String ownerAddress) async {
     'owner=$ownerAddress shown=${dashboard.activeAccountId?.id.value} '
     'appSession=${_names(dashboard.sessionCurrent)} '
     'lastReload=${reload == null ? 'none' : _names(reload.session)} '
-    'server=${await _serverAccounts()}',
+    'server=${await _serverAccounts()} '
+    'switching=${appProviderContainer.read(accountSwitchProvider).isSwitching} '
+    'activeDelegated=${appProviderContainer.read(activeAccountProvider)?.isDelegated}',
   );
 }
 
