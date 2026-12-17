@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/app_toast.dart';
+import 'package:core/presentation/utils/responsive_utils.dart';
+import 'package:core/presentation/views/toast/tmail_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -91,26 +94,39 @@ void main() {
   setUp(() {
     toast = _RecordingToast();
     Get.put<AppToast>(toast);
+    Get.put(ImagePaths());
+    Get.put(ResponsiveUtils());
     client = FakeDriveIntentClient();
     blobAccess = FakeUnauthenticatedBlobAccessApi();
   });
 
-  tearDown(Get.reset);
+  tearDown(() async {
+    await ToastView.dismiss();
+    Get.reset();
+  });
 
   Future<AppLocalizations> pumpApp(WidgetTester tester) async {
     late BuildContext context;
-    await tester.pumpWidget(GetMaterialApp(
-      localizationsDelegates: const [AppLocalizationsDelegate()],
-      home: Builder(builder: (c) {
-        context = c;
-        return const SizedBox();
-      }),
+    // Get.overlayContext sits above every overlay entry, so a toast needs this outer Overlay.
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Overlay(initialEntries: [
+        OverlayEntry(
+          builder: (_) => GetMaterialApp(
+            localizationsDelegates: const [AppLocalizationsDelegate()],
+            home: Builder(builder: (c) {
+              context = c;
+              return const SizedBox();
+            }),
+          ),
+        ),
+      ]),
     ));
     await tester.pumpAndSettle();
     return AppLocalizations.of(context);
   }
 
-  ProviderContainer makeContainer({WorkplaceAccessModeRunner? runner}) {
+  ProviderContainer makeContainer({WorkplaceAccessModeRunner? runner, bool hasDrive = true}) {
     final container = ProviderContainer.test(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
@@ -122,7 +138,7 @@ void main() {
         saveToDriveAvailabilityProvider.overrideWithValue(
           SaveToDriveAvailability(
             account: account,
-            platformUrl: Uri.https('drive.example.com'),
+            platformUrl: hasDrive ? Uri.https('drive.example.com') : null,
             unsupported: const {},
           ),
         ),
@@ -142,7 +158,7 @@ void main() {
       await body(tester);
       openContainer?.dispose();
       openContainer = null;
-      await tester.pump();
+      await tester.pump(const Duration(seconds: 9)); // a pill toast's own timer
     });
   }
 
@@ -152,9 +168,16 @@ void main() {
     }
   }
 
+  Finder pillOf(AppLocalizations l) => find.widgetWithText(OutlinedButton, l.organize);
+
+  Future<void> tapPill(WidgetTester tester, AppLocalizations l) async {
+    await tester.tap(pillOf(l));
+    await flush(tester);
+  }
+
   // A save with a Drive URL ends with the Organize pill toast (core pill_toast_test), not the plain one.
   savingTest('a saved file ends with the pill toast instead of the plain one', (tester) async {
-    await pumpApp(tester);
+    final l = await pumpApp(tester);
     final container = makeContainer();
     client.outcomes['blob-1'] =
         Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
@@ -163,6 +186,7 @@ void main() {
     await flush(tester);
 
     expect(toast.messages, isEmpty);
+    expect(pillOf(l), findsOneWidget);
     expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-1']?.showsSaved, isTrue);
   });
 
@@ -335,6 +359,34 @@ void main() {
     await flush(tester);
 
     expect(toast.messages, ['error:${l.couldNotSaveTheAttachment}']);
+    expect(pillOf(l), findsOneWidget);
     expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-2']?.showsSaved, isTrue);
+  });
+
+  savingTest('a second run starts with an empty saved list', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    client.outcomes['blob-2'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    await flush(tester);
+    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush(tester);
+    await tapPill(tester, l);
+
+    expect(client.moveConfigs.single.fileIds, ['f2']);
+  });
+
+  savingTest('no pill when Drive has no platform URL', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer(hasDrive: false);
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(toast.messages, ['error:${l.saveToDriveNotAvailable}']);
+    expect(pillOf(l), findsNothing);
   });
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/misc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
@@ -19,9 +20,11 @@ import 'package:workplace/data/transport/workplace_access_session.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
+import 'package:workplace/domain/entity/drive_move_outcome.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/domain/entity/workplace_access_mode.dart';
+import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
 
@@ -68,6 +71,21 @@ class FakeDriveIntentClient extends Fake implements DriveIntentClient {
   /// Each LOOKUP call takes the next prepared answer.
   final lookupAnswers = <Future<DriveLookupAnswer>>[];
   final lookedUp = <List<DriveAttachmentReference>>[];
+
+  /// Each MOVE records its config; an unset answer cancels it.
+  final moveConfigs = <WorkplaceMoveIntentConfig>[];
+  Future<DriveMoveOutcome>? moveAnswer;
+
+  @override
+  Future<DriveMoveOutcome> move(
+    BuildContext context,
+    WorkplaceAccessSession session,
+    Uri platformUrl,
+    WorkplaceMoveIntentConfig config,
+  ) {
+    moveConfigs.add(config);
+    return moveAnswer ?? Future.value(const DriveMoveCancelled());
+  }
 
   List<String> get uploadedBlobIds =>
       requests.map((request) => request.reference.blobId).toList();
