@@ -6619,6 +6619,12 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "seeInDrive": "Voir dans Drive",
+  "@seeInDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "couldNotGetTheAttachment": "Impossible de récupérer la pièce jointe, réessayez",
   "@couldNotGetTheAttachment": {
     "type": "text",
@@ -6675,6 +6681,42 @@
   },
   "checkingTwakeDrive": "Vérification de Twake Drive",
   "@checkingTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendAnonymously": "Envoyer anonymement",
+  "@sendAnonymously": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "turnOffSendAnonymously": "Désactiver l'envoi anonyme",
+  "@turnOffSendAnonymously": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSending": "Team-mailboxes",
+  "@teamMailboxSending": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSendingSettingExplanation": "Lorsque vous envoyez depuis une team-mailbox, les destinataires voient que vous avez écrit l'e-mail au nom de l'équipe.",
+  "@teamMailboxSendingSettingExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSendingToggleDescription": "Envoyer anonymement par défaut depuis les team-mailboxes",
+  "@teamMailboxSendingToggleDescription": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sentBy": "Envoyé par",
+  "@sentBy": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

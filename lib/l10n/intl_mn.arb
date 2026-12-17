@@ -6264,6 +6264,12 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "seeInDrive": "Drive-д харах",
+  "@seeInDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "couldNotGetTheAttachment": "Хавсралтыг авч чадсангүй, дахин оролдоно уу",
   "@couldNotGetTheAttachment": {
     "type": "text",
@@ -6320,6 +6326,42 @@
   },
   "checkingTwakeDrive": "Twake Drive-г шалгаж байна",
   "@checkingTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendAnonymously": "Нэрээ нууцлан илгээх",
+  "@sendAnonymously": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "turnOffSendAnonymously": "Нэрээ нууцлан илгээхийг унтраах",
+  "@turnOffSendAnonymously": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSending": "Багийн шуудангийн хайрцаг",
+  "@teamMailboxSending": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSendingSettingExplanation": "Та багийн шуудангийн хайрцгаас илгээхэд хүлээн авагчид таныг багийн нэрийн өмнөөс имэйл бичсэнийг харна.",
+  "@teamMailboxSendingSettingExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSendingToggleDescription": "Багийн шуудангийн хайрцгаас анхдагчаар нэрээ нууцлан илгээх",
+  "@teamMailboxSendingToggleDescription": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sentBy": "Илгээгч",
+  "@sentBy": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

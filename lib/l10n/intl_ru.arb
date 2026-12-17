@@ -6637,6 +6637,12 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "seeInDrive": "Посмотреть в Drive",
+  "@seeInDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "couldNotGetTheAttachment": "Не удалось получить вложение, повторите попытку",
   "@couldNotGetTheAttachment": {
     "type": "text",
@@ -6693,6 +6699,42 @@
   },
   "checkingTwakeDrive": "Проверка Twake Drive",
   "@checkingTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendAnonymously": "Отправить анонимно",
+  "@sendAnonymously": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "turnOffSendAnonymously": "Отключить анонимную отправку",
+  "@turnOffSendAnonymously": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSending": "Общие почтовые ящики",
+  "@teamMailboxSending": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSendingSettingExplanation": "Когда вы отправляете письмо из общего почтового ящика, получатели видят, что вы написали его от имени команды.",
+  "@teamMailboxSendingSettingExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSendingToggleDescription": "По умолчанию отправлять анонимно из общих почтовых ящиков",
+  "@teamMailboxSendingToggleDescription": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sentBy": "Отправитель",
+  "@sentBy": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

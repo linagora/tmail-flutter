@@ -6625,6 +6625,12 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "seeInDrive": "Xem trong Drive",
+  "@seeInDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "couldNotGetTheAttachment": "Không thể lấy tệp đính kèm, vui lòng thử lại",
   "@couldNotGetTheAttachment": {
     "type": "text",
@@ -6681,6 +6687,42 @@
   },
   "checkingTwakeDrive": "Đang kiểm tra Twake Drive",
   "@checkingTwakeDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendAnonymously": "Gửi ẩn danh",
+  "@sendAnonymously": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "turnOffSendAnonymously": "Tắt gửi ẩn danh",
+  "@turnOffSendAnonymously": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSending": "Hộp thư nhóm",
+  "@teamMailboxSending": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSendingSettingExplanation": "Khi bạn gửi từ hộp thư nhóm, người nhận sẽ thấy bạn viết email này thay mặt nhóm.",
+  "@teamMailboxSendingSettingExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "teamMailboxSendingToggleDescription": "Mặc định gửi ẩn danh từ hộp thư nhóm",
+  "@teamMailboxSendingToggleDescription": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sentBy": "Gửi bởi",
+  "@sentBy": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
