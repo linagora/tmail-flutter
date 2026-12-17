@@ -13,6 +13,7 @@ import 'package:tmail_ui_user/features/email/presentation/extensions/attachment_
 import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_item_widget.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/actions/open_file_in_drive.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
@@ -94,6 +95,7 @@ class SaveToDriveAttachmentChip extends ConsumerWidget {
             scopeKey,
             emailKey!,
             blobId,
+            hasKeyword: email.keywords?[savedToDriveKeyword] == true,
           ))
         : LinagoraAttachmentDriveState.idle;
     final fileId = availability.canLookup && driveState == LinagoraAttachmentDriveState.saved
