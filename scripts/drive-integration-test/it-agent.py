@@ -28,7 +28,8 @@ def run(command):
         return f'{command[-1]} timed out after {TIMEOUT}s'
     if done.returncode == 0:
         return None
-    return '\n'.join((done.stdout + done.stderr).splitlines()[-40:])
+    tail = '\n'.join((done.stdout + done.stderr).splitlines()[-40:])
+    return tail or f'{command[-1]} exited with status {done.returncode}'
 
 
 def reset_gate():
