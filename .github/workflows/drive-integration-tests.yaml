@@ -84,9 +84,9 @@ jobs:
           mkdir -p ~/.gradle
           printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g\norg.gradle.workers.max=2\n' >> ~/.gradle/gradle.properties
 
-      - name: Restore the Gradle caches
-        # Saved by the patrol Android workflow; restore only, so a miss behaves like today.
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Cache the Gradle home
+        # Saved here too, because the patrol Android workflow that writes this key is disabled.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
