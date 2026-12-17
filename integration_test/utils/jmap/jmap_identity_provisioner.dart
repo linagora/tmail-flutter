@@ -7,7 +7,6 @@ import 'package:tmail_ui_user/features/manage_account/presentation/identities/ut
 import 'package:uuid/uuid.dart';
 
 import '../../models/provisioning_identity.dart';
-import '../identity_diagnostics.dart';
 import 'jmap_test_client.dart';
 
 /// Creates identities straight through JMAP, without the identity controllers.
@@ -15,9 +14,6 @@ class JmapIdentityProvisioner {
   Future<void> create(List<ProvisioningIdentity> identities) async {
     final client = await JmapTestClient.current();
     final api = IdentityAPI(client.httpClient);
-    printIdentityDiag(
-      'provision start appCache=${sharedIdentityCache(client.accountId)}',
-    );
     // Sequential: the default identity request depends on the identities created before it.
     for (final provisioning in identities) {
       final creationId = Id(const Uuid().v1());
@@ -25,10 +21,6 @@ class JmapIdentityProvisioner {
           ? await _defaultRequest(api, client, creationId, provisioning)
           : CreateNewIdentityRequest(creationId, provisioning.identity);
       await api.createNewIdentity(client.session, client.accountId, request);
-      printIdentityDiag(
-        'provisioned "${provisioning.identity.name}" '
-        'appCache=${sharedIdentityCache(client.accountId)}',
-      );
     }
   }
 

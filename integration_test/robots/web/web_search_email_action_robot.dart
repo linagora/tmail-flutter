@@ -1,20 +1,23 @@
-import 'package:flutter/foundation.dart';
+import 'package:core/presentation/state/failure.dart';
+import 'package:core/presentation/state/success.dart';
 import 'package:core/presentation/views/button/tmail_button_widget.dart';
+import 'package:dartz/dartz.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
+import 'package:tmail_ui_user/features/search/email/presentation/notifier/search_email_presentation_notifier.dart';
+import 'package:tmail_ui_user/features/thread/domain/state/move_multiple_email_to_mailbox_state.dart';
 import 'package:tmail_ui_user/features/thread/presentation/model/email_selection_action_type.dart';
-import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_builder.dart';
 import 'package:tmail_ui_user/features/thread/presentation/widgets/web_tablet_body_email_item_widget.dart';
+import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
 
 import '../../utils/wait_for_condition.dart';
 import '../search_email_action_robot.dart';
-import 'web_selection_trace.dart';
 
 class WebSearchEmailActionRobot extends SearchEmailActionRobot {
   WebSearchEmailActionRobot(super.$);
-
-  WebSelectionTrace? _trace;
 
   @override
   Future<void> markSelectedEmailsAsRead() =>
@@ -37,10 +40,6 @@ class WebSearchEmailActionRobot extends SearchEmailActionRobot {
     bool unreadOnly = false,
   }) async {
     final email = emailWithSubject(subject, unreadOnly: unreadOnly);
-    _trace?.stop();
-    _trace = WebSelectionTrace($, subject)
-      ..start()
-      ..logController('before select');
     await waitForCondition(
       () async => email.evaluate().isNotEmpty,
       reason: 'Email "$subject" (unreadOnly=$unreadOnly) is listed in search results',
@@ -70,7 +69,6 @@ class WebSearchEmailActionRobot extends SearchEmailActionRobot {
           )).evaluate().isNotEmpty,
       reason: 'Selection toolbar more-action button appears after selecting "$subject"',
     );
-    _trace?.logController('after select');
   }
 
   Future<void> _triggerSelectedEmailAction(
@@ -90,31 +88,59 @@ class WebSearchEmailActionRobot extends SearchEmailActionRobot {
     if (onTap == null) {
       throw StateError('Selected email action ${type.name} is unavailable');
     }
-    _trace?.logController('before ${type.name}');
-    _logSelectedTiles('before ${type.name}');
+    _logSearchState('before ${type.name}');
+    // Move result and search-list update land after the tap; log them until teardown.
+    final dashboardSubscription = Get.find<MailboxDashBoardController>()
+        .viewState
+        .stream
+        .listen((state) => _logActionResult(type, state));
+    addTearDown(dashboardSubscription.cancel);
+    final searchSubscription = appProviderContainer.listen(
+      searchEmailPresentationProvider,
+      (_, __) => _logSearchState('changed after ${type.name}'),
+    );
+    addTearDown(searchSubscription.close);
     onTap();
     await $.pump();
-    _logSelectedTiles('after ${type.name}');
-    _trace?.stop();
-    _trace = null;
   }
 
-  // debugPrint, not dart:developer log: the web console log must show what the action ran on.
+  // debugPrint, not dart:developer log: app logs do not reach the CI console.
   // Never throws: a failing log must not fail the scenario.
-  void _logSelectedTiles(String phase) {
+  void _logSearchState(String phase) {
     try {
-      final dashboard = Get.find<MailboxDashBoardController>();
-      final tiles = $(EmailTileBuilder).evaluate().map((element) {
-        final tile = element.widget as EmailTileBuilder;
-        return '${tile.presentationEmail.subject}:selected=${tile.presentationEmail.isSelected}'
-            ':folder=${tile.mailboxContain?.name?.name}';
-      }).toList();
+      final search = appProviderContainer.read(searchEmailPresentationProvider);
+      final emails = search.listResultSearch
+          .map((email) => '${email.id?.id.value}:${email.subject}'
+              ':selected=${email.isSelected}:read=${email.hasRead}'
+              ':folder=${email.mailboxContain?.name?.name}')
+          .toList();
+      final searchRunning = Get.find<MailboxDashBoardController>()
+          .searchController
+          .isSearchEmailRunning;
       debugPrintSynchronously(
-        '[SEARCH ACTION $phase] dashboardMode=${dashboard.currentSelectMode.value} '
-        'listEmailSelected=${dashboard.listEmailSelected.length} tiles=$tiles',
+        '[SEARCH ACTION $phase] searchMode=${search.selectionMode} '
+        'searchRunning=$searchRunning emails=$emails',
       );
     } catch (error) {
       debugPrintSynchronously('[SEARCH ACTION $phase] log failed: $error');
+    }
+  }
+
+  void _logActionResult(
+    EmailSelectionActionType type,
+    Either<Failure, Success> state,
+  ) {
+    try {
+      final value = state.fold<Object>((failure) => failure, (success) => success);
+      final detail = value is MoveMultipleEmailToMailboxAllSuccess
+          ? ' moved=${value.movedListEmailId.map((id) => id.id.value).toList()}'
+              ' to=${value.destinationMailboxId.id.value}'
+          : '';
+      debugPrintSynchronously(
+        '[SEARCH ACTION ${type.name} state] ${value.runtimeType}$detail',
+      );
+    } catch (error) {
+      debugPrintSynchronously('[SEARCH ACTION ${type.name} state] log failed: $error');
     }
   }
 }
