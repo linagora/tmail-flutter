@@ -174,7 +174,11 @@ void main() {
 
   group('back online after an offline folder load:', () {
     // The harness shares one network mock across tests.
-    setUp(() => clearInteractions(networkConnectionController));
+    setUp(() {
+      clearInteractions(networkConnectionController);
+      // Offline at the failure, so only internetRestored reloads unless a test says otherwise.
+      when(networkConnectionController.isNetworkConnectionAvailable()).thenReturn(false);
+    });
 
     testWidgets('reloads the folders once', (tester) async {
       final online = _stubBackOnline();
@@ -197,6 +201,32 @@ void main() {
       expect(reload.count, 1);
       expect(mailboxController.currentMailboxState, State('server'));
       expect(find.text('Retry toast'), findsNothing);
+    });
+
+    testWidgets('reloads the folders once when the network came back before the failure was handled',
+        (tester) async {
+      // No internetRestored event: the network was back before the listener.
+      _stubBackOnline();
+      when(networkConnectionController.isNetworkConnectionAvailable()).thenReturn(true);
+      final reload = _CountedReload();
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: reload.stream)),
+          ));
+      await launch(tester);
+
+      expect(reload.count, 1);
+      expect(mailboxController.currentMailboxState, State('server'));
+    });
+
+    testWidgets('should not reload the folders while the network is still down', (tester) async {
+      _stubBackOnline();
+      final reload = _CountedReload();
+      when(getAllMailboxInteractor.execute(any, any)).thenAnswer((_) => _cachedFoldersThen(
+            Left(GetAllMailboxFailure(const NoNetworkError(), onRetry: reload.stream)),
+          ));
+      await launch(tester);
+
+      expect(reload.count, 0);
     });
 
     testWidgets('should not reload again while the first reload is still running', (tester) async {
