@@ -90,6 +90,57 @@ void _moveDismissalTests() {
     await tester.pumpAndSettle();
     expect(await modal, isA<DriveMoveCancelled>());
   });
+
+  testWidgets('MOVE skeleton drops its Close while Drive hides the cross', (tester) async {
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigator,
+      home: const Scaffold(),
+    ));
+    unawaited(navigator.currentState!.push<DriveMoveOutcome>(
+      MaterialPageRoute(
+        builder: (_) => DriveIntentWebViewModal.move(
+          intentLoader: () async => WorkplaceIntent(
+            intentId: _intentId,
+            intentUrl: Uri.dataFromString('', mimeType: 'text/html'),
+          ),
+          intentData: const {'fileIds': ['one']},
+          parseMoveResult: (_) => const DriveMoveDone([]),
+          imageAssets: const DriveIntentImageAssets(driveLogo: _icon, closeIcon: _icon, searchIcon: _icon),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final iframe = html.IFrameElement();
+    html.document.body!.append(iframe);
+    addTearDown(iframe.remove);
+    tester.widget<HtmlIframeWidget>(find.byType(HtmlIframeWidget)).onIframeCreated!(iframe);
+    await tester.pump();
+
+    void send(String action) {
+      final source = ((iframe as JSObject) as web.HTMLIFrameElement).contentWindow!;
+      web.window.dispatchEvent(web.MessageEvent('message', web.MessageEventInit(
+        data: jsonEncode({'type': 'intent-$_intentId:$action'}).toJS,
+        origin: 'null',
+        source: source,
+      )));
+    }
+
+    final buttons = find.byType(TMailButtonWidget);
+    final withClose = tester.widgetList(buttons).length;
+
+    send('hideCross');
+    await tester.pump();
+    expect(buttons, findsNWidgets(withClose - 1));
+
+    send('showCross');
+    await tester.pump();
+    expect(buttons, findsNWidgets(withClose));
+
+    send('cancel');
+    await tester.pumpAndSettle();
+  });
 }
 
 void _pickerListenerTests() {
