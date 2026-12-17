@@ -70,6 +70,8 @@ class DriveLookupSession extends _$DriveLookupSession {
   /// recovers files whose save was left unknown (a save cut by leaving the view).
   void onOpen(DriveLookupTarget target) {
     register(target);
+    // Ends the due-on-open Checking even when no LOOKUP starts (fresh, no keyword).
+    ref.read(driveLookupAskedProvider(key).notifier).mark(target.emailKey);
     final results = ref.read(saveToDriveResultsProvider.notifier);
     for (final blobId in target.blobIds) {
       final result = results.resultOf(target.emailKey, blobId.value);
