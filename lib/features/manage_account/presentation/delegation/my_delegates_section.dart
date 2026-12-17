@@ -4,6 +4,7 @@ import 'package:delegation/model/delegate.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
@@ -13,6 +14,7 @@ import 'package:tmail_ui_user/features/base/widget/circle_loading_widget.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/composer/domain/state/get_autocomplete_state.dart';
 import 'package:tmail_ui_user/features/delegation/domain/extensions/session_delegation_extension.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/notifier/delegate_send_as_changes_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/my_delegates_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/widgets/delegate_send_as_switch.dart';
@@ -33,11 +35,11 @@ class MyDelegatesSection extends ConsumerStatefulWidget {
 }
 
 class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
-  /// Delegates whose send-as change is on its way: each switch waits for its own.
-  final Set<String> _changingSendAsIds = {};
-
   /// From this width the name and address keep about 200 px beside the switch and remove button.
   static const double _inlineSendAsMinWidth = 480;
+
+  /// The most of an inline row the switch takes, so a long label wraps instead of squeezing the name.
+  static const double _inlineSendAsMaxShare = 1 / 3;
 
   /// The body text size of a delegate row, where the system text scale is read.
   static const double _rowFontSize = 14;
@@ -63,6 +65,7 @@ class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final delegates = ref.watch(myDelegatesProvider);
+    final changingSendAsIds = ref.watch(delegateSendAsChangesProvider);
 
     return SingleChildScrollView(
       child: Column(
@@ -83,7 +86,7 @@ class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
                 if (value.isEmpty)
                   _buildEmptyCard(l10n)
                 else ...[
-                  _buildList(l10n, value),
+                  _buildList(l10n, value, changingSendAsIds),
                   const SizedBox(height: 16),
                   _buildAddButton(l10n),
                 ],
@@ -115,16 +118,16 @@ class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
     );
   }
 
-  Widget _buildList(AppLocalizations l10n, List<Delegate> delegates) {
+  Widget _buildList(AppLocalizations l10n, List<Delegate> delegates, Set<Id> changingSendAsIds) {
     return LinagoraTileGroup(
       key: const ValueKey(UiKeys.myDelegatesList),
       children: [
-        for (final delegate in delegates) _buildRow(l10n, delegate),
+        for (final delegate in delegates) _buildRow(l10n, delegate, isChangingSendAs: changingSendAsIds.contains(delegate.id)),
       ],
     );
   }
 
-  Widget _buildRow(AppLocalizations l10n, Delegate delegate) {
+  Widget _buildRow(AppLocalizations l10n, Delegate delegate, {required bool isChangingSendAs}) {
     final removeAction = LinagoraPersonTileAction(
       key: LinagoraPersonTile.actionKeyFor(delegate.username),
       tooltip: l10n.removeAccess,
@@ -136,13 +139,13 @@ class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
       session: widget.session,
       username: delegate.username,
       sendAs: delegate.isSendingAs,
-      onChanged: _changingSendAsIds.contains(delegate.id.value) ? null : (sendAs) => _changeSendAs(delegate, sendAs),
+      onChanged: isChangingSendAs ? null : (sendAs) => _changeSendAs(delegate, sendAs),
     );
     return LayoutBuilder(
       // Larger text needs more room beside the name, so the breakpoint grows with it.
       builder: (context, constraints) =>
           constraints.maxWidth >= _inlineSendAsMinWidth * _textGrowthOf(context)
-          ? _buildInlineRow(delegate, sendAsSwitch, removeAction)
+          ? _buildInlineRow(delegate, sendAsSwitch, removeAction, constraints.maxWidth)
           : _buildStackedRow(delegate, sendAsSwitch, removeAction),
     );
   }
@@ -150,23 +153,19 @@ class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
   // Android 14+ scales text nonlinearly and leaves large sizes almost unchanged, so the growth is read at the row's text size, never at the width.
   static double _textGrowthOf(BuildContext context) => MediaQuery.textScalerOf(context).scale(_rowFontSize) / _rowFontSize;
 
-  Widget _buildTile(Delegate delegate, {LinagoraPersonTileAction? action}) =>
-      DelegationPersonTile(session: widget.session, emailAddress: delegate.username, action: action);
+  Widget _buildTile(Delegate delegate, {LinagoraPersonTileAction? action, Widget? trailing}) =>
+      DelegationPersonTile(session: widget.session, emailAddress: delegate.username, action: action, trailing: trailing);
 
   /// One line like the web reference: name, then "Send as me" and its switch, then remove.
-  Widget _buildInlineRow(Delegate delegate, Widget sendAsSwitch, LinagoraPersonTileAction removeAction) {
-    final tokens = LinagoraPersonTileStyle.material();
-    return Row(
-      children: [
-        Expanded(child: _buildTile(delegate)),
-        sendAsSwitch,
-        Padding(
-          padding: EdgeInsetsDirectional.only(start: tokens.avatarGap, end: tokens.actionEndPadding),
-          child: _buildRemoveButton(tokens, removeAction),
+  Widget _buildInlineRow(Delegate delegate, Widget sendAsSwitch, LinagoraPersonTileAction removeAction, double rowWidth) =>
+      _buildTile(
+        delegate,
+        action: removeAction,
+        trailing: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: rowWidth * _inlineSendAsMaxShare),
+          child: sendAsSwitch,
         ),
-      ],
-    );
-  }
+      );
 
   /// A narrow screen keeps the whole line for the name and address, so the switch goes below.
   Widget _buildStackedRow(Delegate delegate, Widget sendAsSwitch, LinagoraPersonTileAction removeAction) {
@@ -183,32 +182,10 @@ class _MyDelegatesSectionState extends ConsumerState<MyDelegatesSection> {
     );
   }
 
-  /// The tile's own remove button, which it cannot place after a trailing widget.
-  // shortcut: copies the design-system tile's action, replace it once LinagoraPersonTile offers a trailing slot.
-  Widget _buildRemoveButton(LinagoraPersonTileStyle tokens, LinagoraPersonTileAction action) => IconButton(
-        key: action.key,
-        tooltip: action.tooltip,
-        onPressed: action.onPressed,
-        constraints: BoxConstraints.tightFor(width: tokens.actionButtonSize, height: tokens.actionButtonSize),
-        padding: EdgeInsets.zero,
-        style: IconButton.styleFrom(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-        icon: SvgPicture.asset(
-          LinagoraDesignImages.deleteIcon,
-          package: LinagoraDesignImages.packageName,
-          width: tokens.actionIconSize,
-          height: tokens.actionIconSize,
-          colorFilter: ColorFilter.mode(tokens.actionIconColor, BlendMode.srcIn),
-        ),
-      );
-
   Future<void> _changeSendAs(Delegate delegate, bool sendAs) async {
-    // A second tap can land before the rebuild that disables the switch.
-    if (_changingSendAsIds.contains(delegate.id.value)) return;
-    setState(() => _changingSendAsIds.add(delegate.id.value));
     final isChanged = await ref.read(myDelegatesProvider.notifier).updateSendAs(widget.session, delegate, sendAs);
     if (!mounted) return;
-    setState(() => _changingSendAsIds.remove(delegate.id.value));
-    if (!isChanged) {
+    if (isChanged == false) {
       ref.read(appToastProvider).showToastErrorMessage(context, AppLocalizations.of(context).couldNotChangeDelegateSendAs);
     }
   }

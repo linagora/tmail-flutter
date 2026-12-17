@@ -267,7 +267,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-16, [UI] A delegate row in Settings puts "Send as me" on the name line from 480 px wide
 
-- Decision: in Settings › Delegation, a delegate row at least 480 px wide (the width grows by how much the system enlarges body text, read at 14 px since Android 14+ scales large sizes less) shows the name, then "Send as me" with its switch, then remove, on one line. A narrower row puts the switch below the name and keeps remove on the name line.
+- Decision: in Settings › Delegation, a delegate row at least 480 px wide (the width grows by how much the system enlarges body text, read at 14 px since Android 14+ scales large sizes less) shows the name, then "Send as me" with its switch, then remove, on one line. The switch takes at most a third of that row, so a long label wraps. A narrower row puts the switch below the name and keeps remove on the name line.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5326.
 - Why: the one-line row matches the reference web client, but on a phone it would leave too little room for the name and address.
 - Scope: `my_delegates_section.dart`, `switch_label_button_widget.dart`, `delegate_send_as_switch.dart`.

@@ -1489,8 +1489,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: master
-      resolved-ref: "4c1344f3976ce2f961f70530ed57c1189a106c2e"
+      ref: "feature/tf-5326-person-tile-trailing-and-action"
+      resolved-ref: "738fd81aaa005fc9d3bb5652488a3ab250cc4d0f"
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
     version: "0.4.4"

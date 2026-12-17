@@ -83,7 +83,7 @@ void main() {
     ]);
   }
 
-  Future<void> pumpSection(WidgetTester tester, {Session? session, TextScaler? textScaler}) async {
+  Future<void> pumpSection(WidgetTester tester, {Session? session, TextScaler? textScaler, Locale? locale}) async {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: GetMaterialApp(
@@ -94,7 +94,7 @@ void main() {
           GlobalCupertinoLocalizations.delegate,
         ],
         supportedLocales: LocalizationService.supportedLocales,
-        locale: LocalizationService.defaultLocale,
+        locale: locale ?? LocalizationService.defaultLocale,
         builder: textScaler == null
             ? null
             : (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: textScaler), child: child!),
@@ -527,6 +527,23 @@ void main() {
       final remove = centerOf(tester, removeButtonOf(DelegationFixtures.carolAddress));
       expect(toggle.dy, moreOrLessEquals(name.dy, epsilon: 1));
       expect([name.dx < label.dx, label.dx < toggle.dx, toggle.dx < remove.dx], [isTrue, isTrue, isTrue]);
+    });
+
+    testWidgets('should wrap a long label instead of taking room from the name on a wide screen', (tester) async {
+      tester.view.physicalSize = const Size(500, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpSection(tester, session: sendAsSession, locale: const Locale('ru', 'RU'));
+      await completeLoad(tester, [carolSendingAs]);
+
+      final sendAsSwitch = find.byKey(DelegateSendAsSwitch.keyFor(DelegationFixtures.carolAddress));
+      final label = find.descendant(of: sendAsSwitch, matching: find.byType(Text));
+      final toggle = centerOf(tester, find.descendant(of: sendAsSwitch, matching: find.byType(InkWell)));
+      final name = tester.getRect(find.text(DelegationFixtures.carolAddress));
+      expect(tester.getSize(sendAsSwitch).width, lessThanOrEqualTo(500 / 3));
+      expect(tester.getSize(label).height, greaterThan(name.height));
+      expect(toggle.dy, moreOrLessEquals(name.center.dy, epsilon: 12));
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('should put the switch below the name and keep the remove button on its line on a narrow screen', (tester) async {

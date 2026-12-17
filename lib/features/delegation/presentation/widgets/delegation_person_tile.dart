@@ -12,6 +12,9 @@ class DelegationPersonTile extends ConsumerWidget {
   final String emailAddress;
   final LinagoraPersonTileAction? action;
 
+  /// Before the [action], such as a control for this person.
+  final Widget? trailing;
+
   /// Under the address, such as what the person may do.
   final String? detail;
 
@@ -20,6 +23,7 @@ class DelegationPersonTile extends ConsumerWidget {
     required this.session,
     required this.emailAddress,
     this.action,
+    this.trailing,
     this.detail,
   });
 
@@ -33,6 +37,7 @@ class DelegationPersonTile extends ConsumerWidget {
       subtitleMaxLines: detail == null ? 2 : 3,
       avatar: accountSwitcherAvatar(emailAddress, 40, name: contactName),
       action: action,
+      trailing: trailing,
     );
   }
 }

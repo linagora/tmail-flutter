@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/notifier/delegate_send_as_changes_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/my_delegates_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
 
@@ -27,7 +28,7 @@ void main() {
 
   setUp(() {
     repository = FakeDelegateRepository();
-    session = DelegationFixtures.session();
+    session = DelegationFixtures.withSendAs(DelegationFixtures.session());
     container = ProviderContainer(overrides: [
       delegateRepositoryProvider.overrideWithValue(repository),
     ]);
@@ -268,6 +269,32 @@ void main() {
       expect(stateOf().value, [bob]);
     });
 
+    test('should keep the read list WHEN a reload asked to keep it fails after that read', () async {
+      final load = notifier().load(session);
+      await untilRepositoryCalled();
+      repository.pendingGets.single.complete([bob]);
+      await load;
+
+      final reload = notifier().load(session, keepListOnFailure: true);
+      await untilRepositoryCalled();
+      repository.pendingGets.last.completeError(Exception('boom'));
+      await reload;
+
+      expect(stateOf().value, [bob]);
+    });
+
+    test('should show the error WHEN a reload asked to keep the list fails while an earlier reload that must report it is unresolved', () async {
+      notifier().show([bob]);
+      unawaited(notifier().load(session));
+      final keptReload = notifier().load(session, keepListOnFailure: true);
+      await untilRepositoryCalled();
+
+      repository.pendingGets.last.completeError(Exception('boom'));
+      await keptReload;
+
+      expect(stateOf(), isA<AsyncError<List<Delegate>>>());
+    });
+
     test('should show the error WHEN a first read asked to keep the list fails, since there is no list', () async {
       final load = notifier().load(session, keepListOnFailure: true);
       await untilRepositoryCalled();
@@ -390,15 +417,96 @@ void main() {
       expect(repository.getCalls, [DelegationFixtures.aliceAccountId]);
     });
 
-    test('should report a failure and keep the shown list when the server refuses', () async {
+    test('should report a failure, keep the shown list and read it again when the change fails', () async {
       notifier().show([bob]);
       final update = notifier().updateSendAs(session, bob, false);
       await untilRepositoryCalled();
       repository.pendingSendAsUpdates.single.completeError(Exception('refused'));
 
       expect(await update, isFalse);
+      await untilRepositoryCalled();
       expect(stateOf().value, [bob]);
-      expect(repository.getCalls, isEmpty);
+      expect(repository.getCalls, [DelegationFixtures.aliceAccountId]);
+    });
+
+    test('should show what the server stored WHEN the change failed after the server took it', () async {
+      notifier().show([bob]);
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      repository.pendingSendAsUpdates.single.completeError(Exception('reply lost'));
+      expect(await update, isFalse);
+      await untilRepositoryCalled();
+
+      repository.pendingGets.single.complete([bobOnBehalf]);
+      await untilRepositoryCalled();
+
+      expect(stateOf().value, [bobOnBehalf]);
+    });
+
+    test('should show the error with Retry WHEN the read after a failed change fails, since the switch may be wrong', () async {
+      notifier().show([bob]);
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      repository.pendingSendAsUpdates.single.completeError(Exception('reply lost'));
+      expect(await update, isFalse);
+      await untilRepositoryCalled();
+
+      repository.pendingGets.single.completeError(Exception('boom'));
+      await untilRepositoryCalled();
+
+      expect(stateOf(), isA<AsyncError<List<Delegate>>>());
+    });
+
+    test('should show the error with Retry WHEN a removal re-read is read again and the read after a change fails', () async {
+      notifier().show([bob, carol]);
+      final listVersion = notifier().listVersion;
+      final update = notifier().updateSendAs(session, carol, false);
+      await untilRepositoryCalled();
+      notifier().showReread(session, null, listVersion: listVersion);
+      repository.pendingSendAsUpdates.single.complete(null);
+      expect(await update, isTrue);
+      await untilRepositoryCalled();
+
+      repository.pendingGets.last.completeError(Exception('boom'));
+      await untilRepositoryCalled();
+
+      expect(stateOf(), isA<AsyncError<List<Delegate>>>());
+    });
+
+    test('should send nothing and give null WHEN a change of the same delegate is on its way', () async {
+      notifier().show([bob]);
+      final first = notifier().updateSendAs(session, bob, false);
+
+      expect(await notifier().updateSendAs(session, bob, true), isNull);
+      await untilRepositoryCalled();
+      expect(repository.updateSendAsCalls, [(DelegationFixtures.aliceAccountId, bob, false)]);
+      repository.pendingSendAsUpdates.single.complete([bobOnBehalf]);
+      await first;
+    });
+
+    test('should mark the delegate as changing only while its change runs', () async {
+      notifier().show([bob, carol]);
+      final update = notifier().updateSendAs(session, bob, false);
+
+      expect(container.read(delegateSendAsChangesProvider), {bob.id});
+      await untilRepositoryCalled();
+      repository.pendingSendAsUpdates.single.complete([bobOnBehalf, carol]);
+      await update;
+
+      expect(container.read(delegateSendAsChangesProvider), isEmpty);
+    });
+
+    test('should let the delegate be changed again WHEN its change failed', () async {
+      notifier().show([bob]);
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      repository.pendingSendAsUpdates.single.completeError(Exception('refused'));
+      expect(await update, isFalse);
+
+      expect(container.read(delegateSendAsChangesProvider), isEmpty);
+      unawaited(notifier().updateSendAs(session, bob, false));
+      await untilRepositoryCalled();
+      expect(repository.updateSendAsCalls, hasLength(2));
     });
 
     test('should drop an update that finishes after dispose', () async {
