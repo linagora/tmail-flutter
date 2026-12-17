@@ -320,3 +320,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat H. Pham, in linagora/tmail-flutter#5339.
 - Why: the chip watches the rule for as long as the mailbox is open on desktop, so without this a rule the owner changed meanwhile would never reach a new composer, and a revoked send-as would only fail on the server.
 - Scope: `delegated_send_mode_listener.dart`, `delegated_send_as_provider.dart`.
+
+## 2026-12-17, [Tech] A retried send-as read stays pending, and an anonymous team draft keeps no Sender while sending on behalf
+
+- Decision: while `delegatedSendAsProvider` retries a failed read, `delegatedSendModeProvider` keeps the rule pending and falls back to on-behalf only once the last retry fails. "Send anonymously" follows the mode the Sent by row shows, so it is hidden while the rule is pending, and an open More menu checks the mode again when the item is tapped. A draft saved from a team identity with "Send anonymously" on carries no `Sender`, even while sending on behalf, so reopening it restores the choice. Send reads the recipients with the subject and body, before it waits for the send rules.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5339.
+- Why: a Send already waiting went out on behalf before a retry could allow sending as the owner, the menus offered anonymity while the Sent by row showed the on-behalf fallback, and a reopened draft read the writer's `Sender` as "not anonymous".
+- Scope: `delegated_send_mode_provider.dart`, `delegate_sender_extension.dart`, `handle_open_context_menu_extension.dart`, `composer_controller.dart`.

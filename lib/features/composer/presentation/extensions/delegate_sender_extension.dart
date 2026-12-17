@@ -30,6 +30,9 @@ extension DelegateSenderExtension on ComposerController {
   /// The `Sender` of the message: me, when I write for a team or on behalf of the owner.
   Set<EmailAddress>? get composerSender => composerSenderFor(identitySelected.value);
 
+  /// A reopened draft reads its anonymity from a missing Sender, so an anonymous team draft keeps none, even on behalf.
+  Set<EmailAddress>? get draftSender => isTeamIdentitySelected && isSendingAnonymously.value ? null : composerSender;
+
   /// [mode] is the one a widget watches, else the last one handed to this composer.
   Set<EmailAddress>? composerSenderFor(Identity? identity, {DelegatedSendMode? mode}) {
     final sendMode = mode ?? delegatedSendMode;
@@ -41,7 +44,8 @@ extension DelegateSenderExtension on ComposerController {
   }
 
   /// Anonymity only hides a team member, and on behalf I am the Sender anyway, so it has nothing to hide then.
-  bool canSendAnonymouslyFor(DelegatedSendMode? mode) => isTeamIdentitySelected && mode?.isSendingOnBehalf != true;
+  /// While the owner's rule loads, Send may still fall back to on-behalf, as the Sent by row shows.
+  bool canSendAnonymouslyFor(DelegatedSendMode? mode) => isTeamIdentitySelected && mode?.shown.isSendingOnBehalf != true;
 
   /// Locked unless I picked sending on behalf myself, as a team or the owner sets the line otherwise.
   bool isSentByLockedFor(DelegatedSendMode? mode) => isSentByShown || mode?.isOnBehalfPickedByMe != true;

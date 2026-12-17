@@ -159,6 +159,7 @@ import 'package:workplace/presentation/model/drive_pick_state.dart';
 
 typedef ComposerReloadCacheAction = void Function();
 typedef MobileSnapshotOwner = ({AccountId accountId, UserName userName});
+typedef MessageRecipients = ({Set<EmailAddress> to, Set<EmailAddress> cc, Set<EmailAddress> bcc, Set<EmailAddress> replyTo});
 
 class ComposerController extends BaseController
     with
@@ -1131,6 +1132,12 @@ class ComposerController extends BaseController
   }) async {
     // Read with the body, so an edit during the wait cannot mix two revisions.
     final subject = subjectEmail.value ?? '';
+    final recipients = (
+      to: listToEmailAddress.toSet(),
+      cc: listCcEmailAddress.toSet(),
+      bcc: listBccEmailAddress.toSet(),
+      replyTo: listReplyToEmailAddress.toSet(),
+    );
     await waitForSendRules();
     if (!context.mounted || _isClosingComposer) {
       _sendButtonState = ButtonState.enabled;
@@ -1142,6 +1149,7 @@ class ComposerController extends BaseController
       accountId: accountId,
       arguments: arguments,
       subject: subject,
+      recipients: recipients,
       emailContent: emailContent,
       uploadUri: uploadUri,
     );
@@ -1296,6 +1304,7 @@ class ComposerController extends BaseController
     required AccountId accountId,
     required ComposerArguments arguments,
     required String subject,
+    required MessageRecipients recipients,
     required String emailContent,
     required Uri? uploadUri,
   }) {
@@ -1310,10 +1319,10 @@ class ComposerController extends BaseController
           emailContent: emailContent,
           fromSender: arguments.presentationEmail?.from ?? {},
           sender: composerSender,
-          toRecipients: listToEmailAddress.toSet(),
-          ccRecipients: listCcEmailAddress.toSet(),
-          bccRecipients: listBccEmailAddress.toSet(),
-          replyToRecipients: listReplyToEmailAddress.toSet(),
+          toRecipients: recipients.to,
+          ccRecipients: recipients.cc,
+          bccRecipients: recipients.bcc,
+          replyToRecipients: recipients.replyTo,
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
           isSendingAnonymously: sendAnonymouslyToCache,
@@ -2643,7 +2652,7 @@ class ComposerController extends BaseController
           subject: subjectEmail.value ?? '',
           emailContent: emailContent,
           fromSender: arguments.presentationEmail?.from ?? {},
-          sender: composerSender,
+          sender: draftSender,
           toRecipients: listToEmailAddress.toSet(),
           ccRecipients: listCcEmailAddress.toSet(),
           bccRecipients: listBccEmailAddress.toSet(),

@@ -147,7 +147,8 @@ extension HandleOpenContextMenuExtension on ComposerController {
         toggleRequestReadReceipt(context);
         break;
       case ComposerActionType.sendAnonymously:
-        toggleSendAnonymously();
+        // The owner's rule may have changed while the menu was open.
+        if (canSendAnonymouslyFor(delegatedSendMode)) toggleSendAnonymously();
         break;
       case ComposerActionType.sendOnBehalf:
         toggleSendOnBehalf(context);

@@ -1,4 +1,5 @@
 import 'package:delegation/model/delegated_account.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
@@ -122,10 +123,42 @@ void main() {
       expect((await readMode(container, <DelegatedAccount>[])).right, DelegateSendRight.asOwner);
     });
 
-    test('SHOULD allow only on-behalf WHEN the owner\'s rule fails to load', () async {
+    test('SHOULD stay pending WHEN the owner\'s rule failed once and is being read again', () async {
       final container = await makeContainer();
 
-      expect((await readMode(container, Exception('boom'))).right, DelegateSendRight.onBehalfOnly);
+      expect((await readMode(container, Exception('boom'))).right, DelegateSendRight.pending);
+    });
+
+    test('SHOULD allow only on-behalf WHEN every read of the owner\'s rule fails', () async {
+      final container = await makeContainer();
+
+      fakeAsync((async) {
+        container.listen(delegatedSendModeProvider(bobMailbox), (_, __) {});
+        async.flushMicrotasks();
+        for (var read = 0; read < 3; read++) {
+          repository.pendingLoads.last.completeError(Exception('offline'));
+          async.elapse(const Duration(seconds: 7)); // past Riverpod's longest retry backoff of 6.4 s
+        }
+
+        expect(repository.pendingLoads, hasLength(3));
+        expect(container.read(delegatedSendModeProvider(bobMailbox)).right, DelegateSendRight.onBehalfOnly);
+      });
+    });
+
+    test('SHOULD follow the owner\'s rule WHEN a read again succeeds after a failure', () async {
+      final container = await makeContainer();
+
+      fakeAsync((async) {
+        container.listen(delegatedSendModeProvider(bobMailbox), (_, __) {});
+        async.flushMicrotasks();
+        repository.pendingLoads.last.completeError(Exception('offline'));
+        async.elapse(const Duration(seconds: 1)); // past Riverpod's first retry backoff of 200 ms
+        repository.pendingLoads.last.complete([bob(sendAs: true)]);
+        async.flushMicrotasks();
+
+        expect(repository.pendingLoads, hasLength(2));
+        expect(container.read(delegatedSendModeProvider(bobMailbox)).right, DelegateSendRight.choosable);
+      });
     });
 
     test('SHOULD carry my remembered choice', () async {
