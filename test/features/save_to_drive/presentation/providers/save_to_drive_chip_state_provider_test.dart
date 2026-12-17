@@ -10,14 +10,17 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_a
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/lookup_answer_batch.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_lookup_asked_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_chip_state_provider.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
+import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
@@ -28,6 +31,7 @@ void main() {
   final key = DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1');
   final emailKey = '${account.accountId.id.value}:email-1';
   final chipState = saveToDriveChipStateProvider(key, emailKey, 'blob-1');
+  final dueChipState = saveToDriveChipStateProvider(key, emailKey, 'blob-1', hasKeyword: true);
 
   late ProviderContainer container;
   late FakeDriveIntentClient client;
@@ -91,5 +95,71 @@ void main() {
     container.listen(chipState, (_, _) {});
 
     expect(container.read(chipState), LinagoraAttachmentDriveState.checking);
+  });
+
+  group('LOOKUP due on open', () {
+    test('is checking in the first frame for an email with the keyword', () {
+      expect(container.read(dueChipState), LinagoraAttachmentDriveState.checking);
+    });
+
+    test('is idle without the keyword or a saved result', () {
+      expect(container.read(chipState), LinagoraAttachmentDriveState.idle);
+    });
+
+    test('is idle once the LOOKUP was asked and got no answer', () async {
+      container.listen(dueChipState, (_, _) {});
+      container.listen(driveLookupSessionProvider(key), (_, _) {});
+      client.lookupAnswers.add(Future.value(const DriveLookupAnswered({}, {})));
+
+      container.read(driveLookupSessionProvider(key).notifier).onOpen(
+            DriveLookupTarget(
+              session: account.session,
+              accountId: account.accountId,
+              emailId: EmailId(Id('email-1')),
+              blobIds: [Id('blob-1')],
+              keywords: {savedToDriveKeyword: true},
+            ),
+          );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(container.read(driveLookupAskedProvider(key)), contains(emailKey));
+      expect(container.read(dueChipState), LinagoraAttachmentDriveState.idle);
+    });
+
+    test('is idle when the stored LOOKUP is still fresh', () {
+      final results = container.read(saveToDriveResultsProvider.notifier);
+      results.writeLookup(
+        EmailResultsScope(
+          accountId: account.accountId,
+          emailKey: emailKey,
+          generation: results.generation,
+        ),
+        LookupAnswerBatch(
+          fileIdByBlobId: const {'blob-1': null},
+          startedAt: DateTime.now(),
+          answeredAt: DateTime.now(),
+          complete: true,
+          savingBlobIds: const {},
+        ),
+      );
+
+      expect(container.read(dueChipState), LinagoraAttachmentDriveState.idle);
+    });
+
+    test('is idle when LOOKUP is unsupported', () {
+      final unsupported = ProviderContainer.test(
+        overrides: [
+          saveToDriveAvailabilityProvider.overrideWithValue(
+            SaveToDriveAvailability(
+              account: account,
+              platformUrl: Uri.https('drive.example.com'),
+              unsupported: const {WorkplaceAction.lookup},
+            ),
+          ),
+        ],
+      );
+
+      expect(unsupported.read(dueChipState), LinagoraAttachmentDriveState.idle);
+    });
   });
 }

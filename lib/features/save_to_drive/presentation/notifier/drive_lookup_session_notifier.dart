@@ -14,6 +14,7 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_lookup_asked_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
@@ -156,6 +157,7 @@ class DriveLookupSession extends _$DriveLookupSession {
     SaveToDriveResultsNotifier results,
   ) async {
     final emailKey = target.emailKey;
+    ref.read(driveLookupAskedProvider(key).notifier).mark(emailKey);
     state = {...state, emailKey};
     try {
       await _lookup(target, platformUrl, results);
