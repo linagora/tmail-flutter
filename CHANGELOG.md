@@ -1,3 +1,18 @@
+## [0.45.1] - 2026-12-17
+### Added
+- #5255 Show saved attachments from Drive LOOKUP with See in Drive
+- #5256 Check Drive before a save and after an unknown outcome
+- #5279 Set the Sender header when sending from a team mailbox
+
+### Fixed
+- #5172 Show cached emails and pull to refresh after a failed list read
+- #5317 Keep Add delegates button disabled until the text is a valid address
+
+### Changed
+- #5254 Keep Drive save results with freshness and eviction
+- #5253 Send Drive LOOKUP in chunks
+- Translate vi, ru, fr, mn
+
 ## [0.45.0] - 2026-12-15
 ### Added
 - #5245 Run Drive intents in a headless mobile runner
