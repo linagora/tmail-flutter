@@ -40,6 +40,9 @@ extension DelegateSenderExtension on ComposerController {
     return teamMailboxSenderFor(identity);
   }
 
+  /// Anonymity only hides a team member, and on behalf I am the Sender anyway, so it has nothing to hide then.
+  bool canSendAnonymouslyFor(DelegatedSendMode? mode) => isTeamIdentitySelected && mode?.isSendingOnBehalf != true;
+
   /// Locked unless I picked sending on behalf myself, as a team or the owner sets the line otherwise.
   bool isSentByLockedFor(DelegatedSendMode? mode) => isSentByShown || mode?.isOnBehalfPickedByMe != true;
 

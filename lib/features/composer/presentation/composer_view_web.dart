@@ -135,7 +135,7 @@ class ComposerView extends GetWidget<ComposerController> {
                       toggleRequestReadReceiptAction: () => controller.toggleRequestReadReceipt(context),
                       toggleMarkAsImportantAction: () => controller.toggleMarkAsImportant(context),
                       isSendingAnonymously: controller.isSendingAnonymously.value,
-                      toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                      toggleSendAnonymouslyAction: controller.canSendAnonymouslyFor(sendMode)
                         ? controller.toggleSendAnonymously
                         : null,
                       isSendingOnBehalf: sendMode?.isOnBehalfChosen ?? false,
@@ -588,7 +588,7 @@ class ComposerView extends GetWidget<ComposerController> {
                               toggleRequestReadReceiptAction: () => controller.toggleRequestReadReceipt(context),
                               toggleMarkAsImportantAction: () => controller.toggleMarkAsImportant(context),
                               isSendingAnonymously: controller.isSendingAnonymously.value,
-                              toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                              toggleSendAnonymouslyAction: controller.canSendAnonymouslyFor(sendMode)
                                 ? controller.toggleSendAnonymously
                                 : null,
                               isSendingOnBehalf: sendMode?.isOnBehalfChosen ?? false,
@@ -879,7 +879,7 @@ class ComposerView extends GetWidget<ComposerController> {
                               toggleRequestReadReceiptAction: () => controller.toggleRequestReadReceipt(context),
                               toggleMarkAsImportantAction: () => controller.toggleMarkAsImportant(context),
                               isSendingAnonymously: controller.isSendingAnonymously.value,
-                              toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                              toggleSendAnonymouslyAction: controller.canSendAnonymouslyFor(sendMode)
                                 ? controller.toggleSendAnonymously
                                 : null,
                               isSendingOnBehalf: sendMode?.isOnBehalfChosen ?? false,

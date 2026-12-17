@@ -71,9 +71,8 @@ extension HandleOpenContextMenuExtension on ComposerController {
 
   Iterable<ComposerActionType> get contextMenuActionTypes => ComposerActionType.values.where((actionType) {
     switch (actionType) {
-      // Anonymity only hides a team member, so a personal identity has nothing to hide.
       case ComposerActionType.sendAnonymously:
-        return isTeamIdentitySelected;
+        return canSendAnonymouslyFor(delegatedSendMode);
       case ComposerActionType.sendOnBehalf:
         return canChooseSendOnBehalf;
       default:

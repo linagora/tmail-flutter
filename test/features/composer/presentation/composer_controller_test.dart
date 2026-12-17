@@ -5283,6 +5283,32 @@ void main() {
       );
 
       testWidgets(
+        'SHOULD send the subject read with the body '
+        'WHEN the subject is edited while a team send waits for my anonymous default',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          composerController!.subjectEmail.value = 'First subject';
+          selectIdentity('team@domain.tld');
+          final settings = pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          composerController!.setSubjectEmail('Edited subject');
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await tester.pumpAndSettle();
+
+          final request = verify(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: captureAnyNamed('createEmailRequest'),
+          )).captured.single as CreateEmailRequest;
+          expect(request.subject, 'First subject');
+        },
+      );
+
+      testWidgets(
         'SHOULD unlock Send '
         'WHEN the empty subject dialog is cancelled',
         (tester) async {
@@ -6467,7 +6493,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 500));
         }
 
-        testWidgets('SHOULD take at once the owner\'s rule another composer already read', (tester) async {
+        testWidgets('SHOULD take at once the owner\'s rule another composer already read, and read it again', (tester) async {
           addTearDown(() => WidgetFixtures.resetResponsive(tester));
           final bobMailbox = ActiveAccount.delegated(
             DelegationFixtures.withSendAs(DelegationFixtures.session()),
@@ -6485,7 +6511,7 @@ void main() {
 
           expect(composerController!.sendRightMailbox, bobMailbox);
           expect(composerController!.delegatedSendMode?.right, DelegateSendRight.onBehalfOnly);
-          expect(delegatedAccounts.pendingLoads, hasLength(1));
+          expect(delegatedAccounts.pendingLoads, hasLength(2));
           await unmount(tester);
         });
 
@@ -6616,6 +6642,33 @@ void main() {
         ));
 
         expect(composerController!.contextMenuActionTypes, contains(ComposerActionType.sendOnBehalf));
+      });
+
+      test('SHOULD NOT offer sending anonymously WHEN I send on behalf with a team identity', () async {
+        final teamRoot = PresentationMailbox(
+          MailboxId(Id('team-root')),
+          namespace: Namespace('TeamMailbox[${DelegationFixtures.bobAddress}]'),
+        );
+        mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+        addTearDown(() => mockMailboxDashBoardController.mailboxesOverride = {});
+        await showBob();
+        composerController!.setupDelegateSendRight();
+        await answerDelegations([bobDelegation(sendAs: true)]);
+        composerController!.identitySelected.value = Identity(email: DelegationFixtures.bobAddress);
+
+        DelegatedSendMode choosable({required bool isOnBehalfChosen}) =>
+            DelegatedSendMode(right: DelegateSendRight.choosable, isOnBehalfChosen: isOnBehalfChosen, writer: aliceWriter);
+
+        composerController!.applyDelegatedSendMode(choosable(isOnBehalfChosen: false));
+        expect(composerController!.contextMenuActionTypes, contains(ComposerActionType.sendAnonymously));
+
+        composerController!.applyDelegatedSendMode(choosable(isOnBehalfChosen: true));
+        expect(composerController!.contextMenuActionTypes, isNot(contains(ComposerActionType.sendAnonymously)));
+
+        composerController!.applyDelegatedSendMode(
+          DelegatedSendMode(right: DelegateSendRight.onBehalfOnly, isOnBehalfChosen: false, writer: aliceWriter),
+        );
+        expect(composerController!.contextMenuActionTypes, isNot(contains(ComposerActionType.sendAnonymously)));
       });
     });
 

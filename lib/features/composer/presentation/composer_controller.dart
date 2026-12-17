@@ -1129,6 +1129,8 @@ class ComposerController extends BaseController
     required ComposerArguments arguments,
     required String emailContent,
   }) async {
+    // Read with the body, so an edit during the wait cannot mix two revisions.
+    final subject = subjectEmail.value ?? '';
     await waitForSendRules();
     if (!context.mounted || _isClosingComposer) {
       _sendButtonState = ButtonState.enabled;
@@ -1139,6 +1141,7 @@ class ComposerController extends BaseController
       session: session,
       accountId: accountId,
       arguments: arguments,
+      subject: subject,
       emailContent: emailContent,
       uploadUri: uploadUri,
     );
@@ -1292,6 +1295,7 @@ class ComposerController extends BaseController
     required Session session,
     required AccountId accountId,
     required ComposerArguments arguments,
+    required String subject,
     required String emailContent,
     required Uri? uploadUri,
   }) {
@@ -1302,7 +1306,7 @@ class ComposerController extends BaseController
           accountId: accountId,
           emailActionType: arguments.emailActionType,
           ownEmailAddress: ownEmailAddress,
-          subject: subjectEmail.value ?? '',
+          subject: subject,
           emailContent: emailContent,
           fromSender: arguments.presentationEmail?.from ?? {},
           sender: composerSender,
