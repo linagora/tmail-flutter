@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/presentation/utils/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,6 +27,7 @@ import '../notifier/drive_save_session_fakes.dart';
 class _MoveClient extends Fake implements DriveIntentClient {
   final outcomes = <DriveMoveOutcome>[];
   final configs = <WorkplaceMoveIntentConfig>[];
+  Completer<void>? gate;
 
   @override
   Future<DriveMoveOutcome> move(
@@ -34,6 +37,7 @@ class _MoveClient extends Fake implements DriveIntentClient {
     WorkplaceMoveIntentConfig config,
   ) async {
     configs.add(config);
+    await gate?.future;
     return outcomes.removeAt(0);
   }
 }
@@ -223,6 +227,22 @@ void main() {
     await organizer().organize(context, [other]);
 
     expect(client.configs, isEmpty);
+  });
+
+  testWidgets('a second tap while Organize is open opens nothing, and a later tap opens it again', (tester) async {
+    await pumpHost(tester);
+    final gate = client.gate = Completer<void>();
+    client.outcomes.addAll(const [DriveMoveCancelled(), DriveMoveCancelled()]);
+
+    final open = organizer().organize(context, saved);
+    await organizer().organize(context, saved);
+    gate.complete();
+    await open;
+    expect(client.configs, hasLength(1));
+
+    client.gate = null;
+    await organizer().organize(context, saved);
+    expect(client.configs, hasLength(2));
   });
 
   testWidgets('nothing saved opens nothing', (tester) async {

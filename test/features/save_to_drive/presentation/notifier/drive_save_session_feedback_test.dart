@@ -15,7 +15,9 @@ import 'package:tmail_ui_user/features/delegation/domain/model/active_account.da
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_access_exceptions.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
@@ -361,6 +363,76 @@ void main() {
     expect(toast.messages, ['error:${l.couldNotSaveTheAttachment}']);
     expect(pillOf(l), findsOneWidget);
     expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-2']?.showsSaved, isTrue);
+  });
+
+  savingTest('only the last toast of a run carries the pill', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = firstUpload.future;
+    client.outcomes['blob-2'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush(tester);
+    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    await flush(tester);
+
+    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
+    expect(pillOf(l), findsOneWidget);
+    await tapPill(tester, l);
+    expect(client.moveConfigs.single.fileIds, ['f1', 'f2']);
+  });
+
+  savingTest('a run that ends on a failure still offers Organize for the saved files', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = firstUpload.future;
+    client.outcomes['blob-2'] = Future.value(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush(tester);
+    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    await flush(tester);
+
+    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
+    expect(find.text(l.couldNotSaveTheAttachment), findsOneWidget);
+    await tapPill(tester, l);
+    expect(client.moveConfigs.single.fileIds, ['f1']);
+  });
+
+  savingTest('a run that ends on a LOOKUP hit still offers Organize', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = firstUpload.future;
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush(tester);
+    // Drive already holds blob-2: the queued file is skipped, not uploaded.
+    final results = container.read(saveToDriveResultsProvider.notifier);
+    results.writeSaveOutcome(
+      EmailResultsScope(
+        accountId: account.accountId,
+        emailKey: first.emailKey,
+        generation: results.generation,
+      ),
+      'blob-2',
+      BlobSavedResult(const DriveStoredFile(fileId: 'f2'), DateTime.now()),
+    );
+    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    await flush(tester);
+
+    expect(client.uploadedBlobIds, ['blob-1']);
+    expect(pillOf(l), findsOneWidget);
+    await tapPill(tester, l);
+    expect(client.moveConfigs.single.fileIds, ['f1']);
   });
 
   savingTest('a second run starts with an empty saved list', (tester) async {

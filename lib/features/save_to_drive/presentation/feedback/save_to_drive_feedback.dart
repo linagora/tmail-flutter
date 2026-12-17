@@ -19,41 +19,47 @@ String saveToDriveCauseText(AppLocalizations l, SaveToDriveFailureCause cause) =
       SaveToDriveFailureCause.notConfirmed => l.couldNotConfirmTheSave,
     };
 
+enum _Tone { success, warning, error }
+
 /// One toast per save: success, the unreferenced warning, or the failure cause.
-/// With [onOrganize], the success and warning toasts carry the Organize pill.
-void showSaveOneFeedback(
+/// With [onOrganize], any of them carries the Organize pill. False when there was nothing to say.
+bool showSaveOneFeedback(
   BuildContext context, {
   DriveUploadOutcome? outcome,
   SaveToDriveFailureCause? cause,
   VoidCallback? onOrganize,
 }) {
   final l = AppLocalizations.of(context);
-  final toast = Get.find<AppToast>();
-  if (outcome is DriveUploadSaved) {
-    if (onOrganize != null) {
-      _showOrganizeToast(
-        context,
-        l.savedToTwakeDrive,
-        (AppColor.toastSuccessBackgroundColor, Get.find<ImagePaths>().icToastSuccessMessage),
-        onOrganize,
-      );
-    } else {
-      toast.showToastSuccessMessage(context, l.savedToTwakeDrive);
+  final (String, _Tone)? shown = switch (outcome) {
+    DriveUploadSaved() => (l.savedToTwakeDrive, _Tone.success),
+    DriveUploadSavedUnreferenced() => (l.savedButOtherDevicesWillNotShowIt, _Tone.warning),
+    _ => cause == null ? null : (saveToDriveCauseText(l, cause), _Tone.error),
+  };
+  if (shown == null) return false;
+  final (message, tone) = shown;
+  if (onOrganize != null) {
+    _showOrganizeToast(context, message, _styleOf(tone), onOrganize);
+  } else {
+    final toast = Get.find<AppToast>();
+    switch (tone) {
+      case _Tone.success:
+        toast.showToastSuccessMessage(context, message);
+      case _Tone.warning:
+        toast.showToastWarningMessage(context, message);
+      case _Tone.error:
+        toast.showToastErrorMessage(context, message);
     }
-  } else if (outcome is DriveUploadSavedUnreferenced) {
-    if (onOrganize != null) {
-      _showOrganizeToast(
-        context,
-        l.savedButOtherDevicesWillNotShowIt,
-        (AppColor.toastWarningBackgroundColor, Get.find<ImagePaths>().icInfoCircleOutline),
-        onOrganize,
-      );
-    } else {
-      toast.showToastWarningMessage(context, l.savedButOtherDevicesWillNotShowIt);
-    }
-  } else if (cause != null) {
-    toast.showToastErrorMessage(context, saveToDriveCauseText(l, cause));
   }
+  return true;
+}
+
+(Color, String) _styleOf(_Tone tone) {
+  final images = Get.find<ImagePaths>();
+  return switch (tone) {
+    _Tone.success => (AppColor.toastSuccessBackgroundColor, images.icToastSuccessMessage),
+    _Tone.warning => (AppColor.toastWarningBackgroundColor, images.icInfoCircleOutline),
+    _Tone.error => (AppColor.toastErrorBackgroundColor, images.icNotConnection),
+  };
 }
 
 void _showOrganizeToast(

@@ -27,10 +27,19 @@ class DriveOrganizer {
     required this.platformUrl,
   });
 
+  // One picker at a time: a second pill tap must not stack another MOVE.
+  static bool _open = false;
+
   Future<void> organize(BuildContext context, List<SavedInRun> saved) async {
     // A pill outlives the account that made it: never open another account's Drive.
-    if (saved.isEmpty || !results.isCurrent(saved.first.scope)) return;
-    final outcome = await _move(context, saved);
+    if (_open || saved.isEmpty || !results.isCurrent(saved.first.scope)) return;
+    _open = true;
+    final DriveMoveOutcome outcome;
+    try {
+      outcome = await _move(context, saved);
+    } finally {
+      _open = false;
+    }
     if (!context.mounted) return;
     switch (outcome) {
       case DriveMoveDone(:final files):

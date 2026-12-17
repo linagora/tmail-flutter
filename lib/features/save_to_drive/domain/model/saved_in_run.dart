@@ -27,6 +27,10 @@ class SavedInRun {
         _ => null,
       };
 
+  /// The upload outcome this file ended with.
+  DriveUploadOutcome get outcome =>
+      unreferenced ? DriveUploadSavedUnreferenced(file) : DriveUploadSaved(file);
+
   /// The stored result once MOVE reports the file's new place.
   BlobDriveResult movedTo(DriveStoredFile moved, DateTime at) =>
       unreferenced ? BlobSavedUnreferencedResult(moved, at) : BlobSavedResult(moved, at);

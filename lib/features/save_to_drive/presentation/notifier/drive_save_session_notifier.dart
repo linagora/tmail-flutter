@@ -83,6 +83,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     int generation,
   ) async {
     if (!ref.mounted || _stop.isCancelled) return;
+    var feedbackShown = false;
     try {
       // Still queued while Drive is asked: a hit must be able to mark it saved.
       if (await _isSavedAlready(target, results)) return;
@@ -107,11 +108,12 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       if (!ref.mounted) return;
       final context = currentOverlayContext;
       if (context != null && context.mounted) {
-        showSaveOneFeedback(
+        // Organize moves what is saved so far: only the run's last toast offers it.
+        feedbackShown = showSaveOneFeedback(
           context,
           outcome: outcome,
           cause: end.cause,
-          onOrganize: _organizeCallback(context, results),
+          onOrganize: state.length == 1 ? _organizeCallback(context, results) : null,
         );
       }
     } catch (error, stack) {
@@ -120,10 +122,27 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       if (ref.mounted) {
         state = {...state}..remove(target.blobKey);
         if (state.isEmpty) {
+          if (!feedbackShown) _offerOrganizeAtRunEnd(results);
           _emailsAskedThisRun.clear();
           _savedThisRun.clear();
         }
       }
+    }
+  }
+
+  /// The last file ended with no toast of its own (LOOKUP hit, silent end): Organize still shows.
+  void _offerOrganizeAtRunEnd(SaveToDriveResultsNotifier results) {
+    try {
+      final context = currentOverlayContext;
+      if (_savedThisRun.isEmpty || context == null || !context.mounted) return;
+      final shown = _savedThisRun.firstWhere((s) => s.unreferenced, orElse: () => _savedThisRun.last);
+      showSaveOneFeedback(
+        context,
+        outcome: shown.outcome,
+        onOrganize: _organizeCallback(context, results),
+      );
+    } catch (error, stack) {
+      logError('DriveSaveSession::offerOrganize: failed', exception: error, stackTrace: stack);
     }
   }
 
