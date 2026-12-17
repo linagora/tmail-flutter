@@ -170,6 +170,20 @@ void _pageTests() {
     Navigator.of(context).pop();
     await upper;
   });
+
+  testWidgets('MOVE ignores Drive messages while the page is off the intent origin', (tester) async {
+    final move = await _openMove(tester);
+    final intentPage = move.controller.loadedUrl;
+    move.controller.loadedUrl = Uri.parse('https://other.example/');
+    await move.sendMove(message('cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DriveIntentWebViewModal), findsOneWidget);
+
+    move.controller.loadedUrl = intentPage;
+    await move.sendMove(message('cancel'));
+    await tester.pumpAndSettle();
+    expect(await move.moveResult, isA<DriveMoveCancelled>());
+  });
 }
 
 final _invalidMove = _failure(isA<FormatException>());
