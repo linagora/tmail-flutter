@@ -6,6 +6,8 @@ Date: 2026-12-17
 
 Proposed
 
+Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the call sketch, Consequences), [ADR-0118](0118-save-attachment-to-drive.md) and [ADR-0120](0120-save-all-to-drive.md) (the one new exchange on `403`).
+
 ## Reference
 
 - [#4376](https://github.com/linagora/tmail-flutter/issues/4376) Attachment from Drive
