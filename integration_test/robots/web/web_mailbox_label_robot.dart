@@ -1,9 +1,13 @@
 import 'package:core/presentation/views/text/text_field_builder.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:labels/extensions/label_extension.dart';
 import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_menu/popup_menu_item_action_widget.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/create_new_label_modal.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/widgets/sidebar/sidebar_label_item.dart';
 
 import '../mailbox_label_robot.dart';
 import 'web_hover_tap.dart';
@@ -16,10 +20,35 @@ class WebMailboxLabelRobot extends MailboxLabelRobot {
   @override
   Future<void> openLabelContextMenu(PatrolFinder label) async {
     await ensureLabelReady(label);
-    await webHoverThenTap(
-      $,
-      label,
-      label.$(const ValueKey(UiKeys.labelMoreActionButton)),
+    final elementBefore = label.evaluate().firstOrNull;
+    try {
+      await webHoverThenTap(
+        $,
+        label,
+        label.$(const ValueKey(UiKeys.labelMoreActionButton)),
+      );
+    } catch (_) {
+      try {
+        _printMoreButtonDiag(label, elementBefore);
+      } catch (_) {
+        // The diagnostic must never hide the test failure.
+      }
+      rethrow;
+    }
+  }
+
+  // debugPrint: app logs do not reach the CI console.
+  void _printMoreButtonDiag(PatrolFinder label, Element? elementBefore) {
+    final elements = label.evaluate().toList();
+    final item = elements.isEmpty ? null : elements.first.widget as SidebarLabelItem;
+    debugPrintSynchronously(
+      '[LABEL MORE DIAG ${DateTime.now().toUtc().toIso8601String()}] '
+      'items=${elements.length} sameElement=${elements.isNotEmpty && identical(elements.first, elementBefore)} '
+      'mounted=${elementBefore?.mounted} '
+      'hasContextMenu=${item?.onOpenContextMenu != null} readOnly=${item?.label.isReadOnly} '
+      'askReadOnly=${item?.shouldAskReadOnly} selected=${item?.isSelected} '
+      'moreInItem=${label.$(const ValueKey(UiKeys.labelMoreActionButton)).evaluate().length} '
+      'moreOnPage=${find.byKey(const ValueKey(UiKeys.labelMoreActionButton), skipOffstage: false).evaluate().length}',
     );
   }
 
