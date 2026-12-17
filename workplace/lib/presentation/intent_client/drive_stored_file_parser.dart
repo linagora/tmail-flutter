@@ -12,7 +12,8 @@ DriveStoredFile? parseStoredFile(Object? document) {
     fileId: id,
     name: _text(fields['name']),
     dirId: _text(fields['dir_id']),
-    path: _text(fields['path']),
+    // Drive puts the computed path beside `attributes`, not inside it.
+    path: _text(document['path']) ?? _text(fields['path']),
     size: _size(fields['size']),
   );
 }

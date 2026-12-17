@@ -71,6 +71,25 @@ void _outcomeTests() {
     );
   });
 
+  for (final (name, document) in [
+    ('flat', {'_id': 'f1', 'name': 'invoice.pdf', 'dir_id': 'dir', 'path': '/Projects/invoice.pdf'}),
+    ('with attributes', {
+      '_id': 'f1',
+      'attributes': {'name': 'invoice.pdf', 'dir_id': 'dir'},
+      'path': '/Projects/invoice.pdf',
+    }),
+  ]) {
+    testWidgets('MOVE keeps the path Drive sends on a $name document', (tester) async {
+      final move = await _openMove(tester);
+      await move.sendMove(message('done', extra: {'document': [document]}));
+      await tester.pumpAndSettle();
+      expect(
+        await move.moveResult,
+        isA<DriveMoveDone>().having((done) => done.files.single.path, 'path', '/Projects/invoice.pdf'),
+      );
+    });
+  }
+
   testWidgets('MOVE returns a creation error', (tester) async {
     final error = StateError('creation failed');
     final move = await _openMove(tester, creationError: error);
