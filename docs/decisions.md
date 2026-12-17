@@ -355,3 +355,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5342.
 - Why: Drive's MOVE page draws its own cross and Cancel, and its move-intent docs ask hosts not to add a close that bypasses its `hideCross` guard while a move runs. A host Close would duplicate the cross and could cancel a move Drive has not finished.
 - Scope: `drive_intent_web_view_modal_mobile.dart`, ADR-0118, #5261.
+
+## 2026-12-17, [Architecture] Mobile ignores a signed-out session's auth error on the sign-in pages
+
+- Decision: on mobile, a `BadCredentialsException` or `RefreshTokenFailedException` that reaches the shared urgent handler on the login or Twake welcome page while no credentials are set is reported to Sentry with `will_logout=false` and ignored: no forced logout, no re-route. The session load of the live sign-in controller is never ignored, so a rejected sign-in still logs out. Web is unchanged.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5343.
+- Why: a late 401 from the session that just signed out re-routed to the sign-in page and reset it mid sign-in. ADR-0107's forced logout on a dead refresh token still holds for every live session.
+- Scope: `base_controller.dart`, ADR-0107.
