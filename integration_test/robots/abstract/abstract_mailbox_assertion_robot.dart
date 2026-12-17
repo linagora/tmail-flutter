@@ -21,5 +21,4 @@ abstract class AbstractMailboxAssertionRobot {
   Future<void> expectClipboardText(String text);
 
   Future<void> expectRetryToastVisible();
-  Future<void> expectRetryToastGone();
 }
