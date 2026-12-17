@@ -30,6 +30,7 @@ import '../base/core_robot.dart';
 import '../extensions/patrol_file_extensions.dart';
 import '../extensions/patrol_finder_extension.dart';
 import '../utils/blob_file_info.dart';
+import '../utils/recipient_suggestion_diagnostics.dart';
 import '../utils/wait_for_condition.dart';
 import '../utils/xhr_blob_send_recorder.dart';
 
@@ -48,10 +49,15 @@ class ComposerRobot extends CoreRobot {
         (widget) => widget.prefix == prefixEmailAddress);
     await finder.enterTextWithoutTapAction(email);
 
-    await $(RecipientSuggestionItemWidget)
+    final suggestion = $(RecipientSuggestionItemWidget)
         .which<RecipientSuggestionItemWidget>(
-            (widget) => widget.emailAddress.email?.contains(email) ?? false)
-        .tap();
+            (widget) => widget.emailAddress.email?.contains(email) ?? false);
+    try {
+      await suggestion.tap();
+    } catch (_) {
+      await printRecipientSuggestionDiag($, finder, email);
+      rethrow;
+    }
   }
 
   Future<void> addSubject(String subject) async {
