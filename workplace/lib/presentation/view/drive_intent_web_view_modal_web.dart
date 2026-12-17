@@ -138,7 +138,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
       loadingWidget: showSkeleton
           ? (closeButton) => _loadingWidget(
               wideScreen: isWideScreen,
-              closeButton: closeButton,
+              closeButton: crossHidden ? null : closeButton,
             )
           : null,
       child: withMoveCloseButton(
