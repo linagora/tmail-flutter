@@ -38,11 +38,16 @@ class SaveLookupFailuresScenario extends SaveToDriveE2eScenario {
 
   /// U1: the file was removed in Drive, so the chip offers Save again, with no toast.
   Future<void> _fileTrashed() async {
+    final lookup = await _gate.add(DriveGateRules.lookupIntent({}));
     final attachment = await reopenCaseEmail('m2-u1');
+    await waitForCondition(
+      () async => await _gate.hits(lookup) >= 1,
+      reason: 'Expected a LOOKUP on open',
+    );
     await driveRobot.waitForSaveAction(attachment);
     await driveRobot.expectNoToast(_labels.couldNotReachDrive);
     expectDriveFile(attachment, count: 0);
-    await backToInbox();
+    await _end();
   }
 
   /// U2: the LOOKUP on open fails; the chip stays quiet and the saved file stays in Drive.
@@ -61,11 +66,13 @@ class SaveLookupFailuresScenario extends SaveToDriveE2eScenario {
 
   /// U3: the pre-save LOOKUP fails, the upload still runs once.
   Future<void> _preSaveLookupFails() async {
-    await _gate.add(DriveGateRules.lookupIntent({'status': 500}));
+    final lookup = await _gate.add(DriveGateRules.lookupIntent({'status': 500}));
     final attachment = await openCaseEmail('m2-u3');
     final create = await _gate.add(DriveGateRules.fileCreate(attachment.name, {}));
+    final lookupsBeforeSave = await _gate.hits(lookup);
     await driveRobot.save(attachment);
     await driveRobot.waitForSaved(attachment);
+    expect(await _gate.hits(lookup), greaterThan(lookupsBeforeSave), reason: 'Expected the pre-save LOOKUP');
     expect(await _gate.hits(create), 1, reason: 'Expected exactly one file create');
     expectDriveFile(attachment, count: 1);
     await _end();
