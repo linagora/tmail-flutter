@@ -20,6 +20,7 @@ class WebSearchEmailActionRobot extends SearchEmailActionRobot {
   WebSearchEmailActionRobot(super.$);
 
   VoidCallback? _stopActionLogs;
+  Stopwatch? _actionClock;
 
   @override
   Future<void> markSelectedEmailsAsRead() =>
@@ -93,16 +94,20 @@ class WebSearchEmailActionRobot extends SearchEmailActionRobot {
     _logSearchState('before ${type.name}');
     // Results land after the tap; log them until the next action or teardown.
     _stopActionLogs?.call();
-    final dashboardSubscription = Get.find<MailboxDashBoardController>()
-        .viewState
-        .stream
+    _actionClock = Stopwatch()..start();
+    final dashboard = Get.find<MailboxDashBoardController>();
+    final dashboardSubscription = dashboard.viewState.stream
         .listen((state) => _logActionResult(type, state));
+    final listSubscription = dashboard.emailsInCurrentMailbox.listen(
+      (_) => _logSearchState('dashboard list after ${type.name}'),
+    );
     final searchSubscription = appProviderContainer.listen(
       searchEmailPresentationProvider,
       (_, __) => _logSearchState('changed after ${type.name}'),
     );
     _stopActionLogs = () {
       dashboardSubscription.cancel();
+      listSubscription.cancel();
       searchSubscription.close();
     };
     addTearDown(_stopActionLogs!);
@@ -123,8 +128,14 @@ class WebSearchEmailActionRobot extends SearchEmailActionRobot {
       final searchRunning = Get.find<MailboxDashBoardController>()
           .searchController
           .isSearchEmailRunning;
+      final dashboardEmails = Get.find<MailboxDashBoardController>()
+          .emailsInCurrentMailbox
+          .map((email) => '${email.id?.id.value}'
+              ':folder=${email.mailboxContain?.name?.name}')
+          .toList();
       debugPrintSynchronously(
-        '[SEARCH ACTION $phase] searchMode=${search.selectionMode} '
+        '[SEARCH ACTION $phase] t=${_actionClock?.elapsedMilliseconds}ms '
+        'dashboardEmails=$dashboardEmails searchMode=${search.selectionMode} '
         'searchRunning=$searchRunning emails=$emails',
       );
     } catch (error) {
@@ -143,7 +154,8 @@ class WebSearchEmailActionRobot extends SearchEmailActionRobot {
               ' to=${value.destinationMailboxId.id.value}'
           : '';
       debugPrintSynchronously(
-        '[SEARCH ACTION ${type.name} state] ${value.runtimeType}$detail',
+        '[SEARCH ACTION ${type.name} state] t=${_actionClock?.elapsedMilliseconds}ms '
+        '${value.runtimeType}$detail',
       );
     } catch (error) {
       debugPrintSynchronously('[SEARCH ACTION ${type.name} state] log failed: $error');
