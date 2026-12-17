@@ -12,6 +12,7 @@ import '../model/drive_web_view_guard.dart';
 import 'drive_intent_fake_page.dart';
 import 'drive_intent_skeleton_loader.dart';
 import 'drive_intent_web_view_modal_shell.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:workplace/data/model/workplace_intent_request.dart';
@@ -188,6 +189,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
       initialSettings: InAppWebViewSettings(
         useOnRenderProcessGone: true,
         useShouldOverrideUrlLoading: true,
+        ignoresViewportScaleLimits: true,
       ),
       initialUserScripts: UnmodifiableListView([
         UserScript(
@@ -196,10 +198,12 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
               : DriveIntentShims.parentPostMessageShim,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
         ),
-        UserScript(
-          source: DriveIntentShims.noInputZoomShim,
-          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
-        ),
+        // Only iOS zooms on input focus; the shim must not cost Android pinch zoom.
+        if (defaultTargetPlatform == TargetPlatform.iOS)
+          UserScript(
+            source: DriveIntentShims.noInputZoomShim,
+            injectionTime: UserScriptInjectionTime.AT_DOCUMENT_END,
+          ),
       ]),
       onWebViewCreated: _onWebViewCreated,
       shouldOverrideUrlLoading: _handleNavigation,

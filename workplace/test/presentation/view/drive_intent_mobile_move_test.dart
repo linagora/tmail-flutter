@@ -1,6 +1,7 @@
 @TestOn('vm')
 
 import 'package:core/presentation/views/button/tmail_button_widget.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,7 @@ import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_creator.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_protocol.dart';
 import 'package:workplace/presentation/intent_client/live_drive_web_views.dart';
+import 'package:workplace/presentation/mixin/drive_intent_shims.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal_shell.dart';
 
@@ -243,6 +245,23 @@ void _pageTests() {
     await tester.pumpAndSettle();
     expect(await move.moveResult, isA<DriveMoveCancelled>());
   });
+
+  for (final (platform, injected) in [(TargetPlatform.iOS, true), (TargetPlatform.android, false)]) {
+    testWidgets('MOVE injects the focus-zoom shim only on iOS ($platform)', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        final move = await _openMove(tester);
+        final params = lastDriveWebViewParams!;
+        final sources = params.initialUserScripts!.map((script) => script.source);
+        expect(sources.contains(DriveIntentShims.noInputZoomShim), injected);
+        expect(params.initialSettings!.ignoresViewportScaleLimits, isTrue);
+        await move.sendMove(message('cancel'));
+        await tester.pumpAndSettle();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 }
 
 final _invalidMove = _failure(isA<FormatException>());
