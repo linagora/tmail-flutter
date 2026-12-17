@@ -42,11 +42,12 @@ class SendOnBehalfChoice extends _$SendOnBehalfChoice {
   }
 }
 
-/// How I send from [mailbox]. A failed read keeps me on the owner's behalf: the owner may have ruled out sending as them.
+/// How I send from [mailbox]. A read that failed for good keeps me on the owner's behalf: the owner may have ruled out
+/// sending as them. While it is retried, the rule stays pending.
 @riverpod
 DelegatedSendMode delegatedSendMode(Ref ref, ActiveAccount mailbox) {
   final sendAs = ref.watch(delegatedSendAsProvider(mailbox));
-  final right = sendAs.hasError
+  final right = sendAs.hasError && !sendAs.retrying
       ? DelegateSendRight.onBehalfOnly
       : sendAs.hasValue
           ? switch (sendAs.value) {

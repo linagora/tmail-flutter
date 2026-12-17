@@ -5283,8 +5283,8 @@ void main() {
       );
 
       testWidgets(
-        'SHOULD send the subject read with the body '
-        'WHEN the subject is edited while a team send waits for my anonymous default',
+        'SHOULD send the subject and recipients read with the body '
+        'WHEN they are edited while a team send waits for my anonymous default',
         (tester) async {
           final context = await pumpSendContext(tester);
           composerController!.subjectEmail.value = 'First subject';
@@ -5297,6 +5297,10 @@ void main() {
           composerController!.handleClickSendButton(context);
           await tester.pumpAndSettle();
           composerController!.setSubjectEmail('Edited subject');
+          composerController!.listToEmailAddress.add(EmailAddress(null, 'late@domain.tld'));
+          composerController!.listCcEmailAddress.add(EmailAddress(null, 'late-cc@domain.tld'));
+          composerController!.listBccEmailAddress.add(EmailAddress(null, 'late-bcc@domain.tld'));
+          composerController!.listReplyToEmailAddress.add(EmailAddress(null, 'late-reply@domain.tld'));
           settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
           await settings.close();
           await tester.pumpAndSettle();
@@ -5305,6 +5309,10 @@ void main() {
             createEmailRequest: captureAnyNamed('createEmailRequest'),
           )).captured.single as CreateEmailRequest;
           expect(request.subject, 'First subject');
+          expect(
+            [request.toRecipients, request.ccRecipients, request.bccRecipients, request.replyToRecipients],
+            everyElement(isEmpty),
+          );
         },
       );
 
@@ -5991,7 +5999,7 @@ void main() {
         expect(composerController!.composerSender, isNull);
       });
 
-      test('SHOULD send on behalf WHEN my delegations fail to load', () async {
+      test('SHOULD keep waiting for the owner\'s rule WHEN a failed read of my delegations is retried', () async {
         await showBob();
         composerController!.setupDelegateSendRight();
 
@@ -5999,8 +6007,8 @@ void main() {
         delegatedAccounts.pendingLoads.single.completeError(Exception('boom'));
         await pumpEventQueue();
 
-        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.onBehalfOnly);
-        expect(composerController!.isSendingOnBehalf, isTrue);
+        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.pending);
+        expect(composerController!.isSendingOnBehalf, isFalse);
       });
 
       test('SHOULD let me choose again WHEN a retried read of my delegations succeeds', () async {
@@ -6009,7 +6017,7 @@ void main() {
         await listenToSendMode();
         delegatedAccounts.pendingLoads.single.completeError(Exception('boom'));
         await pumpEventQueue();
-        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.onBehalfOnly);
+        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.pending);
 
         // The provider's own retry runs on a real backoff timer, so wait for the second read rather than a fixed time.
         await Future.doWhile(() async {
@@ -6265,6 +6273,37 @@ void main() {
             cancelToken: anyNamed('cancelToken'),
           )).captured.single as CreateEmailRequest;
           expect(request.sender, {aliceWriter});
+        });
+
+        testWidgets('SHOULD leave the Sender out of the saved draft WHEN I send on behalf anonymously from a team identity', (tester) async {
+          final teamRoot = PresentationMailbox(
+            MailboxId(Id('team-root')),
+            namespace: Namespace('TeamMailbox[${DelegationFixtures.bobAddress}]'),
+          );
+          mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+          addTearDown(() => mockMailboxDashBoardController.mailboxesOverride = {});
+          final context = await pumpBobSendContext(tester);
+          await loadSendAs(tester, sendAs: false);
+          composerController!.identitySelected.value = Identity(email: DelegationFixtures.bobAddress);
+          composerController!.toggleSendAnonymously();
+          final save = StreamController<Either<Failure, Success>>();
+          addTearDown(save.close);
+          when(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          )).thenAnswer((_) => save.stream);
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          // The saving dialog spins until the save answers, so frames are pumped one by one.
+          await tester.pump();
+          await tester.pump();
+
+          final request = verify(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: captureAnyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          )).captured.single as CreateEmailRequest;
+          expect(request.sender, isNull);
+          expect(composerController!.composerSender, {aliceWriter});
         });
       });
 
@@ -6644,7 +6683,7 @@ void main() {
         expect(composerController!.contextMenuActionTypes, contains(ComposerActionType.sendOnBehalf));
       });
 
-      test('SHOULD NOT offer sending anonymously WHEN I send on behalf with a team identity', () async {
+      test('SHOULD NOT offer sending anonymously WHEN I send, or may fall back to sending, on behalf with a team identity', () async {
         final teamRoot = PresentationMailbox(
           MailboxId(Id('team-root')),
           namespace: Namespace('TeamMailbox[${DelegationFixtures.bobAddress}]'),
@@ -6661,6 +6700,11 @@ void main() {
 
         composerController!.applyDelegatedSendMode(choosable(isOnBehalfChosen: false));
         expect(composerController!.contextMenuActionTypes, contains(ComposerActionType.sendAnonymously));
+
+        composerController!.applyDelegatedSendMode(
+          DelegatedSendMode(right: DelegateSendRight.pending, isOnBehalfChosen: false, writer: aliceWriter),
+        );
+        expect(composerController!.contextMenuActionTypes, isNot(contains(ComposerActionType.sendAnonymously)));
 
         composerController!.applyDelegatedSendMode(choosable(isOnBehalfChosen: true));
         expect(composerController!.contextMenuActionTypes, isNot(contains(ComposerActionType.sendAnonymously)));
