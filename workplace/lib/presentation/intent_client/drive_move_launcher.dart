@@ -1,4 +1,5 @@
 import 'package:core/presentation/resources/image_paths.dart';
+import 'package:core/utils/app_logger.dart';
 import 'package:flutter/material.dart';
 
 import '../../data/model/workplace_intent_data_builder.dart';
@@ -34,7 +35,8 @@ Future<DriveMoveOutcome> launchDriveMove(
       ),
     );
     return outcome ?? const DriveMoveCancelled();
-  } catch (error) {
+  } catch (error, stack) {
+    logError('launchDriveMove: dialog failed', exception: error, stackTrace: stack);
     return DriveMoveFailed(error);
   }
 }
