@@ -18,10 +18,34 @@ import '../../utils/wait_for_condition.dart';
 class ChangeIdentityInDraftEmailScenario extends BaseTestScenario {
   const ChangeIdentityInDraftEmailScenario(super.$, super.robots);
 
+  static const _email = String.fromEnvironment('BASIC_AUTH_EMAIL');
+  static final _identity1 = Identity(
+    name: 'Identity 1',
+    email: _email,
+    htmlSignature: Signature('Signature 1'),
+    sortOrder: UnsignedInt(0),
+  );
+  static final _identity2 = Identity(
+    name: 'Identity 2',
+    email: _email,
+    htmlSignature: Signature('Signature 2'),
+    sortOrder: UnsignedInt(100),
+  );
+
+  @override
+  Future<void> prepare() async {
+    await super.prepare();
+    if (_email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
+    // Before the app mounts, so the first identity load already holds these identities.
+    await provisionIdentities([
+      ProvisioningIdentity(identity: _identity1, isDefault: true),
+      ProvisioningIdentity(identity: _identity2),
+    ]);
+  }
+
   @override
   Future<void> runTestLogic() async {
-    const email = String.fromEnvironment('BASIC_AUTH_EMAIL');
-    const subject = 'Change identity in draft email';
+    const subject ='Change identity in draft email';
 
     final threadRobot = ThreadRobot($);
     final composerRobot = ComposerRobot($);
@@ -30,22 +54,6 @@ class ChangeIdentityInDraftEmailScenario extends BaseTestScenario {
     final imagePaths = ImagePaths();
     final appLocalizations = AppLocalizations();
 
-    final identity1 = Identity(
-      name: 'Identity 1',
-      email: email,
-      htmlSignature: Signature('Signature 1'),
-      sortOrder: UnsignedInt(0),
-    );
-    final identity2 = Identity(
-      name: 'Identity 2',
-      email: email,
-      htmlSignature: Signature('Signature 2'),
-      sortOrder: UnsignedInt(100),
-    );
-    await provisionIdentities([
-      ProvisioningIdentity(identity: identity1, isDefault: true),
-      ProvisioningIdentity(identity: identity2),
-    ]);
     await $.pumpAndSettle();
 
     await threadRobot.openComposer();
@@ -59,12 +67,12 @@ class ChangeIdentityInDraftEmailScenario extends BaseTestScenario {
 
     await composerRobot.tapToRecipientExpandButton();
     await $.pumpAndSettle();
-    await _expectIdentityVisible(identity1);
+    await _expectIdentityVisible(_identity1);
 
     await composerRobot.tapFromFieldPopupMenu();
-    await identitiesListMenuRobot.selectIdentityByName(identity2.name!);
+    await identitiesListMenuRobot.selectIdentityByName(_identity2.name!);
     await $.pumpAndSettle();
-    await _expectIdentityVisible(identity2);
+    await _expectIdentityVisible(_identity2);
 
     await composerRobot.tapMoreOptionOnAppBar();
     await _expectSaveAsDraftOptionPopupMenuVisible();
@@ -87,7 +95,7 @@ class ChangeIdentityInDraftEmailScenario extends BaseTestScenario {
 
     await composerRobot.tapToRecipientExpandButton();
     await $.pumpAndSettle();
-    await _expectIdentityVisible(identity2);
+    await _expectIdentityVisible(_identity2);
   }
 
   Future<void> _expectComposerViewVisible() =>

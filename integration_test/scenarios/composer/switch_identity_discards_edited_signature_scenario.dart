@@ -13,19 +13,18 @@ class SwitchIdentityDiscardsEditedSignatureScenario extends BaseTestScenario {
   static const _secondIdentityName = 'Identity 2';
   static const _noSignatureIdentityName = 'Identity Without Signature';
 
+  static const _email = String.fromEnvironment('BASIC_AUTH_EMAIL');
+
   @override
-  Future<void> runTestLogic() async {
-    const email = String.fromEnvironment('BASIC_AUTH_EMAIL');
-    if (email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
-
-    final composerRobot = robots.composerRobot();
-    final signatureRobot = composerRobot.signature!;
-
+  Future<void> prepare() async {
+    await super.prepare();
+    if (_email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
+    // Before the app mounts, so the first identity load already holds these identities.
     await provisionIdentities([
       ProvisioningIdentity(
         identity: Identity(
           name: 'Identity 1',
-          email: email,
+          email: _email,
           htmlSignature: Signature(_firstMarker),
           sortOrder: UnsignedInt(0),
         ),
@@ -34,7 +33,7 @@ class SwitchIdentityDiscardsEditedSignatureScenario extends BaseTestScenario {
       ProvisioningIdentity(
         identity: Identity(
           name: _secondIdentityName,
-          email: email,
+          email: _email,
           htmlSignature: Signature(_secondMarker),
           sortOrder: UnsignedInt(100),
         ),
@@ -42,11 +41,19 @@ class SwitchIdentityDiscardsEditedSignatureScenario extends BaseTestScenario {
       ProvisioningIdentity(
         identity: Identity(
           name: _noSignatureIdentityName,
-          email: email,
+          email: _email,
           sortOrder: UnsignedInt(200),
         ),
       ),
     ]);
+  }
+
+  @override
+  Future<void> runTestLogic() async {
+
+    final composerRobot = robots.composerRobot();
+    final signatureRobot = composerRobot.signature!;
+
     await robots.commonRobot().waitForMailboxReady();
 
     await robots.threadRobot().openComposer();

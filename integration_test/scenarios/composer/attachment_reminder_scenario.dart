@@ -18,6 +18,31 @@ import '../../utils/wait_for_condition.dart';
 class AttachmentReminderScenario extends BaseTestScenario {
   const AttachmentReminderScenario(super.$, super.robots);
 
+  static const _email = String.fromEnvironment('BASIC_AUTH_EMAIL');
+  static final _identity1 = Identity(
+    name: 'Identity with attachment keyword',
+    email: _email,
+    htmlSignature: Signature('Signature file'),
+    sortOrder: UnsignedInt(0),
+  );
+  static final _identity2 = Identity(
+    name: 'Identity without attachment keyword',
+    email: _email,
+    htmlSignature: Signature('Signature'),
+    sortOrder: UnsignedInt(100),
+  );
+
+  @override
+  Future<void> prepare() async {
+    await super.prepare();
+    if (_email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
+    // Before the app mounts, so the first identity load already holds these identities.
+    await provisionIdentities([
+      ProvisioningIdentity(identity: _identity1, isDefault: true),
+      ProvisioningIdentity(identity: _identity2),
+    ]);
+  }
+
   @override
   Future<void> runTestLogic() async {
     const email = String.fromEnvironment('BASIC_AUTH_EMAIL');
@@ -28,22 +53,6 @@ class AttachmentReminderScenario extends BaseTestScenario {
     final imagePaths = ImagePaths();
     final appLocalizations = AppLocalizations();
 
-    final identity1 = Identity(
-      name: 'Identity with attachment keyword',
-      email: email,
-      htmlSignature: Signature('Signature file'),
-      sortOrder: UnsignedInt(0),
-    );
-    final identity2 = Identity(
-      name: 'Identity without attachment keyword',
-      email: email,
-      htmlSignature: Signature('Signature'),
-      sortOrder: UnsignedInt(100),
-    );
-    await provisionIdentities([
-      ProvisioningIdentity(identity: identity1, isDefault: true),
-      ProvisioningIdentity(identity: identity2),
-    ]);
     await $.pumpAndSettle();
 
     // Send email with attachment keyword in signature
@@ -56,7 +65,7 @@ class AttachmentReminderScenario extends BaseTestScenario {
     await composerRobot.addContent('Test Reminder');
     await composerRobot.tapToRecipientExpandButton();
     await $.pumpAndSettle();
-    await _expectIdentityVisible(identity1);
+    await _expectIdentityVisible(_identity1);
     await composerRobot.addRecipientIntoField(
       prefixEmailAddress: PrefixEmailAddress.to,
       email: email,
@@ -77,9 +86,9 @@ class AttachmentReminderScenario extends BaseTestScenario {
       email: email,
     );
     await composerRobot.tapFromFieldPopupMenu();
-    await identitiesListMenuRobot.selectIdentityByName(identity2.name!);
+    await identitiesListMenuRobot.selectIdentityByName(_identity2.name!);
     await $.pumpAndSettle();
-    await _expectIdentityVisible(identity2);
+    await _expectIdentityVisible(_identity2);
 
     await composerRobot.sendEmail(imagePaths);
     await _expectAttachmentReminderModalVisible();

@@ -8,21 +8,28 @@ import '../../models/provisioning_identity.dart';
 class CloseUnmodifiedComposerWithSignatureScenario extends BaseTestScenario {
   const CloseUnmodifiedComposerWithSignatureScenario(super.$, super.robots);
 
-  @override
-  Future<void> runTestLogic() async {
-    const email = String.fromEnvironment('BASIC_AUTH_EMAIL');
-    if (email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
+  static const _email = String.fromEnvironment('BASIC_AUTH_EMAIL');
 
+  @override
+  Future<void> prepare() async {
+    await super.prepare();
+    if (_email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
+    // Before the app mounts, so the first identity load already holds these identities.
     await provisionIdentities([
       ProvisioningIdentity(
         identity: Identity(
           name: 'Close Signature Identity',
-          email: email,
+          email: _email,
           htmlSignature: Signature('CLOSE_SIGNATURE_MARKER'),
         ),
         isDefault: true,
       ),
     ]);
+  }
+
+  @override
+  Future<void> runTestLogic() async {
+
     await robots.commonRobot().waitForMailboxReady();
 
     final composerRobot = robots.composerRobot();

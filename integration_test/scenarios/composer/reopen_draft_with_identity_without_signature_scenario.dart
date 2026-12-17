@@ -16,10 +16,28 @@ class ReopenDraftWithIdentityWithoutSignatureScenario extends BaseTestScenario
     with SaveDraftByClosingComposerMixin {
   const ReopenDraftWithIdentityWithoutSignatureScenario(super.$, super.robots);
 
+  static const _email = String.fromEnvironment('BASIC_AUTH_EMAIL');
+
+  @override
+  Future<void> prepare() async {
+    await super.prepare();
+    if (_email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
+    // Before the app mounts, so the first identity load already holds these identities.
+    await provisionIdentities([
+      ProvisioningIdentity(
+        identity: Identity(
+          name: 'Identity Without Signature',
+          email: _email,
+          sortOrder: UnsignedInt(0),
+        ),
+        isDefault: true,
+      ),
+    ]);
+  }
+
   @override
   Future<void> runTestLogic() async {
     const email = String.fromEnvironment('BASIC_AUTH_EMAIL');
-    if (email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
 
     final subject =
         'Draft without signature ${DateTime.now().microsecondsSinceEpoch}';
@@ -28,16 +46,6 @@ class ReopenDraftWithIdentityWithoutSignatureScenario extends BaseTestScenario
     final mailboxMenuRobot = robots.mailboxMenuRobot();
     final l10n = AppLocalizations();
 
-    await provisionIdentities([
-      ProvisioningIdentity(
-        identity: Identity(
-          name: 'Identity Without Signature',
-          email: email,
-          sortOrder: UnsignedInt(0),
-        ),
-        isDefault: true,
-      ),
-    ]);
     await robots.commonRobot().waitForMailboxReady();
 
     await threadRobot.openComposer();
