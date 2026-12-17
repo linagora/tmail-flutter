@@ -177,21 +177,12 @@ class MailboxAssertionRobot extends CoreRobot implements AbstractMailboxAssertio
   }
 
   @override
-  Future<void> expectRetryToastVisible() =>
-      _waitForRetryToast(shown: true, timeout: TestTimeouts.medium);
-
-  @override
-  Future<void> expectRetryToastGone() =>
-      _waitForRetryToast(shown: false, timeout: TestTimeouts.long);
-
-  // The retry toast is infinite, so only a reload or a tap closes it.
-  Future<void> _waitForRetryToast({required bool shown, required Duration timeout}) =>
-      waitForCondition(
+  Future<void> expectRetryToastVisible() => waitForCondition(
         () async {
           await $.pump();
-          return $(AppLocalizations().retry).exists == shown;
+          return $(AppLocalizations().retry).exists;
         },
-        timeout: timeout,
-        reason: shown ? 'retry toast shown' : 'retry toast closed',
+        timeout: TestTimeouts.medium,
+        reason: 'retry toast shown',
       );
 }
