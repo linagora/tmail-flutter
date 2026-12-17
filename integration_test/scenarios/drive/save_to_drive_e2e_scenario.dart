@@ -28,12 +28,18 @@ import '../../utils/wait_for_condition.dart';
 abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMixin {
   SaveToDriveE2eScenario(super.$, this.robots) {
     addTearDown(
-      () => DriveItAgent().verify([..._driveExpectations, 'DRIVE_IT_EXPECT_TOTAL|${_driveExpectations.length}']),
+      () => DriveItAgent().verify(
+        [..._driveExpectations, 'DRIVE_IT_EXPECT_TOTAL|${_driveExpectations.length}'],
+        savesToDrive: savesToDrive,
+      ),
     );
   }
 
   static const _email = 'user1@twake.local';
   final _driveExpectations = <String>{};
+
+  /// False only for a scenario that never saves, so teardown accepts zero expectations.
+  bool get savesToDrive => true;
 
   // Android Test Orchestrator starts each case in a separate process.
   final int runId = int.tryParse(const String.fromEnvironment('DRIVE_IT_RUN_ID')) ??

@@ -2,6 +2,7 @@
 
 POST /reset  puts the stack back in a known state (gate rules, Drive files, Chrome).
 POST /verify checks the DRIVE_IT_EXPECT lines in the body against Drive.
+POST /verify-nothing-saved is the same for a test that saves nothing (the smoke test).
 Single-threaded: one test talks to it at a time. Nothing from a body reaches a command line
 except the path of a temp file this script names.
 """
@@ -50,16 +51,19 @@ def reset(_body):
             or run(['bash', str(HERE / 'chrome-reset.sh')]))
 
 
-def verify(body):
+def verify(body, require=True):
     lines = body.decode('utf-8', 'replace')
     expect = WORK / f'expect-{next(counter)}'
     expect.write_text(lines)
-    # The smoke test saves nothing, so only a test that logged expectations must find them.
-    flags = ['--require'] if 'DRIVE_IT_EXPECT|' in lines else []
+    flags = ['--require'] if require else []
     return run(['bash', str(HERE / 'drive-verify.sh'), *flags, str(expect)])
 
 
-ROUTES = {'/reset': reset, '/verify': verify}
+def verify_nothing_saved(body):
+    return verify(body, require=False)
+
+
+ROUTES = {'/reset': reset, '/verify': verify, '/verify-nothing-saved': verify_nothing_saved}
 
 
 class Handler(BaseHTTPRequestHandler):

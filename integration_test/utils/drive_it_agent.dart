@@ -12,6 +12,12 @@ class DriveItAgent {
 
   Future<void> reset() => itHttpCall(_base, 'POST', '/reset', expect: 204, timeout: _timeout);
 
-  Future<void> verify(Iterable<String> lines) =>
-      itHttpCall(_base, 'POST', '/verify', text: lines.join('\n'), expect: 204, timeout: _timeout);
+  Future<void> verify(Iterable<String> lines, {required bool savesToDrive}) => itHttpCall(
+    _base,
+    'POST',
+    savesToDrive ? '/verify' : '/verify-nothing-saved',
+    text: lines.join('\n'),
+    expect: 204,
+    timeout: _timeout,
+  );
 }
