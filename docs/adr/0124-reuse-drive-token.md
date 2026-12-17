@@ -35,7 +35,7 @@ Proposed
 - A token is stale when Drive refuses it as a token: a `403` from `POST /intents`, or any answer with `WWW-Authenticate: Bearer error="invalid_token"`.
 - A `401` means no token was sent. It is not a refusal.
 - Mail then drops that token, exchanges once and sends the refused request again once.
-- A refusal of a token that call exchanged itself fails the call, with no second exchange.
+- A request refused again after its one re-send fails the call, with no second exchange for it.
 - A refusal drops only the token it was sent with.
   When a newer token exists, the caller takes it and exchanges nothing.
 - A call of several requests re-sends only the refused request.
