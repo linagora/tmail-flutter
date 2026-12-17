@@ -7,7 +7,11 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/session_
 /// The container comes from `SessionEndBindings`, so a logout ends the session
 /// even when no widget context is available.
 void endDelegationSession(ProviderContainer container) {
-  container.read(accountSwitchProvider.notifier).endSession();
-  // The next user starts unthrottled, and a re-read still in flight is dropped.
-  container.invalidate(sessionReloadProvider);
+  try {
+    container.read(accountSwitchProvider.notifier).endSession();
+  } finally {
+    // The next user starts unthrottled, and a re-read still in flight is
+    // dropped, even when ending the switch failed.
+    container.invalidate(sessionReloadProvider);
+  }
 }
