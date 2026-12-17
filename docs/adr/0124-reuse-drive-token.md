@@ -15,7 +15,7 @@ Proposed
 
 - A Workplace call over the bearer token needs a Drive access token from the token exchange.
 - The exchange response carries no lifetime, so Mail cannot tell when a token ends.
-- Drive answers `401` or `403` to a request sent with a token it no longer accepts.
+- Drive refuses a token it no longer accepts: `403` on `POST /intents`, `400` with `WWW-Authenticate: Bearer error="invalid_token"` on its other routes (expired or revoked token).
 - The Drive picker, Save to Drive and the oversize upload all send Workplace calls.
 - This ADR decides when Mail reuses a token, when it exchanges again, and who may do either.
 
@@ -32,7 +32,8 @@ Proposed
 
 ### Refusal
 
-- A token is stale when Drive answers `401` or `403` to a request sent with it.
+- A token is stale when Drive refuses it as a token: a `403` from `POST /intents`, or any answer with `WWW-Authenticate: Bearer error="invalid_token"`.
+- A `401` means no token was sent. It is not a refusal.
 - Mail then drops that token, exchanges once and sends the refused request again once.
 - A refusal of a token that call exchanged itself fails the call, with no second exchange.
 - A refusal drops only the token it was sent with.
@@ -74,3 +75,4 @@ Proposed
 - [ADR-0108: Workplace call transport](0108-workplace-call-transport.md)
 - [ADR-0107: Workplace OIDC refresh via shared interceptor](0107-workplace-oidc-refresh-via-shared-interceptor.md)
 - [ADR-0118: Save an attachment to Twake Drive](0118-save-attachment-to-drive.md)
+- cozy-stack [model/permission/errors.go](https://github.com/cozy/cozy-stack/blob/master/model/permission/errors.go) and [web/middlewares/permissions.go](https://github.com/cozy/cozy-stack/blob/master/web/middlewares/permissions.go)
