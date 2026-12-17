@@ -15,9 +15,9 @@ listening_backend_ports() {
         return
     fi
     local files=(/proc/net/tcp) raw port
-    [ -r /proc/net/tcp6 ] && files+=(/proc/net/tcp6)
+    [ -e /proc/net/tcp6 ] && files+=(/proc/net/tcp6)
     raw=$(awk 'FNR > 1 && $4 == "0A" { split($2, a, ":"); print a[2] }' "${files[@]}") || return 1
-    for port in $(printf '%s\n' "$raw" | sort -u); do
+    for port in $raw; do
         port=$((16#$port))
         [[ $port =~ $BACKEND_PORTS_REGEX ]] && echo "$port"
     done
