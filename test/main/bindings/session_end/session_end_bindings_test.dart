@@ -45,6 +45,7 @@ void main() {
 
     expect(stageOf, {
       'delegation': SessionTeardownStage.session,
+      'activeAccount': SessionTeardownStage.session,
       'oidcUserInfo': SessionTeardownStage.session,
       'linagoraEcosystem': SessionTeardownStage.session,
       'sentry': SessionTeardownStage.observability,

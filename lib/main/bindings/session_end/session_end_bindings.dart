@@ -38,6 +38,7 @@ class SessionEndBindings extends Bindings {
       ..registerPrepare(const MailCacheSessionPrepare())
       // After it, stage by stage, whatever ended the session.
       ..registerTeardown(DelegationSessionTeardown(_container))
+      ..registerTeardown(const ActiveAccountSessionTeardown())
       ..registerTeardown(const OidcUserInfoSessionTeardown())
       ..registerTeardown(EcosystemSessionTeardown(_container))
       ..registerTeardown(const SentrySessionTeardown())
