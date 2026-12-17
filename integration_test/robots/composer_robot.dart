@@ -55,7 +55,11 @@ class ComposerRobot extends CoreRobot {
     try {
       await suggestion.tap();
     } catch (_) {
-      await printRecipientSuggestionDiag($, finder, email);
+      try {
+        await printRecipientSuggestionDiag($, finder, email);
+      } catch (_) {
+        // The diagnostic must never hide the test failure.
+      }
       rethrow;
     }
   }

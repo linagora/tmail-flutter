@@ -50,7 +50,6 @@ class SwitchIdentityDiscardsEditedSignatureScenario extends BaseTestScenario {
 
   @override
   Future<void> runTestLogic() async {
-
     final composerRobot = robots.composerRobot();
     final signatureRobot = composerRobot.signature!;
 

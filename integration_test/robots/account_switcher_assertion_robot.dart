@@ -146,7 +146,11 @@ abstract class AccountSwitcherAssertionRobot extends CoreRobot
         reason: 'access ended toast visible',
       );
     } catch (_) {
-      await printAccessEndedDiag(ownerAddress);
+      try {
+        await printAccessEndedDiag(ownerAddress);
+      } catch (_) {
+        // The diagnostic must never hide the test failure.
+      }
       rethrow;
     }
   }
