@@ -65,8 +65,10 @@ Proposed
 
 ### Lifetime of the token
 
-- Sign out clears it.
-- An exchange that ends after sign out is not stored. Its own call still gets its token.
+- Every session end clears it: sign out, a forced logout, a switch to another account.
+  `BaseController.clearAllData` calls the runner's `clearDriveToken()`, next to the Workplace FQDN resets.
+- Clearing bumps the generation and drops the running exchange. A call that starts after it never joins an older exchange.
+- An exchange from an older generation is not stored. Only the calls that joined it before the clear get its token.
 - An OIDC refresh does not clear it.
 - A failed exchange stores nothing. The next call exchanges again.
 
