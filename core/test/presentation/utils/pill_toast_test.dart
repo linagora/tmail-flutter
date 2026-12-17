@@ -78,4 +78,29 @@ void main() {
     expect(find.text('Saved'), findsNothing);
     expect(clicked, 0);
   });
+
+  testWidgets('an older toast timer leaves the newer toast on screen', (tester) async {
+    final context = await pumpHost(tester);
+    showPillToast(context, content(() {}));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 4));
+
+    showPillToast(
+      context,
+      PillToastContent(
+        message: 'Second',
+        pillLabel: 'Organize',
+        onPillClick: () {},
+        backgroundColor: Colors.green,
+        leadingSvgIcon: 'icon.svg',
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5)); // the first toast's timer ends here
+
+    expect(find.text('Second'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+    expect(find.text('Second'), findsNothing);
+  });
 }

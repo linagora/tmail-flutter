@@ -24,6 +24,7 @@ class PillToastContent {
     required this.onPillClick,
     required this.backgroundColor,
     required this.leadingSvgIcon,
+    // Long enough to read the message and reach the pill.
     this.duration = const Duration(seconds: 8),
     this.pillBorderColor = const Color(0xFFB9F6CA),
   });
