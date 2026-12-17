@@ -7,8 +7,11 @@ class DriveItAgent {
 
   final Uri _base;
 
-  Future<void> reset() => itHttpCall(_base, 'POST', '/reset', expect: 204, timeout: const Duration(seconds: 400));
+  // Above the agent's worst case, a 10 s gate reset and two 180 s scripts.
+  static const _timeout = Duration(seconds: 400);
+
+  Future<void> reset() => itHttpCall(_base, 'POST', '/reset', expect: 204, timeout: _timeout);
 
   Future<void> verify(Iterable<String> lines) =>
-      itHttpCall(_base, 'POST', '/verify', text: lines.join('\n'), expect: 204, timeout: const Duration(seconds: 400));
+      itHttpCall(_base, 'POST', '/verify', text: lines.join('\n'), expect: 204, timeout: _timeout);
 }
