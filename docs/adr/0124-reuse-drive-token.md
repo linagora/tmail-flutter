@@ -24,11 +24,17 @@ Proposed
 ### Reuse
 
 - Mail keeps the last exchanged Drive token in memory, for one Drive server.
+- The server is the call's `platformUrl`, compared by origin.
 - A call over the bearer token takes that token when one exists. It exchanges only when none exists.
-- Calls that start while an exchange runs wait for it and share its token.
+- One exchange runs at a time per server, as one shared `Future`.
+  A call for the stored server that starts while it runs waits for it and shares its token.
+  A request whose refused token was dropped waits for it too.
+- Waiters keep waiting while that exchange runs its own OIDC refresh retry. When it fails, they all fail.
+- A call for another server does not wait. It exchanges its own token and replaces the stored one.
 - The token is never persisted and never renewed with a refresh token.
 - Mail does not guess its lifetime: no expiry timer, no age limit, no reading of the token.
-- A call over the bridge uses no token.
+- A call over the bridge uses no token. On web, a `bearerReplay` call that falls back from the bridge
+  uses and fills the stored token. Bridge calls never read it, so in practice the token serves mobile.
 
 ### Refusal
 
@@ -38,22 +44,29 @@ Proposed
 - A request refused again after its one re-send fails the call, with no second exchange for it.
 - A refusal drops only the token it was sent with.
   When a newer token exists, the caller takes it and exchanges nothing.
-- A call of several requests re-sends only the refused request.
-  A request Drive already accepted is not sent again.
+- Only the refused request is sent again. An earlier request of the call that Drive accepted,
+  such as the upload before its share link, is not sent again.
+- A connection dropped with no answer is not a refusal. The request fails and the token stays.
 - Any other error leaves the token in place.
 
 ### Ownership
 
-- One component owns the token and applies the two sections above.
-- A caller gets a token only for the duration of its call.
-  It never reads, stores or drops one.
-- A caller whose request is refused asks that component for a new token and re-sends.
+- `WorkplaceAccessModeRunner` (package `workplace`) owns the token. Its one keepAlive provider,
+  `workplaceAccessModeRunnerProvider`, serves every caller.
+- The runner holds the stored token and its server, one exchange `Future` per server, and a generation number.
+- A bearer call gets a `BearerTokenAccessMode` that carries a lease: the token, its generation,
+  and a renew callback into the runner.
+- `WorkplaceRequestExecutor` detects a refusal, calls the lease's renew and re-sends that one request.
+  `run` and `runSession` callers never see a token or a refusal.
+- Renew drops the stored token only when it equals the refused one, then exchanges.
+  When a newer token is stored, renew returns it and exchanges nothing.
+- A lease whose server is no longer the stored one renews by its own exchange, which is not stored.
+- `DriveIntentCreator`'s `403` retry and `runSession`'s renew are covered by the executor.
 
 ### Lifetime of the token
 
 - Sign out clears it.
 - An exchange that ends after sign out is not stored. Its own call still gets its token.
-- A call for another Drive server exchanges its own token and replaces the stored one.
 - An OIDC refresh does not clear it.
 - A failed exchange stores nothing. The next call exchanges again.
 
@@ -69,6 +82,7 @@ Proposed
 - A token revoked by Drive is found when it is next used.
 - Calls that wait on one exchange fail together when it fails.
 - Every bearer call shares the token. A call cannot ask for its own.
+- A refused upload is sent again whole, so its body costs twice.
 
 ## Sources
 
