@@ -1,9 +1,7 @@
-import 'package:collection/collection.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 
 import '../../base/core_robot.dart';
-import '../../utils/identity_diagnostics.dart';
 import '../../utils/test_timeouts.dart';
 import '../../utils/wait_for_condition.dart';
 import '../abstract/abstract_composer_signature_robot.dart';
@@ -77,16 +75,7 @@ class WebComposerSignatureAssertionRobot extends CoreRobot
     final controller = findWebComposerController($);
     if (controller == null) throw StateError('No web composer controller');
     final identity = controller.listFromIdentities
-        .firstWhereOrNull((item) => item.name == identityName);
-    if (identity == null) {
-      final summary = 'switchIdentity("$identityName") missing. '
-          'composer=${describeIdentities(controller.listFromIdentities)} '
-          'composerAccount=${controller.composerAccountId?.id.value} '
-          'appCache=${sharedIdentityCache(controller.composerAccountId)} '
-          'server=${await serverIdentities()}';
-      printIdentityDiag(summary);
-      throw StateError(summary);
-    }
+        .firstWhere((item) => item.name == identityName);
     await controller.onChangeIdentity(identity);
     await $.pumpAndTrySettle();
   }
