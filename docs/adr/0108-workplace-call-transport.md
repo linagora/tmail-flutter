@@ -31,11 +31,10 @@ Accepted
   dispatched the request before it failed, so the runner does not replay it.
 - `bearerReplay` is only for a call whose re-send is harmless, such as `POST /intents`;
   an upload never uses it.
-- Every request the call sends rides that one mode, so a call costs one exchange, plus one
-  retry after an OIDC refresh.
+- Every request the call sends rides that one mode.
 - The bridge exists on web only, so every action on mobile resolves to the bearer token.
 - A request executor sends whatever the caller describes.
-- The Drive token is exchanged per action, kept in memory, never persisted or refreshed.
+- The Drive token is kept in memory, never persisted or refreshed, and reused across calls ([ADR-0124](0124-reuse-drive-token.md)).
 - The runner owns the exchange and its one OIDC refresh retry on a 400/401 subject-token
   error; that stays the only retry of the exchange.
 - The main app keeps supplying the OIDC token getter and refresh trigger to the composer
@@ -52,7 +51,7 @@ run(platformUrl, call):
       return call(BridgeAccessMode)
     try: return call(BridgeAccessMode)
     catch: log, fall through to bearer
-  token = exchange(oidcToken)        # per action, not stored
+  token = driveToken(oidcToken)      # reused until Drive refuses it, ADR-0124
   return call(BearerTokenAccessMode(token))
 
 send(platformUrl, accessMode, method, pathSegments, query, body, headers):
@@ -70,8 +69,7 @@ send(platformUrl, accessMode, method, pathSegments, query, body, headers):
 ## Consequences
 
 - Adding a Workplace call is a request description, not another auth flow.
-- Exchanging a token per action costs one extra round trip whenever the bridge is absent,
-  which on mobile is every action.
+- A bearer call costs an exchange only when no reusable token exists ([ADR-0124](0124-reuse-drive-token.md)).
 - A container-side bridge failure surfaces to the user unless the call's policy is
   `bearerReplay`; `bridgePolicy` is the only lever that moves a call off the bridge.
 
