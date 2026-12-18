@@ -24,15 +24,18 @@ DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def run(command):
-    """None on success, else the tail of the output."""
+    """None on success, else the tail of the output. The output also goes to the agent log."""
     script = pathlib.Path(command[1]).name
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
         return f'{script} timed out after {TIMEOUT}s'
+    output = (done.stdout + done.stderr).strip()
+    if output:
+        print(f'{script}: {output}', file=sys.stderr, flush=True)
     if done.returncode == 0:
         return None
-    tail = '\n'.join((done.stdout + done.stderr).splitlines()[-40:])
+    tail = '\n'.join(output.splitlines()[-40:])
     return tail or f'{script} exited with status {done.returncode}'
 
 

@@ -166,4 +166,6 @@ for run in $(seq 1 "$runs"); do
     exit "$status"
   }
   [[ -z "${IT_GATE_LOG:-}" ]] || docker logs drive-it-fault-gate 2>&1 | tail -n "$IT_GATE_LOG"
+  printf 'Agent log:\n'
+  tail -n 60 "$IT_WORK/agent.log"
 done
