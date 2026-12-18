@@ -1,6 +1,8 @@
 import 'package:core/utils/html/css_scope_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'redos_test_utils.dart';
+
 void main() {
   const root = '.email-body';
 
@@ -280,15 +282,11 @@ void main() {
       );
     });
 
-    // The stack scan this replaced took about 7 s on this input.
+    // Scanning the open blocks for a `(` or `[` on every brace would be quadratic here.
     test('should scope braces nested deep in blocks and parentheses within 2 seconds', () {
       final css = '${'{' * 40000}(${'{}' * 40000}';
 
-      final stopwatch = Stopwatch()..start();
-      CssScopeUtils.scope(css, root);
-      stopwatch.stop();
-
-      expect(stopwatch.elapsedMilliseconds, lessThan(2000));
+      expectFastResult(() => CssScopeUtils.scope(css, root), budgetMs: 2000);
     });
 
     test('should restart selector detection after a statement at-rule', () {
