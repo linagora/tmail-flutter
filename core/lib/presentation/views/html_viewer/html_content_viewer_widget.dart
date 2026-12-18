@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:core/data/constants/constant.dart';
 import 'package:core/presentation/views/html_viewer/html_content_viewer_configuration.dart';
 import 'package:core/presentation/views/html_viewer/html_viewer_document_builder.dart';
+import 'package:core/presentation/views/html_viewer/selection_handle_drag_gesture_recognizer.dart';
 import 'package:core/presentation/views/loading/cupertino_loading_widget.dart';
 import 'package:core/utils/app_logger.dart';
 import 'package:core/utils/external_link_policy.dart';
@@ -149,6 +150,29 @@ class HtmlContentViewer extends StatefulWidget {
         platform,
       );
 
+  // Shorter than the 500 ms default so a long-press selects text before an
+  // enclosing scroll view claims the touch.
+  static const Duration _iOSLongPressDuration = Duration(milliseconds: 100);
+
+  @visibleForTesting
+  static Set<Factory<OneSequenceGestureRecognizer>> iOSGestureRecognizers({
+    required SelectionHandleHitTest isOnSelectionHandle,
+    bool enableHorizontalScrolling = false,
+  }) => {
+    Factory<LongPressGestureRecognizer>(
+      () => LongPressGestureRecognizer(duration: _iOSLongPressDuration),
+    ),
+    Factory<SelectionHandleDragGestureRecognizer>(
+      () => SelectionHandleDragGestureRecognizer(
+        isOnSelectionHandle: isOnSelectionHandle,
+      ),
+    ),
+    if (enableHorizontalScrolling)
+      Factory<HorizontalDragGestureRecognizer>(
+        () => HorizontalDragGestureRecognizer(),
+      ),
+  };
+
   @override
   State<StatefulWidget> createState() => HtmlContentViewState();
 }
@@ -163,6 +187,7 @@ class HtmlContentViewState extends State<HtmlContentViewer> with AutomaticKeepAl
   final _loadingBarNotifier = ValueNotifier(true);
 
   String? _htmlData;
+  SelectionHandleAreas? _selectionHandleAreas;
 
   InAppWebViewController get webViewController => _webViewController;
 
@@ -178,17 +203,11 @@ class HtmlContentViewState extends State<HtmlContentViewer> with AutomaticKeepAl
       horizontalScrollBarEnabled: !widget.disableScrolling,
     );
 
-    _gestureRecognizers = {
-      Factory<LongPressGestureRecognizer>(
-        () => LongPressGestureRecognizer(
-          duration: PlatformInfo.isAndroid
-            ? null
-            : _longPressGestureDurationIOS,
-        ),
-      ),
-      if (PlatformInfo.isAndroid && !widget.disableScrolling)
-        Factory<ScaleGestureRecognizer>(() => ScaleGestureRecognizer()),
-    };
+    _gestureRecognizers = PlatformInfo.isAndroid
+        ? _androidGestureRecognizers
+        : HtmlContentViewer.iOSGestureRecognizers(
+            isOnSelectionHandle: _isOnSelectionHandle,
+          );
 
     _initialData();
   }
@@ -280,6 +299,7 @@ class HtmlContentViewState extends State<HtmlContentViewer> with AutomaticKeepAl
   void _onWebViewCreated(InAppWebViewController controller) async {
     log('_HtmlContentViewState::_onWebViewCreated:');
     _webViewController = controller;
+    _selectionHandleAreas = null;
     _registerJavaScriptHandlers(controller);
     await controller.loadData(data: _htmlData ?? '');
   }
@@ -298,7 +318,21 @@ class HtmlContentViewState extends State<HtmlContentViewer> with AutomaticKeepAl
         callback: (_) => _handleContentSizeChanged(),
       );
     }
+
+    if (PlatformInfo.isIOS) {
+      controller.addJavaScriptHandler(
+        handlerName: HtmlInteraction.selectionHandlesChangedJSChannelName,
+        callback: _onSelectionHandlesChanged,
+      );
+    }
   }
+
+  void _onSelectionHandlesChanged(List<dynamic> arguments) {
+    _selectionHandleAreas = SelectionHandleAreas.fromJavaScript(arguments);
+  }
+
+  bool _isOnSelectionHandle(Offset localPosition) =>
+      _selectionHandleAreas?.contains(localPosition) ?? false;
 
   void _onLoadStop(InAppWebViewController controller, WebUri? webUri) async {
     await _getActualSizeHtmlViewer();
@@ -410,7 +444,10 @@ class HtmlContentViewState extends State<HtmlContentViewer> with AutomaticKeepAl
         _actualHeight = currentHeight;
       }
       if (sizing.isIOSScrollingEnabled) {
-        _gestureRecognizers = _iOSGestureRecognizersWithScrolling;
+        _gestureRecognizers = HtmlContentViewer.iOSGestureRecognizers(
+          isOnSelectionHandle: _isOnSelectionHandle,
+          enableHorizontalScrolling: true,
+        );
       }
     });
   }
@@ -471,15 +508,10 @@ class HtmlContentViewState extends State<HtmlContentViewer> with AutomaticKeepAl
     );
   }
 
-  Set<Factory<OneSequenceGestureRecognizer>> get _iOSGestureRecognizersWithScrolling => {
-    Factory<LongPressGestureRecognizer>(
-      () => LongPressGestureRecognizer(
-        duration: _longPressGestureDurationIOS,
-      ),
-    ),
-    Factory<HorizontalDragGestureRecognizer>(
-      () => HorizontalDragGestureRecognizer(),
-    ),
+  Set<Factory<OneSequenceGestureRecognizer>> get _androidGestureRecognizers => {
+    Factory<LongPressGestureRecognizer>(() => LongPressGestureRecognizer()),
+    if (!widget.disableScrolling)
+      Factory<ScaleGestureRecognizer>(() => ScaleGestureRecognizer()),
   };
 
   Future<NavigationActionPolicy?> _shouldOverrideUrlLoading(
@@ -551,8 +583,6 @@ class HtmlContentViewState extends State<HtmlContentViewer> with AutomaticKeepAl
       mode: LaunchMode.externalApplication
     );
   }
-
-  Duration? get _longPressGestureDurationIOS => const Duration(milliseconds: 100);
 
   @override
   void dispose() {
