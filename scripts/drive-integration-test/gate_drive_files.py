@@ -1,4 +1,4 @@
-"""Drive file control for the fault gate: tests delete a file to simulate a user removing it in Drive."""
+"""Drive file control for the fault gate: tests trash a file to simulate a user removing it in Drive."""
 import json
 import urllib.parse
 
@@ -13,7 +13,7 @@ def set_token(body):  # bytes from run.sh; never printed
 
 
 def delete(fetch, name):
-    """Removes /Downloads/Mail/<name>. Returns an HTTP status: 204 deleted, 400 bad name, 404 absent, 409 no token, 502 Drive error."""
+    """Trashes /Downloads/Mail/<name>, as a user deleting it in Drive. Returns an HTTP status: 204 trashed, 400 bad name, 404 absent, 409 no token, 502 Drive error."""
     if not _valid_name(name):
         return 400
     if not token:
@@ -22,7 +22,7 @@ def delete(fetch, name):
     status, file_id = _lookup_id(fetch, auth, name)
     if file_id is None:
         return status
-    return _destroy(fetch, auth, file_id)
+    return _trash(fetch, auth, file_id)
 
 
 def _valid_name(name):
@@ -42,12 +42,9 @@ def _lookup_id(fetch, auth, name):
         return 502, None
 
 
-def _destroy(fetch, auth, file_id):
-    # Trash, then destroy: a trashed file could still answer a LOOKUP.
-    for target in (f'/files/{file_id}', f'/files/trash/{file_id}'):
-        if not _succeeded(fetch(DRIVE_HOST, ('DELETE', target, auth, b''))):
-            return 502
-    return 204
+def _trash(fetch, auth, file_id):
+    # Drive LOOKUP answers null for a trashed file (ADR-0121).
+    return 204 if _succeeded(fetch(DRIVE_HOST, ('DELETE', f'/files/{file_id}', auth, b''))) else 502
 
 
 def _succeeded(response):
