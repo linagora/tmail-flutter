@@ -231,7 +231,12 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
       case WorkplaceIntentDoneMessage():
         final parse = parseMoveResult;
         if (parse != null) {
-          _finish(parse(msg.document));
+          final outcome = parse(msg.document);
+          if (outcome is DriveMoveFailed) {
+            _failWith('drive page sent a malformed MOVE result', outcome.error);
+          } else {
+            _finish(outcome);
+          }
           break;
         }
         log('driveIntent: done received, docs: ${msg.documents.map((d) => '{id:${d.id}, name:${d.name}, size:${d.size}, mimeType:${d.mimeType}').join(', ')}');
