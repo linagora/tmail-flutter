@@ -243,3 +243,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat and Dat H. Pham, in linagora/tmail-flutter#5321.
 - Why: without the stored mismatch, the LOOKUP that follows would show the wrong file as saved at once. Keeping it longer would need a persistent store, which ADR-0121 does not have.
 - Scope: `blob_drive_result.dart`, `lookup_answer_batch.dart`, `drive_save_session_notifier.dart`, ADR-0118, ADR-0121.
+
+## 2026-12-18, [UX] Android Back on the dashboard leaves a dialog open when the dialog refuses to close
+
+- Decision: when the dashboard handles Android Back while a popup route is open, a route whose `PopScope` refuses the pop stays open and handles Back itself. Every other popup route closes, menus and bottom sheets included. This covers every dashboard dialog: the visible Drive MOVE, the Drive oversize dialog, the label modal and web `showDialog` dialogs.
+- Decided by: Dang Dat and Dat H. Pham, in linagora/tmail-flutter#5341.
+- Why: Drive hides the MOVE Close while a move runs, and closing it on Back would cancel a move Drive has not finished. A dialog that refuses to close is not closed behind its back.
+- Scope: `route_navigation.dart` (`popBackOrLetDialogHandleIt`), `mailbox_dashboard_controller.dart` (`onBackButtonInterceptor`).
