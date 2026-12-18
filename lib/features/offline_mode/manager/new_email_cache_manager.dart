@@ -83,7 +83,7 @@ class NewEmailCacheManager extends CacheManagerInteraction {
     }
   }
 
-  Future<void> clear() => _cacheClient.clearAllData();
+  Future<void> clear() => _cacheClient.clearAllDataOrDeleteBox();
 
   Future<void> deleteContainKey(String key) =>
       _cacheClient.clearAllDataContainKey(key);

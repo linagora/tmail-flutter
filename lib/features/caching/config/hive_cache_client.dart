@@ -7,6 +7,7 @@ import 'package:hive_ce/hive.dart';
 import 'package:tmail_ui_user/features/caching/config/hive_cache_config.dart';
 import 'package:tmail_ui_user/features/caching/utils/cache_account_key.dart';
 import 'package:tmail_ui_user/features/caching/utils/cache_utils.dart';
+import 'package:tmail_ui_user/features/caching/exceptions/cache_clear_exception.dart';
 
 typedef KeyDeleteCancelled = bool Function();
 
@@ -391,6 +392,44 @@ abstract class HiveCacheClient<T> {
         await boxItem.clear();
       }
     });
+  }
+
+  /// Empties the box, or removes its file when emptying fails.
+  ///
+  /// A box that cannot be cleared is usually a corrupt file (a torn write), and
+  /// clearing it again would keep failing while its data stays on disk. Deleting
+  /// the file is the only way left to drop that data; the box is recreated empty
+  /// on its next open. Throws only when the file could not be deleted either, so
+  /// the caller learns that the data is still there.
+  ///
+  /// Web never deletes: an IndexedDB delete waits until every other tab closes
+  /// the database, which Hive never does, so logout would hang on it. The clear
+  /// error is thrown as a [CacheBoxClearException] naming the box, and the data
+  /// stays until the next clear.
+  Future<void> clearAllDataOrDeleteBox({bool isolated = true}) async {
+    try {
+      await clearAllData(isolated: isolated);
+    } catch (clearError, clearStackTrace) {
+      // Every caller logs the error, so it is not logged here as well.
+      if (PlatformInfo.isWeb) {
+        Error.throwWithStackTrace(
+          CacheBoxClearException(tableName, clearError),
+          clearStackTrace,
+        );
+      }
+      logWarning(
+        '$runtimeType::clearAllDataOrDeleteBox: cannot clear "$tableName", '
+        'deleting it from disk | $clearError',
+      );
+      try {
+        await deleteBox(isolated: isolated);
+      } catch (deleteError, deleteStackTrace) {
+        Error.throwWithStackTrace(
+          CacheBoxClearException(tableName, deleteError),
+          deleteStackTrace,
+        );
+      }
+    }
   }
 
   Future<void> clearAllDataContainKey(

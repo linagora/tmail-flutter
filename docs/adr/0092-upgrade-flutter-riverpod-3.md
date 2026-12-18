@@ -206,11 +206,13 @@ notifier = container.read(composerAutoSaveProvider('test-id').notifier);
 
 `appProviderContainer` is frozen. No new `.read()` / `.listen()` / `.invalidate()` calls may be added to it. New features that need Riverpod state must use `ConsumerWidget` + `ref.watch/read` against the widget tree scope.
 
-Three exceptions are recorded. The first comes from [ADR-0114](./0114-delegated-mailbox-access.md). `DelegationBindings` hands the container once to `RiverpodActiveAccountSource`, registered as `ActiveAccountSource`, `ActiveAccountWriter` and `ShownAccountLoadReporter`, the only GetX access to the shown account and to the account switch. Its readers are GetX controllers with no `WidgetRef`, and the dashboard must write each session synchronously before any of them runs, which a delegate mounted by a view cannot guarantee.
+Four exceptions are recorded. The first comes from [ADR-0114](./0114-delegated-mailbox-access.md). `DelegationBindings` hands the container once to `RiverpodActiveAccountSource`, registered as `ActiveAccountSource`, `ActiveAccountWriter` and `ShownAccountLoadReporter`, the only GetX access to the shown account and to the account switch. Its readers are GetX controllers with no `WidgetRef`, and the dashboard must write each session synchronously before any of them runs, which a delegate mounted by a view cannot guarantee.
 
 The second is recorded in `docs/decisions.md` (2026-12-10). `AccountIdentitiesBindings` hands the container once to `RiverpodAccountIdentitiesSource`, registered as `AccountIdentitiesSource`, the only GetX access to the identities cached per account. Its readers (dashboard, email view, composer, Settings identities, identity creator) are GetX controllers with no `WidgetRef`.
 
 The third is recorded by [ADR-0123](./0123-shared-server-settings-cache.md). `ServerSettingsCacheBindings` hands the container once to `RiverpodServerSettingsCache`, registered as `ServerSettingsCache`, the only GetX access to the server settings shared by the dashboard, Preferences and the composer.
+
+The fourth is recorded by [ADR-0124](./0124-session-end-registry.md). `SessionEndBindings` hands the container once to the session-end handlers that clear Riverpod state on logout. Logout runs from GetX controllers, sometimes without a widget context. `TwakeAppManager`, a GetX service, also reads `appProviderContainer` by default, only to write `workplaceFqdnUserInfoProvider` when the OIDC user info is set or cleared, so the `/userInfo` value and its FQDN never disagree; tests pass their own container.
 
 ### Existing call sites to migrate
 
@@ -223,6 +225,7 @@ The third is recorded by [ADR-0123](./0123-shared-server-settings-cache.md). `Se
 | `HandleMobileAutoSaveExtension` | `.read(composerAutoSaveProvider(id).notifier)` + `.invalidate(...)` | Migrate composer to `ConsumerStatefulWidget` |
 | `HandleComposerRestoreOnMobileExtension` | `.read(resolveComposerCacheForRestoreProvider)` | Migrate to `ref.read` within a `ConsumerWidget` |
 | `DelegationBindings` | Container handed to `RiverpodActiveAccountSource` (`.read` / `.listen` of `activeAccountProvider` and `shownAccountReloadProvider`, `.read(accountSwitchProvider)`, `.read` / `.invalidate(shownAccountLoadTrackerProvider)`) | Move each `ActiveAccountReader` to `ref.watch(activeAccountProvider)`, then delete `ActiveAccountSource`, `ActiveAccountWriter` and `ShownAccountLoadReporter` |
+| `SessionEndBindings` | Container handed to `DelegationSessionTeardown` (`.read(accountSwitchProvider)`, `.invalidate(sessionReloadProvider)`) and `EcosystemSessionTeardown` (`.read(linagoraEcosystemHandlerRegistryProvider)`); `TwakeAppManager` defaults to it for `.read(workplaceFqdnUserInfoProvider)` | Move logout to a Riverpod-native flow that reads through `ref` |
 
 Each migration will be covered by a dedicated ADR and eliminates one `appProviderContainer` call site. When all of them are gone:
 

@@ -102,7 +102,7 @@ class AuthenticationInfoCacheManager extends CacheManagerInteraction {
     _unsavedLogin = null;
     _tabTag = null;
     await _removeOutsideHive();
-    await _authenticationInfoCacheClient.clearAllData();
+    await _authenticationInfoCacheClient.clearAllDataOrDeleteBox();
   }
 
   Future<void> _saveLogin(AuthenticationInfoCache login, {required bool keepLegacyOnFailure}) async {

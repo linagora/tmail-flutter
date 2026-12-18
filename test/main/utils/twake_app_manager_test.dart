@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:model/oidc/response/oidc_user_info.dart';
+import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_user_info_notifier.dart';
 import 'package:tmail_ui_user/main/utils/twake_app_manager.dart';
 
 void main() {
@@ -86,6 +89,36 @@ void main() {
 
       await expectLater(first, throwsA(isA<StateError>()));
       await expectLater(second, throwsA(isA<StateError>()));
+    });
+  });
+
+  group('[oidcUserInfo]', () {
+    late ProviderContainer container;
+
+    setUp(() {
+      container = ProviderContainer();
+      addTearDown(container.dispose);
+      twakeAppManager = TwakeAppManager(container: container);
+    });
+
+    test('setting the user info publishes its Workplace FQDN', () {
+      const userInfo = OidcUserInfo(workplaceFqdn: 'alice.workplace.example.com');
+
+      twakeAppManager.setOidcUserInfo(userInfo);
+
+      expect(twakeAppManager.oidcUserInfo, userInfo);
+      expect(container.read(workplaceFqdnUserInfoProvider), 'alice.workplace.example.com');
+    });
+
+    test('clearing the user info forgets its Workplace FQDN too', () {
+      twakeAppManager.setOidcUserInfo(
+        const OidcUserInfo(workplaceFqdn: 'alice.workplace.example.com'),
+      );
+
+      twakeAppManager.clearOidcUserInfo();
+
+      expect(twakeAppManager.oidcUserInfo, isNull);
+      expect(container.read(workplaceFqdnUserInfoProvider), isNull);
     });
   });
 }

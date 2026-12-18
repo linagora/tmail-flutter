@@ -1,3 +1,8 @@
+import 'package:mockito/mockito.dart';
+import 'package:model/oidc/response/oidc_user_info.dart';
+import 'package:tmail_ui_user/features/login/domain/state/get_oidc_user_info_state.dart';
+import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
+import 'package:tmail_ui_user/main/providers/workplace/drive_attachment_enabled_notifier.dart';
 import 'package:core/data/network/config/dynamic_url_interceptors.dart';
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/app_toast.dart';
@@ -232,5 +237,39 @@ void main() {
         expect(controller.wasLoggedOut, isTrue);
       },
     );
+  });
+
+  group('OIDC user info', () {
+    late MockTwakeAppManager twakeAppManager;
+
+    setUp(() {
+      twakeAppManager = Get.find<TwakeAppManager>() as MockTwakeAppManager;
+      clearInteractions(twakeAppManager);
+      addTearDown(() => appProviderContainer
+          .read(driveAttachmentEnabledProvider.notifier)
+          .setEnabled(null));
+    });
+
+    test('a /userInfo failure forgets the user info', () {
+      controller.handleFailureViewState(GetOidcUserInfoFailure(Exception('down')));
+
+      verify(twakeAppManager.clearOidcUserInfo()).called(1);
+    });
+
+    test('a /userInfo failure keeps the Drive attachment setting the ecosystem chose', () {
+      appProviderContainer.read(driveAttachmentEnabledProvider.notifier).setEnabled(false);
+
+      controller.handleFailureViewState(GetOidcUserInfoFailure(Exception('down')));
+
+      expect(appProviderContainer.read(driveAttachmentEnabledProvider), isFalse);
+    });
+
+    test('a /userInfo success stores the user info', () {
+      const userInfo = OidcUserInfo(sub: 'alice', workplaceFqdn: 'alice.example.com');
+
+      controller.handleSuccessViewState(GetOidcUserInfoSuccess(userInfo));
+
+      verify(twakeAppManager.setOidcUserInfo(userInfo)).called(1);
+    });
   });
 }

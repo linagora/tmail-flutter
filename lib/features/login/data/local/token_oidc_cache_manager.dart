@@ -96,10 +96,10 @@ class TokenOidcCacheManager extends CacheManagerInteraction {
     return _tokenOidcCacheClient.deleteItem(tokenIdHash);
   }
 
-  Future<void> clear() async {
-    await _tokenOidcCacheClient.clearAllData();
-  }
+  Future<void> clear() => _tokenOidcCacheClient.clearAllDataOrDeleteBox();
 
+  /// An unreadable token box is deleted on every platform, web included: a
+  /// token box left on disk is worse than a delete that waits for other tabs.
   Future<void> _safelyClearBox() async {
     try {
       await _tokenOidcCacheClient.clearAllData();

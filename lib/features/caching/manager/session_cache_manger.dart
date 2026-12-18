@@ -21,7 +21,7 @@ class SessionCacheManager extends CacheManagerInteraction {
     }
   }
 
-  Future<void> clear() => _cacheClient.clearAllData();
+  Future<void> clear() => _cacheClient.clearAllDataOrDeleteBox();
 
   @override
   Future<void> migrateHiveToIsolatedHive() async {

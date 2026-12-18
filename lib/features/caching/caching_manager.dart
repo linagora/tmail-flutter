@@ -22,6 +22,7 @@ import 'package:tmail_ui_user/features/offline_mode/manager/sending_email_cache_
 import 'package:tmail_ui_user/features/push_notification/data/keychain/keychain_sharing_manager.dart';
 import 'package:tmail_ui_user/features/push_notification/data/local/fcm_cache_manager.dart';
 import 'package:tmail_ui_user/features/thread/data/local/email_cache_manager.dart';
+import 'package:tmail_ui_user/features/caching/exceptions/cache_clear_exception.dart';
 
 class CachingManager {
   final MailboxCacheManager _mailboxCacheManager;
@@ -70,53 +71,52 @@ class CachingManager {
 
   Future<void> clearAll() async {
     try {
-      await Future.wait([
-        clearMailDataCached(),
-        clearAccountDataCached(),
-      ]);
+      await clearAllOrThrow();
     } catch (e) {
       logWarning('CachingManager::clearAll: Cannot clear all cache: $e');
     }
   }
 
+  /// Clears the mail and account caches, waits for every one of them, and
+  /// throws if any box was neither cleared nor deleted, so the account's data
+  /// is still on disk.
+  Future<void> clearAllOrThrow() =>
+      waitForEveryClear([..._mailDataClears(), ..._accountDataClears()]);
+
   Future<void> clearMailDataCached() async {
     try {
-      await Future.wait([
-        _stateCacheManager.clear(),
-        _mailboxCacheManager.clear(),
-        _emailCacheManager.clear(),
-        _clearFCMStateCache(),
-        if (PlatformInfo.isMobile)
-          ...[
-            clearDetailedEmailCache(),
-            _sendingEmailCacheManager.clear(),
-            _sessionCacheManager.clear(),
-          ],
-        if (PlatformInfo.isIOS)
-          _keychainSharingManager.delete(),
-      ], eagerError: true);
+      await waitForEveryClear(_mailDataClears());
     } catch (e) {
       logWarning('CachingManager::clearMailDataCached: Cannot clear mail data cache: $e');
     }
   }
 
+  /// Started together and awaited in full: returning while one is still
+  /// running would let the session end close Hive underneath it.
+  List<Future<void>> _mailDataClears() => [
+        _stateCacheManager.clear(),
+        _mailboxCacheManager.clear(),
+        _emailCacheManager.clear(),
+        _fcmCacheManager.clear(),
+        if (PlatformInfo.isMobile) ...[
+          ..._detailedEmailClears(),
+          _sendingEmailCacheManager.clear(),
+          _sessionCacheManager.clear(),
+        ],
+        if (PlatformInfo.isIOS) _keychainSharingManager.delete(),
+      ];
+
   /// Web basic auth: invalidates the login copies held by other tabs.
   void revokeOtherTabs() => _authenticationInfoCacheManager.revokeOtherTabs();
 
-  Future<void> clearAccountDataCached() async {
-    try {
-      await Future.wait([
+  List<Future<void>> _accountDataClears() => [
         _accountCacheManager.clear(),
         _oidcConfigurationCacheManager.clear(),
         _tokenOidcCacheManager.clear(),
         _authenticationInfoCacheManager.clear(),
         if (PlatformInfo.isMobile && _sentryConfigurationCacheManager != null)
           _sentryConfigurationCacheManager.clearSentryConfiguration(),
-      ], eagerError: true);
-    } catch (e) {
-      logWarning('CachingManager::clearAccountDataCached: Cannot clear account data cache: $e');
-    }
-  }
+      ];
 
   Future<void> clearAllEmailAndStateCache() async {
     try {
@@ -134,15 +134,17 @@ class CachingManager {
 
   Future<void> clearDetailedEmailCache() async {
     try {
-      await Future.wait([
-        _newEmailCacheManager.clear(),
-        _openedEmailCacheManager.clear(),
-        _clearEmailContentFileInStorage(),
-      ]);
+      await Future.wait(_detailedEmailClears());
     } catch (e) {
       logWarning('CachingManager::clearDetailedEmailCache: Cannot clear detailed email cache: $e');
     }
   }
+
+  List<Future<void>> _detailedEmailClears() => [
+        _newEmailCacheManager.clear(),
+        _openedEmailCacheManager.clear(),
+        _clearEmailContentFileInStorage(),
+      ];
 
   Future<void> _clearEmailContentFileInStorage() async {
     try {

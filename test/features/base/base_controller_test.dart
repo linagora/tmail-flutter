@@ -20,7 +20,6 @@ import 'package:flutter/material.dart' hide State;
 // ignore: depend_on_referenced_packages
 import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
@@ -61,18 +60,31 @@ import 'package:tmail_ui_user/main/localizations/localization_service.dart';
 import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
 import 'package:tmail_ui_user/main/providers/workplace/drive_attachment_enabled_notifier.dart';
 import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_ecosystem_notifier.dart';
-import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_user_info_notifier.dart';
+import 'package:tmail_ui_user/main/bindings/session_end/session_end_bindings.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/domain/linagora_ecosystem/linagora_ecosystem.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/domain/linagora_ecosystem/linagora_ecosystem_handler.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/linagora_ecosystem_handler_registry.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/drive_attachment_ecosystem_handler.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/workplace_fqdn_ecosystem_handler.dart';
 import 'package:tmail_ui_user/main/utils/app_config.dart';
 import 'package:tmail_ui_user/main/utils/toast_manager.dart';
 import 'package:tmail_ui_user/main/utils/twake_app_manager.dart';
 import 'package:uuid/uuid.dart';
-import 'package:tmail_ui_user/features/base/extensions/discard_web_composers_on_logout_extension.dart';
+import 'package:tmail_ui_user/features/base/session_end/session_end_handler.dart';
+import 'package:core/utils/logging/app_logger_registry.dart';
+import 'package:tmail_ui_user/features/base/session_end/session_end_registry.dart';
+import 'package:tmail_ui_user/features/caching/session_end/cache_session_prepare.dart';
+import 'package:tmail_ui_user/features/login/domain/state/delete_authority_oidc_state.dart';
+import 'package:tmail_ui_user/features/login/domain/state/delete_credential_state.dart';
+import 'package:tmail_ui_user/features/login/presentation/session_end/credentials_session_teardown.dart';
+import 'package:tmail_ui_user/features/composer/presentation/session_end/web_composer_session_prepare.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_view_web.dart';
 import 'package:tmail_ui_user/features/composer/presentation/manager/composer_manager.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/domain/repository/composer_cache_repository.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/domain/usecases/remove_all_composer_cache_interactor.dart';
 
 import '../../fixtures/account_fixtures.dart';
+import '../../fixtures/capturing_log_handler.dart';
 import '../../fixtures/active_account_source_fixtures.dart';
 import '../../fixtures/delegation_fixtures.dart';
 import '../../fixtures/session_fixtures.dart';
@@ -180,6 +192,16 @@ class _SnapshotStore implements EndedDelegationStore {
   }
 }
 
+class _CountingEcosystemHandler implements LinagoraEcosystemHandler {
+  int cleared = 0;
+
+  @override
+  void onEcosystemLoaded(LinagoraEcosystem ecosystem) {}
+
+  @override
+  void onEcosystemCleared() => cleared++;
+}
+
 class SomeOtherException extends RemoteException {
   const SomeOtherException();
 
@@ -191,10 +213,12 @@ class _TestSentrySessionCleanup implements SentrySessionCleanup {
   int calls = 0;
   Future<void>? pendingCleanup;
   Object? error;
+  void Function()? onCleanup;
 
   @override
   Future<void> clearForSessionEnd() async {
     calls++;
+    onCleanup?.call();
     final cleanupError = error;
     if (cleanupError != null) throw cleanupError;
     await pendingCleanup;
@@ -271,6 +295,7 @@ void main() {
     Get.put<TwakeAppManager>(mockTwakeAppManager);
     Get.put<BeforeReconnectManager>(mockBeforeReconnectManager);
     Get.testMode = true;
+    SessionEndBindings().dependencies();
 
     mockBaseController = MockBaseController();
   });
@@ -491,6 +516,12 @@ void main() {
       clearInteractions(mockLanguageCacheManager);
       clearInteractions(mockDeleteAuthorityOidcInteractor);
       clearInteractions(mockDeleteCredentialInteractor);
+      // Unstubbed, the nice mocks return a fake Either that the credentials
+      // teardown cannot fold, so every test would take its failure path.
+      when(mockDeleteCredentialInteractor.execute())
+          .thenAnswer((_) async => Right(DeleteCredentialSuccess()));
+      when(mockDeleteAuthorityOidcInteractor.execute())
+          .thenAnswer((_) async => Right(DeleteAuthorityOidcSuccess()));
       when(mockTwakeAppManager.runClearDataOnce(any)).thenAnswer(
         (invocation) => (invocation.positionalArguments[0] as Future<void> Function())());
     });
@@ -507,9 +538,25 @@ void main() {
     test('clears the Workplace user info', () async {
       when(mockAuthorizationInterceptors.authenticationType)
           .thenReturn(AuthenticationType.basic);
-      appProviderContainer
-          .read(workplaceFqdnUserInfoProvider.notifier)
-          .setFqdn('workplace.example.com');
+
+      await mockBaseController.clearAllData();
+
+      verify(mockTwakeAppManager.clearOidcUserInfo()).called(1);
+    });
+
+    test('resets the Drive flag and the Workplace FQDN fallback '
+        'that the ecosystem handlers set', () async {
+      when(mockAuthorizationInterceptors.authenticationType)
+          .thenReturn(AuthenticationType.basic);
+      // These handlers are the only writers of both values, registered by the
+      // dashboard before the ecosystem first loads.
+      final registry = appProviderContainer.read(linagoraEcosystemHandlerRegistryProvider);
+      registry
+        ..register(DriveAttachmentEcosystemHandler())
+        ..register(WorkplaceFqdnEcosystemHandler(
+          ref: registry.ref,
+          resolveOwnerEmail: () => null,
+        ));
       appProviderContainer
           .read(driveAttachmentEnabledProvider.notifier)
           .setEnabled(false);
@@ -519,10 +566,8 @@ void main() {
 
       await mockBaseController.clearAllData();
 
-      expect(appProviderContainer.read(workplaceFqdnUserInfoProvider), isNull);
       expect(appProviderContainer.read(workplaceFqdnEcosystemProvider), isNull);
       expect(appProviderContainer.read(driveAttachmentEnabledProvider), isTrue);
-      verify(mockTwakeAppManager.clearOidcUserInfo()).called(1);
     });
 
     test('waits for Sentry session cleanup before clearing account data', () async {
@@ -536,13 +581,13 @@ void main() {
 
       expect(sentrySessionCleanup.calls, 1);
       verifyNever(mockDeleteCredentialInteractor.execute());
-      verifyNever(mockCachingManager.clearAll());
+      verifyNever(mockCachingManager.clearAllOrThrow());
 
       cleanupCompleter.complete();
       await clearAllData;
 
       verify(mockDeleteCredentialInteractor.execute()).called(1);
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
     });
 
     test('continues clearing account data when Sentry cleanup fails', () async {
@@ -554,7 +599,7 @@ void main() {
 
       expect(sentrySessionCleanup.calls, 1);
       verify(mockDeleteCredentialInteractor.execute()).called(1);
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
     });
 
     test('basic session: deletes via deleteCredentialInteractor, not deleteAuthorityOidcInteractor', () async {
@@ -564,72 +609,6 @@ void main() {
 
       verify(mockDeleteCredentialInteractor.execute()).called(1);
       verifyNever(mockDeleteAuthorityOidcInteractor.execute());
-    });
-
-    testWidgets('ends delegation state in the widget provider scope before clearing session data', (tester) async {
-      final container = ProviderContainer();
-      addTearDown(container.dispose);
-      BuildContext? providerContext;
-      final session = DelegationFixtures.session();
-      final activeAccountNotifier = container.read(activeAccountProvider.notifier);
-      activeAccountNotifier.applySession(session);
-      activeAccountNotifier.select(DelegationFixtures.bobAccountId);
-
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-            home: Builder(
-              builder: (context) {
-                providerContext = context;
-                return const SizedBox.shrink();
-              },
-            ),
-          ),
-        ),
-      );
-      expect(providerContext, isNotNull);
-      expect(
-        ProviderScope.containerOf(providerContext!, listen: false),
-        same(container),
-      );
-      when(mockAuthorizationInterceptors.authenticationType)
-          .thenReturn(AuthenticationType.basic);
-
-      await mockBaseController.clearAllData(
-        context: providerContext,
-      );
-
-      expect(container.read(activeAccountProvider), isNull);
-      expect(
-        container.read(accountSwitchProvider).currentAttemptId,
-        1,
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
-    });
-
-    testWidgets('continues clearing session data if no provider scope is available', (tester) async {
-      BuildContext? contextWithoutScope;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Builder(
-            builder: (context) {
-              contextWithoutScope = context;
-              return const SizedBox.shrink();
-            },
-          ),
-        ),
-      );
-      expect(contextWithoutScope, isNotNull);
-      when(mockAuthorizationInterceptors.authenticationType)
-          .thenReturn(AuthenticationType.basic);
-
-      await mockBaseController.clearAllData(
-        context: contextWithoutScope,
-      );
-
-      verify(mockDeleteCredentialInteractor.execute()).called(1);
-      verify(mockCachingManager.clearAll()).called(1);
     });
 
     test('forgets the shown account, so the next user never starts on it', () async {
@@ -651,7 +630,67 @@ void main() {
       await mockBaseController.clearAllData();
 
       expect(Get.isRegistered<ActiveAccountWriter>(), isFalse);
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
+    });
+
+    test('tears down in order: session, Sentry, credentials, storage, then closes Hive', () async {
+      final events = <String>[];
+      sentrySessionCleanup.onCleanup = () => events.add('sentry');
+      when(mockTwakeAppManager.clearOidcUserInfo()).thenAnswer((_) => events.add('oidcUserInfo'));
+      when(mockAuthorizationInterceptors.authenticationType).thenAnswer((_) {
+        events.add('readAuthType');
+        return AuthenticationType.basic;
+      });
+      when(mockAuthorizationInterceptors.clear()).thenAnswer((_) => events.add('interceptors'));
+      when(mockDeleteCredentialInteractor.execute()).thenAnswer((_) async {
+        events.add('credentials');
+        return Right(UIState.idle);
+      });
+      when(mockCachingManager.clearAllOrThrow()).thenAnswer((_) async => events.add('hive'));
+      when(mockLanguageCacheManager.removeLanguage()).thenAnswer((_) async => events.add('language'));
+      when(mockCachingManager.closeHive()).thenAnswer((_) async => events.add('closeHive'));
+      addTearDown(() {
+        reset(mockAuthorizationInterceptors);
+        reset(mockDeleteCredentialInteractor);
+        reset(mockCachingManager);
+        reset(mockLanguageCacheManager);
+      });
+
+      await mockBaseController.clearAllData();
+
+      expect(events.indexOf('oidcUserInfo'), lessThan(events.indexOf('sentry')));
+      expect(events.indexOf('sentry'), lessThan(events.indexOf('readAuthType')));
+      expect(events.indexOf('readAuthType'), lessThan(events.indexOf('interceptors')));
+      expect(events.indexOf('interceptors'), lessThan(events.indexOf('credentials')));
+      for (final storage in ['hive', 'language']) {
+        expect(events, contains(storage));
+        expect(events.indexOf(storage), lessThan(events.indexOf('closeHive')));
+      }
+      expect(events.last, 'closeHive');
+    });
+
+    test('ends the delegation session even when there is no context', () async {
+      when(mockAuthorizationInterceptors.authenticationType).thenReturn(AuthenticationType.basic);
+      final activeAccountNotifier = appProviderContainer.read(activeAccountProvider.notifier);
+      activeAccountNotifier.applySession(DelegationFixtures.session());
+      activeAccountNotifier.select(DelegationFixtures.bobAccountId);
+      final attemptBefore = appProviderContainer.read(accountSwitchProvider).currentAttemptId;
+      expect(Get.context, isNull);
+
+      await mockBaseController.clearAllData();
+
+      expect(appProviderContainer.read(accountSwitchProvider).currentAttemptId, attemptBefore + 1);
+      expect(appProviderContainer.read(activeAccountProvider), isNull);
+    });
+
+    test('clears the ecosystem state even when no dashboard is mounted', () async {
+      when(mockAuthorizationInterceptors.authenticationType).thenReturn(AuthenticationType.basic);
+      final handler = _CountingEcosystemHandler();
+      appProviderContainer.read(linagoraEcosystemHandlerRegistryProvider).register(handler);
+
+      await mockBaseController.clearAllData();
+
+      expect(handler.cleared, 1);
     });
 
     test('clears WebView cookies and storage, so the next account has no Drive session', () async {
@@ -664,6 +703,103 @@ void main() {
       await mockBaseController.clearAllData();
 
       expect(webViewPlatform.calls, ['cookies', 'storage']);
+    });
+  });
+
+  group('BaseController without a session-end registry', () {
+    late CapturingLogHandler logHandler;
+
+    setUp(() {
+      logHandler = CapturingLogHandler();
+      AppLoggerRegistry.instance.registerHandler(logHandler);
+      Get.delete<SessionEndRegistry>(force: true);
+      clearInteractions(mockCachingManager);
+      when(mockTwakeAppManager.runClearDataOnce(any)).thenAnswer(
+        (invocation) => (invocation.positionalArguments[0] as Future<void> Function())());
+      when(mockAuthorizationInterceptors.authenticationType).thenReturn(AuthenticationType.basic);
+      addTearDown(() {
+        AppLoggerRegistry.instance.resetForTesting();
+        SessionEndBindings().dependencies();
+      });
+    });
+
+    List<String> registryWarnings() => logHandler.warningRecords
+        .map((record) => record.rawMessage)
+        .where((message) => message.contains('SessionEndRegistry is not bound'))
+        .toList();
+
+    test('clearAllData clears nothing and logs that the registry is missing', () async {
+      await mockBaseController.clearAllData();
+
+      verifyNever(mockCachingManager.clearAllOrThrow());
+      expect(registryWarnings(), [contains('teardown')]);
+    });
+
+    test('an account switch logs that the registry is missing before it prepares', () async {
+      await mockBaseController.logoutToSignInNewAccount(
+        session: SessionFixtures.aliceSession,
+        accountId: AccountFixtures.aliceAccountId,
+        onSuccessCallback: () {},
+        onFailureCallback: ({exception}) {},
+      );
+
+      expect(registryWarnings(), contains(contains('prepare')));
+    });
+  });
+
+  group('CredentialsSessionTeardown', () {
+    tearDown(() {
+      reset(mockAuthorizationInterceptors);
+      reset(mockDeleteCredentialInteractor);
+      reset(mockDeleteAuthorityOidcInteractor);
+    });
+
+    test('basic: throws the failure when the credentials cannot be deleted', () async {
+      final failure = DeleteCredentialFailure(Exception('disk'));
+      when(mockAuthorizationInterceptors.authenticationType).thenReturn(AuthenticationType.basic);
+      when(mockDeleteCredentialInteractor.execute()).thenAnswer((_) async => Left(failure));
+
+      await expectLater(const CredentialsSessionTeardown().onTeardown(), throwsA(same(failure)));
+    });
+
+    test('OIDC: throws the failure when the authority cannot be deleted', () async {
+      final failure = DeleteAuthorityOidcFailure(Exception('disk'));
+      when(mockAuthorizationInterceptors.authenticationType).thenReturn(AuthenticationType.oidc);
+      when(mockDeleteAuthorityOidcInteractor.execute()).thenAnswer((_) async => Left(failure));
+
+      await expectLater(const CredentialsSessionTeardown().onTeardown(), throwsA(same(failure)));
+    });
+
+    test('completes when the credentials are deleted', () async {
+      when(mockAuthorizationInterceptors.authenticationType).thenReturn(AuthenticationType.basic);
+      when(mockDeleteCredentialInteractor.execute())
+          .thenAnswer((_) async => Right(DeleteCredentialSuccess()));
+
+      await const CredentialsSessionTeardown().onTeardown();
+
+      verify(mockDeleteCredentialInteractor.execute()).called(1);
+    });
+  });
+
+  group('MailCacheSessionPrepare', () {
+    setUp(() => clearInteractions(mockCachingManager));
+
+    test('clears the mail cache once when the session is present', () async {
+      await const MailCacheSessionPrepare().onPrepare(SessionEndContext(
+        trigger: SessionEndTrigger.userSignOut,
+        session: SessionFixtures.aliceSession,
+        accountId: AccountFixtures.aliceAccountId,
+      ));
+
+      verify(mockCachingManager.clearMailDataCached()).called(1);
+    });
+
+    test('clears nothing when the session is missing', () async {
+      await const MailCacheSessionPrepare().onPrepare(const SessionEndContext(
+        trigger: SessionEndTrigger.userSignOut,
+      ));
+
+      verifyNever(mockCachingManager.clearMailDataCached());
     });
   });
 
@@ -783,7 +919,7 @@ void main() {
       expect(result, AppConfig.defaultMinInputLengthAutocomplete);
     });
   });
-  group('BaseController::discardWebComposersOnLogout', () {
+  group('WebComposerSessionPrepare', () {
     late ComposerManager composerManager;
 
     setUp(() {
@@ -811,7 +947,11 @@ void main() {
       final repository = registerCacheRemoval();
       final session = SessionFixtures.aliceSession;
 
-      await mockBaseController.discardWebComposersOnLogout(session, AccountFixtures.aliceAccountId);
+      await const WebComposerSessionPrepare().onPrepare(SessionEndContext(
+        trigger: SessionEndTrigger.userSignOut,
+        session: session,
+        accountId: AccountFixtures.aliceAccountId,
+      ));
 
       expect(composerManager.composers, isEmpty);
       expect(composerManager.composerIdsQueue, isEmpty);
@@ -823,10 +963,11 @@ void main() {
     test('mobile: leaves composers and cache untouched', () async {
       final repository = registerCacheRemoval();
 
-      await mockBaseController.discardWebComposersOnLogout(
-        SessionFixtures.aliceSession,
-        AccountFixtures.aliceAccountId,
-      );
+      await const WebComposerSessionPrepare().onPrepare(SessionEndContext(
+        trigger: SessionEndTrigger.userSignOut,
+        session: SessionFixtures.aliceSession,
+        accountId: AccountFixtures.aliceAccountId,
+      ));
 
       expect(composerManager.composers.keys, ['1']);
       verifyNever(mockTwakeAppManager.setHasComposer(any));
@@ -836,10 +977,11 @@ void main() {
     test('web without the cache interactor: still closes composers without throwing', () async {
       PlatformInfo.isTestingForWeb = true;
 
-      await mockBaseController.discardWebComposersOnLogout(
-        SessionFixtures.aliceSession,
-        AccountFixtures.aliceAccountId,
-      );
+      await const WebComposerSessionPrepare().onPrepare(SessionEndContext(
+        trigger: SessionEndTrigger.userSignOut,
+        session: SessionFixtures.aliceSession,
+        accountId: AccountFixtures.aliceAccountId,
+      ));
 
       expect(composerManager.composers, isEmpty);
     });
@@ -849,10 +991,11 @@ void main() {
       registerCacheRemoval(error: Exception('storage disabled'));
 
       await expectLater(
-        mockBaseController.discardWebComposersOnLogout(
-          SessionFixtures.aliceSession,
-          AccountFixtures.aliceAccountId,
-        ),
+        const WebComposerSessionPrepare().onPrepare(SessionEndContext(
+          trigger: SessionEndTrigger.userSignOut,
+          session: SessionFixtures.aliceSession,
+          accountId: AccountFixtures.aliceAccountId,
+        )),
         completes,
       );
       expect(composerManager.composers, isEmpty);
@@ -1026,7 +1169,7 @@ void main() {
       ).then((_) => isDone = true);
       await pumpEventQueue();
 
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
       expect(isDone, isFalse);
 
       signIn.complete();
@@ -1049,7 +1192,7 @@ void main() {
       ).then((_) => isDone = true);
       await pumpEventQueue();
 
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
       expect(isDone, isFalse);
 
       signIn.complete();
@@ -1076,7 +1219,7 @@ void main() {
       ).then((_) => isDone = true);
       await pumpEventQueue();
 
-      verify(mockCachingManager.clearAll()).called(1);
+      verify(mockCachingManager.clearAllOrThrow()).called(1);
       expect(reported, isA<UserCancelledLogoutOIDCFlowException>());
       expect(isDone, isFalse);
 
@@ -1100,7 +1243,7 @@ void main() {
         },
       );
 
-      verifyNever(mockCachingManager.clearAll());
+      verifyNever(mockCachingManager.clearAllOrThrow());
       expect(failures, 1);
       expect(reported, isNull);
     });
