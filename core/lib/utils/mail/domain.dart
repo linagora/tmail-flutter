@@ -64,7 +64,7 @@ class Domain with EquatableMixin {
     _check(begin != end, "Domain part should not be empty");
     _check(!_dashMatcher.hasMatch(domainPart[begin]), "Domain part should not start with '-' or '_'");
     _check(!_dashMatcher.hasMatch(domainPart[end - 1]), "Domain part should not end with '-' or '_'");
-    _check(end - begin <= 63, "Domain part should not not exceed 63 characters");
+    _check(end - begin <= 63, "Domain part should not exceed 63 characters");
   }
 
   static void _checkValidLastPart(String domainPart, int pos) {
