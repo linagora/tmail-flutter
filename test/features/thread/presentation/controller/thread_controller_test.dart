@@ -1312,6 +1312,76 @@ void main() {
       });
     });
 
+    group('selection across getAllEmail reload:', () {
+      final mailboxId = MailboxId(Id('inbox'));
+      late RxList<PresentationEmail> displayedEmails;
+      late Rx<SelectMode> dashboardSelectMode;
+      late RxList<PresentationEmail> toolbarSelectedEmails;
+
+      PresentationEmail makeEmail(String id, {bool selected = false}) => PresentationEmail(
+        id: EmailId(Id(id)),
+        mailboxIds: {mailboxId: true},
+        selectMode: selected ? SelectMode.ACTIVE : SelectMode.INACTIVE,
+      );
+
+      void stubDashboard(List<PresentationEmail> shown) {
+        displayedEmails = RxList(shown);
+        dashboardSelectMode = Rx(SelectMode.ACTIVE);
+        toolbarSelectedEmails = RxList();
+        when(mockMailboxDashBoardController.emailsInCurrentMailbox).thenReturn(displayedEmails);
+        when(mockMailboxDashBoardController.currentSelectMode).thenReturn(dashboardSelectMode);
+        when(mockMailboxDashBoardController.listEmailSelected).thenReturn(toolbarSelectedEmails);
+        when(mockMailboxDashBoardController.isSelectionEnabled()).thenReturn(true);
+        when(mockMailboxDashBoardController.mapMailboxById).thenReturn({});
+        when(mockMailboxDashBoardController.selectedMailbox).thenReturn(Rxn(null));
+        when(mockMailboxDashBoardController.searchController).thenReturn(mockSearchController);
+        when(mockSearchController.searchQuery).thenReturn(SearchQuery(''));
+        when(mockSearchController.isSearchEmailRunning).thenReturn(false);
+        when(mockMailboxDashBoardController.updateEmailList(any)).thenAnswer(
+          (invocation) => displayedEmails.assignAll(
+            invocation.positionalArguments.first as List<PresentationEmail>,
+          ),
+        );
+      }
+
+      tearDown(() {
+        when(mockMailboxDashBoardController.isSelectionEnabled()).thenReturn(false);
+        when(mockMailboxDashBoardController.currentSelectMode).thenReturn(Rx(SelectMode.INACTIVE));
+        when(mockMailboxDashBoardController.listEmailSelected).thenReturn(RxList());
+      });
+
+      test(
+        'GIVEN an email is selected '
+        'WHEN a getAllEmail reload returns it unselected '
+        'THEN it SHOULD stay selected and the others unselected',
+      () {
+        stubDashboard([makeEmail('e0'), makeEmail('e1', selected: true)]);
+
+        threadController.handleSuccessViewState(
+          GetAllEmailSuccess(emailList: [makeEmail('e0'), makeEmail('e1')]),
+        );
+
+        expect(displayedEmails.map((email) => email.isSelected), [false, true]);
+        expect(toolbarSelectedEmails.map((email) => email.id), [EmailId(Id('e1'))]);
+        expect(dashboardSelectMode.value, SelectMode.ACTIVE);
+      });
+
+      test(
+        'GIVEN an email is selected '
+        'WHEN a getAllEmail reload no longer contains it '
+        'THEN select mode SHOULD end with an empty selection',
+      () {
+        stubDashboard([makeEmail('e9', selected: true)]);
+
+        threadController.handleSuccessViewState(
+          GetAllEmailSuccess(emailList: [makeEmail('e0')]),
+        );
+
+        expect(dashboardSelectMode.value, SelectMode.INACTIVE);
+        expect(toolbarSelectedEmails, isEmpty);
+      });
+    });
+
     group('canLoadMore after getAllEmail completes test:', () {
       final mailboxId = MailboxId(Id('inbox'));
 

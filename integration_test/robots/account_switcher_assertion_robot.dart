@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/routes/route_utils.dart';
 
 import '../base/core_robot.dart';
+import '../utils/delegation_revocation_diagnostics.dart';
 import '../utils/wait_for_condition.dart';
 import 'abstract/abstract_account_switcher_assertion_robot.dart';
 import 'account_switch_robot_mixin.dart';
@@ -139,9 +140,18 @@ abstract class AccountSwitcherAssertionRobot extends CoreRobot
   @override
   Future<void> expectAccessEndedToast(String ownerAddress) async {
     final message = AppLocalizations().delegatedMailboxAccessEnded(ownerAddress);
-    await waitForCondition(
-      () => $(message).evaluate().isNotEmpty,
-      reason: 'access ended toast visible',
-    );
+    try {
+      await waitForCondition(
+        () => $(message).evaluate().isNotEmpty,
+        reason: 'access ended toast visible',
+      );
+    } catch (_) {
+      try {
+        await printAccessEndedDiag(ownerAddress);
+      } catch (_) {
+        // The diagnostic must never hide the test failure.
+      }
+      rethrow;
+    }
   }
 }

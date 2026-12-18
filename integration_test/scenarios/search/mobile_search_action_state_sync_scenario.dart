@@ -4,6 +4,7 @@ import 'package:tmail_ui_user/features/thread/presentation/thread_controller.dar
 
 import '../../base/base_test_scenario.dart';
 import '../../models/provisioning_email.dart';
+import '../../utils/jmap_traffic_trail.dart';
 import '../../utils/test_timeouts.dart';
 import '../../utils/wait_for_condition.dart';
 
@@ -36,14 +37,16 @@ class MobileSearchActionStateSyncScenario extends BaseTestScenario {
     await searchRobot.expectEmailWithSubjectVisible(_subject);
     await searchRobot.assertion.expectEmailWithSubjectMarkedUnread(_subject);
 
-    await searchRobot.action.selectUnreadEmailWithSubject(_subject);
-    await searchRobot.action.markSelectedEmailsAsRead();
-    await searchRobot.assertion.expectEmailWithSubjectMarkedRead(_subject);
+    await JmapTrafficTrail.record('SEARCH ACTIONS', () async {
+      await searchRobot.action.selectUnreadEmailWithSubject(_subject);
+      await searchRobot.action.markSelectedEmailsAsRead();
+      await searchRobot.assertion.expectEmailWithSubjectMarkedRead(_subject);
 
-    await searchRobot.viewport.resizeToTabletViewport();
-    await searchRobot.action.selectEmailWithSubject(_subject);
-    await searchRobot.action.archiveSelectedEmails();
-    await searchRobot.assertion.expectEmailWithSubjectInArchive(_subject);
+      await searchRobot.viewport.resizeToTabletViewport();
+      await searchRobot.action.selectEmailWithSubject(_subject);
+      await searchRobot.action.archiveSelectedEmails();
+      await searchRobot.assertion.expectEmailWithSubjectInArchive(_subject);
+    });
   }
 
   // Search right after sending can hit only the Sent copy before delivery

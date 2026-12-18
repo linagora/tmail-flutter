@@ -14,25 +14,34 @@ class ReplyInlineFocusedWithSignatureInsertsUnderSignatureScenario
   const ReplyInlineFocusedWithSignatureInsertsUnderSignatureScenario(
       super.$, super.robots);
 
+  static const _email = String.fromEnvironment('BASIC_AUTH_EMAIL');
+  static const _signatureMarker = 'SIGNATURE_MARKER';
+
+  @override
+  Future<void> prepare() async {
+    await super.prepare();
+    if (_email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
+    // Before the app mounts, so the first identity load already holds these identities.
+    await provisionIdentities([
+      ProvisioningIdentity(
+        identity: Identity(
+          name: 'Test Identity',
+          email: _email,
+          htmlSignature: Signature(_signatureMarker),
+        ),
+        isDefault: true,
+      ),
+    ]);
+  }
+
   @override
   Future<void> runTestLogic() async {
     const subject = 'reply inline with signature';
-    const signatureMarker = 'SIGNATURE_MARKER';
     final threadRobot = ThreadRobot($);
     final emailRobot = EmailRobot($);
     final png = await preparingPngWithName('inline-png');
 
     const email = String.fromEnvironment('BASIC_AUTH_EMAIL');
-    await provisionIdentities([
-      ProvisioningIdentity(
-        identity: Identity(
-          name: 'Test Identity',
-          email: email,
-          htmlSignature: Signature(signatureMarker),
-        ),
-        isDefault: true,
-      ),
-    ]);
     await provisionEmail([
       ProvisioningEmail(
         toEmail: email,

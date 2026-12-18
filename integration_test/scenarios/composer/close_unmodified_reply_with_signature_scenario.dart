@@ -10,22 +10,30 @@ import '../../robots/email_robot.dart';
 class CloseUnmodifiedReplyWithSignatureScenario extends BaseTestScenario {
   const CloseUnmodifiedReplyWithSignatureScenario(super.$, super.robots);
 
-  @override
-  Future<void> runTestLogic() async {
-    const email = String.fromEnvironment('BASIC_AUTH_EMAIL');
-    if (email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
-    const subject = 'close unmodified reply with signature';
+  static const _email = String.fromEnvironment('BASIC_AUTH_EMAIL');
 
+  @override
+  Future<void> prepare() async {
+    await super.prepare();
+    if (_email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
+    // Before the app mounts, so the first identity load already holds these identities.
     await provisionIdentities([
       ProvisioningIdentity(
         identity: Identity(
           name: 'Close Reply Identity',
-          email: email,
+          email: _email,
           htmlSignature: Signature('CLOSE_REPLY_SIGNATURE_MARKER'),
         ),
         isDefault: true,
       ),
     ]);
+  }
+
+  @override
+  Future<void> runTestLogic() async {
+    const email = String.fromEnvironment('BASIC_AUTH_EMAIL');
+    const subject = 'close unmodified reply with signature';
+
     await robots.commonRobot().provisionEmail([
       ProvisioningEmail(toEmail: email, subject: subject, content: 'body'),
     ], requestReadReceipt: false);

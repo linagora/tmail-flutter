@@ -16,10 +16,29 @@ class SaveDraftWithSignatureThenReopenScenario extends BaseTestScenario
 
   static const _signatureMarker = 'DRAFT_SIGNATURE_MARKER';
 
+  static const _email = String.fromEnvironment('BASIC_AUTH_EMAIL');
+
+  @override
+  Future<void> prepare() async {
+    await super.prepare();
+    if (_email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
+    // Before the app mounts, so the first identity load already holds these identities.
+    await provisionIdentities([
+      ProvisioningIdentity(
+        identity: Identity(
+          name: 'Draft Signature Identity',
+          email: _email,
+          htmlSignature: Signature(_signatureMarker),
+          sortOrder: UnsignedInt(0),
+        ),
+        isDefault: true,
+      ),
+    ]);
+  }
+
   @override
   Future<void> runTestLogic() async {
     const email = String.fromEnvironment('BASIC_AUTH_EMAIL');
-    if (email.isEmpty) throw StateError('BASIC_AUTH_EMAIL must not be empty');
 
     final subject =
         'Draft with signature ${DateTime.now().microsecondsSinceEpoch}';
@@ -29,17 +48,6 @@ class SaveDraftWithSignatureThenReopenScenario extends BaseTestScenario
     final mailboxMenuRobot = robots.mailboxMenuRobot();
     final l10n = AppLocalizations();
 
-    await provisionIdentities([
-      ProvisioningIdentity(
-        identity: Identity(
-          name: 'Draft Signature Identity',
-          email: email,
-          htmlSignature: Signature(_signatureMarker),
-          sortOrder: UnsignedInt(0),
-        ),
-        isDefault: true,
-      ),
-    ]);
     await robots.commonRobot().waitForMailboxReady();
 
     await threadRobot.openComposer();

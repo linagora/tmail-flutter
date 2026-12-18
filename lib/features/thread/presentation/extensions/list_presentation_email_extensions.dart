@@ -1,9 +1,11 @@
 
 import 'package:core/utils/platform_info.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:model/extensions/presentation_email_extension.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
+import 'package:model/mailbox/select_mode.dart';
 import 'package:tmail_ui_user/features/email/presentation/extensions/email_extension.dart';
 import 'package:tmail_ui_user/features/thread/domain/model/search_query.dart';
 import 'package:tmail_ui_user/features/thread_detail/domain/model/email_in_thread_detail_info.dart';
@@ -16,7 +18,8 @@ extension ListPresentationEmailExtensions on List<PresentationEmail> {
     required Map<MailboxId, PresentationMailbox> mapMailboxById,
     PresentationMailbox? selectedMailbox,
     bool isSearchEmailRunning = false,
-    SearchQuery? searchQuery
+    SearchQuery? searchQuery,
+    Set<EmailId?> selectedEmailIds = const {},
   }) {
     final newEmailList = map((presentationEmail) {
       final routeUri = _generateNavigationRoute(
@@ -29,7 +32,8 @@ extension ListPresentationEmailExtensions on List<PresentationEmail> {
 
       return presentationEmail.syncPresentationEmail(
         mailboxContain: mailboxContain,
-        routeWeb: routeUri
+        routeWeb: routeUri,
+        selectMode: selectedEmailIds.contains(presentationEmail.id) ? SelectMode.ACTIVE : null,
       );
     }).toList();
 
