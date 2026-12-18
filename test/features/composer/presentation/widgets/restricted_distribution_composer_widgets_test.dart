@@ -91,8 +91,16 @@ void main() {
       expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsNothing);
     });
 
-    testWidgets('should not show the chip WHILE the status loads', (tester) async {
+    testWidgets('should show the chip WHILE the status loads or after a failed load, as the email is still sent restricted', (tester) async {
       useContainer(status: RestrictedDistributionStatus.unknown, isRestricted: true);
+
+      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsOneWidget);
+    });
+
+    testWidgets('should not show the chip WHILE the status loads and the option is off', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.unknown);
 
       await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
 
