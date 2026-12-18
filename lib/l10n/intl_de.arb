@@ -4955,7 +4955,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "sendOnBehalfDisabled": "Die Nachricht wird im Namen des Postfachinhabers gesendet",
+  "sendOnBehalfDisabled": "Senden im Namen des Postfachinhabers ist deaktiviert",
   "@sendOnBehalfDisabled": {
     "type": "text",
     "placeholders_order": [],

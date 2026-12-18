@@ -6779,7 +6779,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "sendOnBehalfDisabled": "Le message partira au nom du propriétaire de la boîte",
+  "sendOnBehalfDisabled": "L'envoi au nom du propriétaire est désactivé",
   "@sendOnBehalfDisabled": {
     "type": "text",
     "placeholders_order": [],

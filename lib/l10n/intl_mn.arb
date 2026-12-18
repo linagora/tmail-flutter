@@ -6506,7 +6506,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "sendOnBehalfDisabled": "Захидал хайрцгийн эзний нэрээр илгээгдэнэ",
+  "sendOnBehalfDisabled": "Эзний нэрээр илгээх идэвхгүй боллоо",
   "@sendOnBehalfDisabled": {
     "type": "text",
     "placeholders_order": [],

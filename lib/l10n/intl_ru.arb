@@ -6797,7 +6797,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "sendOnBehalfDisabled": "Письмо уйдёт от имени владельца ящика",
+  "sendOnBehalfDisabled": "Отправка от имени владельца отключена",
   "@sendOnBehalfDisabled": {
     "type": "text",
     "placeholders_order": [],

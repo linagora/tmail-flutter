@@ -6417,7 +6417,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "sendOnBehalfDisabled": "The message will go out as the owner of the mailbox",
+  "sendOnBehalfDisabled": "Sending on behalf is turned off",
   "@sendOnBehalfDisabled": {
     "type": "text",
     "placeholders_order": [],
