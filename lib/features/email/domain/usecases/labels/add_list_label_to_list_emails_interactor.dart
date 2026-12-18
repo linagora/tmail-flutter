@@ -7,6 +7,7 @@ import 'package:tmail_ui_user/features/composer/domain/exceptions/set_method_exc
 import 'package:tmail_ui_user/features/email/domain/exceptions/email_exceptions.dart';
 import 'package:tmail_ui_user/features/email/domain/repository/email_repository.dart';
 import 'package:tmail_ui_user/features/email/domain/state/labels/add_list_label_to_list_email_state.dart';
+import 'package:tmail_ui_user/features/labels/domain/exceptions/label_exceptions.dart';
 import 'package:tmail_ui_user/features/labels/domain/model/add_list_labels_to_list_emails_params.dart';
 
 class AddListLabelToListEmailsInteractor {
@@ -23,6 +24,13 @@ class AddListLabelToListEmailsInteractor {
       if (params.emailIds.isEmpty) {
         yield Left(AddListLabelsToListEmailsFailure(
           exception: EmailIdsSuccessIsEmptyException(),
+          labelDisplays: params.labelDisplays,
+        ));
+        return;
+      }
+      if (params.labelKeywords.isEmpty) {
+        yield Left(AddListLabelsToListEmailsFailure(
+          exception: const LabelKeywordIsNull(),
           labelDisplays: params.labelDisplays,
         ));
         return;
