@@ -25,7 +25,7 @@ class MyDelegatesNotifier extends _$MyDelegatesNotifier with InteractorConsumer 
   /// The usernames of the last list shown, kept while a reload runs or after it failed.
   Set<String> get lastUsernames => _lastUsernames;
 
-  /// Changes whenever a list is shown, so a caller can tell whether a list shown since is newer than its own.
+  /// Changes whenever a list is shown or a failed change may have reached the server, so a caller can tell whether its list is outdated.
   int get listVersion => _shownListCount;
 
   @override
@@ -64,6 +64,8 @@ class MyDelegatesNotifier extends _$MyDelegatesNotifier with InteractorConsumer 
   Future<bool?> updateSendAs(Session session, Delegate delegate, bool sendAs) async {
     final changes = ref.read(delegateSendAsChangesProvider.notifier);
     if (!changes.begin(delegate.id)) return null;
+    // Leaving the tab must not drop the reply, or the tab opened again may show the value from before the change.
+    final keepAlive = ref.keepAlive();
     final loadIdAtStart = _latestLoadId;
     final interactor = ref.read(updateDelegateSendAsInteractorProvider);
     final isChanged = await consumeInteractor(InteractorConsumeRequest(
@@ -78,9 +80,14 @@ class MyDelegatesNotifier extends _$MyDelegatesNotifier with InteractorConsumer 
         unawaited(load(session, keepListOnFailure: true));
       },
       // The server may have stored the change before its reply was lost, so the switch shows what it read.
-      onFailure: (_, __) => unawaited(load(session)),
+      onFailure: (_, __) {
+        // Outdates a re-read taken before the change, like a list shown would.
+        _shownListCount++;
+        unawaited(load(session));
+      },
     ));
     if (ref.mounted) changes.end(delegate.id);
+    keepAlive.close();
     return isChanged;
   }
 

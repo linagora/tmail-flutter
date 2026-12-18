@@ -509,6 +509,63 @@ void main() {
       expect(repository.updateSendAsCalls, hasLength(2));
     });
 
+    test('should read the list again instead of a removal re-read WHEN the read after a failed change is still owed', () async {
+      notifier().show([bob, carol]);
+      final listVersion = notifier().listVersion;
+      final update = notifier().updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      repository.pendingSendAsUpdates.single.completeError(Exception('reply lost'));
+      expect(await update, isFalse);
+      await untilRepositoryCalled();
+
+      notifier().showReread(session, [bob], listVersion: listVersion);
+      await untilRepositoryCalled();
+      repository.pendingGets.last.complete([bobOnBehalf]);
+      await untilRepositoryCalled();
+
+      expect(repository.getCalls, hasLength(2));
+      expect(stateOf().value, [bobOnBehalf]);
+    });
+
+    test('should show the change WHEN the By me tab is left and opened again before it finishes', () async {
+      final tabContainer = ProviderContainer(overrides: [
+        delegateRepositoryProvider.overrideWithValue(repository),
+      ]);
+      addTearDown(tabContainer.dispose);
+      final tab = tabContainer.listen(myDelegatesProvider, (_, __) {});
+      tabContainer.read(myDelegatesProvider.notifier).show([bob]);
+      final update = tabContainer.read(myDelegatesProvider.notifier).updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+
+      tab.close();
+      await tabContainer.pump();
+      expect(tabContainer.exists(myDelegatesProvider), isTrue);
+      tabContainer.listen(myDelegatesProvider, (_, __) {});
+      repository.pendingSendAsUpdates.single.complete([bobOnBehalf]);
+
+      expect(await update, isTrue);
+      expect(tabContainer.read(myDelegatesProvider).value, [bobOnBehalf]);
+    });
+
+    test('should free the list WHEN a change finishes after the By me tab was left', () async {
+      final tabContainer = ProviderContainer(overrides: [
+        delegateRepositoryProvider.overrideWithValue(repository),
+      ]);
+      addTearDown(tabContainer.dispose);
+      final tab = tabContainer.listen(myDelegatesProvider, (_, __) {});
+      tabContainer.read(myDelegatesProvider.notifier).show([bob]);
+      final update = tabContainer.read(myDelegatesProvider.notifier).updateSendAs(session, bob, false);
+      await untilRepositoryCalled();
+      tab.close();
+      await tabContainer.pump();
+
+      repository.pendingSendAsUpdates.single.complete([bobOnBehalf]);
+      await update;
+      await tabContainer.pump();
+
+      expect(tabContainer.exists(myDelegatesProvider), isFalse);
+    });
+
     test('should drop an update that finishes after dispose', () async {
       notifier().show([bob]);
       final update = notifier().updateSendAs(session, bob, false);

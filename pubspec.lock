@@ -1490,7 +1490,7 @@ packages:
     description:
       path: "."
       ref: "feature/tf-5326-person-tile-trailing-and-action"
-      resolved-ref: "738fd81aaa005fc9d3bb5652488a3ab250cc4d0f"
+      resolved-ref: "38adb952e87bac87e78f4204f499f51b1f4ef331"
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
     version: "0.4.4"
