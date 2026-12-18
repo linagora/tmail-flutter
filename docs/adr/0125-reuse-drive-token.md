@@ -18,7 +18,8 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 
 - A Workplace call over the bearer token needs a Drive access token from the token exchange.
 - The exchange response carries no lifetime, so Mail cannot tell when a token ends.
-- Drive refuses a token it no longer accepts: `403` on `POST /intents`, `400` with `WWW-Authenticate: Bearer error="invalid_token"` on its other routes (expired or revoked token).
+- Drive refuses a token it no longer accepts: `403` on `POST /intents`, `400` with error `Expired token` or `Invalid JWT token` on its other routes.
+  Only an expired token also gets `WWW-Authenticate: Bearer error="invalid_token"`, and the browser hides that header (cozy-stack exposes none).
 - The Drive picker, Save to Drive and the oversize upload all send Workplace calls.
 - This ADR decides when Mail reuses a token, when it exchanges again, and who may do either.
 
@@ -37,11 +38,11 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - The token is never persisted and never renewed with a refresh token.
 - Mail does not guess its lifetime: no expiry timer, no age limit, no reading of the token.
 - A call over the bridge uses no token. On web, a `bearerReplay` call that falls back from the bridge
-  uses and fills the stored token. Bridge calls never read it, so in practice the token serves mobile.
+  and the oversize upload (`BridgePolicy.never`) use and fill the stored token.
 
 ### Refusal
 
-- A token is stale when Drive refuses it as a token: a `403` from `POST /intents`, or any answer with `WWW-Authenticate: Bearer error="invalid_token"`.
+- A token is stale when Drive refuses it as a token: a `403` from `POST /intents`, or a `400` whose error is `Expired token` or `Invalid JWT token`.
 - A `401` means no token was sent. It is not a refusal.
 - Mail then drops that token, exchanges once and sends the refused request again once.
 - A request refused again after its one re-send fails the call, with no second exchange for it.
@@ -96,4 +97,4 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - [ADR-0107: Workplace OIDC refresh via shared interceptor](0107-workplace-oidc-refresh-via-shared-interceptor.md)
 - [ADR-0118: Save an attachment to Twake Drive](0118-save-attachment-to-drive.md)
 - [ADR-0124: Session-end registry](0124-session-end-registry.md)
-- cozy-stack [model/permission/errors.go](https://github.com/cozy/cozy-stack/blob/master/model/permission/errors.go) and [web/middlewares/permissions.go](https://github.com/cozy/cozy-stack/blob/master/web/middlewares/permissions.go)
+- cozy-stack [model/permission/errors.go](https://github.com/cozy/cozy-stack/blob/master/model/permission/errors.go) and [web/middlewares/permissions.go](https://github.com/cozy/cozy-stack/blob/master/web/middlewares/permissions.go) and [web/middlewares/cors.go](https://github.com/cozy/cozy-stack/blob/master/web/middlewares/cors.go)
