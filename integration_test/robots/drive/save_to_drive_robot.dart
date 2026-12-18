@@ -50,6 +50,10 @@ class SaveToDriveRobot extends CoreRobot {
       _driveAction(attachment, {LinagoraAttachmentDriveState.saved})
           .waitUntilExists(timeout: TestTimeouts.medium);
 
+  Future<void> waitForChecking(DriveAttachment attachment) =>
+      _driveAction(attachment, {LinagoraAttachmentDriveState.checking})
+          .waitUntilExists(timeout: TestTimeouts.medium);
+
   Future<void> save(DriveAttachment attachment) =>
       _tap(_action(_chip(attachment), _labels.saveToDrive));
 
