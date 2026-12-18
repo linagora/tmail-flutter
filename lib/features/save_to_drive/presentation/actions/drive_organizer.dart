@@ -42,6 +42,10 @@ class DriveOrganizer {
       _open = false;
     }
     if (!context.mounted) return;
+    _report(context, saved, outcome);
+  }
+
+  void _report(BuildContext context, List<SavedInRun> saved, DriveMoveOutcome outcome) {
     switch (outcome) {
       case DriveMoveDone(:final files):
         _recordMoved(saved, files);
