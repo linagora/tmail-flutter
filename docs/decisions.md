@@ -278,3 +278,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5338.
 - Why: a failed reload after an add, a remove or a Retry left an outdated list that looked current, and an older re-read could hide a change shown meanwhile. After a "Send as me" change the shown list is known to match the server.
 - Scope: `my_delegates_notifier.dart`, `my_delegates_section.dart`.
+
+## 2026-12-18, [Tech] A folder refresh asks only for the properties the server says it updated
+
+- Decision: the `Mailbox/get` of the updated folders refers to the `updatedProperties` of `Mailbox/changes` instead of listing every property. When the answer cannot be merged (a folder missing from the cache, or ids only), the same changes are asked again with every property. `JMAP_UPDATED_PROPERTIES_ENABLED=false` in `env.file` always asks for every property; missing or empty means enabled.
+- Decided by: Benoit Tellier.
+- Why: most refreshes only change counters, and the server reads the parent of each folder to answer `parentId`. The properties were listed for Stalwart (linagora/tmail-flutter#2315), which answers the ids only when `updatedProperties` is null: the setting saves it the second request.
+- Scope: `mailbox_repository_impl.dart`, `app_config.dart`, `env.file`.

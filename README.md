@@ -236,6 +236,7 @@ No we do not plan to support such extensions, that are currently not standardize
     - [Enable and customize the Application grid](docs/configuration/app_grid_configuration.md)
     - [Change logos](docs/configuration/tmail-web-logo.md)
     - [Restrict the available languages](docs/configuration/language_configuration.md)
+    - [Ask only for the updated folder properties](docs/configuration/jmap_updated_properties_configuration.md)
     - [Configure the Content Security Policy](docs/configuration/csp_configuration.md)
 
 </details>
