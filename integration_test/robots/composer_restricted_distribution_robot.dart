@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:model/email/prefix_email_address.dart';
@@ -83,7 +82,9 @@ class ComposerRestrictedDistributionRobot extends CoreRobot
     expect($(const Key(UiKeys.saveTemplatePopupItem)), findsNothing);
     final lockedOption = find.ancestor(of: find.byKey(_option), matching: find.byType(LockedRestrictedDistributionOption));
     expect($.tester.widget<LockedRestrictedDistributionOption>(lockedOption).isLocked, isTrue);
-    await $.tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    // The web popup ignores Escape, but a tap outside it, here on the More button, closes it on every platform.
+    await $.tester.tapAt($.tester.getCenter(find.byKey(const Key(UiKeys.composerMoreButton))));
+    await $.pumpAndSettle();
     await waitForCondition(() => !$(_option).exists, reason: 'the more menu to close');
     await expectRestrictionRequired();
   }
