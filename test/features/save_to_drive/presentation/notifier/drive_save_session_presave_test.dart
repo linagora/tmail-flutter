@@ -10,6 +10,7 @@ import 'package:tmail_ui_user/features/delegation/domain/model/active_account.da
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_chip_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
@@ -236,7 +237,10 @@ void main() {
     client.lookupAnswers.add(pending.future);
     final upload = Completer<DriveUploadOutcome>();
     client.outcomes['blob-1'] = upload.future;
-    final chipProvider = saveToDriveChipStateProvider(key, target.emailKey, 'blob-1');
+    final chipProvider = saveToDriveChipStateProvider(
+      key,
+      DriveChipKey(emailKey: target.emailKey, blobId: 'blob-1'),
+    );
 
     save();
     await flush();
