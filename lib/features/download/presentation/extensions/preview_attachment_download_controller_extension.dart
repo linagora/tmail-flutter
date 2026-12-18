@@ -71,7 +71,7 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
     required OnPreviewOrDownloadAttachmentAction onPreviewOrDownloadAction,
     bool isDialogLoadingVisible = false,
     DownloadSourceView? sourceView,
-    bool isPrintable = true,
+    WatchIsPrintable? watchIsPrintable,
   }) {
     final appLocalizations = AppLocalizations.of(context);
 
@@ -80,7 +80,7 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
         context: context,
         attachment: attachment,
         account: (accountId: accountId, session: session),
-        isPrintable: isPrintable,
+        watchIsPrintable: watchIsPrintable,
       );
     } else if (attachment.isEMLFile) {
       _preparePreviewEMLFile(
@@ -213,7 +213,7 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
     required BuildContext context,
     required Attachment attachment,
     required ({AccountId? accountId, Session? session}) account,
-    bool isPrintable = true,
+    WatchIsPrintable? watchIsPrintable,
   }) async {
     final (:accountId, :session) = account;
     final downloadUrl = session?.getSafetyDownloadUrl(
@@ -236,7 +236,8 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
             imagePaths: imagePaths,
             downloadAction: (bytes, name) =>
                 downloadFileWeb(fileName: name, fileBytes: bytes),
-            printAction: isPrintable ? printUtils.printPDFFile : null,
+            printAction: printUtils.printPDFFile,
+            watchIsPrintable: watchIsPrintable,
             mailtoAction: (uri) =>
                 pushDownloadUIAction(OpenComposerFromMailtoLinkAction(uri)),
           ),

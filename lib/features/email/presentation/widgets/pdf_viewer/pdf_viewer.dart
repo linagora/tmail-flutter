@@ -12,6 +12,7 @@ import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:model/download/download_task_id.dart';
@@ -32,8 +33,9 @@ import 'package:twake_previewer_flutter/core/previewer_options/previewer_options
 
 typedef DownloadPDFFileAction = Function(Uint8List bytes, String fileName);
 typedef PrintPDFFileAction = Function(Uint8List bytes, String fileName);
+typedef WatchIsPrintable = bool Function(WidgetRef ref);
 
-class PDFViewer extends StatefulWidget {
+class PDFViewer extends ConsumerStatefulWidget {
   final Attachment attachment;
   final AccountId accountId;
   final String downloadUrl;
@@ -41,6 +43,8 @@ class PDFViewer extends StatefulWidget {
   final DownloadPDFFileAction? downloadAction;
   final PrintPDFFileAction? printAction;
   final OpenMailtoLinkAction? mailtoAction;
+  /// Watched while the preview is open, so Print follows a change of what it reads. Printable when null.
+  final WatchIsPrintable? watchIsPrintable;
 
   const PDFViewer({
     super.key,
@@ -51,13 +55,14 @@ class PDFViewer extends StatefulWidget {
     this.downloadAction,
     this.printAction,
     this.mailtoAction,
+    this.watchIsPrintable,
   });
 
   @override
-  State<PDFViewer> createState() => _PDFViewerState();
+  ConsumerState<PDFViewer> createState() => _PDFViewerState();
 }
 
-class _PDFViewerState extends State<PDFViewer> {
+class _PDFViewerState extends ConsumerState<PDFViewer> {
   late DownloadAttachmentForWebInteractor? _downloadAttachmentForWebInteractor;
   late StreamController<dartz.Either<Failure, Success>> _downloadAttachmentStreamController;
   late StreamSubscription<dartz.Either<Failure, Success>> _downloadAttachmentStreamSubscription;
@@ -113,7 +118,8 @@ class _PDFViewerState extends State<PDFViewer> {
     });
   }
 
-  bool _canPrint(Uint8List? bytes, BrowserName? browserName) =>
+  bool _canPrint(Uint8List? bytes, BrowserName? browserName, {required bool isPrintable}) =>
+      isPrintable &&
       widget.printAction != null &&
       bytes != null &&
       browserName != null &&
@@ -136,6 +142,7 @@ class _PDFViewerState extends State<PDFViewer> {
 
   @override
   Widget build(BuildContext context) {
+    final isPrintable = widget.watchIsPrintable?.call(ref) ?? true;
     return FutureBuilder(
       future: _deviceInfoPlugin.deviceInfo,
       builder: (context, deviceInfo) {
@@ -209,7 +216,7 @@ class _PDFViewerState extends State<PDFViewer> {
                 onDownload: bytes != null 
                   ? () => widget.downloadAction?.call(bytes, title)
                   : null,
-                onPrint: _canPrint(bytes, browserName)
+                onPrint: _canPrint(bytes, browserName, isPrintable: isPrintable)
                   ? () => widget.printAction?.call(bytes!, title)
                   : null,
                 onClose: _closeView,

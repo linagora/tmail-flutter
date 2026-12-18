@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/download/presentation/extensions/preview_
 import 'package:tmail_ui_user/features/email/presentation/model/composer_arguments.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/eml_previewer.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_item_widget.dart';
+import 'package:tmail_ui_user/features/email/presentation/widgets/pdf_viewer/pdf_viewer.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/handle_download_attachment_extension.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/open_and_close_composer_extension.dart';
@@ -23,7 +24,7 @@ extension HandlePreviewAttachmentExtension on MailboxDashBoardController {
     required OnPreviewOrDownloadAttachmentAction onPreviewOrDownloadAction,
     bool isDialogLoadingVisible = false,
     DownloadSourceView? sourceView,
-    bool isPrintable = true,
+    WatchIsPrintable? watchIsPrintable,
   }) =>
       downloadController.previewAttachment(
         context: context,
@@ -34,7 +35,7 @@ extension HandlePreviewAttachmentExtension on MailboxDashBoardController {
         sourceView: sourceView,
         onPreviewOrDownloadAction: onPreviewOrDownloadAction,
         isDialogLoadingVisible: isDialogLoadingVisible,
-        isPrintable: isPrintable,
+        watchIsPrintable: watchIsPrintable,
       );
 
   void previewUploadFile({

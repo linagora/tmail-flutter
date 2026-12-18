@@ -1544,11 +1544,12 @@ class SingleEmailController extends BaseController
   }
 
   void handleViewAttachmentAction(BuildContext context, Attachment attachment) {
+    final email = currentEmail;
     mailboxDashBoardController.previewAttachment(
       context: context,
       attachment: attachment,
       sourceView: DownloadSourceView.emailView,
-      isPrintable: !readIsRestrictedEmail(context, currentEmail),
+      watchIsPrintable: (ref) => !ref.watchIsRestrictedEmail(email),
       onPreviewOrDownloadAction: (attachment, isPreview) {
         handleDownloadAttachmentAction(
           attachment,
