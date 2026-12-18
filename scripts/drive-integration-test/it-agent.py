@@ -25,14 +25,15 @@ DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 def run(command):
     """None on success, else the tail of the output."""
+    script = pathlib.Path(command[1]).name
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=TIMEOUT)
     except subprocess.TimeoutExpired:
-        return f'{command[-1]} timed out after {TIMEOUT}s'
+        return f'{script} timed out after {TIMEOUT}s'
     if done.returncode == 0:
         return None
     tail = '\n'.join((done.stdout + done.stderr).splitlines()[-40:])
-    return tail or f'{command[-1]} exited with status {done.returncode}'
+    return tail or f'{script} exited with status {done.returncode}'
 
 
 def reset_gate():
