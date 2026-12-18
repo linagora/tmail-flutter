@@ -320,11 +320,15 @@ class _CssBlockConfiner {
     _index++;
   }
 
-  static _TokenKind _otherDelimiterKind(_CodeUnit delimiter) {
+  /// A `;` inside `(`, `[` or a function is part of the prelude or value
+  /// around it, so, like a brace there, it does not end a statement.
+  _TokenKind _otherDelimiterKind(_CodeUnit delimiter) {
     if (delimiter.isWhitespace) {
       return _TokenKind.insignificant;
     }
-    return delimiter == _CodeUnit.semicolon ? _TokenKind.semicolon : _TokenKind.other;
+    return delimiter == _CodeUnit.semicolon && _openGroupings == 0
+        ? _TokenKind.semicolon
+        : _TokenKind.other;
   }
 
   /// `#name` (hash token) or `@name` (at-keyword token).

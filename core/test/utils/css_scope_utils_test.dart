@@ -257,6 +257,16 @@ void main() {
       );
     });
 
+    test('should not let a ; nested in parentheses end a rule prelude', () {
+      const declaration = 'a:is({;@media}) { font-family: body }';
+
+      expect(CssScopeUtils.scope(declaration, root), scoped(declaration));
+      expect(
+        CssScopeUtils.scope('@media all, (x;y) { body { margin: 0 } }', root),
+        scoped('@media all, (x;y) { ${scopeRoot('body')} { margin: 0 } }'),
+      );
+    });
+
     // The stack scan this replaced took about 7 s on this input.
     test('should scope braces nested deep in blocks and parentheses within 2 seconds', () {
       final css = '${'{' * 40000}(${'{}' * 40000}';
