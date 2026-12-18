@@ -8,7 +8,8 @@ on:
       - ".github/workflows/drive-integration-tests.yaml"
       - "scripts/drive-integration-test/**"
       - "integration_test/**/drive/**"
-      - "integration_test/utils/drive_fault_gate.dart"
+      - "integration_test/utils/drive_*.dart"
+      - "integration_test/utils/it_http_call.dart"
       - "lib/features/save_to_drive/**"
       - "android/app/src/debug/**"
   push:
@@ -17,7 +18,8 @@ on:
       - ".github/workflows/drive-integration-tests.yaml"
       - "scripts/drive-integration-test/**"
       - "integration_test/**/drive/**"
-      - "integration_test/utils/drive_fault_gate.dart"
+      - "integration_test/utils/drive_*.dart"
+      - "integration_test/utils/it_http_call.dart"
       - "lib/features/save_to_drive/**"
       - "android/app/src/debug/**"
   workflow_dispatch:
@@ -82,6 +84,28 @@ jobs:
           mkdir -p ~/.gradle
           printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g\norg.gradle.workers.max=2\n' >> ~/.gradle/gradle.properties
 
+      - name: Cache the Gradle home
+        # Saved here too, because the patrol Android workflow that writes this key is disabled.
+        # Only the dependency jars: the whole home is ~6 GB, which the 10 GB repo quota evicts before the next run.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+            !~/.gradle/caches/**/*.lock
+            !~/.gradle/caches/**/gc.properties
+          key: gradle-android-it-v1-${{ hashFiles('android/**/*.gradle', 'android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
+          restore-keys: gradle-android-it-v1-
+
+      - name: Cache the Drive and Mail downloads
+        # The clones and builds are pinned by SHA inside stack-up.sh, so its hash keys them.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tmail-drive-it/clone-*
+            ~/.cache/tmail-drive-it/build-*
+          key: drive-it-downloads-v1-${{ hashFiles('scripts/drive-integration-test/stack-up.sh', 'scripts/drive-integration-test/cache.sh') }}
+
       - name: Run prebuild
         env:
           PREBUILD_SKIP_WEB: 1
@@ -102,6 +126,7 @@ jobs:
         # Ends before the job cap so the teardown trap of run.sh still runs.
         timeout-minutes: 75
         env:
+          IT_CACHE_KEEP: 1
           IT_FAIL_SCREENSHOT: ${{ runner.temp }}/drive-it-fail.png
           IT_TARGETS: >-
             integration_test/tests/drive/drive_setup_smoke_test.dart

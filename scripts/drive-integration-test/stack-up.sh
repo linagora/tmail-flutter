@@ -6,6 +6,8 @@
 set -euo pipefail
 set +x
 umask 077
+# Name the failing line (not its arguments, which may hold tokens).
+trap 'printf "stack-up.sh line %s failed: %s\n" "$LINENO" "${BASH_COMMAND%% *}" >&2' ERR
 die() { printf '%s\n' "$*" >&2; exit 1; }
 here="$(cd "$(dirname "$0")" && pwd -P)"
 source "$here/cache.sh"

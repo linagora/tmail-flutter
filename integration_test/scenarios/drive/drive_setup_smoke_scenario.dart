@@ -5,6 +5,9 @@ class DriveSetupSmokeScenario extends SaveToDriveE2eScenario {
   DriveSetupSmokeScenario(super.$, super.robots);
 
   @override
+  bool get savesToDrive => false;
+
+  @override
   Future<void> execute() async {
     await setUpAccount();
 
