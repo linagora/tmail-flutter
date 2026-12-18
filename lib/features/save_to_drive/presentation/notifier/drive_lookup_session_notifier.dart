@@ -31,7 +31,8 @@ part 'drive_lookup_session_notifier.g.dart';
 
 /// LOOKUPs started from one conversation view, one per email at a time.
 /// Leaving the view disposes it: the running LOOKUP is cut and its answer dropped.
-/// State = email keys with a LOOKUP running.
+/// State = keys that show Checking: an email key (LOOKUP on open, every file)
+/// or a blob key `emailKey/blobId` (pre-save or recovery, that file only).
 @riverpod
 class DriveLookupSession extends _$DriveLookupSession {
   late DriveIntentCancelSignal _stop;
@@ -130,7 +131,7 @@ class DriveLookupSession extends _$DriveLookupSession {
       // A LOOKUP that started before the unknown outcome cannot answer for it.
       await _running[scope.emailKey];
       final askedAt = DateTime.now();
-      await ensure(scope.emailKey, force: true);
+      await ensure(scope.emailKey, force: true, forBlob: blobKey);
       if (ref.mounted && identical(stop, _stop)) results.dropNotConfirmed(scope, blobId, askedAt: askedAt);
     } catch (error, stack) {
       logError('DriveLookupSession::recover: failed', exception: error, stackTrace: stack);
@@ -141,14 +142,26 @@ class DriveLookupSession extends _$DriveLookupSession {
   }
 
   /// Completes with the LOOKUP of [emailKey]: the running one, a new one, or at once
-  /// when the stored answer is fresh. Never throws.
-  Future<void> ensure(String emailKey, {bool force = false}) {
+  /// when the stored answer is fresh. Never throws. Checking shows on [forBlob] only
+  /// when given, else on every file of the email.
+  Future<void> ensure(String emailKey, {bool force = false, String? forBlob}) {
     final target = _targets[emailKey];
     final platformUrl = _lookupPlatformUrl();
     if (target == null || platformUrl == null) return Future.value();
     final results = ref.read(saveToDriveResultsProvider.notifier);
     if (!force && results.isLookupFresh(emailKey, DateTime.now())) return Future.value();
-    return _running[emailKey] ??= _run(target, platformUrl, results);
+    final running = _running[emailKey] ??= _run(target, platformUrl, results);
+    return _showChecking(forBlob ?? emailKey, running);
+  }
+
+  /// Adds [checkKey] at once (an async body runs to its first await) and removes it when [running] ends.
+  Future<void> _showChecking(String checkKey, Future<void> running) async {
+    state = {...state, checkKey};
+    try {
+      await running;
+    } finally {
+      if (ref.mounted) state = {...state}..remove(checkKey);
+    }
   }
 
   /// Null when the view is gone or the gates do not allow LOOKUP.
@@ -165,7 +178,6 @@ class DriveLookupSession extends _$DriveLookupSession {
   ) async {
     final emailKey = target.emailKey;
     ref.read(driveLookupAskedProvider(key).notifier).mark(emailKey);
-    state = {...state, emailKey};
     try {
       await _lookup(target, platformUrl, results);
     } catch (error, stack) {
@@ -176,7 +188,6 @@ class DriveLookupSession extends _$DriveLookupSession {
       }
     } finally {
       _running.remove(emailKey);
-      if (ref.mounted) state = {...state}..remove(emailKey);
     }
   }
 

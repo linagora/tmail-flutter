@@ -162,6 +162,60 @@ void main() {
     expect(client.uploadedBlobIds, ['blob-1']);
   });
 
+  test('the pre-save LOOKUP shows Checking on the saved file only', () async {
+    final pending = Completer<DriveLookupAnswer>();
+    client.lookupAnswers.add(pending.future);
+    final chipA = saveToDriveChipStateProvider(key, DriveChipKey(emailKey: target.emailKey, blobId: 'blob-1'));
+    final chipB = saveToDriveChipStateProvider(key, DriveChipKey(emailKey: target.emailKey, blobId: 'blob-2'));
+    container.listen(chipA, (_, _) {});
+    container.listen(chipB, (_, _) {});
+
+    save();
+    await flush();
+
+    expect(container.read(lookupProvider), {target.blobKey});
+    expect(container.read(chipA), LinagoraAttachmentDriveState.checking);
+    expect(container.read(chipB), LinagoraAttachmentDriveState.idle);
+
+    pending.complete(answered({'blob-1': 'file-1', 'blob-2': null}));
+    await flush();
+    expect(container.read(lookupProvider), isEmpty);
+  });
+
+  test('a save that joins the LOOKUP on open keeps Checking on every file', () async {
+    final pending = Completer<DriveLookupAnswer>();
+    client.lookupAnswers.add(pending.future);
+    final chipB = saveToDriveChipStateProvider(key, DriveChipKey(emailKey: target.emailKey, blobId: 'blob-2'));
+    container.listen(chipB, (_, _) {});
+    unawaited(container.read(lookupProvider.notifier).ensure(target.emailKey));
+
+    save();
+    await flush();
+
+    expect(container.read(lookupProvider), {target.emailKey, target.blobKey});
+    expect(container.read(chipB), LinagoraAttachmentDriveState.checking);
+
+    pending.complete(answered({'blob-1': null, 'blob-2': null}));
+    await flush();
+    expect(container.read(lookupProvider), isEmpty);
+  });
+
+  test('a second file pressed while the first checks asks Drive once and skips a found file', () async {
+    final pending = Completer<DriveLookupAnswer>();
+    client.lookupAnswers.add(pending.future);
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+
+    save();
+    await flush();
+    container.read(saveProvider.notifier).saveOne(makeSaveTarget(account, 'blob-2'));
+    pending.complete(answered({'blob-1': null, 'blob-2': 'file-2'}));
+    await flush();
+    await flush();
+
+    expect(client.lookedUp, hasLength(1));
+    expect(client.requests.map((r) => r.reference.blobId), ['blob-1']);
+  });
+
   test('a save joins the LOOKUP already running', () async {
     final pending = Completer<DriveLookupAnswer>();
     client.lookupAnswers.add(pending.future);
