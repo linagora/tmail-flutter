@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart' show expect, isFalse;
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_item_widget.dart';
+import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 import '../../base/core_robot.dart';
@@ -53,6 +54,12 @@ class SaveToDriveRobot extends CoreRobot {
   Future<void> waitForChecking(DriveAttachment attachment) =>
       _driveAction(attachment, {LinagoraAttachmentDriveState.checking})
           .waitUntilExists(timeout: TestTimeouts.medium);
+
+  /// A checking chip spins for as long as Drive is asked, so the tap must not wait for the screen to settle.
+  Future<void> openListedEmailWithoutSettling(String subject) =>
+      $(EmailTileBuilder)
+          .which<EmailTileBuilder>((view) => view.presentationEmail.subject == subject)
+          .tap(visibleTimeout: TestTimeouts.medium, settlePolicy: SettlePolicy.noSettle);
 
   Future<void> save(DriveAttachment attachment) =>
       _tap(_action(_chip(attachment), _labels.saveToDrive));
