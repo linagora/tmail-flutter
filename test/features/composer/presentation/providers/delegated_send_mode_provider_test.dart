@@ -15,6 +15,7 @@ import 'package:tmail_ui_user/features/composer/presentation/providers/delegated
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/domain/usecases/get_delegated_accounts_interactor.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegated_account_providers.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegated_send_as_provider.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_identities_state.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/identities/notifier/account_identities_notifier.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/providers/local/local_cache_managers_providers.dart';
@@ -61,10 +62,11 @@ void main() {
   Future<ProviderContainer> makeContainer({
     Map<String, Object> preferenceValues = const {},
     List<Identity>? identities,
+    bool retries = false,
   }) async {
     SharedPreferences.setMockInitialValues(preferenceValues);
     preferences = await SharedPreferences.getInstance();
-    return ProviderContainer.test(retry: (_, __) => null, overrides: [
+    return ProviderContainer.test(retry: retries ? null : (_, __) => null, overrides: [
       getDelegatedAccountsInteractorProvider.overrideWithValue(GetDelegatedAccountsInteractor(repository)),
       sharedPreferencesProvider.overrideWithValue(preferences),
       accountIdentitiesProvider.overrideWith2((_) => _LoadedIdentities(identities)),
@@ -142,6 +144,24 @@ void main() {
 
         expect(repository.pendingLoads, hasLength(3));
         expect(container.read(delegatedSendModeProvider(bobMailbox)).right, DelegateSendRight.onBehalfOnly);
+      });
+    });
+
+    test('SHOULD stay pending WHEN a refresh fails and is retried while the earlier rule is kept', () async {
+      final container = await makeContainer(retries: true);
+
+      fakeAsync((async) {
+        container.listen(delegatedSendModeProvider(bobMailbox), (_, __) {});
+        async.flushMicrotasks();
+        repository.pendingLoads.last.complete([bob(sendAs: true)]);
+        async.flushMicrotasks();
+        container.invalidate(delegatedSendAsProvider(bobMailbox));
+        async.elapse(const Duration(milliseconds: 1));
+        expect(repository.pendingLoads, hasLength(2));
+        repository.pendingLoads.last.completeError(Exception('offline'));
+        async.flushMicrotasks();
+
+        expect(container.read(delegatedSendModeProvider(bobMailbox)).right, DelegateSendRight.pending);
       });
     });
 

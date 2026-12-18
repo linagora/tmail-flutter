@@ -2761,7 +2761,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "sendOnBehalfDisabled": "Il messaggio partirà a nome del titolare della casella",
+  "sendOnBehalfDisabled": "L'invio a nome del titolare è disattivato",
   "@sendOnBehalfDisabled": {
     "type": "text",
     "placeholders_order": [],

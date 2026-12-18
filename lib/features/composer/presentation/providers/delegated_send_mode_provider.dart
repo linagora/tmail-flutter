@@ -47,7 +47,10 @@ class SendOnBehalfChoice extends _$SendOnBehalfChoice {
 @riverpod
 DelegatedSendMode delegatedSendMode(Ref ref, ActiveAccount mailbox) {
   final sendAs = ref.watch(delegatedSendAsProvider(mailbox));
-  final right = sendAs.hasError && !sendAs.retrying
+  // A retry stays pending even when Riverpod kept the earlier value: the owner may have changed the rule since.
+  final right = sendAs.retrying
+      ? DelegateSendRight.pending
+      : sendAs.hasError
       ? DelegateSendRight.onBehalfOnly
       : sendAs.hasValue
           ? switch (sendAs.value) {

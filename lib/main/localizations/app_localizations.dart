@@ -6825,7 +6825,7 @@ class AppLocalizations {
 
   String get sendOnBehalfDisabled {
     return Intl.message(
-      'The message will go out as the owner of the mailbox',
+      'Sending on behalf is turned off',
       name: 'sendOnBehalfDisabled',
     );
   }

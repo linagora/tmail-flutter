@@ -98,6 +98,22 @@ void main() {
       });
     });
 
+    test('SHOULD wait for the new read WHEN a known rule goes pending again', () {
+      fakeAsync((async) {
+        tracker.apply(modeOf(DelegateSendRight.choosable));
+        tracker.apply(modeOf(DelegateSendRight.pending));
+        var ready = false;
+
+        unawaited(tracker.waitForRead().then((_) => ready = true));
+        async.flushMicrotasks();
+        expect(ready, isFalse);
+
+        tracker.apply(modeOf(DelegateSendRight.onBehalfOnly));
+        async.flushMicrotasks();
+        expect(ready, isTrue);
+      });
+    });
+
     test('SHOULD NOT wait again WHEN an earlier wait already gave up', () {
       fakeAsync((async) {
         unawaited(tracker.waitForRead());

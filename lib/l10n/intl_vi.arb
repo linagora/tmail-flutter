@@ -6785,7 +6785,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "sendOnBehalfDisabled": "Thư sẽ được gửi dưới tên chủ hộp thư",
+  "sendOnBehalfDisabled": "Đã tắt gửi thay mặt",
   "@sendOnBehalfDisabled": {
     "type": "text",
     "placeholders_order": [],

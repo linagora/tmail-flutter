@@ -1339,7 +1339,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "sendOnBehalfDisabled": "El mensaje saldrá como el titular del buzón",
+  "sendOnBehalfDisabled": "El envío en nombre del titular está desactivado",
   "@sendOnBehalfDisabled": {
     "type": "text",
     "placeholders_order": [],

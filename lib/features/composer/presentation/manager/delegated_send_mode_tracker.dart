@@ -12,7 +12,7 @@ class DelegatedSendModeTracker {
   static const _readWait = Duration(seconds: 10);
 
   final ActiveAccount mailbox;
-  final Completer<void> _read = Completer<void>();
+  Completer<void> _read = Completer<void>();
   DelegatedSendMode? _mode;
 
   DelegatedSendModeTracker(this.mailbox);
@@ -21,8 +21,12 @@ class DelegatedSendModeTracker {
 
   void apply(DelegatedSendMode mode) {
     _mode = mode;
-    if (mode.isPending || _read.isCompleted) return;
-    _read.complete();
+    if (mode.isPending) {
+      // A retried rule is unsettled again: the next Send waits for this read, not for the earlier one.
+      if (_read.isCompleted) _read = Completer<void>();
+      return;
+    }
+    if (!_read.isCompleted) _read.complete();
   }
 
   // A send never goes out as the owner while the owner may have ruled it out, and a read that never ends counts as failed.

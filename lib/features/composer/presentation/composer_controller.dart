@@ -1138,6 +1138,10 @@ class ComposerController extends BaseController
       bcc: listBccEmailAddress.toSet(),
       replyTo: listReplyToEmailAddress.toSet(),
     );
+    // The identity and attachments belong to the same revision as the body and recipients.
+    final identity = identitySelected.value;
+    final attachments = uploadController.attachmentsUploaded;
+    final inlineAttachments = uploadController.mapInlineAttachments;
     await waitForSendRules();
     if (!context.mounted || _isClosingComposer) {
       _sendButtonState = ButtonState.enabled;
@@ -1150,6 +1154,9 @@ class ComposerController extends BaseController
       arguments: arguments,
       subject: subject,
       recipients: recipients,
+      identity: identity,
+      attachments: attachments,
+      inlineAttachments: inlineAttachments,
       emailContent: emailContent,
       uploadUri: uploadUri,
     );
@@ -1305,6 +1312,9 @@ class ComposerController extends BaseController
     required ComposerArguments arguments,
     required String subject,
     required MessageRecipients recipients,
+    required Identity? identity,
+    required List<Attachment> attachments,
+    required Map<String, Attachment> inlineAttachments,
     required String emailContent,
     required Uri? uploadUri,
   }) {
@@ -1318,7 +1328,7 @@ class ComposerController extends BaseController
           subject: subject,
           emailContent: emailContent,
           fromSender: arguments.presentationEmail?.from ?? {},
-          sender: composerSender,
+          sender: composerSenderFor(identity),
           toRecipients: recipients.to,
           ccRecipients: recipients.cc,
           bccRecipients: recipients.bcc,
@@ -1326,9 +1336,9 @@ class ComposerController extends BaseController
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
           isSendingAnonymously: sendAnonymouslyToCache,
-          identity: identitySelected.value,
-          attachments: uploadController.attachmentsUploaded,
-          inlineAttachments: uploadController.mapInlineAttachments,
+          identity: identity,
+          attachments: attachments,
+          inlineAttachments: inlineAttachments,
           outboxMailboxId: getOutboxMailboxIdForComposer(),
           sentMailboxId: getSentMailboxIdForComposer(),
           draftsEmailId: getDraftEmailId(),
