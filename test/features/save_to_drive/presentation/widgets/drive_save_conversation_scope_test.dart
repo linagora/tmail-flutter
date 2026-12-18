@@ -11,6 +11,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_a
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_lookup_asked_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_conversation_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
@@ -82,6 +83,15 @@ void main() {
     await pump(tester);
 
     expect(seen, DriveSaveScopeKey(accountId: DelegationFixtures.aliceAccountId, anchorId: 'e1'));
+  });
+
+  testWidgets('the scope keeps the asked emails of the shown email alive', (tester) async {
+    dashboard.selectedEmail.value = _email('e1');
+    await pump(tester);
+    container.read(driveLookupAskedProvider(seen!).notifier).mark('email-key');
+    await tester.pump();
+
+    expect(container.read(driveLookupAskedProvider(seen!)), {'email-key'});
   });
 
   testWidgets('no selected email gives no key', (tester) async {
