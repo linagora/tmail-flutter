@@ -90,6 +90,21 @@ void main() {
     lookup.scheduleRecovery(account.accountId, emailKey, 'blob-1', dispatchedAt);
   }
 
+  test('the recovery LOOKUP shows Checking on that file only', () {
+    fakeAsync((async) {
+      final pending = Completer<DriveLookupAnswer>();
+      client.lookupAnswers.add(pending.future);
+      scheduleAt(DateTime.now());
+
+      async.elapse(const Duration(seconds: 16));
+      expect(container.read(lookupProvider), {'$emailKey/blob-1'});
+
+      pending.complete(const DriveLookupAnswered({}, {}));
+      async.flushMicrotasks();
+      expect(container.read(lookupProvider), isEmpty);
+    });
+  });
+
   test('runs the LOOKUP no earlier than 15 s after dispatch', () {
     fakeAsync((async) {
       answerWith({'blob-1': 'file-1'});
