@@ -131,6 +131,24 @@ void _dismissalTests() {
     await tester.pumpAndSettle();
     expect(await move.moveResult, isA<DriveMoveCancelled>());
   });
+
+  testWidgets('MOVE skeleton drops its Close while Drive hides the cross', (tester) async {
+    final move = await _openMove(tester);
+    final buttons = find.byType(TMailButtonWidget);
+    final withClose = tester.widgetList(buttons).length;
+
+    await move.sendMove(message('hideCross'));
+    await tester.pump();
+    expect(buttons, findsNWidgets(withClose - 1));
+
+    await move.sendMove(message('showCross'));
+    await tester.pump();
+    expect(buttons, findsNWidgets(withClose));
+
+    await move.sendMove(message('cancel'));
+    await tester.pumpAndSettle();
+    expect(await move.moveResult, isA<DriveMoveCancelled>());
+  });
 }
 
 void _pageTests() {
