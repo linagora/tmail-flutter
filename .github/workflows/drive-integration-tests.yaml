@@ -86,10 +86,11 @@ jobs:
 
       - name: Cache the Gradle home
         # Saved here too, because the patrol Android workflow that writes this key is disabled.
+        # Only the dependency jars: the whole home is ~6 GB, which the 10 GB repo quota evicts before the next run.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.gradle/caches
+            ~/.gradle/caches/modules-2
             ~/.gradle/wrapper
             !~/.gradle/caches/**/*.lock
             !~/.gradle/caches/**/gc.properties
