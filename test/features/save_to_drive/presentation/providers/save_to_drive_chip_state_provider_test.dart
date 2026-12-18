@@ -206,6 +206,17 @@ void main() {
       expect(container.read(dueChipState), LinagoraAttachmentDriveState.checking);
     });
 
+    test('keeps the mark when the email is shown again before the clearing runs', () async {
+      final asked = container.read(driveLookupAskedProvider(key).notifier)..mark(emailKey);
+      container.listen(driveLookupAskedProvider(key), (_, _) {});
+
+      asked.unmarkLater(emailKey);
+      asked.mark(emailKey);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(container.read(driveLookupAskedProvider(key)), contains(emailKey));
+    });
+
     test('clearing the mark after the view closed does nothing', () async {
       final asked = container.read(driveLookupAskedProvider(key).notifier);
       container.dispose();
