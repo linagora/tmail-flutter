@@ -19,6 +19,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_r
 import 'package:tmail_ui_user/features/composer/presentation/extensions/mark_as_important_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/preview_upload_file_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/remove_draggable_email_address_between_recipient_fields_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/delegate_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/composer_style.dart';
@@ -26,6 +27,7 @@ import 'package:tmail_ui_user/features/composer/presentation/view/web/desktop_re
 import 'package:tmail_ui_user/features/composer/presentation/view/web/mobile_responsive_container_view.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/tablet_responsive_container_view.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/web_editor_view.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/delegated_send_mode_listener.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/ai_scribe/composer_ai_scribe_selection_overlay.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/insert_image_loading_bar_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/list_recipients_collapsed_widget.dart';
@@ -114,7 +116,7 @@ class ComposerView extends GetWidget<ComposerController> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Obx(() => MobileResponsiveAppBarComposerWidget(
+                    ComposerSendModeBuilder(mailbox: controller.sendRightMailbox, builder: (context, sendMode) => MobileResponsiveAppBarComposerWidget(
                       imagePaths: controller.imagePaths,
                       isCodeViewEnabled: controller.richTextWebController!.codeViewEnabled,
                       isFormattingOptionsEnabled: controller.richTextWebController!.isFormattingOptionsEnabled,
@@ -133,8 +135,12 @@ class ComposerView extends GetWidget<ComposerController> {
                       toggleRequestReadReceiptAction: () => controller.toggleRequestReadReceipt(context),
                       toggleMarkAsImportantAction: () => controller.toggleMarkAsImportant(context),
                       isSendingAnonymously: controller.isSendingAnonymously.value,
-                      toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                      toggleSendAnonymouslyAction: controller.canSendAnonymouslyFor(sendMode)
                         ? controller.toggleSendAnonymously
+                        : null,
+                      isSendingOnBehalf: sendMode?.isOnBehalfChosen ?? false,
+                      toggleSendOnBehalfAction: sendMode?.canChooseSendOnBehalf == true
+                        ? () => controller.toggleSendOnBehalf(context)
                         : null,
                       saveToDraftsAction: () => controller.handleClickSaveAsDraftsButton(context),
                       saveToTemplateAction: () => controller.handleClickSaveAsTemplateButton(context),
@@ -561,7 +567,7 @@ class ComposerView extends GetWidget<ComposerController> {
                                 ),
                               ),
                             ),
-                            Obx(() => BottomBarComposerWidget(
+                            ComposerSendModeBuilder(mailbox: controller.sendRightMailbox, builder: (context, sendMode) => BottomBarComposerWidget(
                               composerId: composerId ?? '',
                               imagePaths: controller.imagePaths,
                               isCodeViewEnabled: controller.richTextWebController!.codeViewEnabled,
@@ -582,8 +588,12 @@ class ComposerView extends GetWidget<ComposerController> {
                               toggleRequestReadReceiptAction: () => controller.toggleRequestReadReceipt(context),
                               toggleMarkAsImportantAction: () => controller.toggleMarkAsImportant(context),
                               isSendingAnonymously: controller.isSendingAnonymously.value,
-                              toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                              toggleSendAnonymouslyAction: controller.canSendAnonymouslyFor(sendMode)
                                 ? controller.toggleSendAnonymously
+                                : null,
+                              isSendingOnBehalf: sendMode?.isOnBehalfChosen ?? false,
+                              toggleSendOnBehalfAction: sendMode?.canChooseSendOnBehalf == true
+                                ? () => controller.toggleSendOnBehalf(context)
                                 : null,
                               saveAsTemplateAction: () => controller.handleClickSaveAsTemplateButton(context),
                               onOpenInsertLink: controller.openInsertLink,
@@ -848,7 +858,7 @@ class ComposerView extends GetWidget<ComposerController> {
                                 ),
                               ),
                             ),
-                            Obx(() => BottomBarComposerWidget(
+                            ComposerSendModeBuilder(mailbox: controller.sendRightMailbox, builder: (context, sendMode) => BottomBarComposerWidget(
                               composerId: composerId ?? '',
                               imagePaths: controller.imagePaths,
                               isCodeViewEnabled: controller.richTextWebController!.codeViewEnabled,
@@ -869,8 +879,12 @@ class ComposerView extends GetWidget<ComposerController> {
                               toggleRequestReadReceiptAction: () => controller.toggleRequestReadReceipt(context),
                               toggleMarkAsImportantAction: () => controller.toggleMarkAsImportant(context),
                               isSendingAnonymously: controller.isSendingAnonymously.value,
-                              toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                              toggleSendAnonymouslyAction: controller.canSendAnonymouslyFor(sendMode)
                                 ? controller.toggleSendAnonymously
+                                : null,
+                              isSendingOnBehalf: sendMode?.isOnBehalfChosen ?? false,
+                              toggleSendOnBehalfAction: sendMode?.canChooseSendOnBehalf == true
+                                ? () => controller.toggleSendOnBehalf(context)
                                 : null,
                               saveAsTemplateAction: () => controller.handleClickSaveAsTemplateButton(context),
                               onOpenInsertLink: controller.openInsertLink,
@@ -935,14 +949,18 @@ class ComposerView extends GetWidget<ComposerController> {
       )
     );
 
+    final listenedBody = DelegatedSendModeListener(
+      mailbox: controller.sendRightMailbox,
+      onSendMode: controller.applyDelegatedSendMode,
+      child: bodyWidget);
     if (controller.keyboardShortcutFocusNode != null) {
       return KeyboardHandlerWrapper(
         focusNode: controller.keyboardShortcutFocusNode!,
         onKeyDownEventAction: controller.onKeyDownEventAction,
-        child: bodyWidget,
+        child: listenedBody,
       );
     } else {
-      return bodyWidget;
+      return listenedBody;
     }
   }
 
@@ -1002,14 +1020,18 @@ class ComposerView extends GetWidget<ComposerController> {
     EdgeInsetsGeometry? margin,
     EdgeInsetsGeometry? padding,
   }) {
-    final sender = controller.teamMailboxSender?.first;
-    if (sender == null) return const SizedBox.shrink();
-    return SentByComposerWidget(
-      sender: sender,
-      imagePaths: controller.imagePaths,
-      margin: margin,
-      padding: padding,
-      onSendAnonymously: controller.toggleSendAnonymously,
-    );
+    return ComposerSendModeBuilder(mailbox: controller.sendRightMailbox, builder: (_, watchedMode) {
+      final sendMode = watchedMode?.shown;
+      final sender = controller.composerSenderFor(controller.identitySelected.value, mode: sendMode)?.first;
+      if (sender == null) return const SizedBox.shrink();
+      return SentByComposerWidget(
+        sender: sender,
+        imagePaths: controller.imagePaths,
+        margin: margin,
+        padding: padding,
+        isLocked: controller.isSentByLockedFor(sendMode),
+        onSendAnonymously: controller.sentByHideActionFor(sendMode),
+      );
+    });
   }
 }

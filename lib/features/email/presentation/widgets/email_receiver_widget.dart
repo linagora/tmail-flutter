@@ -16,6 +16,7 @@ import 'package:model/extensions/list_email_address_extension.dart';
 import 'package:model/extensions/presentation_email_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/prefix_email_address_extension.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_sender_builder.dart';
+import 'package:tmail_ui_user/features/email/presentation/styles/email_recipient_line_styles.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/prefix_recipient_widget.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/utils/app_utils.dart';
@@ -228,13 +229,8 @@ class _EmailReceiverWidgetState extends State<EmailReceiverWidget> {
         text: index == listEmailAddress.length - 1
           ? emailAddress.asString()
           : '${emailAddress.asString()},',
-        textStyle: ThemeUtils.textStyleInter400.copyWith(
-          fontSize: 14,
-          height: 1,
-          letterSpacing: -0.14,
-          color: isMobileResponsive ? AppColor.gray6D7885 : Colors.black,
-        ),
-        padding: const EdgeInsetsDirectional.all(4),
+        textStyle: EmailRecipientLineStyles.addressTextStyle(isMobileResponsive: isMobileResponsive),
+        padding: EmailRecipientLineStyles.addressPadding,
         backgroundColor: Colors.transparent,
         onTapActionCallback: () => widget.openEmailAddressDetailAction?.call(context, emailAddress),
         onLongPressActionCallback: () => AppUtils.copyEmailAddressToClipboard(context, emailAddress.emailAddress),
@@ -254,7 +250,7 @@ class _EmailReceiverWidgetState extends State<EmailReceiverWidget> {
         PrefixRecipientWidget(
           prefixEmailAddress: prefixEmailAddress,
           isMobileResponsive: _responsiveUtils.isMobile(context),
-          padding: const EdgeInsetsDirectional.symmetric(vertical: 4),
+          padding: EmailRecipientLineStyles.labelPadding,
         ),
         Expanded(
           child: Wrap(

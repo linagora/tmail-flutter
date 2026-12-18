@@ -1326,5 +1326,47 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "sendOnBehalf": "Enviar en su nombre",
+  "@sendOnBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfEnabled": "Su dirección aparecerá como remitente",
+  "@sendOnBehalfEnabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfDisabled": "El envío en nombre del titular está desactivado",
+  "@sendOnBehalfDisabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatedMailboxSendsAs": "Está en el buzón de {name} ({email}). Los correos que envíe desde aquí salen en nombre de {name}.",
+  "@delegatedMailboxSendsAs": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
+  },
+  "delegatedMailboxSendsOnBehalf": "Está en el buzón de {name} ({email}). Los correos que envíe desde aquí salen de parte de {name} y le muestran a usted como remitente.",
+  "@delegatedMailboxSendsOnBehalf": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
   }
 }

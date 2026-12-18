@@ -17,6 +17,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_o
 import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_recipients_collapsed_extensions.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/mark_as_important_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/remove_draggable_email_address_between_recipient_fields_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/delegate_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/composer_style.dart';
@@ -24,6 +25,7 @@ import 'package:tmail_ui_user/features/composer/presentation/styles/mobile_app_b
 import 'package:tmail_ui_user/features/composer/presentation/view/mobile/mobile_container_view.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/mobile/mobile_editor_view.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/mobile/tablet_container_view.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/delegated_send_mode_listener.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/ai_scribe/composer_ai_scribe_selection_overlay.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/insert_image_loading_bar_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/list_recipients_collapsed_widget.dart';
@@ -47,7 +49,10 @@ class ComposerView extends GetWidget<ComposerController> {
 
   @override
   Widget build(BuildContext context) {
-    return ResponsiveWidget(
+    return DelegatedSendModeListener(
+      mailbox: controller.sendRightMailbox,
+      onSendMode: controller.applyDelegatedSendMode,
+      child: ResponsiveWidget(
       responsiveUtils: controller.responsiveUtils,
       mobile: MobileContainerView(
         onCloseViewAction: () => controller.handleClickCloseComposer(context),
@@ -124,7 +129,7 @@ class ComposerView extends GetWidget<ComposerController> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Obx(() => _buildMobileFromRow(context)),
-                              Obx(_buildSentByRow),
+                              _buildSentByRow(),
                               Obx(() {
                                 if (controller.recipientsCollapsedState.value == PrefixRecipientState.enabled) {
                                   return RecipientsCollapsedComposerWidget(
@@ -462,7 +467,7 @@ class ComposerView extends GetWidget<ComposerController> {
                   ),
                 )
               ),
-              Obx(() => TabletBottomBarComposerWidget(
+              ComposerSendModeBuilder(mailbox: controller.sendRightMailbox, builder: (context, sendMode) => TabletBottomBarComposerWidget(
                 imagePaths: controller.imagePaths,
                 hasReadReceipt: controller.hasRequestReadReceipt.value,
                 isMarkAsImportant: controller.isMarkAsImportant.value,
@@ -475,15 +480,19 @@ class ComposerView extends GetWidget<ComposerController> {
                     ? controller.openAIAssistantModal
                     : null,
                 isSendingAnonymously: controller.isSendingAnonymously.value,
-                toggleSendAnonymouslyAction: controller.isTeamIdentitySelected
+                toggleSendAnonymouslyAction: controller.canSendAnonymouslyFor(sendMode)
                     ? controller.toggleSendAnonymously
+                    : null,
+                isSendingOnBehalf: sendMode?.isOnBehalfChosen ?? false,
+                toggleSendOnBehalfAction: sendMode?.canChooseSendOnBehalf == true
+                    ? () => controller.toggleSendOnBehalf(context)
                     : null,
               )),
             ]
           )
         ),
       ),
-    );
+    ));
   }
 
   List<Widget> _pickAttachmentsActionTiles(BuildContext context, WidgetRef ref) {
@@ -584,14 +593,18 @@ class ComposerView extends GetWidget<ComposerController> {
   }
 
   Widget _buildSentByRow() {
-    final sender = controller.teamMailboxSender?.first;
-    if (sender == null) return const SizedBox.shrink();
-    return SentByComposerWidget(
-      sender: sender,
-      imagePaths: controller.imagePaths,
-      margin: ComposerStyle.mobileRecipientMargin,
-      padding: ComposerStyle.mobileRecipientPadding,
-      onSendAnonymously: controller.toggleSendAnonymously,
-    );
+    return ComposerSendModeBuilder(mailbox: controller.sendRightMailbox, builder: (_, watchedMode) {
+      final sendMode = watchedMode?.shown;
+      final sender = controller.composerSenderFor(controller.identitySelected.value, mode: sendMode)?.first;
+      if (sender == null) return const SizedBox.shrink();
+      return SentByComposerWidget(
+        sender: sender,
+        imagePaths: controller.imagePaths,
+        margin: ComposerStyle.mobileRecipientMargin,
+        padding: ComposerStyle.mobileRecipientPadding,
+        isLocked: controller.isSentByLockedFor(sendMode),
+        onSendAnonymously: controller.sentByHideActionFor(sendMode),
+      );
+    });
   }
 }

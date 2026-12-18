@@ -35,6 +35,8 @@ void main() {
     WidgetTester tester, {
     bool isSendingAnonymously = false,
     VoidCallback? toggleSendAnonymouslyAction,
+    bool isSendingOnBehalf = false,
+    VoidCallback? toggleSendOnBehalfAction,
   }) async {
     await WidgetFixtures.pumpResponsiveWidget(
       tester,
@@ -63,6 +65,8 @@ void main() {
           onOpenInsertLink: () {},
           isSendingAnonymously: isSendingAnonymously,
           toggleSendAnonymouslyAction: toggleSendAnonymouslyAction,
+          isSendingOnBehalf: isSendingOnBehalf,
+          toggleSendOnBehalfAction: toggleSendOnBehalfAction,
         ),
       ),
       logicalSize: const Size(1280, 800),
@@ -101,6 +105,41 @@ void main() {
       await openMoreMenu(tester, isSendingAnonymously: true, toggleSendAnonymouslyAction: () {});
 
       expect(sendAnonymouslyItem(tester).isSelected, isTrue);
+    });
+  });
+
+  group('Send on behalf item:', () {
+    const sendOnBehalfKey = Key(UiKeys.sendOnBehalfPopupItem);
+
+    PopupItemWidget sendOnBehalfItem(WidgetTester tester) => tester.widget<PopupItemWidget>(find.byKey(sendOnBehalfKey));
+
+    testWidgets('SHOULD NOT list the item WHEN the owner does not let me choose', (tester) async {
+      addTearDown(() => WidgetFixtures.resetResponsive(tester));
+      await openMoreMenu(tester, isSendingOnBehalf: true);
+
+      expect(find.byType(PopupItemWidget), findsWidgets);
+      expect(find.byKey(sendOnBehalfKey), findsNothing);
+    });
+
+    testWidgets('SHOULD toggle sending on behalf once WHEN the item is tapped', (tester) async {
+      addTearDown(() => WidgetFixtures.resetResponsive(tester));
+      var toggles = 0;
+      await openMoreMenu(tester, toggleSendOnBehalfAction: () => toggles++);
+
+      expect(sendOnBehalfItem(tester).isSelected, isFalse);
+      expect(find.descendant(of: find.byKey(sendOnBehalfKey), matching: find.text('Send on behalf')), findsOneWidget);
+
+      await tester.tap(find.byKey(sendOnBehalfKey));
+      await tester.pumpAndSettle();
+
+      expect(toggles, 1);
+    });
+
+    testWidgets('SHOULD mark the item as selected WHEN the composer already sends on behalf', (tester) async {
+      addTearDown(() => WidgetFixtures.resetResponsive(tester));
+      await openMoreMenu(tester, isSendingOnBehalf: true, toggleSendOnBehalfAction: () {});
+
+      expect(sendOnBehalfItem(tester).isSelected, isTrue);
     });
   });
 }

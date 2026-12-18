@@ -23,6 +23,13 @@ class JmapDelegateProvisioner {
     }
   }
 
+  /// Lets [delegateAddress] send as me, or only on my behalf.
+  Future<void> setSendAs(String delegateAddress, {required bool sendAs}) async {
+    final client = await _connect();
+    final api = DelegateApi(client.httpClient);
+    await api.updateDelegateSendAs(client.accountId, await _delegate(api, client, delegateAddress), sendAs);
+  }
+
   /// Whether [delegateAddress] may send as me, as the server stores it.
   Future<bool?> sendsAs(String delegateAddress) async {
     final client = await _connect();

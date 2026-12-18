@@ -10,4 +10,12 @@ mixin DelegationStandaloneScenarioMixin on BaseTestScenario {
   AbstractAccountSwitcherRobot get accountSwitcher =>
       robots.accountSwitcherRobot();
 
+  /// Opens alice's mailbox from the avatar menu and waits until it is shown.
+  Future<void> switchToOwnerMailbox() async {
+    await accountSwitcher.openMenu();
+    await accountSwitcher.selectAddressWhenMenuOpen(ownerAddress);
+    await accountSwitcher.assertion.expectSwitchSettled(ownerAddress);
+    await robots.commonRobot().waitForMailboxReady();
+  }
+
 }

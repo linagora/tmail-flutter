@@ -7,6 +7,7 @@ import 'package:tmail_ui_user/features/base/mixin/popup_context_menu_action_mixi
 import 'package:tmail_ui_user/features/base/widget/popup_menu/popup_menu_item_action_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/mark_as_important_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/delegate_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/composer_action_type.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/popup_menu_item_composer_type_action.dart';
@@ -68,10 +69,16 @@ extension HandleOpenContextMenuExtension on ComposerController {
     return selectedActionType;
   }
 
-  // Anonymity only hides a team member, so a personal identity has nothing to hide.
-  Iterable<ComposerActionType> get contextMenuActionTypes => isTeamIdentitySelected
-      ? ComposerActionType.values
-      : ComposerActionType.values.where((actionType) => actionType != ComposerActionType.sendAnonymously);
+  Iterable<ComposerActionType> get contextMenuActionTypes => ComposerActionType.values.where((actionType) {
+    switch (actionType) {
+      case ComposerActionType.sendAnonymously:
+        return canSendAnonymouslyFor(delegatedSendMode);
+      case ComposerActionType.sendOnBehalf:
+        return canChooseSendOnBehalf;
+      default:
+        return true;
+    }
+  });
 
   Future<ComposerActionType?> _showComposerContextMenu(
     BuildContext context,
@@ -85,6 +92,8 @@ extension HandleOpenContextMenuExtension on ComposerController {
         ComposerActionType.requestReadReceipt,
       if (isSendingAnonymously.isTrue)
         ComposerActionType.sendAnonymously,
+      if (isSendOnBehalfChosen)
+        ComposerActionType.sendOnBehalf,
     ];
 
     ComposerActionType? selectedActionType;
@@ -138,7 +147,11 @@ extension HandleOpenContextMenuExtension on ComposerController {
         toggleRequestReadReceipt(context);
         break;
       case ComposerActionType.sendAnonymously:
-        toggleSendAnonymously();
+        // The owner's rule may have changed while the menu was open.
+        if (canSendAnonymouslyFor(delegatedSendMode)) toggleSendAnonymously();
+        break;
+      case ComposerActionType.sendOnBehalf:
+        toggleSendOnBehalf(context);
         break;
       case ComposerActionType.saveAsDraft:
         handleClickSaveAsDraftsButton(context);

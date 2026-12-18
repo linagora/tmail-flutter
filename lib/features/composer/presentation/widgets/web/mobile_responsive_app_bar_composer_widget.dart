@@ -42,6 +42,9 @@ class MobileResponsiveAppBarComposerWidget extends ConsumerWidget {
   final bool isSendingAnonymously;
   // Null hides the item: only a team identity can send anonymously.
   final VoidCallback? toggleSendAnonymouslyAction;
+  final bool isSendingOnBehalf;
+  /// Null unless the owner of the delegated mailbox lets me choose.
+  final VoidCallback? toggleSendOnBehalfAction;
 
   const MobileResponsiveAppBarComposerWidget({
     super.key,
@@ -69,6 +72,8 @@ class MobileResponsiveAppBarComposerWidget extends ConsumerWidget {
     this.composerId,
     this.isSendingAnonymously = false,
     this.toggleSendAnonymouslyAction,
+    this.isSendingOnBehalf = false,
+    this.toggleSendOnBehalfAction,
   });
 
   @override
@@ -134,6 +139,8 @@ class MobileResponsiveAppBarComposerWidget extends ConsumerWidget {
                         toggleMarkAsImportantAction: toggleMarkAsImportantAction,
                         isSendingAnonymously: isSendingAnonymously,
                         toggleSendAnonymouslyAction: toggleSendAnonymouslyAction,
+                        isSendingOnBehalf: isSendingOnBehalf,
+                        toggleSendOnBehalfAction: toggleSendOnBehalfAction,
                       ),
                     ],
                   ),

@@ -60,6 +60,24 @@ void main() {
     });
   });
 
+  group('writerEmailAddress', () {
+    test('is my username WHEN it is an address', () {
+      expect(ActiveAccount.delegated(session, DelegationFixtures.bobAccountId).writerEmailAddress, DelegationFixtures.aliceAddress);
+    });
+
+    test('is the address of my own account WHEN my username is not an address', () {
+      final mailbox = ActiveAccount.delegated(DelegationFixtures.session(username: 'alice'), DelegationFixtures.bobAccountId);
+
+      expect(mailbox.writerEmailAddress, DelegationFixtures.aliceAddress);
+    });
+
+    test('is empty WHEN no address of mine is known, never my username', () {
+      final mailbox = ActiveAccount.delegated(DelegationFixtures.sessionWithoutMyAddress(), DelegationFixtures.bobAccountId);
+
+      expect(mailbox.writerEmailAddress, isEmpty);
+    });
+  });
+
   group('equality', () {
     test('is equal for the same session and account', () {
       expect(

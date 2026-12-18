@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
@@ -21,9 +22,11 @@ import 'package:dartz/dartz.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:rich_text_composer/rich_text_composer.dart';
 import 'package:html_editor_enhanced/html_editor.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/account/account.dart';
@@ -53,7 +56,6 @@ import 'package:model/extensions/session_extension.dart';
 import 'package:model/mailbox/expand_mode.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:model/upload/file_info.dart';
-import 'package:rich_text_composer/rich_text_composer.dart';
 import 'package:tmail_ui_user/features/base/before_reconnect_manager.dart';
 import 'package:tmail_ui_user/features/caching/caching_manager.dart';
 import 'package:tmail_ui_user/features/caching/utils/cache_utils.dart';
@@ -69,6 +71,18 @@ import 'package:tmail_ui_user/features/composer/domain/usecases/get_autocomplete
 import 'package:tmail_ui_user/features/composer/presentation/extensions/ai_scribe/handle_ai_scribe_in_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/composer_action_type.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/delegate_sender_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/model/delegate_send_right.dart';
+import 'package:tmail_ui_user/features/composer/presentation/model/delegated_send_mode.dart';
+import 'package:tmail_ui_user/features/composer/presentation/providers/delegated_send_mode_provider.dart';
+import 'package:tmail_ui_user/features/delegation/domain/usecases/get_delegated_accounts_interactor.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegated_account_providers.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegated_send_as_provider.dart';
+import 'package:delegation/model/delegated_account.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tmail_ui_user/features/base/widget/popup_menu/popup_menu_item_action_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/model/popup_menu_item_composer_type_action.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_open_context_menu_extension.dart';
 import 'package:tmail_ui_user/features/email/domain/exceptions/email_exceptions.dart';
 import 'package:tmail_ui_user/features/email/domain/state/transform_html_email_content_state.dart';
@@ -89,6 +103,9 @@ import 'package:tmail_ui_user/features/sending_queue/domain/model/sending_email.
 import 'package:tmail_ui_user/features/server_settings/presentation/bridge/server_settings_cache.dart';
 import 'package:tmail_ui_user/features/upload/presentation/validator/attachment_upload_validation_service.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/base/widget/popup_menu_overlay_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/sent_by_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/composer_view.dart' as mobile_composer;
 import 'package:tmail_ui_user/features/composer/presentation/composer_view_web.dart';
 import 'package:tmail_ui_user/features/composer/presentation/controller/rich_text_mobile_tablet_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/controller/rich_text_web_controller.dart';
@@ -129,6 +146,8 @@ import 'package:tmail_ui_user/features/manage_account/data/local/language_cache_
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/ai_scribe_config.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/get_all_identities_state.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/identities/bridge/account_identities_source.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/identities/bridge/riverpod_account_identities_source.dart';
+import 'package:tmail_ui_user/features/manage_account/presentation/providers/local/local_cache_managers_providers.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/get_all_identities_interactor.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/log_out_oidc_interactor.dart';
 import 'package:tmail_ui_user/features/network_connection/presentation/network_connection_controller.dart';
@@ -164,6 +183,7 @@ import 'package:workplace/presentation/model/drive_pick_state.dart';
 
 import '../../../fixtures/account_fixtures.dart';
 import '../../../fixtures/capturing_log_handler.dart';
+import '../../../fixtures/delegated_to_me_fakes.dart';
 import '../../../fixtures/delegation_fixtures.dart';
 import '../../../fixtures/recording_paywall_launcher.dart';
 import '../../../fixtures/session_fixtures.dart';
@@ -339,6 +359,9 @@ class MockMailboxDashBoardController extends Mock implements MailboxDashBoardCon
 }
 
 class _MockComposerManager extends Mock implements ComposerManager {
+  @override
+  final Queue<String> composerIdsQueue = Queue<String>();
+
   @override
   int getComposerIndex(String id) => 0;
 }
@@ -750,6 +773,33 @@ void main() {
   );
 
   group('ComposerController test:', () {
+    Future<BuildContext> pumpSendContext(WidgetTester tester, {ProviderContainer? providerContainer}) async {
+      late BuildContext capturedContext;
+      await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
+      providerContainer: providerContainer,
+        child: Builder(builder: (context) {
+          capturedContext = context;
+          return const SizedBox.shrink();
+        }),
+      ));
+      await tester.pump();
+      final validationService = MockAttachmentUploadValidationService();
+      when(validationService.isExceededMaxSizeAttachmentsPerEmail()).thenReturn(false);
+      when(mockUploadController.allUploadAttachmentsCompleted).thenReturn(true);
+      when(mockCreateNewAndSendEmailInteractor.execute(
+        createEmailRequest: anyNamed('createEmailRequest'),
+      )).thenAnswer((_) => Stream.value(
+        Left(SendEmailFailure(exception: ForbiddenToSendException())),
+      ));
+      composerController!
+        ..attachmentUploadValidationService = validationService
+        ..isEnableEmailSendButton.value = true
+        ..subjectEmail.value = 'subject'
+        ..isEmailBodyLoaded = true
+        ..composerArguments.value = ComposerArguments();
+      return capturedContext;
+    }
+
     group('hash draft email test:', () {
       const emailContent = 'some email content';
       const emailSubject = 'some email subject';
@@ -5020,32 +5070,6 @@ void main() {
         },
       );
 
-      Future<BuildContext> pumpSendContext(WidgetTester tester) async {
-        late BuildContext capturedContext;
-        await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
-          child: Builder(builder: (context) {
-            capturedContext = context;
-            return const SizedBox.shrink();
-          }),
-        ));
-        await tester.pump();
-        final validationService = MockAttachmentUploadValidationService();
-        when(validationService.isExceededMaxSizeAttachmentsPerEmail()).thenReturn(false);
-        when(mockUploadController.allUploadAttachmentsCompleted).thenReturn(true);
-        when(mockCreateNewAndSendEmailInteractor.execute(
-          createEmailRequest: anyNamed('createEmailRequest'),
-        )).thenAnswer((_) => Stream.value(
-          Left(SendEmailFailure(exception: ForbiddenToSendException())),
-        ));
-        composerController!
-          ..attachmentUploadValidationService = validationService
-          ..isEnableEmailSendButton.value = true
-          ..subjectEmail.value = 'subject'
-          ..isEmailBodyLoaded = true
-          ..composerArguments.value = ComposerArguments();
-        return capturedContext;
-      }
-
       for (final saved in <(String, Success)>[
         ('creates', SaveEmailAsDraftsSuccess(EmailId(Id('draft')), null)),
         ('updates', UpdateEmailDraftsSuccess(emailId: EmailId(Id('draft')), attachments: const [], htmlBodyAttachments: const [])),
@@ -5255,6 +5279,40 @@ void main() {
           verify(mockCreateNewAndSendEmailInteractor.execute(
             createEmailRequest: anyNamed('createEmailRequest'),
           )).called(1);
+        },
+      );
+
+      testWidgets(
+        'SHOULD send the subject and recipients read with the body '
+        'WHEN they are edited while a team send waits for my anonymous default',
+        (tester) async {
+          final context = await pumpSendContext(tester);
+          composerController!.subjectEmail.value = 'First subject';
+          selectIdentity('team@domain.tld');
+          final settings = pendingSettings();
+          composerController!.setupEmailRequestReadReceiptFlag(
+            ComposerArguments(emailActionType: EmailActionType.compose),
+          );
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+          composerController!.setSubjectEmail('Edited subject');
+          composerController!.listToEmailAddress.add(EmailAddress(null, 'late@domain.tld'));
+          composerController!.listCcEmailAddress.add(EmailAddress(null, 'late-cc@domain.tld'));
+          composerController!.listBccEmailAddress.add(EmailAddress(null, 'late-bcc@domain.tld'));
+          composerController!.listReplyToEmailAddress.add(EmailAddress(null, 'late-reply@domain.tld'));
+          settings.add(Right(GetServerSettingSuccess(TMailServerSettingOptions(sendAnonymouslyAsTeam: true))));
+          await settings.close();
+          await tester.pumpAndSettle();
+
+          final request = verify(mockCreateNewAndSendEmailInteractor.execute(
+            createEmailRequest: captureAnyNamed('createEmailRequest'),
+          )).captured.single as CreateEmailRequest;
+          expect(request.subject, 'First subject');
+          expect(
+            [request.toRecipients, request.ccRecipients, request.bccRecipients, request.replyToRecipients],
+            everyElement(isEmpty),
+          );
         },
       );
 
@@ -5605,6 +5663,30 @@ void main() {
         );
       });
 
+      test('SHOULD name the address of the own account WHEN the username is not an address', () {
+        mockMailboxDashBoardController.currentSession = DelegationFixtures.session(username: 'alice');
+        addTearDown(() => mockMailboxDashBoardController.currentSession = SessionFixtures.aliceSession);
+        composerController!.identitySelected.value = teamIdentity;
+
+        expect(
+          composerController!.teamMailboxSender,
+          {EmailAddress('Alice Writer', DelegationFixtures.aliceAddress)},
+        );
+      });
+
+      test('SHOULD name the signed-in user without a name WHEN the own identity name only repeats the address', () {
+        composerController!.listFromIdentities.value = [
+          teamIdentity,
+          Identity(id: IdentityId(Id('own-identity')), name: DelegationFixtures.aliceAddress.toUpperCase(), email: DelegationFixtures.aliceAddress),
+        ];
+        composerController!.identitySelected.value = teamIdentity;
+
+        expect(
+          composerController!.teamMailboxSender,
+          {EmailAddress(null, DelegationFixtures.aliceAddress)},
+        );
+      });
+
       test('SHOULD NOT name a sender WHEN the team identity sends anonymously', () {
         composerController!.identitySelected.value = teamIdentity;
         composerController!.toggleSendAnonymously();
@@ -5623,7 +5705,10 @@ void main() {
       test('SHOULD offer every composer action WHEN a team identity is selected', () {
         composerController!.identitySelected.value = teamIdentity;
 
-        expect(composerController!.contextMenuActionTypes, ComposerActionType.values);
+        expect(
+          composerController!.contextMenuActionTypes,
+          ComposerActionType.values.where((actionType) => actionType != ComposerActionType.sendOnBehalf),
+        );
       });
 
       test('SHOULD NOT offer sending anonymously WHEN an own identity is selected', () {
@@ -5631,13 +5716,27 @@ void main() {
 
         expect(
           composerController!.contextMenuActionTypes,
-          ComposerActionType.values.where((actionType) => actionType != ComposerActionType.sendAnonymously),
+          ComposerActionType.values.where((actionType) =>
+              actionType != ComposerActionType.sendAnonymously && actionType != ComposerActionType.sendOnBehalf),
         );
       });
 
       test('SHOULD show the From row WHEN a team identity is selected while From is collapsed', () {
         composerController!.fromRecipientState.value = PrefixRecipientState.disabled;
         composerController!.identitySelected.value = teamIdentity;
+
+        expect(composerController!.fromRowState, PrefixRecipientState.enabled);
+      });
+
+      test('SHOULD show the From row WHEN writing from a delegated mailbox while From is collapsed', () {
+        mockMailboxDashBoardController.currentSession = DelegationFixtures.session();
+        mockMailboxDashBoardController.shownAccountIdOverride = DelegationFixtures.bobAccountId;
+        addTearDown(() {
+          mockMailboxDashBoardController.currentSession = SessionFixtures.aliceSession;
+          mockMailboxDashBoardController.shownAccountIdOverride = null;
+        });
+        composerController!.fromRecipientState.value = PrefixRecipientState.disabled;
+        composerController!.identitySelected.value = ownIdentity;
 
         expect(composerController!.fromRowState, PrefixRecipientState.enabled);
       });
@@ -5673,6 +5772,947 @@ void main() {
         await composerController!.onChangeIdentity(null);
 
         expect(composerController!.isSendingAnonymously.value, isTrue);
+      });
+    });
+
+    group('sending in a delegated mailbox:', () {
+      final ownIdentity = Identity(
+        id: IdentityId(Id('own-identity')),
+        name: 'Alice Writer',
+        email: DelegationFixtures.aliceAddress,
+      );
+      final bobIdentity = Identity(
+        id: IdentityId(Id('bob-identity')),
+        name: 'Bob',
+        email: DelegationFixtures.bobAddress,
+      );
+      final aliceWriter = EmailAddress('Alice Writer', DelegationFixtures.aliceAddress);
+      const sendOnBehalfKey = 'send_on_behalf:${DelegationFixtures.aliceAddress}:${DelegationFixtures.bobAddress}';
+      late FakeDelegatedAccountRepository delegatedAccounts;
+      late ProviderContainer container;
+      late SharedPreferences preferences;
+
+      Future<void> showBob({bool sendAsSupported = true, Map<String, bool> preferenceValues = const {}}) async {
+        mockMailboxDashBoardController.currentSession = DelegationFixtures.withSendAs(DelegationFixtures.session(), supported: sendAsSupported);
+        mockMailboxDashBoardController.shownAccountIdOverride = DelegationFixtures.bobAccountId;
+        for (final entry in preferenceValues.entries) {
+          await preferences.setBool(entry.key, entry.value);
+        }
+      }
+
+      DelegatedAccount bobDelegation({bool? sendAs}) => DelegatedAccount(
+            id: Id('bob-delegation'),
+            username: DelegationFixtures.bobAddress,
+            sendAs: sendAs,
+          );
+
+      ActiveAccount bobMailbox() => composerController!.sendRightMailbox!;
+
+      // What the composer view does once mounted.
+      Future<void> listenToSendMode() async {
+        container.listen(
+          delegatedSendModeProvider(bobMailbox()),
+          (_, mode) => composerController!.applyDelegatedSendMode(mode),
+          fireImmediately: true,
+        );
+        await pumpEventQueue();
+      }
+
+      Future<void> answerDelegations(List<DelegatedAccount> accounts) async {
+        await listenToSendMode();
+        delegatedAccounts.pendingLoads.single.complete(accounts);
+        await pumpEventQueue();
+      }
+
+      setUp(() async {
+        delegatedAccounts = FakeDelegatedAccountRepository();
+        SharedPreferences.setMockInitialValues({});
+        preferences = await SharedPreferences.getInstance();
+        container = ProviderContainer.test(overrides: [
+          getDelegatedAccountsInteractorProvider.overrideWithValue(GetDelegatedAccountsInteractor(delegatedAccounts)),
+          sharedPreferencesProvider.overrideWithValue(preferences),
+        ]);
+        // Identities land in the same container the Sent-by name is read from, as in the app.
+        Get.delete<AccountIdentitiesSource>(force: true);
+        Get.put<AccountIdentitiesSource>(RiverpodAccountIdentitiesSource(container));
+        when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId)).thenAnswer(
+          (_) => Stream.value(Right(GetAllIdentitiesSuccess([ownIdentity], null))),
+        );
+        composerController!.identitySelected.value = bobIdentity;
+        addTearDown(() {
+          mockMailboxDashBoardController.currentSession = SessionFixtures.aliceSession;
+          mockMailboxDashBoardController.shownAccountIdOverride = null;
+          for (final load in delegatedAccounts.pendingLoads) {
+            if (!load.isCompleted) load.complete([]);
+          }
+        });
+      });
+
+      test('SHOULD send as myself WHEN my own mailbox is shown', () async {
+        mockMailboxDashBoardController.currentSession = DelegationFixtures.withSendAs(DelegationFixtures.session());
+
+        composerController!.setupDelegateSendRight();
+
+        expect(composerController!.sendRightMailbox, isNull);
+        expect(composerController!.delegatedSendRight, isNull);
+        expect(composerController!.isSendingOnBehalf, isFalse);
+        expect(composerController!.canChooseSendOnBehalf, isFalse);
+      });
+
+      test('SHOULD follow the mailbox a restored draft was saved in WHEN another mailbox is shown', () async {
+        await showBob();
+
+        composerController!.setupDelegateSendRight(DelegationFixtures.carolAccountId);
+
+        expect(
+          composerController!.sendRightMailbox,
+          ActiveAccount.delegated(mockMailboxDashBoardController.sessionCurrent!, DelegationFixtures.carolAccountId),
+        );
+      });
+
+      testWidgets('SHOULD know the draft\'s mailbox before the first frame WHEN a web composer opens a draft saved in it', (tester) async {
+        PlatformInfo.isTestingForWeb = true;
+        addTearDown(() => PlatformInfo.isTestingForWeb = false);
+        mockMailboxDashBoardController.currentSession = DelegationFixtures.withSendAs(DelegationFixtures.session());
+        final draftComposer = createComposerController(
+          composerId: 'draft-composer',
+          arguments: ComposerArguments(accountId: DelegationFixtures.bobAccountId),
+        );
+        addTearDown(() => Get.delete<ComposerController>(tag: 'draft-composer', force: true));
+        when(mockUploadController.uploadInlineViewState).thenReturn(Rx(Right(UIState.idle)));
+        when(mockUploadController.listUploadAttachments).thenReturn(RxList<UploadFileState>());
+
+        Get.put(draftComposer, tag: 'draft-composer');
+
+        expect(
+          draftComposer.sendRightMailbox,
+          ActiveAccount.delegated(mockMailboxDashBoardController.sessionCurrent!, DelegationFixtures.bobAccountId),
+        );
+        // Runs inside this test the onReady that GetX schedules for the next frame.
+        await tester.pump();
+      });
+
+      test('SHOULD send as the owner without asking WHEN the server cannot limit delegates', () async {
+        await showBob(sendAsSupported: false);
+
+        composerController!.setupDelegateSendRight();
+
+        expect(composerController!.sendRightMailbox, isNull);
+        expect(composerController!.composerSender, isNull);
+        expect(composerController!.canChooseSendOnBehalf, isFalse);
+      });
+
+      test('SHOULD NOT name a sender while what the owner allows is still loading', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+
+        await listenToSendMode();
+
+        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.pending);
+        expect(composerController!.isSendingOnBehalf, isFalse);
+        expect(composerController!.canChooseSendOnBehalf, isFalse);
+        expect(composerController!.composerSender, isNull);
+      });
+
+      test('SHOULD offer the choice and send as the owner WHEN the owner lets me send as them', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+
+        await answerDelegations([bobDelegation(sendAs: true)]);
+
+        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.choosable);
+        expect(composerController!.canChooseSendOnBehalf, isTrue);
+        expect(composerController!.isSendingOnBehalf, isFalse);
+        expect(composerController!.composerSender, isNull);
+      });
+
+      test('SHOULD send as the owner WHEN the server leaves sendAs out', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+
+        await answerDelegations([bobDelegation()]);
+
+        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.choosable);
+      });
+
+      test('SHOULD name me as Sender with my own identity name WHEN the owner allows only on-behalf', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+
+        await answerDelegations([bobDelegation(sendAs: false)]);
+
+        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.onBehalfOnly);
+        expect(composerController!.canChooseSendOnBehalf, isFalse);
+        expect(composerController!.isSendingOnBehalf, isTrue);
+        expect(composerController!.composerSender, {aliceWriter});
+      });
+
+      test('SHOULD NOT name a Sender WHEN the owner allows only on-behalf and no address of mine is known', () async {
+        await showBob();
+        mockMailboxDashBoardController.currentSession = DelegationFixtures.withSendAs(DelegationFixtures.sessionWithoutMyAddress());
+        composerController!.setupDelegateSendRight();
+
+        await answerDelegations([bobDelegation(sendAs: false)]);
+
+        expect(composerController!.isSendingOnBehalf, isTrue);
+        expect(composerController!.composerSender, isNull);
+      });
+
+      test('SHOULD put me as Sender into the email request WHEN the owner allows only on-behalf', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+        await answerDelegations([bobDelegation(sendAs: false)]);
+        composerController!.composerArguments.value = ComposerArguments(emailActionType: EmailActionType.compose);
+        composerController!.currentEmailActionType = EmailActionType.compose;
+        when(mockComposerRepository.removeCollapsedExpandedSignatureEffect(
+          emailContent: anyNamed('emailContent'),
+        )).thenAnswer((_) async => '');
+        when(mockUploadController.attachmentsUploaded).thenReturn([]);
+        when(mockUploadController.mapInlineAttachments).thenReturn({});
+
+        final request = await composerController!.buildCreateEmailRequestForAutoSave(htmlContent: '<p>body</p>');
+
+        expect(request?.sender, {aliceWriter});
+      });
+
+      test('SHOULD find the owner whatever the case of the address', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+
+        await answerDelegations([
+          DelegatedAccount(id: Id('bob-delegation'), username: DelegationFixtures.bobAddress.toUpperCase(), sendAs: false),
+        ]);
+
+        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.onBehalfOnly);
+      });
+
+      test('SHOULD send as the owner WHEN the owner is not in my delegations', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+
+        await answerDelegations([
+          DelegatedAccount(id: Id('carol-delegation'), username: DelegationFixtures.carolAddress, sendAs: false),
+        ]);
+
+        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.asOwner);
+        expect(composerController!.canChooseSendOnBehalf, isFalse);
+        expect(composerController!.composerSender, isNull);
+      });
+
+      test('SHOULD keep waiting for the owner\'s rule WHEN a failed read of my delegations is retried', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+
+        await listenToSendMode();
+        delegatedAccounts.pendingLoads.single.completeError(Exception('boom'));
+        await pumpEventQueue();
+
+        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.pending);
+        expect(composerController!.isSendingOnBehalf, isFalse);
+      });
+
+      test('SHOULD let me choose again WHEN a retried read of my delegations succeeds', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+        await listenToSendMode();
+        delegatedAccounts.pendingLoads.single.completeError(Exception('boom'));
+        await pumpEventQueue();
+        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.pending);
+
+        // The provider's own retry runs on a real backoff timer, so wait for the second read rather than a fixed time.
+        await Future.doWhile(() async {
+          await Future<void>.delayed(Duration.zero);
+          return delegatedAccounts.pendingLoads.length < 2;
+        }).timeout(const Duration(seconds: 5)); // well above the first 200 ms backoff
+        delegatedAccounts.pendingLoads.last.complete([bobDelegation(sendAs: true)]);
+        await pumpEventQueue();
+
+        expect(delegatedAccounts.pendingLoads, hasLength(2));
+        expect(composerController!.delegatedSendMode?.right, DelegateSendRight.choosable);
+      });
+
+      test('SHOULD NOT touch a closed composer WHEN my delegations load after it closed', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+        composerController!.onDelete();
+
+        await answerDelegations([bobDelegation(sendAs: true)]);
+
+        expect(composerController!.delegatedSendMode, isNull);
+      });
+
+      test('SHOULD name me without a name WHEN I have no own identity', () async {
+        when(mockGetAllIdentitiesInteractor.execute(any, AccountFixtures.aliceAccountId))
+            .thenAnswer((_) => Stream.value(Left(GetAllIdentitiesFailure(Exception('boom')))));
+        await showBob();
+        composerController!.setupDelegateSendRight();
+
+        await answerDelegations([bobDelegation(sendAs: false)]);
+
+        expect(composerController!.composerSender, {EmailAddress(null, DelegationFixtures.aliceAddress)});
+      });
+
+      test('SHOULD restore my last choice to send on behalf of this owner', () async {
+        await showBob(preferenceValues: {sendOnBehalfKey: true});
+        composerController!.setupDelegateSendRight();
+
+        await answerDelegations([bobDelegation(sendAs: true)]);
+
+        expect(composerController!.isSendOnBehalfChosen, isTrue);
+        expect(composerController!.isSendingOnBehalf, isTrue);
+        expect(composerController!.composerSender, {aliceWriter});
+      });
+
+      test('SHOULD NOT apply a choice made for another owner', () async {
+        await showBob(preferenceValues: {
+          'send_on_behalf:${DelegationFixtures.aliceAddress}:${DelegationFixtures.carolAddress}': true,
+        });
+        composerController!.setupDelegateSendRight();
+
+        await answerDelegations([bobDelegation(sendAs: true)]);
+
+        expect(composerController!.isSendOnBehalfChosen, isFalse);
+        expect(composerController!.isSendingOnBehalf, isFalse);
+      });
+
+      test('SHOULD follow at once a choice made in another composer', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+        await answerDelegations([bobDelegation(sendAs: true)]);
+
+        await container.read(sendOnBehalfChoiceOf(bobMailbox()).notifier).toggle();
+        await pumpEventQueue();
+
+        expect(composerController!.isSendingOnBehalf, isTrue);
+        expect(composerController!.composerSender, {aliceWriter});
+      });
+
+      group('waitForDelegateSendRight:', () {
+        test('SHOULD return at once WHEN nothing is loading', () async {
+          var ready = false;
+          unawaited(composerController!.waitForDelegateSendRight().then((_) => ready = true));
+          await pumpEventQueue();
+
+          expect(ready, isTrue);
+          expect(composerController!.delegatedSendMode, isNull);
+        });
+
+        test('SHOULD wait until what the owner allows is known', () async {
+          await showBob();
+          composerController!.setupDelegateSendRight();
+          await listenToSendMode();
+          var ready = false;
+          unawaited(composerController!.waitForDelegateSendRight().then((_) => ready = true));
+          await pumpEventQueue();
+          expect(ready, isFalse);
+
+          delegatedAccounts.pendingLoads.single.complete([bobDelegation(sendAs: true)]);
+          await pumpEventQueue();
+
+          expect(ready, isTrue);
+          expect(composerController!.delegatedSendMode?.right, DelegateSendRight.choosable);
+        });
+
+        test('SHOULD return at once WHEN what the owner allows is already known', () async {
+          await showBob();
+          composerController!.setupDelegateSendRight();
+          await answerDelegations([bobDelegation(sendAs: true)]);
+          var ready = false;
+
+          unawaited(composerController!.waitForDelegateSendRight().then((_) => ready = true));
+          await pumpEventQueue();
+
+          expect(ready, isTrue);
+        });
+
+        test('SHOULD send on behalf as the bare signed-in user WHEN the read never ends', () async {
+          await showBob();
+          fakeAsync((async) {
+            composerController!.setupDelegateSendRight();
+            var ready = false;
+            unawaited(composerController!.waitForDelegateSendRight().then((_) => ready = true));
+
+            // One second short of the composer's 10 s wait for the owner's rule, then the last second.
+            async.elapse(const Duration(seconds: 9));
+            expect(ready, isFalse);
+            async.elapse(const Duration(seconds: 1));
+
+            expect(ready, isTrue);
+            expect(composerController!.delegatedSendMode, DelegatedSendMode(
+              right: DelegateSendRight.onBehalfOnly,
+              isOnBehalfChosen: false,
+              writer: EmailAddress(null, DelegationFixtures.aliceAddress),
+            ));
+          });
+        });
+
+        test('SHOULD wait once for both rules WHEN neither the owner\'s rule nor the team default ever loads', () async {
+          await showBob();
+          final teamRoot = PresentationMailbox(MailboxId(Id('team-root')), namespace: Namespace('TeamMailbox[team@domain.tld]'));
+          mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+          addTearDown(() {
+            mockMailboxDashBoardController.mailboxesOverride = {};
+            composerController!.anonymityDefaultLoading = null;
+          });
+          composerController!.identitySelected.value = Identity(id: IdentityId(Id('team-identity')), email: 'team@domain.tld');
+          composerController!.isSendingAnonymouslyByDefault = null;
+          composerController!.anonymityDefaultLoading = Completer<void>().future;
+          fakeAsync((async) {
+            composerController!.setupDelegateSendRight();
+            var ready = false;
+            unawaited(composerController!.waitForSendRules().then((_) => ready = true));
+
+            // Both waits are 10 s: one second short of that, then the last second, never 20 s in a row.
+            async.elapse(const Duration(seconds: 9));
+            expect(ready, isFalse);
+            async.elapse(const Duration(seconds: 1));
+
+            expect(ready, isTrue);
+            expect(composerController!.delegatedSendMode?.right, DelegateSendRight.onBehalfOnly);
+          });
+        });
+
+        test('SHOULD keep my name and choice WHEN the read never ends after it started', () async {
+          await showBob();
+          fakeAsync((async) {
+            composerController!.setupDelegateSendRight();
+            composerController!.applyDelegatedSendMode(DelegatedSendMode(
+              right: DelegateSendRight.pending,
+              isOnBehalfChosen: true,
+              writer: aliceWriter,
+            ));
+            unawaited(composerController!.waitForDelegateSendRight());
+
+            // The composer's whole 10 s wait for the owner's rule.
+            async.elapse(const Duration(seconds: 10));
+
+            expect(composerController!.delegatedSendMode, DelegatedSendMode(
+              right: DelegateSendRight.onBehalfOnly,
+              isOnBehalfChosen: true,
+              writer: aliceWriter,
+            ));
+          });
+        });
+      });
+
+      group('the Sender of what I send:', () {
+        Future<void> loadSendAs(WidgetTester tester, {required bool sendAs}) => tester.runAsync(() async {
+              await answerDelegations([bobDelegation(sendAs: sendAs)]);
+            });
+
+        Future<BuildContext> pumpBobSendContext(WidgetTester tester) async {
+          await tester.runAsync(showBob);
+          // Bob's mailbox lets me submit, else the send stops before reading the owner's rule.
+          mockMailboxDashBoardController.currentSession =
+              DelegationFixtures.withSendAs(DelegationFixtures.sessionWithBobCapabilities({CapabilityIdentifier.jmapMail, CapabilityIdentifier.jmapSubmission}));
+          composerController!.setupDelegateSendRight();
+          final context = await pumpSendContext(tester, providerContainer: container);
+          composerController!.setupEmailRequestReadReceiptFlag(ComposerArguments(emailActionType: EmailActionType.compose));
+          return context;
+        }
+
+        CreateEmailRequest sentRequest() => verify(mockCreateNewAndSendEmailInteractor.execute(
+              createEmailRequest: captureAnyNamed('createEmailRequest'),
+            )).captured.single as CreateEmailRequest;
+
+        testWidgets('SHOULD name me as Sender WHEN the owner allows only on-behalf', (tester) async {
+          final context = await pumpBobSendContext(tester);
+          await loadSendAs(tester, sendAs: false);
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+
+          expect(sentRequest().sender, {aliceWriter});
+        });
+
+        testWidgets('SHOULD wait for the owner\'s rule, then name me as Sender WHEN Send is clicked before it loads', (tester) async {
+          final context = await pumpBobSendContext(tester);
+          await tester.runAsync(listenToSendMode);
+
+          composerController!.handleClickSendButton(context);
+          await tester.pump();
+          await tester.pump();
+          verifyNever(mockCreateNewAndSendEmailInteractor.execute(createEmailRequest: anyNamed('createEmailRequest')));
+
+          await tester.runAsync(() async {
+            delegatedAccounts.pendingLoads.single.complete([bobDelegation(sendAs: false)]);
+            await pumpEventQueue();
+          });
+          await tester.pumpAndSettle();
+
+          expect(sentRequest().sender, {aliceWriter});
+        });
+
+        testWidgets('SHOULD leave out the Sender WHEN the owner lets me send as them', (tester) async {
+          final context = await pumpBobSendContext(tester);
+          await loadSendAs(tester, sendAs: true);
+
+          composerController!.handleClickSendButton(context);
+          await tester.pumpAndSettle();
+
+          expect(sentRequest().sender, isNull);
+        });
+
+        testWidgets('SHOULD name me as Sender in the saved draft WHEN the owner allows only on-behalf', (tester) async {
+          final context = await pumpBobSendContext(tester);
+          await loadSendAs(tester, sendAs: false);
+          final save = StreamController<Either<Failure, Success>>();
+          addTearDown(save.close);
+          when(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          )).thenAnswer((_) => save.stream);
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          // The saving dialog spins until the save answers, so frames are pumped one by one.
+          await tester.pump();
+          await tester.pump();
+
+          final request = verify(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: captureAnyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          )).captured.single as CreateEmailRequest;
+          expect(request.sender, {aliceWriter});
+        });
+
+        testWidgets('SHOULD leave the Sender out of the saved draft WHEN I send on behalf anonymously from a team identity', (tester) async {
+          final teamRoot = PresentationMailbox(
+            MailboxId(Id('team-root')),
+            namespace: Namespace('TeamMailbox[${DelegationFixtures.bobAddress}]'),
+          );
+          mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+          addTearDown(() => mockMailboxDashBoardController.mailboxesOverride = {});
+          final context = await pumpBobSendContext(tester);
+          await loadSendAs(tester, sendAs: false);
+          composerController!.identitySelected.value = Identity(email: DelegationFixtures.bobAddress);
+          composerController!.toggleSendAnonymously();
+          final save = StreamController<Either<Failure, Success>>();
+          addTearDown(save.close);
+          when(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          )).thenAnswer((_) => save.stream);
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          // The saving dialog spins until the save answers, so frames are pumped one by one.
+          await tester.pump();
+          await tester.pump();
+
+          final request = verify(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: captureAnyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          )).captured.single as CreateEmailRequest;
+          expect(request.sender, isNull);
+          expect(composerController!.composerSender, {aliceWriter});
+        });
+      });
+
+      group('toggleSendOnBehalf:', () {
+        Future<BuildContext> pumpContext(WidgetTester tester) async {
+          late BuildContext capturedContext;
+          await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
+            providerContainer: container,
+            child: Builder(builder: (context) {
+              capturedContext = context;
+              return const SizedBox.shrink();
+            }),
+          ));
+          await tester.pump();
+          return capturedContext;
+        }
+
+        Future<void> loadSendAs(WidgetTester tester, {required bool sendAs, Map<String, bool> preferenceValues = const {}}) async {
+          await tester.runAsync(() async {
+            await showBob(preferenceValues: preferenceValues);
+            composerController!.setupDelegateSendRight();
+            await answerDelegations([bobDelegation(sendAs: sendAs)]);
+          });
+        }
+
+        testWidgets('SHOULD send on behalf, remember it and tell me WHEN I turn it on', (tester) async {
+          await loadSendAs(tester, sendAs: true);
+          final context = await pumpContext(tester);
+
+          composerController!.toggleSendOnBehalf(context);
+          await tester.pump();
+
+          expect(composerController!.isSendingOnBehalf, isTrue);
+          expect(preferences.getBool(sendOnBehalfKey), isTrue);
+          final message = verify(mockAppToast.showToastSuccessMessage(any, captureAny)).captured.single;
+          expect(message, AppLocalizations.of(context).sendOnBehalfEnabled);
+        });
+
+        testWidgets('SHOULD send as the owner, forget it and tell me WHEN I turn it off', (tester) async {
+          await loadSendAs(tester, sendAs: true, preferenceValues: {sendOnBehalfKey: true});
+          final context = await pumpContext(tester);
+
+          composerController!.toggleSendOnBehalf(context);
+          await tester.pump();
+
+          expect(composerController!.isSendingOnBehalf, isFalse);
+          expect(preferences.containsKey(sendOnBehalfKey), isFalse);
+          final message = verify(mockAppToast.showToastSuccessMessage(any, captureAny)).captured.single;
+          expect(message, AppLocalizations.of(context).sendOnBehalfDisabled);
+        });
+
+        testWidgets('SHOULD turn it on from the More menu', (tester) async {
+          await loadSendAs(tester, sendAs: true);
+          final context = await pumpContext(tester);
+
+          unawaited(composerController!.handleOpenContextMenu(context, RelativeRect.fill));
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(ComposerActionType.sendOnBehalf.getContextMenuItemKey()));
+          await tester.pumpAndSettle();
+
+          expect(composerController!.isSendingOnBehalf, isTrue);
+          expect(preferences.getBool(sendOnBehalfKey), isTrue);
+        }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+        testWidgets('SHOULD tick it in the More menu WHEN chosen, and turn it off from there', (tester) async {
+          await loadSendAs(tester, sendAs: true, preferenceValues: {sendOnBehalfKey: true});
+          final context = await pumpContext(tester);
+
+          unawaited(composerController!.handleOpenContextMenu(context, RelativeRect.fill));
+          await tester.pumpAndSettle();
+          final item = find.byKey(ComposerActionType.sendOnBehalf.getContextMenuItemKey());
+          final menuAction = tester.widget<PopupMenuItemActionWidget>(item).menuAction as PopupMenuItemComposerTypeAction;
+          expect(menuAction.selectedActions, [ComposerActionType.sendOnBehalf]);
+
+          await tester.tap(item);
+          await tester.pumpAndSettle();
+
+          expect(composerController!.isSendingOnBehalf, isFalse);
+          expect(preferences.containsKey(sendOnBehalfKey), isFalse);
+        }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+        testWidgets('SHOULD do nothing WHEN the owner allows only on-behalf', (tester) async {
+          await loadSendAs(tester, sendAs: false);
+          final context = await pumpContext(tester);
+
+          composerController!.toggleSendOnBehalf(context);
+          await tester.pump();
+
+          expect(composerController!.isSendOnBehalfChosen, isFalse);
+          expect(preferences.containsKey(sendOnBehalfKey), isFalse);
+          verifyNever(mockAppToast.showToastSuccessMessage(any, any));
+        });
+
+        testWidgets('SHOULD do nothing WHEN the composer no longer follows a delegated mailbox', (tester) async {
+          await loadSendAs(tester, sendAs: true);
+          final context = await pumpContext(tester);
+          composerController!.delegatedSendRight = null;
+
+          composerController!.toggleSendOnBehalf(context);
+          await tester.pump();
+
+          expect(preferences.containsKey(sendOnBehalfKey), isFalse);
+          verifyNever(mockAppToast.showToastSuccessMessage(any, any));
+        });
+      });
+
+      group('web composer view:', () {
+        Future<void> pumpComposerView(WidgetTester tester, {required bool sendAs, required Size size}) async {
+          await tester.runAsync(() async {
+            PlatformInfo.isTestingForWeb = true;
+            mockMailboxDashBoardController.currentComposerManager = _MockComposerManager();
+            addTearDown(() {
+              PlatformInfo.isTestingForWeb = false;
+              mockMailboxDashBoardController.currentComposerManager = null;
+            });
+            InAppWebViewPlatform.instance = MockWebViewPlatform();
+            when(mockUploadController.uploadInlineViewState).thenReturn(Rx(Right(UIState.idle)));
+            when(mockUploadController.listUploadAttachments).thenReturn(RxList<UploadFileState>());
+            Get.put(composerController!);
+            composerController!.richTextWebController = mockRichTextWebController;
+            composerController!.setTextEditorWeb('<p>body</p>');
+            composerController!.composerArguments.value = ComposerArguments();
+            await showBob();
+            composerController!.setupDelegateSendRight();
+            await answerDelegations([bobDelegation(sendAs: sendAs)]);
+          });
+          await WidgetFixtures.pumpResponsiveWidget(
+            tester,
+            WidgetFixtures.makeTestableWidget(child: const Stack(children: [ComposerView()]), providerContainer: container),
+            logicalSize: size,
+          );
+          await tester.pump();
+        }
+
+        Future<void> unmount(WidgetTester tester) async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          // Outlasts the 500 ms contact permission check the composer schedules once ready.
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+
+        SentByComposerWidget sentByRow(WidgetTester tester) =>
+            tester.widget<SentByComposerWidget>(find.byType(SentByComposerWidget));
+
+        const sizes = {'mobile': Size(400, 800), 'tablet': Size(1024, 768), 'desktop': Size(1440, 900)};
+
+        for (final entry in sizes.entries) {
+          testWidgets('SHOULD show me as Sent by without a hide button WHEN the owner allows only on-behalf, on ${entry.key}', (tester) async {
+            addTearDown(() => WidgetFixtures.resetResponsive(tester));
+            await pumpComposerView(tester, sendAs: false, size: entry.value);
+
+            expect(sentByRow(tester).sender, aliceWriter);
+            expect(sentByRow(tester).onSendAnonymously, isNull);
+            expect(sentByRow(tester).isLocked, isTrue);
+
+            await unmount(tester);
+          });
+
+          testWidgets('SHOULD send on behalf from More and show Sent by WHEN the owner lets me choose, on ${entry.key}', (tester) async {
+            addTearDown(() => WidgetFixtures.resetResponsive(tester));
+            await pumpComposerView(tester, sendAs: true, size: entry.value);
+            expect(find.byType(SentByComposerWidget), findsNothing);
+
+            final bottomBarMore = find.byKey(const Key(UiKeys.composerMoreButton));
+            await tester.tap(bottomBarMore.evaluate().isNotEmpty ? bottomBarMore : find.byType(PopupMenuOverlayWidget));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(const Key(UiKeys.sendOnBehalfPopupItem)));
+            await tester.pumpAndSettle();
+
+            expect(composerController!.isSendingOnBehalf, isTrue);
+            expect(sentByRow(tester).sender, aliceWriter);
+            expect(sentByRow(tester).isLocked, isFalse);
+
+            await unmount(tester);
+          });
+        }
+
+        testWidgets('SHOULD offer to hide me WHEN I send as the owner with a team identity', (tester) async {
+          addTearDown(() => WidgetFixtures.resetResponsive(tester));
+          final teamRoot = PresentationMailbox(
+            MailboxId(Id('team-root')),
+            namespace: Namespace('TeamMailbox[${DelegationFixtures.bobAddress}]'),
+          );
+          mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+          addTearDown(() => mockMailboxDashBoardController.mailboxesOverride = {});
+          await pumpComposerView(tester, sendAs: true, size: sizes['desktop']!);
+
+          expect(composerController!.isSendingOnBehalf, isFalse);
+          expect(sentByRow(tester).isLocked, isTrue);
+          sentByRow(tester).onSendAnonymously!();
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+
+          await unmount(tester);
+        });
+      });
+
+      group('mobile app composer view on a tablet:', () {
+        // Without [sendAs], the read is left to the view.
+        Future<void> pumpComposerView(WidgetTester tester, {bool? sendAs, Size size = const Size(1024, 768)}) async {
+          const keyboardVisibility = EventChannel('flutter_keyboard_visibility');
+          final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+          messenger.setMockStreamHandler(keyboardVisibility, MockStreamHandler.inline(onListen: (_, __) {}));
+          addTearDown(() => messenger.setMockStreamHandler(keyboardVisibility, null));
+          await tester.runAsync(() async {
+            InAppWebViewPlatform.instance = MockWebViewPlatform();
+            when(mockUploadController.uploadInlineViewState).thenReturn(Rx(Right(UIState.idle)));
+            when(mockUploadController.listUploadAttachments).thenReturn(RxList<UploadFileState>());
+            when(mockRichTextMobileTabletController.richTextController).thenReturn(RichTextController());
+            Get.put(composerController!);
+            composerController!.richTextMobileTabletController = mockRichTextMobileTabletController;
+            composerController!.composerArguments.value = ComposerArguments();
+            await showBob();
+            composerController!.setupDelegateSendRight();
+            if (sendAs != null) await answerDelegations([bobDelegation(sendAs: sendAs)]);
+          });
+          await WidgetFixtures.pumpResponsiveWidget(
+            tester,
+            WidgetFixtures.makeTestableWidget(child: const Stack(children: [mobile_composer.ComposerView()]), providerContainer: container),
+            logicalSize: size,
+          );
+          await tester.pump();
+        }
+
+        Future<void> unmount(WidgetTester tester) async {
+          await tester.pumpWidget(const SizedBox.shrink());
+          // Outlasts the 500 ms contact permission check the composer schedules once ready.
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+
+        testWidgets('SHOULD take at once the owner\'s rule another composer already read, and read it again', (tester) async {
+          addTearDown(() => WidgetFixtures.resetResponsive(tester));
+          final bobMailbox = ActiveAccount.delegated(
+            DelegationFixtures.withSendAs(DelegationFixtures.session()),
+            DelegationFixtures.bobAccountId,
+          );
+          final otherComposer = container.listen(delegatedSendAsProvider(bobMailbox), (_, __) {});
+          addTearDown(otherComposer.close);
+          await tester.runAsync(() async {
+            await pumpEventQueue();
+            delegatedAccounts.pendingLoads.single.complete([bobDelegation(sendAs: false)]);
+            await pumpEventQueue();
+          });
+
+          await pumpComposerView(tester);
+
+          expect(composerController!.sendRightMailbox, bobMailbox);
+          expect(composerController!.delegatedSendMode?.right, DelegateSendRight.onBehalfOnly);
+          expect(delegatedAccounts.pendingLoads, hasLength(2));
+          await unmount(tester);
+        });
+
+        testWidgets('SHOULD read the owner\'s rule once shown and stop once closed', (tester) async {
+          addTearDown(() => WidgetFixtures.resetResponsive(tester));
+          await pumpComposerView(tester);
+          final bobMailbox = composerController!.sendRightMailbox!;
+          expect(container.exists(delegatedSendModeProvider(bobMailbox)), isTrue);
+
+          await tester.runAsync(() async {
+            delegatedAccounts.pendingLoads.single.complete([bobDelegation(sendAs: false)]);
+            await pumpEventQueue();
+          });
+          await tester.pump();
+          expect(composerController!.delegatedSendMode?.right, DelegateSendRight.onBehalfOnly);
+
+          // Closes the composer but keeps the app's provider scope, as on a real close.
+          await tester.pumpWidget(WidgetFixtures.makeTestableWidget(child: const SizedBox.shrink(), providerContainer: container));
+          // Outlasts the 500 ms contact permission check the composer schedules once ready.
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(container.exists(delegatedSendModeProvider(bobMailbox)), isFalse);
+          await unmount(tester);
+        });
+
+        testWidgets('SHOULD show me as Sent by without a hide button WHEN the owner allows only on-behalf', (tester) async {
+          addTearDown(() => WidgetFixtures.resetResponsive(tester));
+          await pumpComposerView(tester, sendAs: false);
+
+          final sentBy = tester.widget<SentByComposerWidget>(find.byType(SentByComposerWidget));
+          expect(sentBy.sender, aliceWriter);
+          expect(sentBy.onSendAnonymously, isNull);
+          expect(sentBy.isLocked, isTrue);
+          expect(find.byKey(const Key(UiKeys.sendOnBehalfButton)), findsNothing);
+
+          await unmount(tester);
+        });
+
+        testWidgets('SHOULD send on behalf from the bottom bar and show Sent by WHEN the owner lets me choose', (tester) async {
+          addTearDown(() => WidgetFixtures.resetResponsive(tester));
+          await pumpComposerView(tester, sendAs: true);
+          expect(find.byType(SentByComposerWidget), findsNothing);
+
+          await tester.tap(find.byKey(const Key(UiKeys.sendOnBehalfButton)));
+          await tester.pump();
+
+          expect(composerController!.isSendingOnBehalf, isTrue);
+          expect(tester.widget<SentByComposerWidget>(find.byType(SentByComposerWidget)).sender, aliceWriter);
+          expect(tester.widget<SentByComposerWidget>(find.byType(SentByComposerWidget)).isLocked, isFalse);
+
+          await unmount(tester);
+        });
+
+        testWidgets('SHOULD show Sent by at once WHEN another composer turns on sending on behalf', (tester) async {
+          addTearDown(() => WidgetFixtures.resetResponsive(tester));
+          await pumpComposerView(tester, sendAs: true);
+          expect(find.byType(SentByComposerWidget), findsNothing);
+
+          await tester.runAsync(() => container.read(sendOnBehalfChoiceOf(bobMailbox()).notifier).toggle());
+          await tester.pump();
+
+          expect(tester.widget<SentByComposerWidget>(find.byType(SentByComposerWidget)).sender, aliceWriter);
+          expect(composerController!.isSendingOnBehalf, isTrue);
+
+          await unmount(tester);
+        });
+
+        testWidgets('SHOULD show me as Sent by without a hide button WHEN the owner allows only on-behalf, on a phone', (tester) async {
+          addTearDown(() => WidgetFixtures.resetResponsive(tester));
+          await pumpComposerView(tester, sendAs: false, size: const Size(400, 800));
+
+          final sentBy = tester.widget<SentByComposerWidget>(find.byType(SentByComposerWidget));
+          expect(sentBy.sender, aliceWriter);
+          expect(sentBy.onSendAnonymously, isNull);
+          expect(sentBy.isLocked, isTrue);
+
+          await unmount(tester);
+        });
+
+        testWidgets('SHOULD offer to hide me WHEN I send as the owner with a team identity', (tester) async {
+          addTearDown(() => WidgetFixtures.resetResponsive(tester));
+          final teamRoot = PresentationMailbox(
+            MailboxId(Id('team-root')),
+            namespace: Namespace('TeamMailbox[${DelegationFixtures.bobAddress}]'),
+          );
+          mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+          addTearDown(() => mockMailboxDashBoardController.mailboxesOverride = {});
+          await pumpComposerView(tester, sendAs: true);
+
+          final sentBy = tester.widget<SentByComposerWidget>(find.byType(SentByComposerWidget));
+          expect(composerController!.isSendingOnBehalf, isFalse);
+          expect(sentBy.isLocked, isTrue);
+          sentBy.onSendAnonymously!();
+          expect(composerController!.isSendingAnonymously.value, isTrue);
+
+          await unmount(tester);
+        });
+
+        testWidgets('SHOULD NOT offer to hide me WHEN I send on behalf with a team identity', (tester) async {
+          addTearDown(() => WidgetFixtures.resetResponsive(tester));
+          final teamRoot = PresentationMailbox(
+            MailboxId(Id('team-root')),
+            namespace: Namespace('TeamMailbox[${DelegationFixtures.bobAddress}]'),
+          );
+          mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+          addTearDown(() => mockMailboxDashBoardController.mailboxesOverride = {});
+          await pumpComposerView(tester, sendAs: false);
+
+          final sentBy = tester.widget<SentByComposerWidget>(find.byType(SentByComposerWidget));
+          expect(sentBy.sender, aliceWriter);
+          expect(sentBy.onSendAnonymously, isNull);
+          expect(sentBy.isLocked, isTrue);
+
+          await unmount(tester);
+        });
+      });
+
+      test('SHOULD offer sending on behalf in More only WHEN the owner lets me choose', () async {
+        await showBob();
+        composerController!.setupDelegateSendRight();
+        await answerDelegations([bobDelegation(sendAs: false)]);
+
+        expect(composerController!.contextMenuActionTypes, isNot(contains(ComposerActionType.sendOnBehalf)));
+
+        composerController!.applyDelegatedSendMode(DelegatedSendMode(
+          right: DelegateSendRight.choosable,
+          isOnBehalfChosen: false,
+          writer: aliceWriter,
+        ));
+
+        expect(composerController!.contextMenuActionTypes, contains(ComposerActionType.sendOnBehalf));
+      });
+
+      test('SHOULD NOT offer sending anonymously WHEN I send, or may fall back to sending, on behalf with a team identity', () async {
+        final teamRoot = PresentationMailbox(
+          MailboxId(Id('team-root')),
+          namespace: Namespace('TeamMailbox[${DelegationFixtures.bobAddress}]'),
+        );
+        mockMailboxDashBoardController.mailboxesOverride = {teamRoot.id: teamRoot};
+        addTearDown(() => mockMailboxDashBoardController.mailboxesOverride = {});
+        await showBob();
+        composerController!.setupDelegateSendRight();
+        await answerDelegations([bobDelegation(sendAs: true)]);
+        composerController!.identitySelected.value = Identity(email: DelegationFixtures.bobAddress);
+
+        DelegatedSendMode choosable({required bool isOnBehalfChosen}) =>
+            DelegatedSendMode(right: DelegateSendRight.choosable, isOnBehalfChosen: isOnBehalfChosen, writer: aliceWriter);
+
+        composerController!.applyDelegatedSendMode(choosable(isOnBehalfChosen: false));
+        expect(composerController!.contextMenuActionTypes, contains(ComposerActionType.sendAnonymously));
+
+        composerController!.applyDelegatedSendMode(
+          DelegatedSendMode(right: DelegateSendRight.pending, isOnBehalfChosen: false, writer: aliceWriter),
+        );
+        expect(composerController!.contextMenuActionTypes, isNot(contains(ComposerActionType.sendAnonymously)));
+
+        composerController!.applyDelegatedSendMode(choosable(isOnBehalfChosen: true));
+        expect(composerController!.contextMenuActionTypes, isNot(contains(ComposerActionType.sendAnonymously)));
+
+        composerController!.applyDelegatedSendMode(
+          DelegatedSendMode(right: DelegateSendRight.onBehalfOnly, isOnBehalfChosen: false, writer: aliceWriter),
+        );
+        expect(composerController!.contextMenuActionTypes, isNot(contains(ComposerActionType.sendAnonymously)));
       });
     });
 

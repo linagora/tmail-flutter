@@ -6809,4 +6809,40 @@ class AppLocalizations {
     );
   }
 
+  String get sendOnBehalf {
+    return Intl.message(
+      'Send on behalf',
+      name: 'sendOnBehalf',
+    );
+  }
+
+  String get sendOnBehalfEnabled {
+    return Intl.message(
+      'Your address will show as the sender',
+      name: 'sendOnBehalfEnabled',
+    );
+  }
+
+  String get sendOnBehalfDisabled {
+    return Intl.message(
+      'Sending on behalf is turned off',
+      name: 'sendOnBehalfDisabled',
+    );
+  }
+
+  String delegatedMailboxSendsAs(String name, String email) {
+    return Intl.message(
+      'You are in the mailbox of $name ($email). Emails you send from here go out as $name.',
+      name: 'delegatedMailboxSendsAs',
+      args: [name, email],
+    );
+  }
+
+  String delegatedMailboxSendsOnBehalf(String name, String email) {
+    return Intl.message(
+      'You are in the mailbox of $name ($email). Emails you send from here go out on behalf of $name: they show you as the sender.',
+      name: 'delegatedMailboxSendsOnBehalf',
+      args: [name, email],
+    );
+  }
 }

@@ -31,7 +31,7 @@ class SwitchDelegatedMailboxStandaloneScenario extends BaseTestScenario
 
     final composer = robots.composerRobot();
     await robots.threadRobot().openComposer();
-    await composer.recipient.openFromField();
+    // A delegated mailbox sends in the owner's name, so From shows without opening it.
     await composer.recipient.assertion.expectFromSelected(
       DelegationStandaloneScenarioMixin.ownerAddress,
     );

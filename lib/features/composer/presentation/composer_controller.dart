@@ -87,6 +87,8 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_em
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_template_id_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_list_identities_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_selected_identity_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/delegate_sender_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/manager/delegated_send_mode_tracker.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/update_screen_display_mode_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/mixin/drag_drog_file_mixin.dart';
@@ -157,6 +159,7 @@ import 'package:workplace/presentation/model/drive_pick_state.dart';
 
 typedef ComposerReloadCacheAction = void Function();
 typedef MobileSnapshotOwner = ({AccountId accountId, UserName userName});
+typedef MessageRecipients = ({Set<EmailAddress> to, Set<EmailAddress> cc, Set<EmailAddress> bcc, Set<EmailAddress> replyTo});
 
 class ComposerController extends BaseController
     with
@@ -210,6 +213,9 @@ class ComposerController extends BaseController
   bool hasUserChosenSendAnonymously = false;
   /// The settings read that sets [isSendingAnonymouslyByDefault], null when the server has no settings.
   Future<void>? anonymityDefaultLoading;
+  /// The owner's rule for the delegated mailbox this composer writes from, null outside one. Set once in [onInit],
+  /// before the first frame, so the view keys its send mode providers on it without watching it.
+  DelegatedSendModeTracker? delegatedSendRight;
   final isContentHeightExceeded = Rx<bool>(false);
   final editorTextSelection = Rxn<TextSelectionModel>();
 
@@ -406,6 +412,8 @@ class ComposerController extends BaseController
     if (PlatformInfo.isAndroid) {
       initMobileAutoSave();
     }
+    final arguments = PlatformInfo.isWeb ? composerArgs : Get.arguments;
+    setupDelegateSendRight(arguments is ComposerArguments ? arguments.accountId : null);
   }
 
   @override
@@ -627,7 +635,7 @@ class ComposerController extends BaseController
       subject: subjectEmail.value ?? '',
       emailContent: emailContent,
       fromSender: arguments.presentationEmail?.from ?? {},
-      sender: teamMailboxSender,
+      sender: composerSender,
       toRecipients: listToEmailAddress.toSet(),
       ccRecipients: listCcEmailAddress.toSet(),
       bccRecipients: listBccEmailAddress.toSet(),
@@ -1122,7 +1130,19 @@ class ComposerController extends BaseController
     required ComposerArguments arguments,
     required String emailContent,
   }) async {
-    await waitForTeamAnonymityDefault();
+    // Read with the body, so an edit during the wait cannot mix two revisions.
+    final subject = subjectEmail.value ?? '';
+    final recipients = (
+      to: listToEmailAddress.toSet(),
+      cc: listCcEmailAddress.toSet(),
+      bcc: listBccEmailAddress.toSet(),
+      replyTo: listReplyToEmailAddress.toSet(),
+    );
+    // The identity and attachments belong to the same revision as the body and recipients.
+    final identity = identitySelected.value;
+    final attachments = uploadController.attachmentsUploaded;
+    final inlineAttachments = uploadController.mapInlineAttachments;
+    await waitForSendRules();
     if (!context.mounted || _isClosingComposer) {
       _sendButtonState = ButtonState.enabled;
       return;
@@ -1132,6 +1152,11 @@ class ComposerController extends BaseController
       session: session,
       accountId: accountId,
       arguments: arguments,
+      subject: subject,
+      recipients: recipients,
+      identity: identity,
+      attachments: attachments,
+      inlineAttachments: inlineAttachments,
       emailContent: emailContent,
       uploadUri: uploadUri,
     );
@@ -1285,6 +1310,11 @@ class ComposerController extends BaseController
     required Session session,
     required AccountId accountId,
     required ComposerArguments arguments,
+    required String subject,
+    required MessageRecipients recipients,
+    required Identity? identity,
+    required List<Attachment> attachments,
+    required Map<String, Attachment> inlineAttachments,
     required String emailContent,
     required Uri? uploadUri,
   }) {
@@ -1295,20 +1325,20 @@ class ComposerController extends BaseController
           accountId: accountId,
           emailActionType: arguments.emailActionType,
           ownEmailAddress: ownEmailAddress,
-          subject: subjectEmail.value ?? '',
+          subject: subject,
           emailContent: emailContent,
           fromSender: arguments.presentationEmail?.from ?? {},
-          sender: teamMailboxSender,
-          toRecipients: listToEmailAddress.toSet(),
-          ccRecipients: listCcEmailAddress.toSet(),
-          bccRecipients: listBccEmailAddress.toSet(),
-          replyToRecipients: listReplyToEmailAddress.toSet(),
+          sender: composerSenderFor(identity),
+          toRecipients: recipients.to,
+          ccRecipients: recipients.cc,
+          bccRecipients: recipients.bcc,
+          replyToRecipients: recipients.replyTo,
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
           isSendingAnonymously: sendAnonymouslyToCache,
-          identity: identitySelected.value,
-          attachments: uploadController.attachmentsUploaded,
-          inlineAttachments: uploadController.mapInlineAttachments,
+          identity: identity,
+          attachments: attachments,
+          inlineAttachments: inlineAttachments,
           outboxMailboxId: getOutboxMailboxIdForComposer(),
           sentMailboxId: getSentMailboxIdForComposer(),
           draftsEmailId: getDraftEmailId(),
@@ -2632,7 +2662,7 @@ class ComposerController extends BaseController
           subject: subjectEmail.value ?? '',
           emailContent: emailContent,
           fromSender: arguments.presentationEmail?.from ?? {},
-          sender: teamMailboxSender,
+          sender: draftSender,
           toRecipients: listToEmailAddress.toSet(),
           ccRecipients: listCcEmailAddress.toSet(),
           bccRecipients: listBccEmailAddress.toSet(),

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/base/widget/popup_item_widget.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_menu_overlay_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/composer_attachment_extension_registry_provider.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/mobile_responsive_app_bar_composer_widget.dart';
@@ -82,6 +83,8 @@ void main() {
     bool isCodeViewEnabled = false,
     bool isSendingAnonymously = false,
     VoidCallback? toggleSendAnonymouslyAction,
+    bool isSendingOnBehalf = false,
+    VoidCallback? toggleSendOnBehalfAction,
   }) {
     return WidgetFixtures.pumpResponsiveWidget(
       tester,
@@ -111,6 +114,8 @@ void main() {
           composerId: 'composer-1',
           isSendingAnonymously: isSendingAnonymously,
           toggleSendAnonymouslyAction: toggleSendAnonymouslyAction,
+          isSendingOnBehalf: isSendingOnBehalf,
+          toggleSendOnBehalfAction: toggleSendOnBehalfAction,
         ),
       ),
       logicalSize: Size(width, 640),
@@ -270,6 +275,46 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(toggles, 1);
+    });
+  });
+
+  group('Send on behalf item:', () {
+    const sendOnBehalfKey = Key(UiKeys.sendOnBehalfPopupItem);
+
+    Future<void> openMore(WidgetTester tester) async {
+      await tester.tap(find.byType(PopupMenuOverlayWidget));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('SHOULD NOT list the item WHEN the owner does not let me choose', (tester) async {
+      addTearDown(() => WidgetFixtures.resetResponsive(tester));
+      await pumpBar(tester, 1024, isSendingOnBehalf: true);
+      await openMore(tester);
+
+      expect(find.byKey(const Key(UiKeys.saveDraftPopupItem)), findsOneWidget);
+      expect(find.byKey(sendOnBehalfKey), findsNothing);
+    });
+
+    testWidgets('SHOULD toggle sending on behalf WHEN the item is tapped', (tester) async {
+      addTearDown(() => WidgetFixtures.resetResponsive(tester));
+      var toggles = 0;
+      await pumpBar(tester, 1024, toggleSendOnBehalfAction: () => toggles++);
+      await openMore(tester);
+
+      expect(tester.widget<PopupItemWidget>(find.byKey(sendOnBehalfKey)).isSelected, isFalse);
+
+      await tester.tap(find.byKey(sendOnBehalfKey));
+      await tester.pumpAndSettle();
+
+      expect(toggles, 1);
+    });
+
+    testWidgets('SHOULD mark the item as selected WHEN the composer already sends on behalf', (tester) async {
+      addTearDown(() => WidgetFixtures.resetResponsive(tester));
+      await pumpBar(tester, 1024, isSendingOnBehalf: true, toggleSendOnBehalfAction: () {});
+      await openMore(tester);
+
+      expect(tester.widget<PopupItemWidget>(find.byKey(sendOnBehalfKey)).isSelected, isTrue);
     });
   });
 }

@@ -9,66 +9,106 @@ import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tabl
 import '../../../../../fixtures/widget_fixtures.dart';
 
 void main() {
-  final sendAnonymouslyButton = find.byKey(const ValueKey(UiKeys.sendAnonymouslyButton));
+  group('Send anonymously button:', _sendAnonymouslyTests);
+  group('Send on behalf button:', _sendOnBehalfTests);
+}
 
-  Future<void> pumpBottomBar(
-    WidgetTester tester, {
-    bool isSendingAnonymously = false,
-    VoidCallback? toggleSendAnonymouslyAction,
-  }) async {
-    await WidgetFixtures.pumpResponsiveWidget(
-      tester,
-      WidgetFixtures.makeTestableWidget(
-        child: Scaffold(
-          body: TabletBottomBarComposerWidget(
-            imagePaths: ImagePaths(),
-            hasReadReceipt: false,
-            isMarkAsImportant: false,
-            deleteComposerAction: () {},
-            saveToDraftAction: () {},
-            sendMessageAction: () {},
-            requestReadReceiptAction: () {},
-            toggleMarkAsImportantAction: () {},
-            isSendingAnonymously: isSendingAnonymously,
-            toggleSendAnonymouslyAction: toggleSendAnonymouslyAction,
-          ),
+final _sendAnonymouslyButton = find.byKey(const ValueKey(UiKeys.sendAnonymouslyButton));
+
+/// Whether a composer option is on, and its button's action, absent when the button is not offered.
+typedef _Option = ({bool isOn, VoidCallback? toggle});
+
+const _Option _notOffered = (isOn: false, toggle: null);
+
+Future<void> _pumpBottomBar(WidgetTester tester, {_Option anonymously = _notOffered, _Option onBehalf = _notOffered}) async {
+  await WidgetFixtures.pumpResponsiveWidget(
+    tester,
+    WidgetFixtures.makeTestableWidget(
+      child: Scaffold(
+        body: TabletBottomBarComposerWidget(
+          imagePaths: ImagePaths(),
+          hasReadReceipt: false,
+          isMarkAsImportant: false,
+          deleteComposerAction: () {},
+          saveToDraftAction: () {},
+          sendMessageAction: () {},
+          requestReadReceiptAction: () {},
+          toggleMarkAsImportantAction: () {},
+          isSendingAnonymously: anonymously.isOn,
+          toggleSendAnonymouslyAction: anonymously.toggle,
+          isSendingOnBehalf: onBehalf.isOn,
+          toggleSendOnBehalfAction: onBehalf.toggle,
         ),
       ),
-      logicalSize: const Size(1024, 768),
-    );
-  }
+    ),
+    logicalSize: const Size(1024, 768),
+  );
+}
 
-  Color? sendAnonymouslyIconColor(WidgetTester tester) =>
-      tester.widget<TMailButtonWidget>(sendAnonymouslyButton).iconColor;
+Color? _sendAnonymouslyIconColor(WidgetTester tester) =>
+    tester.widget<TMailButtonWidget>(_sendAnonymouslyButton).iconColor;
 
-  group('Send anonymously button:', () {
-    testWidgets('SHOULD NOT show the button WHEN no team identity is selected', (tester) async {
-      addTearDown(() => WidgetFixtures.resetResponsive(tester));
-      await pumpBottomBar(tester);
+void _sendAnonymouslyTests() {
+  testWidgets('SHOULD NOT show the button WHEN no team identity is selected', (tester) async {
+    addTearDown(() => WidgetFixtures.resetResponsive(tester));
+    await _pumpBottomBar(tester);
 
-      expect(sendAnonymouslyButton, findsNothing);
-    });
+    expect(_sendAnonymouslyButton, findsNothing);
+  });
 
-    testWidgets('SHOULD toggle sending anonymously once WHEN a team identity is selected and the button is tapped', (tester) async {
-      addTearDown(() => WidgetFixtures.resetResponsive(tester));
-      var toggles = 0;
-      await pumpBottomBar(tester, toggleSendAnonymouslyAction: () => toggles++);
+  testWidgets('SHOULD toggle sending anonymously once WHEN a team identity is selected and the button is tapped', (tester) async {
+    addTearDown(() => WidgetFixtures.resetResponsive(tester));
+    var toggles = 0;
+    await _pumpBottomBar(tester, anonymously: (isOn: false, toggle: () => toggles++));
 
-      expect(sendAnonymouslyIconColor(tester), TabletBottomBarComposerWidgetStyle.iconColor);
-      expect(find.byTooltip('Send anonymously'), findsOneWidget);
+    expect(_sendAnonymouslyIconColor(tester), TabletBottomBarComposerWidgetStyle.iconColor);
+    expect(find.byTooltip('Send anonymously'), findsOneWidget);
 
-      await tester.tap(sendAnonymouslyButton);
-      await tester.pump();
+    await tester.tap(_sendAnonymouslyButton);
+    await tester.pump();
 
-      expect(toggles, 1);
-    });
+    expect(toggles, 1);
+  });
 
-    testWidgets('SHOULD show the button as selected WHEN the composer already sends anonymously', (tester) async {
-      addTearDown(() => WidgetFixtures.resetResponsive(tester));
-      await pumpBottomBar(tester, isSendingAnonymously: true, toggleSendAnonymouslyAction: () {});
+  testWidgets('SHOULD show the button as selected WHEN the composer already sends anonymously', (tester) async {
+    addTearDown(() => WidgetFixtures.resetResponsive(tester));
+    await _pumpBottomBar(tester, anonymously: (isOn: true, toggle: () {}));
 
-      expect(sendAnonymouslyIconColor(tester), TabletBottomBarComposerWidgetStyle.selectedIconColor);
-      expect(find.byTooltip('Turn off anonymous sending'), findsOneWidget);
-    });
+    expect(_sendAnonymouslyIconColor(tester), TabletBottomBarComposerWidgetStyle.selectedIconColor);
+    expect(find.byTooltip('Turn off anonymous sending'), findsOneWidget);
+  });
+}
+
+void _sendOnBehalfTests() {
+  final sendOnBehalfButton = find.byKey(const ValueKey(UiKeys.sendOnBehalfButton));
+
+  Color? sendOnBehalfIconColor(WidgetTester tester) => tester.widget<TMailButtonWidget>(sendOnBehalfButton).iconColor;
+
+  testWidgets('SHOULD NOT show the button WHEN the owner does not let me choose', (tester) async {
+    addTearDown(() => WidgetFixtures.resetResponsive(tester));
+    await _pumpBottomBar(tester, onBehalf: (isOn: true, toggle: null));
+
+    expect(sendOnBehalfButton, findsNothing);
+  });
+
+  testWidgets('SHOULD toggle sending on behalf once WHEN the button is tapped', (tester) async {
+    addTearDown(() => WidgetFixtures.resetResponsive(tester));
+    var toggles = 0;
+    await _pumpBottomBar(tester, onBehalf: (isOn: false, toggle: () => toggles++));
+
+    expect(sendOnBehalfIconColor(tester), TabletBottomBarComposerWidgetStyle.iconColor);
+    expect(find.byTooltip('Send on behalf'), findsOneWidget);
+
+    await tester.tap(sendOnBehalfButton);
+    await tester.pump();
+
+    expect(toggles, 1);
+  });
+
+  testWidgets('SHOULD show the button as selected WHEN the composer already sends on behalf', (tester) async {
+    addTearDown(() => WidgetFixtures.resetResponsive(tester));
+    await _pumpBottomBar(tester, onBehalf: (isOn: true, toggle: () {}));
+
+    expect(sendOnBehalfIconColor(tester), TabletBottomBarComposerWidgetStyle.selectedIconColor);
   });
 }

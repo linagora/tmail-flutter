@@ -18,6 +18,13 @@ import 'package:tmail_ui_user/main/providers/app_toast_provider.dart';
 import '../../../../fixtures/delegation_fixtures.dart';
 import '../../../../fixtures/recording_app_toast.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
+import 'package:delegation/model/delegated_account.dart';
+import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:jmap_dart_client/jmap/core/session/session.dart';
+import 'package:tmail_ui_user/features/delegation/domain/usecases/get_delegated_accounts_interactor.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegated_account_providers.dart';
+
+import '../../../../fixtures/delegated_to_me_fakes.dart';
 
 class _FakeSwitchView implements AccountSwitchView {
   @override
@@ -180,5 +187,65 @@ void main() {
       appToast.errorMessages,
       [AppLocalizations().couldNotReturnToYourMailbox],
     );
+  });
+
+  group('send mode tooltip', () {
+    late FakeDelegatedAccountRepository delegatedAccounts;
+
+    Finder tooltipSaying(String message) => find.byWidgetPredicate((widget) => widget is Tooltip && widget.message == message);
+
+    Future<void> showBob(WidgetTester tester, Session session) async {
+      delegatedAccounts = FakeDelegatedAccountRepository();
+      final shown = ProviderContainer(overrides: [
+        accountSwitchProvider.overrideWith(() => switchNotifier),
+        accountSwitchViewFactoryProvider.overrideWithValue((_) => _FakeSwitchView()),
+        appToastProvider.overrideWithValue(appToast.toast),
+        getDelegatedAccountsInteractorProvider.overrideWithValue(GetDelegatedAccountsInteractor(delegatedAccounts)),
+      ]);
+      addTearDown(shown.dispose);
+      shown.read(activeAccountProvider.notifier).applySession(session);
+      shown.read(activeAccountProvider.notifier).select(DelegationFixtures.bobAccountId);
+      await tester.pumpWidget(_app(shown));
+      await tester.pump();
+    }
+
+    Future<void> answerSendAs(WidgetTester tester, bool? sendAs) async {
+      delegatedAccounts.pendingLoads.single.complete([
+        DelegatedAccount(id: Id('bob-delegation'), username: DelegationFixtures.bobAddress, sendAs: sendAs),
+      ]);
+      await tester.pump();
+    }
+
+    final asOwner = AppLocalizations().delegatedMailboxSendsAs(DelegationFixtures.bobAddress, DelegationFixtures.bobAddress);
+    final onBehalf = AppLocalizations().delegatedMailboxSendsOnBehalf(DelegationFixtures.bobAddress, DelegationFixtures.bobAddress);
+
+    testWidgets('SHOULD say emails go out on the owner\'s behalf WHEN the owner only lets me send on their behalf', (tester) async {
+      await showBob(tester, DelegationFixtures.withSendAs(DelegationFixtures.session()));
+      await answerSendAs(tester, false);
+
+      expect(tooltipSaying(onBehalf), findsOneWidget);
+      expect(tooltipSaying(asOwner), findsNothing);
+    });
+
+    testWidgets('SHOULD say emails go out as the owner WHEN the owner lets me send as them', (tester) async {
+      await showBob(tester, DelegationFixtures.withSendAs(DelegationFixtures.session()));
+      await answerSendAs(tester, true);
+
+      expect(tooltipSaying(asOwner), findsOneWidget);
+    });
+
+    testWidgets('SHOULD say emails go out as the owner WHILE the right is read', (tester) async {
+      await showBob(tester, DelegationFixtures.withSendAs(DelegationFixtures.session()));
+
+      expect(tooltipSaying(asOwner), findsOneWidget);
+      await answerSendAs(tester, true);
+    });
+
+    testWidgets('SHOULD say emails go out as the owner, without reading my delegations, WHEN the server cannot limit sending', (tester) async {
+      await showBob(tester, DelegationFixtures.session());
+
+      expect(tooltipSaying(asOwner), findsOneWidget);
+      expect(delegatedAccounts.pendingLoads, isEmpty);
+    });
   });
 }

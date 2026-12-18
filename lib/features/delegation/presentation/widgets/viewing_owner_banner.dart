@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/delegation/domain/extensions/session_delegation_extension.dart';
+import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/account_switch_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/model/shown_account_capabilities.dart';
@@ -11,6 +13,7 @@ import 'package:tmail_ui_user/features/delegation/presentation/utils/account_swi
 import 'package:tmail_ui_user/features/delegation/presentation/widgets/account_switcher_avatar.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/providers/delegate_providers.dart';
+import 'package:tmail_ui_user/features/delegation/presentation/providers/delegated_send_as_provider.dart';
 
 /// "Viewing [Owner] ✕" chip for the desktop thread action row (Reload / Select all / Filter).
 ///
@@ -56,21 +59,45 @@ class ViewingOwnerBanner extends ConsumerWidget {
         child: ConstrainedBox(
           key: bannerKey,
           constraints: const BoxConstraints(maxWidth: maxWidth),
-          child: LinagoraDismissibleChip(
-            label: label,
-            dismissTooltip: l10n.backToYourMailbox,
-            dismissButtonKey: dismissKey,
-            style: chipStyle,
-            onDismissed: () => switchShownAccountOrToastFailure(
-              context: context,
-              ref: ref,
-              shown: activeAccount,
-              targetAccountId: activeAccount.personalAccountId,
+          child: Tooltip(
+            message: _sendModeMessage(
+              ref,
+              l10n,
+              activeAccount,
+              ownerName ?? ownerEmail,
             ),
-            leading: accountSwitcherAvatar(ownerEmail, 20, name: ownerName),
+            child: LinagoraDismissibleChip(
+              label: label,
+              dismissTooltip: l10n.backToYourMailbox,
+              dismissButtonKey: dismissKey,
+              style: chipStyle,
+              onDismissed: () => switchShownAccountOrToastFailure(
+                context: context,
+                ref: ref,
+                shown: activeAccount,
+                targetAccountId: activeAccount.personalAccountId,
+              ),
+              leading: accountSwitcherAvatar(ownerEmail, 20, name: ownerName),
+            ),
           ),
         ),
       ),
     );
+  }
+
+  /// Whose name what I send from here goes out in, read only when the server lets the owner limit it.
+  static String _sendModeMessage(
+    WidgetRef ref,
+    AppLocalizations l10n,
+    ActiveAccount mailbox,
+    String ownerName,
+  ) {
+    final ownerEmail = mailbox.ownerEmailAddress;
+    final isOnBehalfOnly =
+        mailbox.session.supportsDelegateSendAs &&
+        ref.watch(delegatedSendAsProvider(mailbox)).value == false;
+    return isOnBehalfOnly
+        ? l10n.delegatedMailboxSendsOnBehalf(ownerName, ownerEmail)
+        : l10n.delegatedMailboxSendsAs(ownerName, ownerEmail);
   }
 }

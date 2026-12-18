@@ -6493,5 +6493,47 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "sendOnBehalf": "Өмнөөс нь илгээх",
+  "@sendOnBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfEnabled": "Таны хаяг илгээгчээр харагдана",
+  "@sendOnBehalfEnabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "sendOnBehalfDisabled": "Эзний нэрээр илгээх идэвхгүй боллоо",
+  "@sendOnBehalfDisabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatedMailboxSendsAs": "Та {name} ({email})-ийн шуудангийн хайрцагт байна. Эндээс илгээсэн имэйл {name}-ийн нэрээр илгээгдэнэ.",
+  "@delegatedMailboxSendsAs": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
+  },
+  "delegatedMailboxSendsOnBehalf": "Та {name} ({email})-ийн шуудангийн хайрцагт байна. Эндээс илгээсэн имэйл {name}-ийн өмнөөс илгээгдэж, таныг илгээгчээр харуулна.",
+  "@delegatedMailboxSendsOnBehalf": {
+    "type": "text",
+    "placeholders_order": [
+      "name",
+      "email"
+    ],
+    "placeholders": {
+      "name": {},
+      "email": {}
+    }
   }
 }

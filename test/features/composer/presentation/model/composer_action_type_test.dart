@@ -7,6 +7,7 @@ void main() {
       expect(ComposerActionType.markAsImportant.keepsComposerOpen, isTrue);
       expect(ComposerActionType.requestReadReceipt.keepsComposerOpen, isTrue);
       expect(ComposerActionType.sendAnonymously.keepsComposerOpen, isTrue);
+      expect(ComposerActionType.sendOnBehalf.keepsComposerOpen, isTrue);
     });
 
     test('is false for actions that close or leave the composer', () {
