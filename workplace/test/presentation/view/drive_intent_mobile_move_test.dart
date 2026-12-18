@@ -22,6 +22,7 @@ import 'drive_intent_mobile_fakes.dart';
 
 void main() {
   _outcomeTests();
+  _documentShapeTests();
   _dismissalTests();
   _closeTests();
   _pageTests();
@@ -52,6 +53,21 @@ void _outcomeTests() {
     });
   }
 
+  testWidgets('MOVE returns a creation error', (tester) async {
+    final error = StateError('creation failed');
+    final move = await _openMove(tester, creationError: error);
+    expect(await move.moveResult, isA<DriveMoveFailed>().having((failed) => failed.error, 'error', error));
+  });
+
+  testWidgets('MOVE returns a page load failure', (tester) async {
+    final move = await _openMove(tester);
+    move.httpFailure(isMainFrame: true);
+    await tester.pumpAndSettle();
+    expect(await move.moveResult, _pageLoadFailure);
+  });
+}
+
+void _documentShapeTests() {
   testWidgets('MOVE accepts a single Cozy document', (tester) async {
     final move = await _openMove(tester);
     await move.sendMove(message('done', extra: {
@@ -91,19 +107,6 @@ void _outcomeTests() {
       );
     });
   }
-
-  testWidgets('MOVE returns a creation error', (tester) async {
-    final error = StateError('creation failed');
-    final move = await _openMove(tester, creationError: error);
-    expect(await move.moveResult, isA<DriveMoveFailed>().having((failed) => failed.error, 'error', error));
-  });
-
-  testWidgets('MOVE returns a page load failure', (tester) async {
-    final move = await _openMove(tester);
-    move.httpFailure(isMainFrame: true);
-    await tester.pumpAndSettle();
-    expect(await move.moveResult, _pageLoadFailure);
-  });
 }
 
 void _dismissalTests() {
