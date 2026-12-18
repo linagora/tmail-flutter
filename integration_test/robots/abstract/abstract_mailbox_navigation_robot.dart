@@ -6,4 +6,6 @@ abstract class AbstractMailboxNavigationRobot {
   Future<void> expandMailbox(PatrolFinder finder);
   Future<void> tapMailbox(PatrolFinder finder);
   Future<void> scrollToMailbox(PatrolFinder finder);
+
+  Future<void> pullToRefreshFolders(PatrolFinder topFolder);
 }

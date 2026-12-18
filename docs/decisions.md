@@ -243,3 +243,17 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat and Dat H. Pham, in linagora/tmail-flutter#5321.
 - Why: without the stored mismatch, the LOOKUP that follows would show the wrong file as saved at once. Keeping it longer would need a persistent store, which ADR-0121 does not have.
 - Scope: `blob_drive_result.dart`, `lookup_answer_batch.dart`, `drive_save_session_notifier.dart`, ADR-0118, ADR-0121.
+
+## 2026-12-11, [UX] The retry toast names the cause of the failure
+
+- Decision: the retry toast names the cause: "No internet connection" for `NoNetworkError`, "Connection error" for `ConnectionError`, the server message for a method-level error, "Unknown error" otherwise.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5305.
+- Why: every retry toast said "Unknown error", even offline, so an offline start gave no hint that the network was the problem.
+- Scope: `BaseController.showRetryToast`.
+
+## 2026-12-11, [UX] Folders that failed to load offline reload by themselves once the network is back
+
+- Decision: when the folder list fails with `NoNetworkError` and can be retried, the folders reload once as soon as `NetworkConnectionController` reports the network back, and the retry toast closes. A manual retry, an account switch or closing the controller cancels the wait. Mobile and web use the same rule, each with its own network controller.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5305.
+- Why: the user had to tap Retry after the network came back, though the app already knew it was online.
+- Scope: `reload_folders_when_online_mixin.dart`, `mailbox_controller.dart`, `network_connection_controller.dart`, `web_network_connection_controller.dart`.

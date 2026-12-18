@@ -15,15 +15,16 @@ class NetworkConnectionController extends GetxController {
 
   final Connectivity _connectivity;
 
-  final _internetConnectionChecker = InternetConnectionChecker.createInstance(
-    checkTimeout: _timeoutInternetConnection,
-    checkInterval: _timeIntervalInternetConnection
-  );
+  final InternetConnectionChecker _internetConnectionChecker;
 
   StreamSubscription<ConnectivityResult>? _subscription;
   StreamSubscription<InternetConnectionStatus>? _internetSubscription;
 
-  NetworkConnectionController(this._connectivity);
+  NetworkConnectionController(this._connectivity, {InternetConnectionChecker? internetConnectionChecker})
+      : _internetConnectionChecker = internetConnectionChecker ?? InternetConnectionChecker.createInstance(
+          checkTimeout: _timeoutInternetConnection,
+          checkInterval: _timeIntervalInternetConnection
+        );
 
   @override
   void onInit() {
@@ -97,6 +98,10 @@ class NetworkConnectionController extends GetxController {
   bool isNetworkConnectionAvailable() {
     return _internetConnectionStatus.value == InternetConnectionStatus.connected;
   }
+
+  /// Emits each time the internet comes back.
+  Stream<void> get internetRestored =>
+      _internetConnectionStatus.stream.where((_) => isNetworkConnectionAvailable());
 
   Future<bool> hasInternetConnection() {
     return _internetConnectionChecker.hasConnection;
