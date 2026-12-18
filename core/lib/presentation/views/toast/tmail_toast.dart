@@ -139,7 +139,7 @@ class ToastView {
     );
 
 
-    _overlayEntry = OverlayEntry(builder: (context) =>
+    final entry = _overlayEntry = OverlayEntry(builder: (context) =>
       _showWidgetBasedOnPosition(
         toastDuration != null
           ? ToastCard(child, toastDuration)
@@ -149,10 +149,11 @@ class ToastView {
     );
 
     _isVisible = true;
-    overlayState!.insert(_overlayEntry!);
+    overlayState!.insert(entry);
     if (toastDuration != null) {
       await Future.delayed(toastDuration);
-      await dismiss();
+      // A newer toast replaced this one: its own timer dismisses it.
+      if (identical(_overlayEntry, entry)) await dismiss();
     }
   }
 

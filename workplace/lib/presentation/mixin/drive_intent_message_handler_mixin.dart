@@ -1,9 +1,7 @@
 import 'dart:async';
 
-import 'package:core/presentation/views/button/tmail_button_widget.dart';
 import 'package:core/utils/app_logger.dart';
 import 'package:flutter/material.dart';
-import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:workplace/domain/entity/drive_move_outcome.dart';
 import 'package:workplace/domain/entity/workplace_intent.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
@@ -232,11 +230,10 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
         final parse = parseMoveResult;
         if (parse != null) {
           final outcome = parse(msg.document);
-          if (outcome is DriveMoveFailed) {
-            _failWith('drive page sent a malformed MOVE result', outcome.error);
-          } else {
-            _finish(outcome);
+          if (outcome is DriveMoveDoneUnreadable) {
+            logError('driveIntent: drive page sent a malformed MOVE result', exception: outcome.error);
           }
+          _finish(outcome);
           break;
         }
         log('driveIntent: done received, docs: ${msg.documents.map((d) => '{id:${d.id}, name:${d.name}, size:${d.size}, mimeType:${d.mimeType}').join(', ')}');
@@ -269,32 +266,6 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
   void cancel() => _finish(
     isMove ? const DriveMoveCancelled() : const DrivePickOutcomeCancelled(),
   );
-
-  Widget withMoveCloseButton(Widget child, String icon) {
-    if (!isMove) return child;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        child,
-        if (!showSkeleton && !crossHidden)
-          PositionedDirectional(
-            top: 12,
-            end: 17,
-            child: PointerInterceptor(
-              child: TMailButtonWidget.fromIcon(
-                icon: icon,
-                width: 40,
-                height: 40,
-                iconSize: 24,
-                padding: const EdgeInsets.all(8),
-                tooltipMessage: MaterialLocalizations.of(context).closeButtonTooltip,
-                onTapActionCallback: cancel,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 
   @override
   void dispose() {

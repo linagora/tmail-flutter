@@ -92,6 +92,9 @@ class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
     ));
   }
 
+  /// False once another account is shown or the store was cleared since [scope] was made.
+  bool isCurrent(EmailResultsScope scope) => _accepts(scope);
+
   bool _accepts(EmailResultsScope scope) =>
       scope.generation == _generation &&
       ref.read(activeAccountProvider)?.accountId == scope.accountId;

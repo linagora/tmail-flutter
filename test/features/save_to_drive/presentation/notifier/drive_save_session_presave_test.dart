@@ -254,4 +254,42 @@ void main() {
     upload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
     await flush();
   });
+
+  test('a save on a second email waits for that email\'s own LOOKUP', () async {
+    container.read(lookupProvider.notifier).register(
+          DriveLookupTarget(
+            session: account.session,
+            accountId: account.accountId,
+            emailId: EmailId(Id('email-2')),
+            blobIds: [Id('blob-3')],
+          ),
+        );
+    final pending = Completer<DriveLookupAnswer>();
+    client.lookupAnswers
+      ..add(Future.value(answered({'blob-1': null})))
+      ..add(pending.future);
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+    client.outcomes['blob-3'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'h')));
+    final second = makeSaveTarget(account, 'blob-3', emailId: 'email-2');
+
+    save();
+    container.read(saveProvider.notifier).saveOne(second);
+    await flush();
+    await flush();
+
+    expect(client.uploadedBlobIds, ['blob-1']);
+    expect(container.read(saveProvider)[second.blobKey], BlobActivity.queued);
+
+    pending.complete(DriveLookupAnswered({
+      '${account.accountId.id.value}:email-2:blob-3': 'file-3',
+    }, const {}));
+    await flush();
+    await flush();
+
+    expect(client.uploadedBlobIds, ['blob-1']);
+    expect(
+      container.read(saveToDriveResultsProvider.notifier).resultOf(second.emailKey, 'blob-3'),
+      isA<BlobFoundResult>(),
+    );
+  });
 }

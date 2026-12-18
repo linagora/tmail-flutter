@@ -14,6 +14,13 @@ final class DriveMoveCancelled extends DriveMoveOutcome {
   const DriveMoveCancelled();
 }
 
+/// Drive answered done, but Mail cannot read which files moved.
+final class DriveMoveDoneUnreadable extends DriveMoveOutcome {
+  final Object error;
+
+  const DriveMoveDoneUnreadable(this.error);
+}
+
 final class DriveMoveFailed extends DriveMoveOutcome {
   final Object error;
 

@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/app_toast.dart';
+import 'package:core/presentation/utils/responsive_utils.dart';
+import 'package:core/presentation/views/toast/tmail_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,9 +15,12 @@ import 'package:tmail_ui_user/features/delegation/domain/model/active_account.da
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_access_exceptions.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_access_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
@@ -24,6 +30,7 @@ import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_run
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
+import 'package:workplace/domain/entity/drive_move_outcome.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
@@ -90,26 +97,39 @@ void main() {
   setUp(() {
     toast = _RecordingToast();
     Get.put<AppToast>(toast);
+    Get.put(ImagePaths());
+    Get.put(ResponsiveUtils());
     client = FakeDriveIntentClient();
     blobAccess = FakeUnauthenticatedBlobAccessApi();
   });
 
-  tearDown(Get.reset);
+  tearDown(() async {
+    await ToastView.dismiss();
+    Get.reset();
+  });
 
   Future<AppLocalizations> pumpApp(WidgetTester tester) async {
     late BuildContext context;
-    await tester.pumpWidget(GetMaterialApp(
-      localizationsDelegates: const [AppLocalizationsDelegate()],
-      home: Builder(builder: (c) {
-        context = c;
-        return const SizedBox();
-      }),
+    // Get.overlayContext sits above every overlay entry, so a toast needs this outer Overlay.
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Overlay(initialEntries: [
+        OverlayEntry(
+          builder: (_) => GetMaterialApp(
+            localizationsDelegates: const [AppLocalizationsDelegate()],
+            home: Builder(builder: (c) {
+              context = c;
+              return const SizedBox();
+            }),
+          ),
+        ),
+      ]),
     ));
     await tester.pumpAndSettle();
     return AppLocalizations.of(context);
   }
 
-  ProviderContainer makeContainer({WorkplaceAccessModeRunner? runner}) {
+  ProviderContainer makeContainer({WorkplaceAccessModeRunner? runner, bool hasDrive = true}) {
     final container = ProviderContainer.test(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
@@ -121,7 +141,7 @@ void main() {
         saveToDriveAvailabilityProvider.overrideWithValue(
           SaveToDriveAvailability(
             account: account,
-            platformUrl: Uri.https('drive.example.com'),
+            platformUrl: hasDrive ? Uri.https('drive.example.com') : null,
             unsupported: const {},
           ),
         ),
@@ -141,7 +161,7 @@ void main() {
       await body(tester);
       openContainer?.dispose();
       openContainer = null;
-      await tester.pump();
+      await tester.pump(const Duration(seconds: 9)); // a pill toast's own timer
     });
   }
 
@@ -151,7 +171,15 @@ void main() {
     }
   }
 
-  savingTest('a saved file ends with the saved toast', (tester) async {
+  Finder pillOf(AppLocalizations l) => find.widgetWithText(OutlinedButton, l.organize);
+
+  Future<void> tapPill(WidgetTester tester, AppLocalizations l) async {
+    await tester.tap(pillOf(l));
+    await flush(tester);
+  }
+
+  // A save with a Drive URL ends with the Organize pill toast (core pill_toast_test), not the plain one.
+  savingTest('a saved file ends with the pill toast instead of the plain one', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     client.outcomes['blob-1'] =
@@ -160,7 +188,9 @@ void main() {
     container.read(sessionProvider.notifier).saveOne(first);
     await flush(tester);
 
-    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
+    expect(toast.messages, isEmpty);
+    expect(pillOf(l), findsOneWidget);
+    expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-1']?.showsSaved, isTrue);
   });
 
   savingTest('a size mismatch ends with the upload failure toast', (tester) async {
@@ -331,9 +361,158 @@ void main() {
     firstUpload.complete(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
     await flush(tester);
 
-    expect(toast.messages, [
-      'error:${l.couldNotSaveTheAttachment}',
-      'success:${l.savedToTwakeDrive}',
-    ]);
+    expect(toast.messages, ['error:${l.couldNotSaveTheAttachment}']);
+    expect(pillOf(l), findsOneWidget);
+    expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-2']?.showsSaved, isTrue);
+  });
+
+  savingTest('only the last toast of a run carries the pill', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = firstUpload.future;
+    client.outcomes['blob-2'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush(tester);
+    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    await flush(tester);
+
+    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
+    expect(pillOf(l), findsOneWidget);
+    await tapPill(tester, l);
+    expect(client.moveConfigs.single.fileIds, ['f1', 'f2']);
+  });
+
+  savingTest('a run that ends on a failure still offers Organize for the saved files', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = firstUpload.future;
+    client.outcomes['blob-2'] = Future.value(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush(tester);
+    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    await flush(tester);
+
+    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
+    expect(find.text(l.couldNotSaveTheAttachment), findsOneWidget);
+    await tapPill(tester, l);
+    expect(client.moveConfigs.single.fileIds, ['f1']);
+  });
+
+  savingTest('a run that ends on a LOOKUP hit still offers Organize', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = firstUpload.future;
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush(tester);
+    // Drive already holds blob-2: the queued file is skipped, not uploaded.
+    final results = container.read(saveToDriveResultsProvider.notifier);
+    results.writeSaveOutcome(
+      EmailResultsScope(
+        accountId: account.accountId,
+        emailKey: first.emailKey,
+        generation: results.generation,
+      ),
+      'blob-2',
+      BlobSavedResult(const DriveStoredFile(fileId: 'f2'), DateTime.now()),
+    );
+    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    await flush(tester);
+
+    expect(client.uploadedBlobIds, ['blob-1']);
+    expect(pillOf(l), findsOneWidget);
+    await tapPill(tester, l);
+    expect(client.moveConfigs.single.fileIds, ['f1']);
+  });
+
+  savingTest('a second run starts with an empty saved list', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    client.outcomes['blob-2'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    await flush(tester);
+    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush(tester);
+    await tapPill(tester, l);
+
+    expect(client.moveConfigs.single.fileIds, ['f2']);
+  });
+
+  savingTest('no pill when Drive has no platform URL', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer(hasDrive: false);
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(toast.messages, ['error:${l.saveToDriveNotAvailable}']);
+    expect(pillOf(l), findsNothing);
+  });
+
+  savingTest('a run over two emails of a conversation organizes both from the first folder', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = firstUpload.future;
+    client.outcomes['blob-2'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2', dirId: 'dir-b')));
+    final otherEmail = makeSaveTarget(account, 'blob-2', emailId: 'email-2');
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(otherEmail);
+    await flush(tester);
+    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1', dirId: 'dir-a')));
+    await flush(tester);
+    client.moveAnswer = Future.value(const DriveMoveDone([
+      DriveStoredFile(fileId: 'f1', dirId: 'new-dir'),
+      DriveStoredFile(fileId: 'f2', dirId: 'new-dir'),
+    ]));
+    await tapPill(tester, l);
+
+    final config = client.moveConfigs.single;
+    expect(config.fileIds, ['f1', 'f2']);
+    expect(config.defaultDirId, 'dir-a');
+    final results = container.read(saveToDriveResultsProvider.notifier);
+    expect(results.resultOf(first.emailKey, 'blob-1'), isA<BlobSavedResult>().having((r) => r.file.dirId, 'dirId', 'new-dir'));
+    expect(results.resultOf(otherEmail.emailKey, 'blob-2'), isA<BlobSavedResult>().having((r) => r.file.dirId, 'dirId', 'new-dir'));
+  });
+
+  savingTest('the pill still organizes and records the move after the view is left', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f1', dirId: 'saved-dir')));
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+    view.close();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(container.exists(sessionProvider), isFalse);
+    client.moveAnswer = Future.value(const DriveMoveDone([
+      DriveStoredFile(fileId: 'f1', dirId: 'new-dir', path: '/Docs/a.pdf'),
+    ]));
+    await tapPill(tester, l);
+
+    expect(client.moveConfigs.single.fileIds, ['f1']);
+    expect(
+      container.read(saveToDriveResultsProvider.notifier).resultOf(first.emailKey, 'blob-1'),
+      isA<BlobSavedResult>().having((r) => r.file.dirId, 'dirId', 'new-dir'),
+    );
+    expect(toast.messages, ['success:${l.movedTo('/Docs')}']);
   });
 }
