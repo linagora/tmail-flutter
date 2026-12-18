@@ -86,13 +86,32 @@ void main() {
       expect(emailUnsubscribe!.httpLinks, ['https://e.com/u?a=1,2', 'http://f.com/x']);
     });
 
+    test('parsingUnsubscribe ignores http entries without a host', () {
+      final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<http:example.com>, <https:///unsub>, <mailto:a@b.com>');
+      expect(emailUnsubscribe!.httpLinks, isEmpty);
+      expect(emailUnsubscribe.mailtoLinks, ['mailto:a@b.com']);
+    });
+
+    test('parsingUnsubscribe reads the http scheme case-insensitively', () {
+      final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<HTTPS://EXAMPLE.COM/U>');
+      expect(emailUnsubscribe!.httpLinks, ['HTTPS://EXAMPLE.COM/U']);
+    });
+
     test('parsingUnsubscribe parses a 100 KB header in linear time', () {
       final header = List.filled(4000, '<https://example.com/u?id=12345>').join(', ');
       final stopwatch = Stopwatch()..start();
       final emailUnsubscribe = EmailUtils.parsingUnsubscribe(header);
       expect(emailUnsubscribe!.httpLinks, hasLength(4000));
-      // Linear parsing takes milliseconds; a quadratic scan of 100 KB takes
-      // minutes, so the bound stays far from slow CI machines.
+      // Well-formed entries never backtrack, so this pins the ordinary large
+      // header. 10 s keeps the bound far from slow CI machines.
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
+    test('parsingUnsubscribe parses 100 KB of unclosed angle brackets in linear time', () {
+      final stopwatch = Stopwatch()..start();
+      expect(EmailUtils.parsingUnsubscribe('<' * 100000), isNull);
+      expect(EmailUtils.parsingUnsubscribe('<a' * 50000), isNull);
+      // Linear parsing takes milliseconds, a quadratic scan of 100 KB takes minutes.
       expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
     });
 
