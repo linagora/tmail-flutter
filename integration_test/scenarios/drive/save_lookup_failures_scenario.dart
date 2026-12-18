@@ -91,18 +91,19 @@ class SaveLookupFailuresScenario extends SaveToDriveE2eScenario {
     // The released rule would hold the next create too.
     await _gate.reset();
 
-    // Holding the recovery LOOKUP keeps the chip checking long enough to see it.
+    // Checking shows from the reopen until the recovery LOOKUP ends (the app's 10 s HTTP timeout drops a held one):
+    // open without settling, a settling tap waits for the spinner to stop, and look for it first.
     final lookup = await _gate.add(
       DriveGateRules.lookupIntent({'action': 'hold', 'release': 'forward', 'times': 1}),
     );
-    await reopenCaseEmail('m2-u4');
+    await driveRobot.openListedEmailWithoutSettling(caseSubject('m2-u4'));
+    await driveRobot.waitForChecking(attachment);
     // The recovery LOOKUP runs 15 s or more after the dispatch.
     await waitForCondition(
       () => _gate.isHeld(lookup),
       timeout: TestTimeouts.long,
       reason: 'Expected a recovery LOOKUP',
     );
-    await driveRobot.waitForChecking(attachment);
     await _gate.release(lookup);
     await driveRobot.waitForSaveAction(attachment);
     await driveRobot.save(attachment);
