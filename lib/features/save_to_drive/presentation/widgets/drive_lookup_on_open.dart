@@ -39,9 +39,7 @@ class _DriveLookupOnOpenState extends ConsumerState<DriveLookupOnOpen> {
   Map<KeyWordIdentifier, bool>? _keywordsOf(AccountId accountId, EmailId emailId) {
     final saved = ref
             .read(saveToDriveResultsProvider)[SaveToDriveTarget.emailKeyOf(accountId, emailId)]
-            ?.blobs
-            .values
-            .any((result) => result.showsSaved) ??
+            ?.hasSaved ??
         false;
     return saved ? {...?widget.email.keywords, savedToDriveKeyword: true} : widget.email.keywords;
   }
