@@ -4,7 +4,7 @@ Date: 2026-11-27
 
 ## Status
 
-Proposed. Amended by [ADR-0124](0124-reuse-drive-token.md) (the one new exchange on `403`).
+Proposed. Amended by [ADR-0125](0125-reuse-drive-token.md) (the one new exchange on `403`).
 
 ## Reference
 
