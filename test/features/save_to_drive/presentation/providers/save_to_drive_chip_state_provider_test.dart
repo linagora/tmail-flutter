@@ -8,6 +8,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_chip_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/lookup_answer_batch.dart';
@@ -30,8 +31,11 @@ void main() {
   final account = ActiveAccount.personal(DelegationFixtures.session());
   final key = DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1');
   final emailKey = '${account.accountId.id.value}:email-1';
-  final chipState = saveToDriveChipStateProvider(key, emailKey, 'blob-1');
-  final dueChipState = saveToDriveChipStateProvider(key, emailKey, 'blob-1', hasKeyword: true);
+  final chipState = saveToDriveChipStateProvider(key, DriveChipKey(emailKey: emailKey, blobId: 'blob-1'));
+  final dueChipState = saveToDriveChipStateProvider(
+    key,
+    DriveChipKey(emailKey: emailKey, blobId: 'blob-1', hasKeyword: true),
+  );
 
   late ProviderContainer container;
   late FakeDriveIntentClient client;
