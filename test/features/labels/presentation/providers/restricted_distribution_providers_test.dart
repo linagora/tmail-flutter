@@ -135,24 +135,33 @@ void main() {
     expect(interactor.calls, [aliceAccountId]);
   });
 
-  test('loads the labels again after many failures and turns on once they hold the dr label', () {
+  test('stops retrying after the last retry, then loads again when the app comes back to the screen', () {
     fakeAsync((async) {
       final container = ProviderContainer.test(overrides: [
         restrictedDistributionLabelInteractorProvider.overrideWithValue(interactor),
       ]);
       RestrictedDistributionStatus status() => container.read(restrictedDistributionStatusProvider);
       container.listen(restrictedDistributionStatusProvider, (_, _) {});
+      binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       container.read(activeAccountProvider.notifier).applySession(labelsSession);
       interactor.throwing.add(aliceAccountId);
       async.elapse(const Duration(minutes: 2));
+      expect(interactor.calls.length, maxRestrictedDistributionLoadRetries + 1);
+
+      async.elapse(const Duration(minutes: 10));
+      expect(interactor.calls.length, maxRestrictedDistributionLoadRetries + 1);
       expect(status(), RestrictedDistributionStatus.unknown);
-      expect(interactor.calls.length, greaterThan(10));
 
       interactor.throwing.remove(aliceAccountId);
       interactor.answerLabels(aliceAccountId, [drLabel]);
-      async.elapse(const Duration(seconds: 7));
+      for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.inactive]) {
+        binding.handleAppLifecycleStateChanged(state);
+      }
+      async.elapse(Duration.zero);
 
+      expect(interactor.calls.length, maxRestrictedDistributionLoadRetries + 2);
       expect(status(), RestrictedDistributionStatus.on);
+      container.dispose();
     });
   });
 
@@ -231,16 +240,33 @@ void main() {
           SynchronizeLabelOnForegroundAction(TypeName.labelType, State('state-2'), accountId),
         ]);
 
-    test('loads the labels again on a pushed label change and keeps the status while they load', () async {
+    test('loads the labels again on a pushed label change and is unknown, not off, while they load', () async {
       pushLabelChange(aliceAccountId);
       await pumpEventQueue();
-      expect(status(), RestrictedDistributionStatus.off);
+      expect(status(), RestrictedDistributionStatus.unknown);
 
       interactor.answerLabels(aliceAccountId, [drLabel]);
       await settle();
 
       expect(status(), RestrictedDistributionStatus.on);
       expect(interactor.calls, [aliceAccountId, aliceAccountId]);
+    });
+
+    test('keeps on while the labels load again on a pushed label change', () async {
+      pushLabelChange(aliceAccountId);
+      interactor.answerLabels(aliceAccountId, [drLabel]);
+      await settle();
+      interactor.answers.remove(aliceAccountId);
+
+      pushLabelChange(aliceAccountId);
+      await pumpEventQueue();
+      expect(status(), RestrictedDistributionStatus.on);
+
+      interactor.answerLabels(aliceAccountId, [workLabel]);
+      await settle();
+
+      expect(status(), RestrictedDistributionStatus.off);
+      expect(interactor.calls, [aliceAccountId, aliceAccountId, aliceAccountId]);
     });
 
     test('does not load the labels again on a label change pushed for another account', () async {
@@ -272,10 +298,17 @@ void main() {
   });
 
   group('retryRestrictedDistributionLoad', () {
-    test('keeps retrying after many failures, waiting at most the longest default delay', () {
+    test('retries with the default backoff, waiting at most the longest default delay', () {
       expect(retryRestrictedDistributionLoad(0, Exception()), const Duration(milliseconds: 200));
-      expect(retryRestrictedDistributionLoad(10, Exception()), const Duration(milliseconds: 6400));
-      expect(retryRestrictedDistributionLoad(1000, Exception()), const Duration(milliseconds: 6400));
+      expect(
+        retryRestrictedDistributionLoad(maxRestrictedDistributionLoadRetries - 1, Exception()),
+        const Duration(milliseconds: 6400),
+      );
+    });
+
+    test('stops retrying once the last retry has failed', () {
+      expect(retryRestrictedDistributionLoad(maxRestrictedDistributionLoadRetries, Exception()), isNull);
+      expect(retryRestrictedDistributionLoad(1000, Exception()), isNull);
     });
 
     test('does not retry a programming error', () {

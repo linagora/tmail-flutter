@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:core/utils/app_logger.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:get/get.dart';
@@ -32,12 +33,20 @@ GetAllLabelInteractor restrictedDistributionLabelInteractor(Ref ref) =>
       ),
     );
 
-/// Retries without end: a status left unknown hides Forward with no banner to explain it.
-Duration? retryRestrictedDistributionLoad(int retryCount, Object error) =>
-    ProviderContainer.defaultRetry(math.min(retryCount, 5), error);
+/// About 40 seconds of default backoff, then the status stays unknown until the next push or return to the screen.
+const maxRestrictedDistributionLoadRetries = 10;
+
+/// Bounded so a failure that cannot recover, such as a refused `Label/get`, does not ask again for the life of the app.
+Duration? retryRestrictedDistributionLoad(int retryCount, Object error) {
+  if (retryCount >= maxRestrictedDistributionLoadRetries) {
+    logWarning('restrictedDistributionLoad: giving up after $retryCount retries, last error ${error.runtimeType}');
+    return null;
+  }
+  return ProviderContainer.defaultRetry(math.min(retryCount, 5), error);
+}
 
 /// One `Label/get` per shown account, whatever the label setting, again on each pushed label change and each
-/// return of the app to the screen. A failed load throws and is retried.
+/// return of the app to the screen. A failed load throws and is retried a bounded number of times.
 @Riverpod(keepAlive: true, retry: retryRestrictedDistributionLoad)
 Future<RestrictedDistributionStatus> restrictedDistributionLoad(Ref ref) async {
   final (accountId, hasLabels) = ref.watch(activeAccountProvider.select((account) => (
@@ -71,12 +80,13 @@ void _reloadOnLabelChange(Ref ref, AccountId accountId) {
   });
 }
 
-/// [RestrictedDistributionStatus.unknown] while loading or failed. A refresh of the same account keeps its value,
-/// a reload for another account does not.
+/// [RestrictedDistributionStatus.unknown] while loading or failed. A refresh of the same account keeps only `on`, the
+/// one value that is already fail-closed, so a `dr` label added meanwhile cannot leave Forward on.
 @Riverpod(keepAlive: true)
 RestrictedDistributionStatus restrictedDistributionStatus(Ref ref) {
   final load = ref.watch(restrictedDistributionLoadProvider);
-  final isLoadingWithoutValue = load.isLoading && !load.isRefreshing;
-  if (load.hasError || isLoadingWithoutValue) return RestrictedDistributionStatus.unknown;
-  return load.value ?? RestrictedDistributionStatus.unknown;
+  if (load.hasError) return RestrictedDistributionStatus.unknown;
+  if (!load.isLoading) return load.value ?? RestrictedDistributionStatus.unknown;
+  final keepsOn = load.isRefreshing && load.value == RestrictedDistributionStatus.on;
+  return keepsOn ? RestrictedDistributionStatus.on : RestrictedDistributionStatus.unknown;
 }
