@@ -3,4 +3,12 @@ abstract class AbstractEmailAssertionRobot {
   Future<void> expectLabelShownOnEmailSubject(String labelDisplayName);
   /// The reading view names [senderEmail] as the writer of a team mailbox email.
   Future<void> expectSentByLineVisible(String senderEmail);
+  Future<void> expectRestrictedDistributionBannerVisible();
+  /// Waits for the open email, then checks it shows no restricted distribution banner.
+  Future<void> expectRestrictedDistributionBannerHidden();
+  /// Waits for Reply, then checks Forward is not offered next to it.
+  Future<void> expectForwardButtonHidden();
+  Future<void> expectForwardButtonVisible();
+  /// Waits for the open more menu, then checks it does not offer Edit as new.
+  Future<void> expectEditAsNewHiddenInMoreMenu();
 }

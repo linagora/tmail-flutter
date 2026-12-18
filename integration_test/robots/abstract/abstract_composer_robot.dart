@@ -33,6 +33,8 @@ abstract class AbstractComposerRobot {
   AbstractComposerEditorLinkAssertionRobot? get editorLinks;
 
   Future<void> expectComposerViewVisible();
+  /// Lets pending frames settle, then checks no composer is open.
+  Future<void> expectComposerViewAbsent();
   /// Discards the draft if closing asks to keep it.
   Future<void> expectComposerClosedDiscardingChanges();
   /// Taps close on an unmodified composer and expects it to close without

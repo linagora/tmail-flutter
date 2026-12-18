@@ -27,8 +27,13 @@ class MobileEmailRobot extends EmailRobot implements AbstractEmailRobot {
   final AbstractEmailBodyRobot? body;
 
   @override
-  Future<void> editAsNewEmail() async {
+  Future<void> openMoreActionsMenu() async {
     await $(const ValueKey(UiKeys.emailDetailedMoreButton)).tap();
+  }
+
+  @override
+  Future<void> editAsNewEmail() async {
+    await openMoreActionsMenu();
     await $(ValueKey('${EmailActionType.editAsNewEmail.name}_action')).tap();
   }
 

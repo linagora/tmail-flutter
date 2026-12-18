@@ -6,6 +6,7 @@ import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_filter_condition.dart';
 import 'package:jmap_dart_client/jmap/mail/email/get/get_email_method.dart';
 import 'package:jmap_dart_client/jmap/mail/email/get/get_email_response.dart';
+import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:jmap_dart_client/jmap/mail/email/query/query_email_method.dart';
 import 'package:jmap_dart_client/jmap/mail/email/query/query_email_response.dart';
 import 'package:jmap_dart_client/jmap/mail/email/set/set_email_method.dart';
@@ -14,12 +15,13 @@ import 'package:model/model.dart';
 
 import 'jmap_test_client.dart';
 
-/// Changes read/star flags of emails found by subject, as another client would.
+/// Changes read/star flags or adds a keyword to emails found by subject, as another client would.
 class JmapEmailFlagsUpdater {
   Future<void> update({
     required List<String> subjects,
     bool? isRead,
     bool? isStar,
+    KeyWordIdentifier? keyword,
   }) async {
     final client = await JmapTestClient.current();
     final emailIds = await _findEmailIds(client, subjects);
@@ -33,6 +35,9 @@ class JmapEmailFlagsUpdater {
       await _set(client, emailIds.generateMapUpdateObjectMarkAsStar(
         isStar ? MarkStarAction.markStar : MarkStarAction.unMarkStar,
       ));
+    }
+    if (keyword != null) {
+      await _set(client, emailIds.generateMapUpdateObjectLabel(keyword));
     }
   }
 

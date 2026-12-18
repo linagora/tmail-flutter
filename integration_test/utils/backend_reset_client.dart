@@ -1,6 +1,7 @@
 import 'package:core/utils/app_logger.dart';
 import 'package:dio/dio.dart';
 
+import '../models/provisioning_server_label.dart';
 import 'test_backend.dart';
 
 /// Leases and releases isolated backends on the backend reset server running on the CI host.
@@ -94,6 +95,23 @@ class BackendResetClient {
     final dio = _newDio(timeout);
     try {
       await dio.post('$_resetUrl$path', data: {'token': token, ...data});
+    } finally {
+      dio.close();
+    }
+  }
+
+  /// Creates a label with a fixed keyword for a seeded user of the leased backend.
+  static Future<void> createLabel(
+    ProvisioningServerLabel label, {
+    Duration timeout = const Duration(seconds: 30),
+  }) async {
+    final token = TestBackend.current.token;
+    if (!isEnabled || token == null) {
+      throw StateError('createLabel needs a backend leased from the reset server');
+    }
+    final dio = _newDio(timeout);
+    try {
+      await dio.post('$_resetUrl/label', data: {'token': token, ...label.toJson()});
     } finally {
       dio.close();
     }

@@ -12,6 +12,7 @@ import '../abstract/abstract_thread_robot.dart';
 import '../thread_empty_trash_robot.dart';
 import '../thread_robot.dart';
 import 'web_fire_on_tap.dart';
+import 'web_thread_hover_menu_robot.dart';
 import 'web_thread_selection_robot.dart';
 import 'web_thread_viewport_robot.dart';
 
@@ -48,6 +49,7 @@ class WebThreadRobot extends ThreadRobot implements AbstractThreadRobot {
           emptyTrashRobot: WebThreadEmptyTrashRobot($),
           selectionRobot: WebThreadSelectionRobot($),
           viewport: WebThreadViewportRobot($),
+          hoverMenu: WebThreadHoverMenuRobot($),
         );
 
   @override

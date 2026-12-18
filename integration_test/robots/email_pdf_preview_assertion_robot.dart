@@ -1,6 +1,7 @@
 import 'package:core/presentation/views/dialog/edit_text_dialog_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:twake_previewer_flutter/core/widgets/top_bar_widget.dart';
 import 'package:twake_previewer_flutter/twake_pdf_previewer/widgets/pdf_pagination_widget.dart';
 
 import '../base/core_robot.dart';
@@ -44,5 +45,11 @@ class EmailPdfPreviewAssertionRobot extends CoreRobot
       return $(AppLocalizations().pdfPasswordNotProvided).exists;
     });
     expect($(EditTextDialogBuilder), findsNothing);
+  }
+
+  @override
+  void expectPrintOffered({required bool isOffered}) {
+    final topBar = $.tester.widget<TopBarWidget>(find.byType(TopBarWidget));
+    expect(topBar.printAction != null, isOffered);
   }
 }

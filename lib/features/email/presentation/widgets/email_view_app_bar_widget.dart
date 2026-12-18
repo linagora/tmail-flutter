@@ -37,6 +37,7 @@ class EmailViewAppBarWidget extends StatelessWidget {
   final EdgeInsetsGeometry? iconPadding;
   final EdgeInsetsGeometry? iconMargin;
   final EdgeInsetsGeometry? padding;
+  final bool isRestrictedEmail;
 
   EmailViewAppBarWidget({
     Key? key,
@@ -54,6 +55,7 @@ class EmailViewAppBarWidget extends StatelessWidget {
     this.iconPadding,
     this.iconMargin,
     this.padding,
+    this.isRestrictedEmail = false,
   }) : super(key: key);
 
   @override
@@ -246,7 +248,7 @@ class EmailViewAppBarWidget extends StatelessWidget {
   }) {
     if (!isInsideThreadDetailView) {
       return [
-        if (PlatformInfo.isWeb && PlatformInfo.isCanvasKit)
+        if (PlatformInfo.isWeb && PlatformInfo.isCanvasKit && !isRestrictedEmail)
           _getPrintButton(appLocalizations),
         _getMoveEmailButton(appLocalizations),
         _getMarkStarButton(appLocalizations),

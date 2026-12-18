@@ -90,4 +90,8 @@ class UiKeys {
   static const String vacationResponderSwitch = 'vacation_responder_switch';
   static const String vacationMessageEditorMobile = 'vacation_message_editor_mobile';
   static const String vacationSaveButton = 'vacation_save_button';
+
+  // Restricted distribution
+  static const String restrictedDistributionBanner = 'restricted_distribution_banner';
+  static const String emailTileMoreActionsButton = 'email_tile_more_actions_button';
 }

@@ -10,6 +10,8 @@ import 'package:tmail_ui_user/features/base/widget/popup_menu/popup_submenu_cont
 import 'package:tmail_ui_user/features/email/presentation/model/context_item_email_action.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/popup_menu_item_email_action.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_action_reactor/email_action_reactor.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
+import 'package:tmail_ui_user/features/labels/presentation/extensions/restricted_distribution_reader.dart';
 import 'package:tmail_ui_user/features/labels/presentation/mixin/label_sub_menu_mixin.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_item_context_menu.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_list_context_menu.dart';
@@ -70,7 +72,7 @@ mixin EmailMoreActionContextMenu on LabelSubMenuMixin {
     final canPermanentlyDelete = isDrafts || isSpam || isTrash;
     final shouldShowLabelAs = params.isLabelAvailable;
 
-    return [
+    return RestrictedDistribution.allowedActions([
       isRead ? EmailActionType.markAsUnread : EmailActionType.markAsRead,
       EmailActionType.moveToMailbox,
       if (shouldShowLabelAs) EmailActionType.labelAs,
@@ -82,7 +84,7 @@ mixin EmailMoreActionContextMenu on LabelSubMenuMixin {
         isSpam ? EmailActionType.unSpam : EmailActionType.moveToSpam,
       if (!isArchive && !isChildOfTeam) EmailActionType.archiveMessage,
       if (!isDrafts && !isTemplates) EmailActionType.editAsNewEmail,
-    ];
+    ], isRestrictedEmail: readIsRestrictedEmail(params.context, params.email));
   }
 
   Future<void> _openBottomSheet(
@@ -127,6 +129,7 @@ mixin EmailMoreActionContextMenu on LabelSubMenuMixin {
         actionType,
         appLocalizations,
         params.imagePaths,
+        key: '${actionType.name}_action',
         category: actionType.category,
         submenu: buildLabelSubmenuForEmail(
           actionType: actionType,
