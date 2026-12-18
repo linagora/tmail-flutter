@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:delegation/model/delegate.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
+import 'package:jmap_dart_client/jmap/core/user_name.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/base/interactor_consumer.dart';
 import 'package:tmail_ui_user/features/delegation/domain/state/get_delegates_state.dart';
@@ -18,6 +19,9 @@ class MyDelegatesNotifier extends _$MyDelegatesNotifier with InteractorConsumer 
   int _latestLoadId = 0;
   int _shownListCount = 0;
   Set<String> _lastUsernames = const {};
+
+  /// The account the last read was for, so a change of a signed-out account cannot publish into the next one.
+  UserName? _listOwner;
 
   /// True from a read that must report its failure until a whole list is shown, so a kept list is never one the server may disagree with.
   bool _isRereadPending = false;
@@ -39,6 +43,7 @@ class MyDelegatesNotifier extends _$MyDelegatesNotifier with InteractorConsumer 
   /// and no earlier read that had to report its failure is still unresolved.
   Future<void> load(Session session, {bool keepListOnFailure = false}) async {
     final loadId = ++_latestLoadId;
+    _listOwner = session.username;
     // A newer read or shown list makes this read stale, so the pending flag cannot change before it ends.
     final keepsList = keepListOnFailure && !_isRereadPending;
     if (!keepsList) _isRereadPending = true;
@@ -70,7 +75,7 @@ class MyDelegatesNotifier extends _$MyDelegatesNotifier with InteractorConsumer 
     final interactor = ref.read(updateDelegateSendAsInteractorProvider);
     final isChanged = await consumeInteractor(InteractorConsumeRequest(
       run: () => interactor.execute(session, delegate, sendAs).last,
-      isStale: () => !ref.mounted,
+      isStale: () => !ref.mounted || _isListOfAnotherAccount(session),
       onSuccess: (success) {
         if (success is! UpdateDelegateSendAsSuccess) return;
         final delegates = success.delegates;
@@ -106,6 +111,8 @@ class MyDelegatesNotifier extends _$MyDelegatesNotifier with InteractorConsumer 
     _latestLoadId++;
     _showWholeList(delegates);
   }
+
+  bool _isListOfAnotherAccount(Session session) => _listOwner != null && _listOwner != session.username;
 
   void _showWholeList(List<Delegate> delegates) {
     _isRereadPending = false;

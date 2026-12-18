@@ -14,6 +14,7 @@ import '../../../../fixtures/delegated_to_me_fakes.dart';
 import '../../../../fixtures/delegation_fixtures.dart';
 
 typedef FinishRead = void Function(Completer<List<Delegate>> read);
+typedef FinishChange = void Function(Completer<List<Delegate>?> change);
 
 void main() {
   final bob = Delegate(id: Id('bob-delegate'), username: DelegationFixtures.bobAddress);
@@ -565,6 +566,31 @@ void main() {
 
       expect(tabContainer.exists(myDelegatesProvider), isFalse);
     });
+
+    final finishChanges = <String, FinishChange>{
+      'change': (change) => change.complete([bobOnBehalf]),
+      'failed change': (change) => change.completeError(Exception('refused')),
+    };
+    for (final MapEntry(key: outcome, value: finishChange) in finishChanges.entries) {
+      test('should drop a $outcome that finishes after another account read the list', () async {
+        final load = notifier().load(session);
+        await untilRepositoryCalled();
+        repository.pendingGets.single.complete([bob]);
+        await load;
+        final update = notifier().updateSendAs(session, bob, false);
+        await untilRepositoryCalled();
+
+        final nextAccountLoad = notifier().load(DelegationFixtures.session(username: DelegationFixtures.carolAddress));
+        await untilRepositoryCalled();
+        repository.pendingGets.last.complete([carol]);
+        await nextAccountLoad;
+        finishChange(repository.pendingSendAsUpdates.single);
+
+        expect(await update, isFalse);
+        expect(stateOf().value, [carol]);
+        expect(repository.getCalls, hasLength(2));
+      });
+    }
 
     test('should drop an update that finishes after dispose', () async {
       notifier().show([bob]);
