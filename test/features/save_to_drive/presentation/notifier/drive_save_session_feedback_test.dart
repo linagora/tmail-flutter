@@ -30,6 +30,7 @@ import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_run
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
+import 'package:workplace/domain/entity/drive_move_outcome.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
@@ -460,5 +461,58 @@ void main() {
 
     expect(toast.messages, ['error:${l.saveToDriveNotAvailable}']);
     expect(pillOf(l), findsNothing);
+  });
+
+  savingTest('a run over two emails of a conversation organizes both from the first folder', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = firstUpload.future;
+    client.outcomes['blob-2'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2', dirId: 'dir-b')));
+    final otherEmail = makeSaveTarget(account, 'blob-2', emailId: 'email-2');
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(otherEmail);
+    await flush(tester);
+    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1', dirId: 'dir-a')));
+    await flush(tester);
+    client.moveAnswer = Future.value(const DriveMoveDone([
+      DriveStoredFile(fileId: 'f1', dirId: 'new-dir'),
+      DriveStoredFile(fileId: 'f2', dirId: 'new-dir'),
+    ]));
+    await tapPill(tester, l);
+
+    final config = client.moveConfigs.single;
+    expect(config.fileIds, ['f1', 'f2']);
+    expect(config.defaultDirId, 'dir-a');
+    final results = container.read(saveToDriveResultsProvider.notifier);
+    expect(results.resultOf(first.emailKey, 'blob-1'), isA<BlobSavedResult>().having((r) => r.file.dirId, 'dirId', 'new-dir'));
+    expect(results.resultOf(otherEmail.emailKey, 'blob-2'), isA<BlobSavedResult>().having((r) => r.file.dirId, 'dirId', 'new-dir'));
+  });
+
+  savingTest('the pill still organizes and records the move after the view is left', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f1', dirId: 'saved-dir')));
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+    view.close();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(container.exists(sessionProvider), isFalse);
+    client.moveAnswer = Future.value(const DriveMoveDone([
+      DriveStoredFile(fileId: 'f1', dirId: 'new-dir', path: '/Docs/a.pdf'),
+    ]));
+    await tapPill(tester, l);
+
+    expect(client.moveConfigs.single.fileIds, ['f1']);
+    expect(
+      container.read(saveToDriveResultsProvider.notifier).resultOf(first.emailKey, 'blob-1'),
+      isA<BlobSavedResult>().having((r) => r.file.dirId, 'dirId', 'new-dir'),
+    );
+    expect(toast.messages, ['success:${l.movedTo('/Docs')}']);
   });
 }

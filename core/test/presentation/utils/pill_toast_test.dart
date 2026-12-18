@@ -103,4 +103,18 @@ void main() {
     await tester.pump();
     expect(find.text('Second'), findsNothing);
   });
+
+  testWidgets('an older toast timer leaves a newer toast with no timer on screen', (tester) async {
+    final context = await pumpHost(tester);
+    showPillToast(context, content(() {}));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 4));
+
+    TMailToast.showToast('Offline', context);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 5)); // the first toast's timer ends here
+    await tester.pump();
+
+    expect(find.text('Offline'), findsOneWidget);
+  });
 }
