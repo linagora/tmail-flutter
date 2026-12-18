@@ -112,7 +112,9 @@ class HtmlViewerDocumentBuilder {
               HtmlInteraction.contentSizeChangedEventJSChannelName,
         ),
       if (isAndroid)
-        HtmlInteraction.scriptsHandleContentSizeChanged,
+        HtmlInteraction.scriptsHandleContentSizeChanged
+      else
+        HtmlInteraction.scriptsReportSelectionHandles,
     ].join();
 
     return HtmlUtils.generateHtmlDocument(
