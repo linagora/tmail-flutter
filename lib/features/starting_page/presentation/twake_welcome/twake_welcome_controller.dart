@@ -26,6 +26,7 @@ import 'package:tmail_ui_user/features/starting_page/domain/usecase/sign_up_twak
 import 'package:tmail_ui_user/main/deep_links/deep_link_data.dart';
 import 'package:tmail_ui_user/main/deep_links/deep_links_manager.dart';
 import 'package:tmail_ui_user/main/deep_links/open_app_deep_link_data.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/routes/app_routes.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
@@ -218,7 +219,14 @@ class TwakeWelcomeController extends ReloadableController {
   @override
   void handleUrgentExceptionOnMobile({Failure? failure, Exception? exception}) {
     SmartDialog.dismiss();
-    super.handleUrgentExceptionOnMobile(failure: failure, exception: exception);
+    // This page's own session load is never stale, so a rejected sign-in still logs out.
+    if (failure is GetSessionFailure && exception is BadCredentialsException) {
+      handleBadCredentialsException();
+    } else if (failure is GetSessionFailure && exception is RefreshTokenFailedException) {
+      handleRefreshTokenFailedException();
+    } else {
+      super.handleUrgentExceptionOnMobile(failure: failure, exception: exception);
+    }
   }
 
   void _handleSignInTwakeWorkplaceFailure(SignInTwakeWorkplaceFailure failure) {
