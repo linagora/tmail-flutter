@@ -1,9 +1,12 @@
+import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/domain/linagora_ecosystem/linagora_ecosystem.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/privacy_notice_ecosystem_handler.dart';
 import 'package:tmail_ui_user/main/providers/privacy_notice/privacy_notice_url_provider.dart';
+
+import '../../../fixtures/capturing_log_handler.dart';
 
 /// Exposes the [Ref] a provider is built with, like
 /// `LinagoraEcosystemHandlerRegistry.ref` in production.
@@ -15,8 +18,9 @@ void main() {
 
   late ProviderContainer container;
   late PrivacyNoticeEcosystemHandler handler;
+  late CapturingLogHandler logHandler;
 
-  LinagoraEcosystem ecosystem(String? url) => LinagoraEcosystem.deserialize(
+  LinagoraEcosystem ecosystem(Object? url) => LinagoraEcosystem.deserialize(
     url == null ? {} : {'privacyNoticeUrl': url},
   );
 
@@ -25,11 +29,14 @@ void main() {
   setUp(() {
     container = ProviderContainer();
     handler = PrivacyNoticeEcosystemHandler(ref: container.read(_refProvider));
+    logHandler = CapturingLogHandler();
+    AppLoggerRegistry.instance.registerHandler(logHandler);
   });
 
   tearDown(() {
     container.dispose();
     dotenv.clean();
+    AppLoggerRegistry.instance.resetForTesting();
   });
 
   test('uses PRIVACY_NOTICE_URL before the ecosystem loads', () {
@@ -60,7 +67,22 @@ void main() {
     handler.onEcosystemLoaded(ecosystem(null));
 
     expect(privacyNoticeUrl(), envUrl);
+    expect(logHandler.warningRecords, isEmpty);
   });
+
+  for (final (description, value) in [
+    ('not a string', 42),
+    ('blank', '   '),
+  ]) {
+    test('warns and falls back when the ecosystem URL is $description', () {
+      dotenv.testLoad(mergeWith: {'PRIVACY_NOTICE_URL': envUrl});
+
+      handler.onEcosystemLoaded(ecosystem(value));
+
+      expect(privacyNoticeUrl(), envUrl);
+      expect(logHandler.warningRecords, hasLength(1));
+    });
+  }
 
   test('SHOULD NOT link an ecosystem URL that is not http(s)', () {
     dotenv.testLoad();
