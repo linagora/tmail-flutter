@@ -59,7 +59,7 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
   `workplaceAccessModeRunnerProvider`, serves every caller.
 - The runner holds the stored token and its server, one exchange `Future` per server, and a generation number.
 - A bearer call gets a `BearerTokenAccessMode` that carries a lease: the token, its generation,
-  and a renew callback into the runner.
+  and a renew callback into the runner. Renew updates the lease, so the call's later requests send the new token.
 - `WorkplaceRequestExecutor` detects a refusal, calls the lease's renew and re-sends that one request.
   A request carries its body as a factory, so the re-send opens a fresh stream.
   `run` and `runSession` callers never see a token or a refusal.
