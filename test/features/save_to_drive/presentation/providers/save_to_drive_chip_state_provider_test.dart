@@ -195,6 +195,26 @@ void main() {
       expect(container.read(dueChipState), LinagoraAttachmentDriveState.idle);
     });
 
+    test('is checking again once the asked mark is cleared on leaving the view', () async {
+      container.listen(dueChipState, (_, _) {});
+      final asked = container.read(driveLookupAskedProvider(key).notifier)..mark(emailKey);
+      expect(container.read(dueChipState), LinagoraAttachmentDriveState.idle);
+
+      asked.unmarkLater(emailKey);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(container.read(dueChipState), LinagoraAttachmentDriveState.checking);
+    });
+
+    test('clearing the mark after the view closed does nothing', () async {
+      final asked = container.read(driveLookupAskedProvider(key).notifier);
+      container.dispose();
+
+      asked.unmarkLater(emailKey);
+
+      await Future<void>.delayed(Duration.zero);
+    });
+
     test('onOpen without the keyword marks the email asked', () {
       container.listen(chipState, (_, _) {});
 
