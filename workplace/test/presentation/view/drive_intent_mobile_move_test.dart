@@ -347,7 +347,8 @@ void _pageTests() {
   }
 }
 
-final _invalidMove = _failure(isA<FormatException>());
+final _invalidMove =
+    isA<DriveMoveDoneUnreadable>().having((done) => done.error, 'error', isA<FormatException>());
 final _pageLoadFailure = _failure(isA<DriveIntentPageLoadException>());
 
 Matcher _failure(Matcher error) =>

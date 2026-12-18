@@ -49,13 +49,13 @@ DriveMoveOutcome _moved(Object? document) {
     _ => null,
   };
   if (entries == null) {
-    return const DriveMoveFailed(FormatException('MOVE result is not a document'));
+    return const DriveMoveDoneUnreadable(FormatException('MOVE result is not a document'));
   }
   final files = <DriveStoredFile>[];
   for (final entry in entries) {
     final file = parseStoredFile(entry);
     if (file == null) {
-      return const DriveMoveFailed(FormatException('MOVE result entry has no id'));
+      return const DriveMoveDoneUnreadable(FormatException('MOVE result entry has no id'));
     }
     files.add(file);
   }

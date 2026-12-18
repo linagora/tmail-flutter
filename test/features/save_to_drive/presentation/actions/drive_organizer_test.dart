@@ -215,7 +215,7 @@ void main() {
   testWidgets('a done answer Mail cannot read does not say Organize could not open', (tester) async {
     await pumpHost(tester);
     // What the MOVE launcher returns when Drive answered done with a document it cannot parse.
-    client.outcomes.add(const DriveMoveFailed(FormatException('MOVE result entry has no id')));
+    client.outcomes.add(const DriveMoveDoneUnreadable(FormatException('MOVE result entry has no id')));
 
     await organizer().organize(context, saved);
 

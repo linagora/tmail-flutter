@@ -230,11 +230,10 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
         final parse = parseMoveResult;
         if (parse != null) {
           final outcome = parse(msg.document);
-          if (outcome is DriveMoveFailed) {
-            _failWith('drive page sent a malformed MOVE result', outcome.error);
-          } else {
-            _finish(outcome);
+          if (outcome is DriveMoveDoneUnreadable) {
+            logError('driveIntent: drive page sent a malformed MOVE result', exception: outcome.error);
           }
+          _finish(outcome);
           break;
         }
         log('driveIntent: done received, docs: ${msg.documents.map((d) => '{id:${d.id}, name:${d.name}, size:${d.size}, mimeType:${d.mimeType}').join(', ')}');

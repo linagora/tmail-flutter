@@ -46,6 +46,9 @@ class DriveOrganizer {
       case DriveMoveDone(:final files):
         _recordMoved(saved, files);
         showMovedFeedback(context, files.isEmpty ? null : files.first.path);
+      case DriveMoveDoneUnreadable():
+        // Drive moved the files: say so, with no path and no Retry.
+        showMovedFeedback(context, null);
       case DriveMoveFailed():
         showOrganizeFailed(context, () => organize(context, saved));
       case DriveMoveCancelled():
