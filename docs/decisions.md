@@ -358,7 +358,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-17, [Architecture] Mobile ignores a signed-out session's auth error on the sign-in pages
 
-- Decision: on mobile, a `BadCredentialsException` or `RefreshTokenFailedException` that reaches the shared urgent handler on the login or Twake welcome page while no credentials are set is reported to Sentry with `will_logout=false` and ignored: no forced logout, no re-route. The session load of the live sign-in controller is never ignored, so a rejected sign-in still logs out. Web is unchanged.
+- Decision: on mobile, a `BadCredentialsException` or `RefreshTokenFailedException` that reaches the shared urgent handler on the login or Twake welcome page while no credentials are set is reported to Sentry with `will_logout=false` and ignored: no forced logout, no re-route. The Twake welcome page's own session load is never ignored, and the login page handles its own, so a rejected sign-in still logs out. Web is unchanged.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5343.
 - Why: a late 401 from the session that just signed out re-routed to the sign-in page and reset it mid sign-in. ADR-0107's forced logout on a dead refresh token still holds for every live session.
-- Scope: `base_controller.dart`, ADR-0107.
+- Scope: `base_controller.dart`, `twake_welcome_controller.dart`, ADR-0107.
