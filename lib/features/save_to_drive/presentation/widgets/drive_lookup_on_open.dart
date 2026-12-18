@@ -10,6 +10,7 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_lookup_asked_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/save_to_drive_attachment_chip.dart';
@@ -34,6 +35,8 @@ class DriveLookupOnOpen extends ConsumerStatefulWidget {
 
 class _DriveLookupOnOpenState extends ConsumerState<DriveLookupOnOpen> {
   String? _opened;
+  DriveLookupAsked? _asked;
+  String? _askedEmail;
 
   /// The list email can still lack the keyword a save of this session wrote on the server.
   Map<KeyWordIdentifier, bool>? _keywordsOf(AccountId accountId, EmailId emailId) {
@@ -66,7 +69,10 @@ class _DriveLookupOnOpenState extends ConsumerState<DriveLookupOnOpen> {
       if (openedKey != _opened) {
         _opened = openedKey;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) ref.read(driveLookupSessionProvider(scopeKey).notifier).onOpen(target);
+          if (!mounted) return;
+          _asked = ref.read(driveLookupAskedProvider(scopeKey).notifier);
+          _askedEmail = target.emailKey;
+          ref.read(driveLookupSessionProvider(scopeKey).notifier).onOpen(target);
         });
       }
     } else {
@@ -74,5 +80,12 @@ class _DriveLookupOnOpenState extends ConsumerState<DriveLookupOnOpen> {
       _opened = null;
     }
     return widget.child;
+  }
+
+  @override
+  void dispose() {
+    final email = _askedEmail;
+    if (email != null) _asked?.unmarkLater(email);
+    super.dispose();
   }
 }
