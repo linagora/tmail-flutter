@@ -2,6 +2,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_chip_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_drive_results.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
@@ -18,10 +19,10 @@ part 'save_to_drive_chip_state_provider.g.dart';
 LinagoraAttachmentDriveState saveToDriveChipState(
   Ref ref,
   DriveSaveScopeKey key,
-  String emailKey,
-  String blobId, {
-  bool hasKeyword = false,
-}) {
+  DriveChipKey chip,
+) {
+  final emailKey = chip.emailKey;
+  final blobId = chip.blobId;
   ref.watch(driveEmailShownProvider(emailKey));
   final activity = ref.watch(driveSaveSessionProvider(key))['$emailKey/$blobId'];
   // Only a started upload is Saving; a queued save waits on its pre-save LOOKUP.
@@ -33,7 +34,7 @@ LinagoraAttachmentDriveState saveToDriveChipState(
       ref.watch(driveLookupSessionProvider(key)).contains(emailKey) ||
       (!ref.watch(driveLookupAskedProvider(key)).contains(emailKey) &&
           isLookupDueOnOpen(
-            hasKeyword: hasKeyword,
+            hasKeyword: chip.hasKeyword,
             stored: emailResults,
             canLookup: ref.watch(saveToDriveAvailabilityProvider).canLookup,
             now: DateTime.now(),

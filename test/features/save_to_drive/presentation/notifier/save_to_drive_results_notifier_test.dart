@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_chip_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/lookup_answer_batch.dart';
@@ -149,8 +150,7 @@ void main() {
   group('chip state', () {
     final chip = saveToDriveChipStateProvider(
       DriveSaveScopeKey(accountId: DelegationFixtures.aliceAccountId, anchorId: 'email-1'),
-      emailKey,
-      'blob-1',
+      const DriveChipKey(emailKey: emailKey, blobId: 'blob-1'),
     );
 
     test('a file found by LOOKUP shows saved', () {
@@ -268,7 +268,7 @@ void main() {
       fakeAsync((async) {
         final key = DriveSaveScopeKey(accountId: alice, anchorId: 'email-1');
         final chip = container.listen(
-          saveToDriveChipStateProvider(key, emailKey, 'blob-1'),
+          saveToDriveChipStateProvider(key, const DriveChipKey(emailKey: emailKey, blobId: 'blob-1')),
           (_, __) {},
         );
         save('blob-1', saved);
