@@ -1550,10 +1550,15 @@ class ComposerController extends BaseController
     return _savedEmailDraftHash != newDraftHash;
   }
 
-  Future<int> _hashComposingEmail({String? htmlContent, bool? isSendingAnonymously}) async =>
+  Future<int> _hashComposingEmail({
+    String? htmlContent,
+    bool? isSendingAnonymously,
+    bool? isRestrictedDistribution,
+  }) async =>
       _hashComposingSnapshot(
         await _normalizedComposingContent(htmlContent: htmlContent),
         isSendingAnonymously: isSendingAnonymously,
+        isRestrictedDistribution: isRestrictedDistribution,
       );
 
   Future<String> _normalizedComposingContent({String? htmlContent}) async {
@@ -1572,7 +1577,7 @@ class ComposerController extends BaseController
     return emailContent;
   }
 
-  int _hashComposingSnapshot(String emailContent, {bool? isSendingAnonymously}) {
+  int _hashComposingSnapshot(String emailContent, {bool? isSendingAnonymously, bool? isRestrictedDistribution}) {
     final savedEmailDraft = SavedComposingEmail(
       subject: subjectEmail.value ?? '',
       content: emailContent,
@@ -1585,7 +1590,7 @@ class ComposerController extends BaseController
       hasReadReceipt: hasRequestReadReceipt.value,
       isMarkAsImportant: isMarkAsImportant.value,
       isSendingAnonymously: isSendingAnonymously ?? this.isSendingAnonymously.value,
-      isRestrictedDistribution: isRestrictedDistribution,
+      isRestrictedDistribution: isRestrictedDistribution ?? this.isRestrictedDistribution,
     );
     final draftAsString = savedEmailDraft.asString();
     final draftAsHasCode = draftAsString.hashCode;
@@ -1593,17 +1598,23 @@ class ComposerController extends BaseController
     return draftAsHasCode;
   }
 
-  /// [isSendingAnonymously] is the value a save submitted, when a late default may have changed the toggle since.
-  Future<void> updateSavedEmailDraftHash({bool? isSendingAnonymously}) async {
-    _savedEmailDraftHash = await _hashComposingEmail(isSendingAnonymously: isSendingAnonymously);
+  /// [isSendingAnonymously] and [isRestrictedDistribution] are the values a save submitted, when a late default
+  /// or account status may have changed them since.
+  Future<void> updateSavedEmailDraftHash({bool? isSendingAnonymously, bool? isRestrictedDistribution}) async {
+    _savedEmailDraftHash = await _hashComposingEmail(
+      isSendingAnonymously: isSendingAnonymously,
+      isRestrictedDistribution: isRestrictedDistribution,
+    );
   }
 
   /// Applies a default that is not an edit: an unchanged composer stays unchanged, and edits made
   /// meanwhile or a missing baseline (recovered content) still ask to save on close.
-  Future<void> applyComposerDefault(VoidCallback applyDefault) async {
+  /// [wasRestrictedDistribution] is the restriction before a change that already happened.
+  Future<void> applyComposerDefault(VoidCallback applyDefault, {bool? wasRestrictedDistribution}) async {
     final content = await _normalizedComposingContent();
     // No await from here: the check and the new baseline see the same fields.
-    final wasUnchanged = _hashComposingSnapshot(content) == _savedEmailDraftHash;
+    final wasUnchanged =
+        _hashComposingSnapshot(content, isRestrictedDistribution: wasRestrictedDistribution) == _savedEmailDraftHash;
     applyDefault();
     if (wasUnchanged) _savedEmailDraftHash = _hashComposingSnapshot(content);
   }
@@ -1658,6 +1669,7 @@ class ComposerController extends BaseController
     final uploadUri = _getUploadUriFromSession(session, accountId);
     final cancelToken = CancelToken();
     final savedAnonymously = isSendingAnonymously.value;
+    final savedRestricted = isRestrictedDistribution;
     final resultState = await _showSavingMessageToDraftsDialog(
       session: session,
       accountId: accountId,
@@ -1672,13 +1684,13 @@ class ComposerController extends BaseController
       _saveToDraftButtonState = ButtonState.enabled;
       emailIdEditing = resultState.emailId;
       mailboxDashBoardController.consumeState(Stream.value(Right<Failure, Success>(resultState)));
-      updateSavedEmailDraftHash(isSendingAnonymously: savedAnonymously);
+      updateSavedEmailDraftHash(isSendingAnonymously: savedAnonymously, isRestrictedDistribution: savedRestricted);
     } else if (resultState is UpdateEmailDraftsSuccess) {
       _saveToDraftButtonState = ButtonState.enabled;
       emailIdEditing = resultState.emailId;
       mailboxDashBoardController.consumeState(Stream.value(Right<Failure, Success>(resultState)));
       autoRefreshAllAttachments(resultState.attachments, resultState.htmlBodyAttachments);
-      updateSavedEmailDraftHash(isSendingAnonymously: savedAnonymously);
+      updateSavedEmailDraftHash(isSendingAnonymously: savedAnonymously, isRestrictedDistribution: savedRestricted);
     } else if ((resultState is SaveEmailAsDraftsFailure && resultState.exception is SavingEmailToDraftsCanceledException) ||
         (resultState is UpdateEmailDraftsFailure && resultState.exception is SavingEmailToDraftsCanceledException)) {
       _saveToDraftButtonState = ButtonState.enabled;

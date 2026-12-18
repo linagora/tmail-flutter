@@ -70,6 +70,8 @@ import 'package:tmail_ui_user/features/composer/presentation/bridge/composer_res
 import 'package:tmail_ui_user/features/composer/presentation/extensions/ai_scribe/handle_ai_scribe_in_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/composer_action_type.dart';
+import 'package:tmail_ui_user/features/composer/presentation/model/popup_menu_item_composer_type_action.dart';
+import 'package:tmail_ui_user/features/base/widget/popup_menu/popup_menu_item_action_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_open_context_menu_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 import 'package:tmail_ui_user/features/email/domain/exceptions/email_exceptions.dart';
@@ -5088,6 +5090,40 @@ void main() {
         );
       }
 
+      for (final saved in <(String, Success)>[
+        ('creates', SaveEmailAsDraftsSuccess(EmailId(Id('draft')), null)),
+        ('updates', UpdateEmailDraftsSuccess(emailId: EmailId(Id('draft')), attachments: const [], htmlBodyAttachments: const [])),
+      ]) {
+        testWidgets(
+          'SHOULD ask to save on close '
+          'WHEN the account gains the dr label while an unrestricted save of a restricted draft ${saved.$1} it',
+          (tester) async {
+            final statusContainer = containerWithChangingStatus();
+            addTearDown(statusContainer.dispose);
+            final restrictedSource = putComposerRestrictedDistributionSource(statusContainer);
+            changeRestrictedDistributionStatus(statusContainer, RestrictedDistributionStatus.off);
+            restrictedSource.setRestricted(composerController!.composerId, true);
+            final context = await pumpSendContext(tester);
+            final save = StreamController<Either<Failure, Success>>();
+            addTearDown(save.close);
+            when(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+              createEmailRequest: anyNamed('createEmailRequest'),
+              cancelToken: anyNamed('cancelToken'),
+            )).thenAnswer((_) => save.stream);
+
+            composerController!.handleClickSaveAsDraftsButton(context);
+            await tester.pump();
+            changeRestrictedDistributionStatus(statusContainer, RestrictedDistributionStatus.on);
+            await tester.pump();
+            expect(composerController!.isRestrictedDistribution, isTrue);
+            save.add(Right(saved.$2));
+            await tester.pumpAndSettle();
+
+            expect(await baselineMatchesComposer(), isFalse);
+          },
+        );
+      }
+
       testWidgets(
         'SHOULD send a team email without me as Sender '
         'WHEN Send is clicked before my anonymous default loads',
@@ -5937,6 +5973,42 @@ void main() {
       verify(mockAppToast.showToastSuccessMessage(any, 'Restricted distribution is disabled')).called(1);
     });
 
+    // iOS skips the Android selection handles guard, which needs a live editor.
+    testWidgets('should show the option checked in the phone context menu and turn it off on tap', (tester) async {
+      late BuildContext context;
+      await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
+        child: Builder(builder: (ctx) {
+          context = ctx;
+          return const SizedBox.shrink();
+        }),
+      ));
+      await tester.pump();
+      final controller = composerController!;
+      source().setRestricted(controller.composerId, true);
+      final itemKey = ComposerActionType.restrictedDistribution.getContextMenuItemKey();
+
+      unawaited(controller.handleOpenContextMenu(context, RelativeRect.fill));
+      await tester.pumpAndSettle();
+      final item = tester.widget<PopupMenuItemActionWidget>(find.byKey(itemKey));
+      expect(
+        (item.menuAction as PopupMenuItemComposerTypeAction).selectedActions,
+        contains(ComposerActionType.restrictedDistribution),
+      );
+      await tester.tap(find.byKey(itemKey));
+      await tester.pumpAndSettle();
+
+      expect(controller.isRestrictedDistribution, isFalse);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    test('should forget the flag WHEN the controller closes', () {
+      final controller = composerController!;
+      source().setRestricted(controller.composerId, true);
+
+      controller.onClose();
+
+      expect(flagOf(controller), isFalse);
+    });
+
     test('should forget the flag when the composer closes', () {
       final controller = composerController!;
       source().setRestricted(null, true);
@@ -6009,6 +6081,59 @@ void main() {
         await composerController!.initEmailDraftHash();
 
         expect(composerController!.savedEmailDraftHash, isNot(unrestrictedHash));
+      });
+
+      group('WHEN the account turns out to lack the dr label after a restricted draft reopened:', () {
+        late ProviderContainer statusContainer;
+
+        setUp(() {
+          statusContainer = containerWithChangingStatus();
+          putComposerRestrictedDistributionSource(statusContainer);
+          setupWith(
+            EmailActionType.editDraft,
+            ComposerArguments(presentationEmail: PresentationEmail(keywords: restrictedKeywords)),
+          );
+        });
+
+        tearDown(() => statusContainer.dispose());
+
+        Future<bool> baselineMatchesComposer() async {
+          final baseline = composerController!.savedEmailDraftHash;
+          await composerController!.updateSavedEmailDraftHash();
+          return composerController!.savedEmailDraftHash == baseline;
+        }
+
+        test('should keep an unedited composer unchanged', () async {
+          await composerController!.initEmailDraftHash();
+
+          changeRestrictedDistributionStatus(statusContainer, RestrictedDistributionStatus.off);
+          await pumpEventQueue();
+
+          expect(composerController!.isRestrictedDistribution, isFalse);
+          expect(await baselineMatchesComposer(), isTrue);
+        });
+
+        test('should still ask to save an edited composer', () async {
+          await composerController!.initEmailDraftHash();
+          composerController!.subjectEmail.value = 'edited subject';
+
+          changeRestrictedDistributionStatus(statusContainer, RestrictedDistributionStatus.off);
+          await pumpEventQueue();
+
+          expect(await baselineMatchesComposer(), isFalse);
+        });
+
+        test('should leave the baseline alone once the composer closed', () async {
+          await composerController!.initEmailDraftHash();
+          final baseline = composerController!.savedEmailDraftHash;
+          composerController!.disposeRestrictedDistribution();
+          source().setRestricted(composerController!.composerId, true);
+
+          changeRestrictedDistributionStatus(statusContainer, RestrictedDistributionStatus.off);
+          await pumpEventQueue();
+
+          expect(composerController!.savedEmailDraftHash, baseline);
+        });
       });
 
       Future<bool> templateRestriction(WidgetTester tester) async {

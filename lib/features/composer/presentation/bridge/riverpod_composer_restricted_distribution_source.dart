@@ -1,12 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:tmail_ui_user/features/composer/presentation/bridge/composer_restricted_distribution_source.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/composer_restricted_distribution_notifier.dart';
 import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
 
-/// Forwards to [composerRestrictedDistributionProvider], the single source of truth, and keeps no state of its own.
+/// Forwards to [composerRestrictedDistributionProvider], the single source of truth, and keeps only the listeners of open composers.
 class RiverpodComposerRestrictedDistributionSource implements ComposerRestrictedDistributionSource {
   final ProviderContainer _container;
+  final Map<String?, ProviderSubscription<RestrictedDistributionStatus>> _dropListeners = {};
 
   RiverpodComposerRestrictedDistributionSource(this._container);
 
@@ -31,5 +33,21 @@ class RiverpodComposerRestrictedDistributionSource implements ComposerRestricted
   void toggle(String? composerId) => _notifierOf(composerId).toggle();
 
   @override
-  void clear(String? composerId) => _container.invalidate(composerRestrictedDistributionProvider(composerId));
+  void listenRestrictionDropped(String? composerId, VoidCallback onDropped) {
+    _dropListeners.remove(composerId)?.close();
+    _dropListeners[composerId] = _container.listen(
+      restrictedDistributionStatusProvider,
+      (_, next) {
+        if (next == RestrictedDistributionStatus.off && _container.read(composerRestrictedDistributionProvider(composerId))) {
+          onDropped();
+        }
+      },
+    );
+  }
+
+  @override
+  void clear(String? composerId) {
+    _dropListeners.remove(composerId)?.close();
+    _container.invalidate(composerRestrictedDistributionProvider(composerId));
+  }
 }

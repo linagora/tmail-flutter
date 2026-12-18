@@ -5,6 +5,8 @@ import 'package:tmail_ui_user/features/composer/presentation/providers/composer_
 import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
 
+import '../../../../fixtures/composer_restricted_distribution_fixtures.dart';
+
 void main() {
   late ProviderContainer container;
   late RiverpodComposerRestrictedDistributionSource source;
@@ -64,5 +66,93 @@ void main() {
 
     expect(source.isRestrictedOf('composer-1'), isFalse);
     expect(source.isRestrictedOf('composer-2'), isTrue);
+  });
+
+  group('listenRestrictionDropped:', () {
+    late ProviderContainer changing;
+    late RiverpodComposerRestrictedDistributionSource changingSource;
+    late int dropCount;
+
+    setUp(() {
+      dropCount = 0;
+      changing = containerWithChangingStatus();
+      changingSource = RiverpodComposerRestrictedDistributionSource(changing);
+    });
+
+    tearDown(() => changing.dispose());
+
+    void listen(String composerId) => changingSource.listenRestrictionDropped(composerId, () => dropCount++);
+
+    for (final previous in [RestrictedDistributionStatus.unknown, RestrictedDistributionStatus.on]) {
+      test('should report a drop WHEN the status turns off from $previous while the composer is restricted', () async {
+        changeRestrictedDistributionStatus(changing, previous);
+        await pumpEventQueue();
+        changingSource.setRestricted('composer-1', true);
+        listen('composer-1');
+
+        changeRestrictedDistributionStatus(changing, RestrictedDistributionStatus.off);
+        await pumpEventQueue();
+
+        expect(dropCount, 1);
+      });
+    }
+
+    test('should not report a drop WHEN the status turns off while the composer is unrestricted', () async {
+      listen('composer-1');
+
+      changeRestrictedDistributionStatus(changing, RestrictedDistributionStatus.off);
+      await pumpEventQueue();
+
+      expect(dropCount, 0);
+    });
+
+    test('should not report a drop WHEN the status leaves off', () async {
+      changeRestrictedDistributionStatus(changing, RestrictedDistributionStatus.off);
+      await pumpEventQueue();
+      changingSource.setRestricted('composer-1', true);
+      listen('composer-1');
+
+      changeRestrictedDistributionStatus(changing, RestrictedDistributionStatus.unknown);
+      await pumpEventQueue();
+      changeRestrictedDistributionStatus(changing, RestrictedDistributionStatus.on);
+      await pumpEventQueue();
+
+      expect(dropCount, 0);
+    });
+
+    test('should report only for the restricted composer WHEN two composers listen', () async {
+      changingSource.setRestricted('composer-1', true);
+      listen('composer-1');
+      listen('composer-2');
+
+      changeRestrictedDistributionStatus(changing, RestrictedDistributionStatus.off);
+      await pumpEventQueue();
+
+      expect(dropCount, 1);
+    });
+
+    test('should keep a single listener WHEN the same composer listens again', () async {
+      changingSource.setRestricted('composer-1', true);
+      listen('composer-1');
+      listen('composer-1');
+
+      changeRestrictedDistributionStatus(changing, RestrictedDistributionStatus.off);
+      await pumpEventQueue();
+
+      expect(dropCount, 1);
+    });
+
+    test('should stop reporting WHEN the composer is cleared', () async {
+      changingSource.setRestricted('composer-1', true);
+      listen('composer-1');
+
+      changingSource
+        ..clear('composer-1')
+        ..setRestricted('composer-1', true);
+      changeRestrictedDistributionStatus(changing, RestrictedDistributionStatus.off);
+      await pumpEventQueue();
+
+      expect(dropCount, 0);
+    });
   });
 }

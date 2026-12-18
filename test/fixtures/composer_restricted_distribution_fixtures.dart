@@ -18,3 +18,26 @@ ComposerRestrictedDistributionSource putComposerRestrictedDistributionSource([Pr
 ProviderContainer _containerWithStatusLoading() => ProviderContainer(overrides: [
       restrictedDistributionStatusProvider.overrideWithValue(RestrictedDistributionStatus.unknown),
     ]);
+
+/// A status a test changes after the composer opened, through [ChangingRestrictedDistributionStatus.set].
+final changingRestrictedDistributionStatusProvider =
+    NotifierProvider<ChangingRestrictedDistributionStatus, RestrictedDistributionStatus>(
+  ChangingRestrictedDistributionStatus.new,
+);
+
+class ChangingRestrictedDistributionStatus extends Notifier<RestrictedDistributionStatus> {
+  @override
+  RestrictedDistributionStatus build() => RestrictedDistributionStatus.unknown;
+
+  void set(RestrictedDistributionStatus status) => state = status;
+}
+
+/// Starts unknown, then follows [changingRestrictedDistributionStatusProvider].
+ProviderContainer containerWithChangingStatus() => ProviderContainer(overrides: [
+      restrictedDistributionStatusProvider.overrideWith(
+        (ref) => ref.watch(changingRestrictedDistributionStatusProvider),
+      ),
+    ]);
+
+void changeRestrictedDistributionStatus(ProviderContainer container, RestrictedDistributionStatus status) =>
+    container.read(changingRestrictedDistributionStatusProvider.notifier).set(status);
