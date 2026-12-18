@@ -63,6 +63,7 @@ void main() {
           onOpenInsertLink: () {},
           isSendingAnonymously: isSendingAnonymously,
           toggleSendAnonymouslyAction: toggleSendAnonymouslyAction,
+          toggleRestrictedDistributionAction: () {},
         ),
       ),
       logicalSize: const Size(1280, 800),

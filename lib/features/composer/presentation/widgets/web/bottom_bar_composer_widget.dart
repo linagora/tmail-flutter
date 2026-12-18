@@ -11,6 +11,7 @@ import 'package:tmail_ui_user/features/base/widget/highlight_svg_icon_on_hover.d
 import 'package:tmail_ui_user/features/base/widget/popup_item_widget.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_menu_overlay_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/web/bottom_bar_composer_widget_style.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_option_builder.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/external_attachment_composer_button.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
@@ -34,6 +35,7 @@ class BottomBarComposerWidget extends StatelessWidget {
   final VoidCallback toggleRequestReadReceiptAction;
   final VoidCallback printDraftAction;
   final VoidCallback toggleMarkAsImportantAction;
+  final VoidCallback toggleRestrictedDistributionAction;
   final VoidCallback saveAsTemplateAction;
   final VoidCallback onOpenInsertLink;
   final OnMenuChanged? onPopupMenuChanged;
@@ -62,6 +64,7 @@ class BottomBarComposerWidget extends StatelessWidget {
     required this.toggleRequestReadReceiptAction,
     required this.printDraftAction,
     required this.toggleMarkAsImportantAction,
+    required this.toggleRestrictedDistributionAction,
     required this.saveAsTemplateAction,
     required this.onOpenInsertLink,
     this.onPopupMenuChanged,
@@ -233,6 +236,23 @@ class BottomBarComposerWidget extends StatelessWidget {
                     toggleSendAnonymouslyAction!();
                   },
                 ),
+              RestrictedDistributionOptionBuilder(
+                composerId: composerId,
+                builder: (isRestricted) => PopupItemWidget(
+                  key: const Key(UiKeys.composerRestrictedDistributionItem),
+                  iconAction: imagePaths.icLock,
+                  nameAction: AppLocalizations.of(context).restrictedDistribution,
+                  styleName: BottomBarComposerWidgetStyle.popupItemTextStyle,
+                  padding: BottomBarComposerWidgetStyle.popupItemPadding,
+                  colorIcon: BottomBarComposerWidgetStyle.iconColor,
+                  selectedIcon: imagePaths.icFilterSelected,
+                  isSelected: isRestricted,
+                  onCallbackAction: () {
+                    menuMoreOptionController.hideMenu();
+                    toggleRestrictedDistributionAction();
+                  },
+                ),
+              ),
               if (_isPrintEnabled)
                 PopupItemWidget(
                   iconAction: imagePaths.icPrinter,

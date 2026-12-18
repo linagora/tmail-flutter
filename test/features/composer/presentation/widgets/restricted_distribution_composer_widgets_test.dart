@@ -1,0 +1,276 @@
+import 'package:core/presentation/extensions/composer_attachment_extension_registry.dart';
+import 'package:core/presentation/resources/image_paths.dart';
+import 'package:custom_pop_up_menu/custom_pop_up_menu.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/base/widget/popup_menu_overlay_widget.dart';
+import 'package:tmail_ui_user/features/base/widget/popup_item_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/providers/composer_attachment_extension_registry_provider.dart';
+import 'package:tmail_ui_user/features/composer/presentation/providers/composer_restricted_distribution_notifier.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tablet_bottom_bar_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_composer_chip.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/web/bottom_bar_composer_widget.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
+import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
+
+import '../../../../fixtures/widget_fixtures.dart';
+
+const _composerId = 'composer-1';
+const _optionKey = Key(UiKeys.composerRestrictedDistributionItem);
+
+void main() {
+  late ProviderContainer container;
+  late CustomPopupMenuController menuController;
+  late int toggleCount;
+
+  ProviderContainer createContainer({
+    required RestrictedDistributionStatus status,
+    bool isRestricted = false,
+  }) {
+    final created = ProviderContainer(
+      overrides: [
+        restrictedDistributionStatusProvider.overrideWithValue(status),
+        composerAttachmentExtensionRegistryProvider.overrideWith(
+          (ref) => const ComposerAttachmentExtensionRegistry([]),
+        ),
+      ],
+    );
+    created.read(composerRestrictedDistributionProvider(_composerId).notifier).set(isRestricted);
+    return created;
+  }
+
+  setUp(() {
+    toggleCount = 0;
+    menuController = CustomPopupMenuController();
+    container = createContainer(status: RestrictedDistributionStatus.off);
+  });
+
+  tearDown(() {
+    container.dispose();
+    menuController.dispose();
+  });
+
+  void useContainer({required RestrictedDistributionStatus status, bool isRestricted = false}) {
+    container.dispose();
+    container = createContainer(status: status, isRestricted: isRestricted);
+  }
+
+  Future<void> pump(WidgetTester tester, Widget child) async {
+    await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
+      providerContainer: container,
+      child: Scaffold(body: child),
+    ));
+    await tester.pumpAndSettle();
+  }
+
+  group('RestrictedDistributionComposerChip', () {
+    testWidgets('should not show the chip while the option is off', (tester) async {
+      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsNothing);
+    });
+
+    testWidgets('should show the lock chip while the option is on', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true);
+
+      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsOneWidget);
+      expect(find.text('Restricted distribution'), findsOneWidget);
+      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+    });
+
+    testWidgets('should not show the chip WHEN the account lacks the dr label', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.off, isRestricted: true);
+
+      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsNothing);
+    });
+
+    testWidgets('should show the chip WHILE the status loads or after a failed load, as the email is still sent restricted', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.unknown, isRestricted: true);
+
+      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsOneWidget);
+    });
+
+    testWidgets('should not show the chip WHILE the status loads and the option is off', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.unknown);
+
+      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsNothing);
+    });
+
+    testWidgets('should follow the flag of its own composer only', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on);
+      container.read(composerRestrictedDistributionProvider('other').notifier).set(true);
+
+      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsNothing);
+    });
+  });
+
+  group('SubjectComposerWidget with the chip', () {
+    Future<double> subjectFieldWidth(WidgetTester tester, {Widget? trailing}) async {
+      final textController = TextEditingController();
+      addTearDown(textController.dispose);
+      await pump(
+        tester,
+        SubjectComposerWidget(
+          focusNode: null,
+          textController: textController,
+          onTextChange: null,
+          trailing: trailing,
+        ),
+      );
+      return tester.getSize(find.byType(TextField)).width;
+    }
+
+    testWidgets('should give the subject the whole row WHEN the option is off', (tester) async {
+      final widthWithoutChip = await subjectFieldWidth(tester);
+
+      final widthWithHiddenChip = await subjectFieldWidth(
+        tester,
+        trailing: const RestrictedDistributionComposerChip(composerId: _composerId),
+      );
+
+      expect(find.byKey(const ValueKey(UiKeys.composerRestrictedDistributionChip)), findsNothing);
+      expect(widthWithHiddenChip, widthWithoutChip);
+    });
+
+    testWidgets('should keep room for the subject WHEN the chip label is longer than a narrow field', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true);
+      final textController = TextEditingController();
+      addTearDown(textController.dispose);
+
+      await pump(
+        tester,
+        Center(
+          child: SizedBox(
+            width: 200,
+            child: SubjectComposerWidget(
+              focusNode: null,
+              textController: textController,
+              onTextChange: null,
+              trailing: const RestrictedDistributionComposerChip(composerId: _composerId),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.byType(TextField)).width, greaterThanOrEqualTo(100));
+    });
+  });
+
+  group('BottomBarComposerWidget', () {
+    Widget bar() => BottomBarComposerWidget(
+      composerId: _composerId,
+      imagePaths: ImagePaths(),
+      isCodeViewEnabled: false,
+      isEmailChanged: false,
+      isFormattingOptionsEnabled: false,
+      hasReadReceipt: false,
+      isMarkAsImportant: false,
+      menuMoreOptionController: menuController,
+      openRichToolbarAction: () {},
+      attachFileAction: () {},
+      insertImageAction: () {},
+      deleteComposerAction: () {},
+      saveToDraftAction: () {},
+      sendMessageAction: () {},
+      toggleCodeViewAction: () {},
+      toggleRequestReadReceiptAction: () {},
+      printDraftAction: () {},
+      toggleMarkAsImportantAction: () {},
+      toggleRestrictedDistributionAction: () => toggleCount++,
+      saveAsTemplateAction: () {},
+      onOpenInsertLink: () {},
+    );
+
+    Future<void> openMoreMenu(WidgetTester tester) async {
+      await pump(tester, bar());
+      await tester.tap(find.byType(PopupMenuOverlayWidget));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('should not offer the option without the feature', (tester) async {
+      await openMoreMenu(tester);
+
+      expect(find.byKey(const Key(UiKeys.saveTemplatePopupItem)), findsOneWidget);
+      expect(find.byKey(_optionKey), findsNothing);
+    });
+
+    testWidgets('should offer the option unchecked and toggle it on tap', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on);
+      await openMoreMenu(tester);
+
+      expect(tester.widget<PopupItemWidget>(find.byKey(_optionKey)).isSelected, isFalse);
+
+      await tester.tap(find.byKey(_optionKey));
+      await tester.pumpAndSettle();
+
+      expect(toggleCount, 1);
+      expect(find.byKey(_optionKey), findsNothing);
+    });
+
+    testWidgets('should show the option checked while it is on', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true);
+      await openMoreMenu(tester);
+
+      expect(tester.widget<PopupItemWidget>(find.byKey(_optionKey)).isSelected, isTrue);
+    });
+
+    testWidgets('should not offer the option WHEN a restricted draft opens on an account without the dr label', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.off, isRestricted: true);
+      await openMoreMenu(tester);
+
+      expect(find.byKey(_optionKey), findsNothing);
+    });
+  });
+
+  group('TabletBottomBarComposerWidget', () {
+    Widget bar() => TabletBottomBarComposerWidget(
+      imagePaths: ImagePaths(),
+      hasReadReceipt: false,
+      isMarkAsImportant: false,
+      deleteComposerAction: () {},
+      saveToDraftAction: () {},
+      sendMessageAction: () {},
+      requestReadReceiptAction: () {},
+      toggleMarkAsImportantAction: () {},
+      composerId: _composerId,
+      toggleRestrictedDistributionAction: () => toggleCount++,
+    );
+
+    testWidgets('should not offer the option without the feature', (tester) async {
+      await pump(tester, bar());
+
+      expect(find.byKey(_optionKey), findsNothing);
+    });
+
+    testWidgets('should offer the option and toggle it on tap', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on);
+      await pump(tester, bar());
+
+      await tester.tap(find.byKey(_optionKey));
+
+      expect(toggleCount, 1);
+      expect(find.byTooltip('Restricted distribution'), findsOneWidget);
+    });
+
+    testWidgets('should keep the option while it is on', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.unknown, isRestricted: true);
+      await pump(tester, bar());
+
+      expect(find.byKey(_optionKey), findsOneWidget);
+    });
+  });
+}

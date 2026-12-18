@@ -7,6 +7,7 @@ import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_body_part.dart';
 import 'package:model/model.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/auto_create_tag_for_recipients_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/create_email_request_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/get_draft_mailbox_id_for_composer_extension.dart';
@@ -136,6 +137,7 @@ class WebComposerReloadSnapshotBuilder {
       hasRequestReadReceipt: _controller.hasRequestReadReceipt.value,
       isMarkAsImportant: _controller.isMarkAsImportant.value,
       isSendingAnonymously: _controller.sendAnonymouslyToCache,
+      isRestrictedDistribution: _controller.isRestrictedDistribution,
       identity: identity,
       attachments: _controller.uploadController.attachmentsUploaded,
       draftsMailboxId: _controller.getDraftMailboxIdForComposer(),

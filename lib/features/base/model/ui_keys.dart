@@ -93,5 +93,7 @@ class UiKeys {
 
   // Restricted distribution
   static const String restrictedDistributionBanner = 'restricted_distribution_banner';
+  static const String composerRestrictedDistributionChip = 'composer_restricted_distribution_chip';
+  static const String composerRestrictedDistributionItem = 'composer_restricted_distribution_item';
   static const String emailTileMoreActionsButton = 'email_tile_more_actions_button';
 }

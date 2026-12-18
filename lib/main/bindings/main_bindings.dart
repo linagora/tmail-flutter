@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:tmail_ui_user/features/base/urgent_exception_handler.dart';
 import 'package:tmail_ui_user/features/base/urgent_exception_handler_service.dart';
 import 'package:tmail_ui_user/features/login/presentation/bindings/company_server_login_interactor_bindings.dart';
+import 'package:tmail_ui_user/main/bindings/composer/composer_restricted_distribution_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/core/core_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/credential/credential_bindings.dart';
 import 'package:tmail_ui_user/main/bindings/deep_link/deep_link_bindings.dart';
@@ -33,6 +34,7 @@ class MainBindings extends Bindings {
     AccountIdentitiesBindings().dependencies();
     ServerSettingsCacheBindings().dependencies();
     SessionEndBindings().dependencies();
+    ComposerRestrictedDistributionBindings().dependencies();
     NetWorkConnectionBindings().dependencies();
     if (PlatformInfo.isMobile) {
       CompanyServerLoginInteractorBindings().dependencies();
