@@ -5318,7 +5318,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "Sử dụng AI để giúp soạn thảo và cải thiện email của bạn",
+  "aiScribeSettingExplanation": "Sử dụng AI để giúp soạn thảo và cải thiện email của bạn. Khi bạn dùng trên đoạn văn bản được chọn, đoạn văn bản đó sẽ được gửi tới dịch vụ AI của tổ chức bạn. Khi bạn mở từ thanh công cụ soạn thảo, toàn bộ email bạn đang soạn sẽ được gửi, kể cả các thư được trích dẫn.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -5976,7 +5976,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiLabelCategorizationSettingExplanation": "Gán nhãn tự động dựa trên nội dung mô tả của nhãn",
+  "aiLabelCategorizationSettingExplanation": "Mỗi email đến, cùng với nội dung của nó, được gửi tới dịch vụ AI của tổ chức bạn để gán nhãn dựa trên mô tả của nhãn. Tắt để dừng.",
   "@aiLabelCategorizationSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -6723,6 +6723,24 @@
   },
   "sentBy": "Gửi bởi",
   "@sentBy": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "aiPrivacyNotice": "Cách dữ liệu của bạn được xử lý",
+  "@aiPrivacyNotice": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInNewTab": "mở trong tab mới",
+  "@opensInNewTab": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInBrowser": "mở trong trình duyệt của bạn",
+  "@opensInBrowser": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

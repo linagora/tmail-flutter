@@ -237,6 +237,7 @@ No we do not plan to support such extensions, that are currently not standardize
     - [Change logos](docs/configuration/tmail-web-logo.md)
     - [Restrict the available languages](docs/configuration/language_configuration.md)
     - [Configure the Content Security Policy](docs/configuration/csp_configuration.md)
+    - [Link the privacy notice from the AI options](docs/configuration/privacy_notice_configuration.md)
 
 </details>
 

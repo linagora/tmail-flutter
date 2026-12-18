@@ -1,5 +1,5 @@
 {
-  "@@last_modified": "2026-12-05T19:04:29.537939",
+  "@@last_modified": "2026-12-15T09:38:53.328815",
   "initializing_data": "Initializing data...",
   "@initializing_data": {
     "type": "text",
@@ -5022,7 +5022,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "Use AI to help write and improve your emails",
+  "aiScribeSettingExplanation": "Use AI to help write and improve your emails. When you use it on selected text, that text is sent to the AI service of your organisation. When you open it from the composer toolbar, the whole email you are writing is sent, quoted messages included.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -5771,7 +5771,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiLabelCategorizationSettingExplanation": "Apply my labels on incoming emails using their description",
+  "aiLabelCategorizationSettingExplanation": "Each incoming email, with its content, is sent to the AI service of your organisation to apply your labels using their description. Turn off to stop.",
   "@aiLabelCategorizationSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -6355,6 +6355,24 @@
   },
   "sentBy": "Sent by",
   "@sentBy": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "aiPrivacyNotice": "How your data is processed",
+  "@aiPrivacyNotice": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInNewTab": "opens in a new tab",
+  "@opensInNewTab": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInBrowser": "opens in your browser",
+  "@opensInBrowser": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

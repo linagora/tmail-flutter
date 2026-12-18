@@ -4,6 +4,7 @@ import 'package:core/utils/platform_info.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:tmail_ui_user/features/login/data/network/config/oidc_constant.dart';
+import 'package:tmail_ui_user/main/utils/privacy_notice_url.dart';
 
 class AppConfig {
   const AppConfig._();
@@ -80,6 +81,13 @@ class AppConfig {
 
   static bool get isForceEmailQueryEnabled =>
       dotenv.get('FORCE_EMAIL_QUERY', fallback: 'false') == 'true';
+
+  /// The privacy notice set in `env.file` (`PRIVACY_NOTICE_URL`), or null
+  /// when unset or not an absolute http(s) URL.
+  static String? get privacyNoticeUrl => validPrivacyNoticeUrl(
+        dotenv.get('PRIVACY_NOTICE_URL', fallback: ''),
+        source: 'PRIVACY_NOTICE_URL',
+      );
 
   static final RegExp _languageRegionSeparator = RegExp('[-_]');
 
