@@ -36,7 +36,9 @@ void main() {
       'euples.4',
       '#1',
       '#111111',
-      '1.2.3.4.5'
+      '1.2.3.4.5',
+      '01.02.03.04',
+      '256.1.1.1'
     ];
     for (var arg in listDomainInValid) {
       test(arg, () {
