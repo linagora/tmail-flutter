@@ -541,7 +541,7 @@ void main() {
       });
     }
 
-    test('still logs out when the sign-in session load hits a dead refresh token', () async {
+    test('ignores a stale GetSessionFailure on the welcome page', () async {
       Get.routing.current = AppRoutes.twakeWelcome;
       final exception = RefreshTokenFailedException();
       mockBaseController.handleUrgentException(
@@ -549,7 +549,7 @@ void main() {
         exception: exception,
       );
       await pumpEventQueue();
-      expect(mockBaseController.logoutCalls, 1);
+      expect(mockBaseController.logoutCalls, 0);
     });
 
     test('still logs out on BadCredentialsException outside sign-in routes', () async {
