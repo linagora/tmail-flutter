@@ -17,7 +17,7 @@ class DesktopEditRecipientsView extends StatelessWidget {
   final ImagePaths imagePaths;
   final double width;
   final VoidCallback onCopyAction;
-  final VoidCallback onEditAction;
+  final VoidCallback? onEditAction;
   /// Null hides the create-rule button.
   final VoidCallback? onCreateRuleAction;
   final VoidCallback onCloseAction;
@@ -28,7 +28,7 @@ class DesktopEditRecipientsView extends StatelessWidget {
     required this.imagePaths,
     required this.width,
     required this.onCopyAction,
-    required this.onEditAction,
+    this.onEditAction,
     this.onCreateRuleAction,
     required this.onCloseAction,
   });
@@ -117,19 +117,20 @@ class DesktopEditRecipientsView extends StatelessWidget {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Flexible(
-                        child: Container(
-                          constraints: const BoxConstraints(minWidth: 127),
-                          margin: const EdgeInsetsDirectional.only(end: 8),
-                          height: 36,
-                          child: ConfirmDialogButton(
-                            label: AppLocalizations.of(context).editEmail,
-                            backgroundColor: AppColor.primaryMain,
-                            textColor: Colors.white,
-                            onTapAction: onEditAction,
+                      if (onEditAction != null)
+                        Flexible(
+                          child: Container(
+                            constraints: const BoxConstraints(minWidth: 127),
+                            margin: const EdgeInsetsDirectional.only(end: 8),
+                            height: 36,
+                            child: ConfirmDialogButton(
+                              label: AppLocalizations.of(context).editEmail,
+                              backgroundColor: AppColor.primaryMain,
+                              textColor: Colors.white,
+                              onTapAction: onEditAction,
+                            ),
                           ),
                         ),
-                      ),
                       if (onCreateRuleAction != null)
                         Flexible(
                           child: Container(

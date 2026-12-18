@@ -11,6 +11,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/restrict
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/composer_action_type.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/popup_menu_item_composer_type_action.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_option_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 
@@ -91,22 +92,29 @@ extension HandleOpenContextMenuExtension on ComposerController {
     ];
 
     ComposerActionType? selectedActionType;
+    final isLocked = isRestrictedDistributionRequired;
     final popupMenuItems = contextMenuActionTypes.map((actionType) {
       return PopupMenuItem(
         padding: EdgeInsets.zero,
-        child: PopupMenuItemActionWidget(
-          key: actionType.getContextMenuItemKey(),
-          menuAction: PopupMenuItemComposerTypeAction(
-            actionType,
-            listSelectedComposerActionType,
-            AppLocalizations.of(context),
-            imagePaths,
+        child: LockedRestrictedDistributionOption(
+          isLocked: isLocked && actionType == ComposerActionType.restrictedDistribution,
+          child: PopupMenuItemActionWidget(
+            key: actionType.getContextMenuItemKey(),
+            menuAction: PopupMenuItemComposerTypeAction(
+              actionType,
+              listSelectedComposerActionType,
+              AppLocalizations.of(context),
+              imagePaths,
+              restrictedDistributionLockReason: isLocked
+                  ? AppLocalizations.of(context).restrictedDistributionRequired
+                  : null,
+            ),
+            // Record only; dispatched after the menu closes.
+            menuActionClick: (menuAction) {
+              selectedActionType = menuAction.action;
+              popBack();
+            },
           ),
-          // Record only; dispatched after the menu closes.
-          menuActionClick: (menuAction) {
-            selectedActionType = menuAction.action;
-            popBack();
-          },
         ),
       );
     }).toList();

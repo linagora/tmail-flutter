@@ -6750,5 +6750,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionRequired": "Bắt buộc theo thư gốc",
+  "@restrictedDistributionRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionChipRequired": "Phân phối hạn chế, bắt buộc theo thư gốc",
+  "@restrictedDistributionChipRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

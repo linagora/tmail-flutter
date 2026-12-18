@@ -313,5 +313,20 @@ void main() {
 
       expect(toggleCount, 1);
     });
+
+    testWidgets('Should show the option with its reason and no template WHEN it is required', (tester) async {
+      container.dispose();
+      container = createContainer(RestrictedDistributionStatus.on);
+      container.read(composerRestrictedDistributionRequiredProvider('composer-1').notifier).set(true);
+      container.read(composerRestrictedDistributionProvider('composer-1').notifier).set(true);
+      await openMoreMenu(tester);
+
+      final option = tester.widget<PopupItemWidget>(find.byKey(optionKey));
+      expect(option.isSelected, isTrue);
+      expect(option.nameAction, 'Restricted distribution');
+      expect(option.secondaryName, 'Required by the original message');
+      expect(find.byKey(const Key(UiKeys.saveTemplatePopupItem)), findsNothing);
+      expect(find.byKey(const Key(UiKeys.saveDraftPopupItem)), findsOneWidget);
+    });
   });
 }

@@ -115,7 +115,7 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
             ],
             RestrictedDistributionOptionBuilder(
               composerId: composerId,
-              builder: (isRestricted) => Padding(
+              builder: (isRestricted, lockReason) => Padding(
                 padding: const EdgeInsetsDirectional.only(start: TabletBottomBarComposerWidgetStyle.space),
                 child: TMailButtonWidget.fromIcon(
                   key: const Key(UiKeys.composerRestrictedDistributionItem),
@@ -126,7 +126,9 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
                   iconColor: isRestricted
                     ? TabletBottomBarComposerWidgetStyle.selectedIconColor
                     : TabletBottomBarComposerWidgetStyle.iconColor,
-                  tooltipMessage: AppLocalizations.of(context).restrictedDistribution,
+                  tooltipMessage: lockReason == null
+                    ? AppLocalizations.of(context).restrictedDistribution
+                    : AppLocalizations.of(context).restrictedDistributionChipRequired,
                   onTapActionCallback: toggleRestrictedDistributionAction,
                 ),
               ),

@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:model/email/prefix_email_address.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/list_recipients_collapsed_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_option_builder.dart';
 import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
+import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 import '../base/core_robot.dart';
 import '../utils/wait_for_condition.dart';
@@ -48,4 +53,39 @@ class ComposerRestrictedDistributionRobot extends CoreRobot
   @override
   Future<void> expectChipHidden() =>
       waitForCondition(() => !$(_chip).exists, reason: 'no restricted distribution chip');
+
+  @override
+  Future<void> expectRestrictionRequired() async {
+    await waitForCondition(
+      () => $(_chip).$(AppLocalizations().restrictedDistributionChipRequired).exists,
+      reason: 'the chip telling the restriction is required',
+    );
+    // A reply opens with its recipients collapsed, and the To field is built only once expanded.
+    final collapsedRecipients = $(RecipientsCollapsedComposerWidget);
+    if (collapsedRecipients.exists) {
+      await collapsedRecipients.tap();
+    }
+    await waitForCondition(
+      () => $(RecipientComposerWidget)
+          .which<RecipientComposerWidget>(
+            (field) => field.prefix == PrefixEmailAddress.to && !field.canAddRecipients,
+          )
+          .exists,
+      reason: 'a To field that takes no new recipient',
+    );
+  }
+
+  @override
+  Future<void> expectOptionLocked() async {
+    await openMoreMenu();
+    await waitForCondition(() => $(_option).exists, reason: 'the locked option');
+    expect($(const Key(UiKeys.saveTemplatePopupItem)), findsNothing);
+    final lockedOption = find.ancestor(of: find.byKey(_option), matching: find.byType(LockedRestrictedDistributionOption));
+    expect($.tester.widget<LockedRestrictedDistributionOption>(lockedOption).isLocked, isTrue);
+    // The web popup ignores Escape, but a tap outside it, here on the More button, closes it on every platform.
+    await $.tester.tapAt($.tester.getCenter(find.byKey(const Key(UiKeys.composerMoreButton))));
+    await $.pumpAndSettle();
+    await waitForCondition(() => !$(_option).exists, reason: 'the more menu to close');
+    await expectRestrictionRequired();
+  }
 }

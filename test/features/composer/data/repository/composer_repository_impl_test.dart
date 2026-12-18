@@ -101,6 +101,8 @@ void main() {
       when(mockCreateEmailRequest.hasRequestReadReceipt).thenReturn(false);
       when(mockCreateEmailRequest.isMarkAsImportant).thenReturn(false);
       when(mockCreateEmailRequest.isRestrictedDistribution).thenReturn(false);
+      when(mockCreateEmailRequest.isRestrictedDistributionRequired).thenReturn(false);
+      when(mockCreateEmailRequest.answering).thenReturn(null);
       when(mockCreateEmailRequest.templateMailboxId).thenReturn(null);
 
       when(mockHtmlDataSource.replaceImageBase64ToImageCID(
@@ -157,6 +159,8 @@ void main() {
       when(mockCreateEmailRequest.hasRequestReadReceipt).thenReturn(false);
       when(mockCreateEmailRequest.isMarkAsImportant).thenReturn(false);
       when(mockCreateEmailRequest.isRestrictedDistribution).thenReturn(false);
+      when(mockCreateEmailRequest.isRestrictedDistributionRequired).thenReturn(false);
+      when(mockCreateEmailRequest.answering).thenReturn(null);
       when(mockCreateEmailRequest.templateMailboxId).thenReturn(null);
 
       when(mockHtmlDataSource.replaceImageBase64ToImageCID(
@@ -210,6 +214,8 @@ void main() {
       when(mockCreateEmailRequest.hasRequestReadReceipt).thenReturn(false);
       when(mockCreateEmailRequest.isMarkAsImportant).thenReturn(false);
       when(mockCreateEmailRequest.isRestrictedDistribution).thenReturn(false);
+      when(mockCreateEmailRequest.isRestrictedDistributionRequired).thenReturn(false);
+      when(mockCreateEmailRequest.answering).thenReturn(null);
       when(mockCreateEmailRequest.templateMailboxId).thenReturn(null);
 
       when(mockHtmlDataSource.replaceImageBase64ToImageCID(
@@ -248,6 +254,8 @@ void main() {
       when(mockCreateEmailRequest.hasRequestReadReceipt).thenReturn(false);
       when(mockCreateEmailRequest.isMarkAsImportant).thenReturn(false);
       when(mockCreateEmailRequest.isRestrictedDistribution).thenReturn(false);
+      when(mockCreateEmailRequest.isRestrictedDistributionRequired).thenReturn(false);
+      when(mockCreateEmailRequest.answering).thenReturn(null);
       when(mockCreateEmailRequest.templateMailboxId).thenReturn(null);
       when(mockHtmlDataSource.replaceImageBase64ToImageCID(
         emailContent: content,

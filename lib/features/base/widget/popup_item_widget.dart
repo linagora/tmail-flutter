@@ -8,6 +8,7 @@ class PopupItemWidget extends StatelessWidget {
 
   final String iconAction;
   final String nameAction;
+  final String? secondaryName;
   final Color? colorIcon;
   final double? iconSize;
   final double? iconSpace;
@@ -21,6 +22,7 @@ class PopupItemWidget extends StatelessWidget {
     Key? key,
     required this.iconAction,
     required this.nameAction,
+    this.secondaryName,
     this.colorIcon,
     this.iconSize,
     this.styleName,
@@ -39,8 +41,9 @@ class PopupItemWidget extends StatelessWidget {
         child: InkWell(
           onTap: onCallbackAction,
           child: Container(
-            height: PopupItemWidgetStyle.height,
+            height: secondaryName == null ? PopupItemWidgetStyle.height : null,
             constraints: const BoxConstraints(
+              minHeight: PopupItemWidgetStyle.height,
               maxWidth: PopupItemWidgetStyle.maxWidth,
             ),
             padding: padding,
@@ -55,10 +58,7 @@ class PopupItemWidget extends StatelessWidget {
                   colorFilter: colorIcon?.asFilter()
                 ),
                 SizedBox(width: iconSpace ?? PopupItemWidgetStyle.space),
-                Expanded(child: Text(
-                  nameAction,
-                  style: styleName ?? PopupItemWidgetStyle.labelTextStyle
-                )),
+                Expanded(child: _buildLabel()),
                 if (isSelected == true && selectedIcon != null)
                   Padding(
                     padding: PopupItemWidgetStyle.iconSelectedPadding,
@@ -74,6 +74,25 @@ class PopupItemWidget extends StatelessWidget {
           )
         ),
       ),
+    );
+  }
+
+  Widget _buildLabel() {
+    final label = Text(nameAction, style: styleName ?? PopupItemWidgetStyle.labelTextStyle);
+    final secondary = secondaryName;
+    if (secondary == null) return label;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        label,
+        Text(
+          secondary,
+          style: PopupItemWidgetStyle.secondaryTextStyle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
     );
   }
 }
