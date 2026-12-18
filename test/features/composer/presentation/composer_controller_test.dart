@@ -50,6 +50,7 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:model/email/attachment.dart';
 import 'package:model/email/email_action_type.dart';
+import 'package:model/email/email_property.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:model/email/prefix_email_address.dart';
 import 'package:model/extensions/account_id_extensions.dart';
@@ -88,6 +89,7 @@ import 'package:tmail_ui_user/features/composer/domain/usecases/create_new_and_s
 import 'package:tmail_ui_user/features/composer/domain/usecases/download_image_as_base64_interactor.dart';
 import 'package:tmail_ui_user/features/composer/domain/usecases/save_composer_cache_interactor.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/auto_create_tag_for_recipients_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_recipients_collapsed_extensions.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/update_screen_display_mode_extension.dart';
@@ -5132,6 +5134,45 @@ void main() {
       }
 
       testWidgets(
+        'SHOULD save what a locked draft answers '
+        'WHEN it is read from the server before the save',
+        (tester) async {
+          final draftId = EmailId(Id('draft-1'));
+          final answering = EmailAnswering(EmailAnswering.answeredKeyword, EmailId(Id('answered-1')));
+          final interactor = _FakeGetEmailByIdInteractor()
+            ..resultsById[draftId] = Right(GetEmailByIdSuccess(PresentationEmail(
+                emailHeader: [EmailHeader(EmailAnswering.headerName, answering.headerValue)])))
+            ..emit(Right(GetEmailByIdSuccess(PresentationEmail(keywords: {RestrictedDistribution.keywordIdentifier: true}))));
+          Get.put<GetEmailByIdInteractor>(interactor);
+          addTearDown(() => Get.delete<GetEmailByIdInteractor>(force: true));
+          final context = await pumpSendContext(tester);
+          composerController!
+            ..currentEmailActionType = EmailActionType.editDraft
+            ..composerArguments.value = ComposerArguments(
+              emailActionType: EmailActionType.editDraft,
+              presentationEmail: PresentationEmail(id: draftId),
+            );
+          Get.find<ComposerRestrictedDistributionSource>()
+            ..setRestricted(composerController!.composerId, true)
+            ..setRequired(composerController!.composerId, true);
+          when(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          )).thenAnswer((_) => Stream.value(Right(SaveEmailAsDraftsSuccess(draftId, null))));
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          await tester.pumpAndSettle();
+
+          final request = verify(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: captureAnyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          )).captured.single as CreateEmailRequest;
+          expect(request.answering, answering);
+          expect(interactor.skipCacheById[draftId], isTrue);
+        },
+      );
+
+      testWidgets(
         'SHOULD send a team email without me as Sender '
         'WHEN Send is clicked before my anonymous default loads',
         (tester) async {
@@ -5936,6 +5977,7 @@ void main() {
     group('answering:', () {
       final answeredId = EmailId(Id('answered-1'));
       final answeredByHeader = EmailAnswering(EmailAnswering.answeredKeyword, answeredId);
+      final draftId = EmailId(Id('draft-1'));
       late _FakeGetEmailByIdInteractor interactor;
 
       bool isRequired(ComposerController controller) =>
@@ -5952,13 +5994,11 @@ void main() {
       });
 
       Future<ComposerController> lockedDraft({EmailAnswering? answering}) async {
-        final controller = setupWith(
-          EmailActionType.editDraft,
-          ComposerArguments(
-            emailActionType: EmailActionType.editDraft,
-            presentationEmail: PresentationEmail(keywords: restrictedKeywords),
-          ),
+        final arguments = ComposerArguments(
+          emailActionType: EmailActionType.editDraft,
+          presentationEmail: PresentationEmail(id: draftId, keywords: restrictedKeywords),
         );
+        final controller = setupWith(EmailActionType.editDraft, arguments)..composerArguments.value = arguments;
         controller.answering = answering;
         return controller;
       }
@@ -6025,14 +6065,17 @@ void main() {
       ComposerController queued(
         EmailActionType actionType, {
         EmailId? answeredEmailId,
+        EmailAnswering? answering,
+        MessageIdsHeaderValue? inReplyTo,
       }) => setupWith(
         EmailActionType.editSendingEmail,
         ComposerArguments.fromSendingEmail(SendingEmail(
           sendingId: 'sending-1',
-          email: Email(keywords: restrictedKeywords),
+          email: Email(keywords: restrictedKeywords, inReplyTo: inReplyTo),
           emailActionType: actionType,
           createTime: DateTime(2026),
           emailIdAnsweredOrForwarded: answeredEmailId,
+          answering: answering,
         )),
       );
 
@@ -6066,15 +6109,52 @@ void main() {
         EmailActionType.reopenComposerBrowser,
         EmailActionType.restoreComposerFromPersistentCache,
       ]) {
-        test('should keep a queued $actionType locked since its entry does not name what it answers', () async {
-          interactor.emit(Right(GetEmailByIdSuccess(PresentationEmail())));
+        test('should release a queued $actionType WHEN it answers nothing', () async {
           final controller = queued(actionType, answeredEmailId: EmailId(Id('draft-1')));
           await pumpEventQueue();
 
-          expect(isRequired(controller), isTrue);
+          expect(isRequired(controller), isFalse);
           expect(interactor.requestedIds, isEmpty);
         });
+
+        test('should keep a queued $actionType locked WHEN it only has an In-Reply-To', () async {
+          final controller = queued(actionType, inReplyTo: MessageIdsHeaderValue({'original@example.com'}));
+          await pumpEventQueue();
+
+          expect(isRequired(controller), isTrue);
+        });
       }
+
+      for (final answeredEmail in [
+        (name: 'restricted', email: PresentationEmail(keywords: restrictedKeywords), isRequired: true),
+        (name: 'not restricted', email: PresentationEmail(), isRequired: false),
+      ]) {
+        test('should check a queued draft against the ${answeredEmail.name} email it answers', () async {
+          interactor.emit(Right(GetEmailByIdSuccess(answeredEmail.email)));
+          final controller = queued(EmailActionType.editDraft, answering: answeredByHeader);
+          await pumpEventQueue();
+
+          expect(controller.answering, answeredByHeader);
+          expect(isRequired(controller), answeredEmail.isRequired);
+          expect(interactor.requestedIds, [answeredId]);
+        });
+      }
+
+      test('should release a queued draft WHEN it forwards an email', () async {
+        final forwarding = EmailAnswering(EmailAnswering.forwardedKeyword, answeredId);
+        final controller = queued(EmailActionType.editDraft, answering: forwarding);
+        await pumpEventQueue();
+
+        expect(isRequired(controller), isFalse);
+        expect(interactor.requestedIds, isEmpty);
+      });
+
+      test('should keep a queued draft locked WHEN what it answers is unknown', () async {
+        final controller = queued(EmailActionType.editDraft, answering: EmailAnswering.unknown);
+        await pumpEventQueue();
+
+        expect(isRequired(controller), isTrue);
+      });
 
       test('should release a queued email WHEN it answers nothing', () async {
         final controller = queued(EmailActionType.compose);
@@ -6210,6 +6290,69 @@ void main() {
         expect(isRequired(controller), isFalse);
       });
 
+      group('answering of a draft:', () {
+        final headersAnswering = Right<Failure, Success>(GetEmailByIdSuccess(PresentationEmail(
+            emailHeader: [EmailHeader(EmailAnswering.headerName, answeredByHeader.headerValue)])));
+
+        test('should not read a draft that already knows what it answers', () async {
+          final controller = await lockedDraft(answering: answeredByHeader);
+
+          await controller.resolveAnsweringOfDraft();
+
+          expect(interactor.requestedIds, isEmpty);
+        });
+
+        test('should not read a draft that is not locked', () async {
+          final controller = await lockedDraft();
+          source().setRequired(controller.composerId, false);
+
+          await controller.resolveAnsweringOfDraft();
+
+          expect(interactor.requestedIds, isEmpty);
+        });
+
+        test('should not read a composer that is not a draft', () async {
+          final controller = await lockedDraft();
+          controller.currentEmailActionType = EmailActionType.editAsNewEmail;
+
+          await controller.resolveAnsweringOfDraft();
+
+          expect(interactor.requestedIds, isEmpty);
+        });
+
+        test('should not read a draft without an id', () async {
+          final controller = await lockedDraft();
+          controller.composerArguments.value = ComposerArguments(emailActionType: EmailActionType.editDraft);
+
+          await controller.resolveAnsweringOfDraft();
+
+          expect(interactor.requestedIds, isEmpty);
+          expect(isRequired(controller), isTrue);
+        });
+
+        test('should keep what a draft answers WHEN it was found while its headers were read', () async {
+          interactor.resultsById[draftId] = headersAnswering;
+          final controller = await lockedDraft();
+          final forwarding = EmailAnswering(EmailAnswering.forwardedKeyword, answeredId);
+
+          final resolving = controller.resolveAnsweringOfDraft();
+          controller.answering = forwarding;
+          await resolving;
+
+          expect(controller.answering, forwarding);
+        });
+
+        test('should leave a closed composer alone WHEN the draft headers arrive late', () async {
+          interactor.resultsById[draftId] = headersAnswering;
+          final controller = await lockedDraft();
+          controller.onDelete.call();
+
+          await controller.resolveAnsweringOfDraft();
+
+          expect(controller.answering, isNull);
+        });
+      });
+
       group('while required:', () {
         final bccOfIdentity = EmailAddress(null, 'audit@example.com');
         final identityWithBcc = Identity(id: IdentityId(Id('with-bcc')), name: 'Audit', bcc: {bccOfIdentity});
@@ -6228,6 +6371,37 @@ void main() {
 
           expect(composerController!.listBccEmailAddress, [bccOfIdentity]);
         });
+
+        for (final restriction in [
+          (name: 'keep the Bcc of the former identity WHEN the restriction is required', isRequired: true, bcc: [bccOfIdentity]),
+          (name: 'remove the Bcc of the former identity WHEN the restriction is not required', isRequired: false, bcc: <EmailAddress>[]),
+        ]) {
+          test('should ${restriction.name}', () async {
+            final controller = composerController!;
+            await controller.selectIdentity(identityWithBcc);
+            source().setRequired(controller.composerId, restriction.isRequired);
+
+            await controller.selectIdentity(Identity(id: IdentityId(Id('plain')), name: 'Plain'));
+
+            expect(controller.listBccEmailAddress, restriction.bcc);
+          });
+        }
+
+        for (final restriction in [
+          (name: 'commit no typed recipient and clear it WHEN the restriction is required', isRequired: true, to: <EmailAddress>[]),
+          (name: 'commit a typed recipient WHEN the restriction is not required', isRequired: false, to: [added]),
+        ]) {
+          test('should ${restriction.name}', () {
+            final controller = composerController!;
+            source().setRequired(controller.composerId, restriction.isRequired);
+            controller.toEmailAddressController.text = added.email!;
+
+            controller.autoCreateEmailTag();
+
+            expect(controller.listToEmailAddress, restriction.to);
+            expect(controller.toEmailAddressController.text.isEmpty, restriction.isRequired);
+          });
+        }
 
         test('should not add the Bcc of an identity WHEN the restriction is required', () async {
           final controller = composerController!;
@@ -6294,7 +6468,9 @@ void main() {
             displayMode: ScreenDisplayMode.normal,
             presentationEmail: PresentationEmail(id: EmailId(Id('draft-1')), keywords: restrictedKeywords),
           );
-          controller.setupRestrictedDistribution(arguments);
+          controller
+            ..composerArguments.value = arguments
+            ..setupRestrictedDistribution(arguments);
           await controller.setupEmailContent(arguments);
           await pumpEventQueue();
           return controller;
@@ -6344,9 +6520,40 @@ void main() {
           expect(isRequired(controller), isFalse);
         });
 
-        test('should keep a draft locked WHEN it comes without its headers', () async {
+        test('should keep a draft locked WHEN it comes without its headers and the server read fails', () async {
           final controller = await openDraft(Email());
 
+          expect(isRequired(controller), isTrue);
+          expect(interactor.skipCacheById[draftId], isTrue);
+          expect(interactor.propertiesById[draftId]?.value, {EmailProperty.headers});
+        });
+
+        test('should keep a draft locked WHEN the server returns it without headers too', () async {
+          interactor.resultsById[draftId] = Right(GetEmailByIdSuccess(PresentationEmail()));
+
+          final controller = await openDraft(Email());
+
+          expect(controller.answering, isNull);
+          expect(isRequired(controller), isTrue);
+        });
+
+        test('should release a draft without its headers WHEN the server shows it answers nothing', () async {
+          interactor.resultsById[draftId] = Right(GetEmailByIdSuccess(
+              PresentationEmail(emailHeader: [EmailHeader('Subject', 'Hello')])));
+
+          final controller = await openDraft(Email());
+
+          expect(isRequired(controller), isFalse);
+        });
+
+        test('should read what a draft without its headers answers from the server', () async {
+          interactor.resultsById[draftId] = Right(GetEmailByIdSuccess(PresentationEmail(
+              emailHeader: [EmailHeader(EmailAnswering.headerName, answeredByHeader.headerValue)])));
+          interactor.resultsById[answeredId] = Right(GetEmailByIdSuccess(PresentationEmail(keywords: restrictedKeywords)));
+
+          final controller = await openDraft(Email());
+
+          expect(controller.answering, answeredByHeader);
           expect(isRequired(controller), isTrue);
         });
 
@@ -6491,6 +6698,35 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.isRestrictedDistribution, isFalse);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    // iOS skips the Android selection handles guard, which needs a live editor.
+    testWidgets('should tell why the option stays on in the phone context menu and keep it on tap WHEN it is required', (tester) async {
+      late BuildContext context;
+      await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
+        child: Builder(builder: (ctx) {
+          context = ctx;
+          return const SizedBox.shrink();
+        }),
+      ));
+      await tester.pump();
+      final controller = composerController!;
+      source()
+        ..setRestricted(controller.composerId, true)
+        ..setRequired(controller.composerId, true);
+      final itemKey = ComposerActionType.restrictedDistribution.getContextMenuItemKey();
+
+      unawaited(controller.handleOpenContextMenu(context, RelativeRect.fill));
+      await tester.pumpAndSettle();
+      final item = tester.widget<PopupMenuItemActionWidget>(find.byKey(itemKey));
+      expect(
+        (item.menuAction as PopupMenuItemComposerTypeAction).restrictedDistributionLockReason,
+        'Required by the original message',
+      );
+      await tester.tap(find.byKey(itemKey), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(controller.isRestrictedDistribution, isTrue);
     }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     test('should forget the flag WHEN the controller closes', () {
@@ -6672,6 +6908,9 @@ void main() {
 
 class _FakeGetEmailByIdInteractor extends Fake implements GetEmailByIdInteractor {
   final requestedIds = <EmailId>[];
+  final skipCacheById = <EmailId, bool>{};
+  final propertiesById = <EmailId, Properties?>{};
+  final resultsById = <EmailId, Either<Failure, Success>>{};
   Either<Failure, Success> _result = Left(GetEmailByIdFailure(Exception('unset')));
   Object? error;
 
@@ -6684,10 +6923,13 @@ class _FakeGetEmailByIdInteractor extends Fake implements GetEmailByIdInteractor
     EmailId emailId, {
     Properties? properties,
     PresentationMailbox? mailboxContain,
+    bool skipCache = false,
   }) async* {
     requestedIds.add(emailId);
+    skipCacheById[emailId] = skipCache;
+    propertiesById[emailId] = properties;
     final thrown = error;
     if (thrown != null) throw thrown;
-    yield _result;
+    yield resultsById[emailId] ?? _result;
   }
 }

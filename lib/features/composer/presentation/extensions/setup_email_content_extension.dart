@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:jmap_dart_client/jmap/core/properties/properties.dart';
 import 'package:jmap_dart_client/jmap/mail/email/individual_header_identifier.dart';
 import 'package:jmap_dart_client/jmap/identities/identity.dart';
-import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:model/email/attachment.dart';
 import 'package:model/email/email_action_type.dart';
 import 'package:model/extensions/email_extension.dart';
@@ -287,7 +286,7 @@ extension SetupEmailContentExtension on ComposerController {
         identityIdFromHeader: uiState.emailCurrent?.identityIdFromHeader,
       );
       emailContentsViewState.value = Right(uiState);
-      _setupAnsweringOfDraft(uiState.emailCurrent);
+      setupAnsweringOfDraft(uiState.emailCurrent);
     } else if (uiState is GetEmailContentFromCacheSuccess) {
       _setupEmailContentState(
         attachments: uiState.attachments,
@@ -297,21 +296,12 @@ extension SetupEmailContentExtension on ComposerController {
         identityIdFromHeader: uiState.emailCurrent.identityIdFromHeader,
       );
       emailContentsViewState.value = Right(uiState);
-      _setupAnsweringOfDraft(uiState.emailCurrent);
+      setupAnsweringOfDraft(uiState.emailCurrent);
     } else if (uiState is GetEmailContentFailure) {
       _setEmailContentFailure(uiState);
     } else {
       emailContentsViewState.value = Right(LoadEmailContentCompleted());
     }
-  }
-
-  void _setupAnsweringOfDraft(Email? draft) {
-    if (currentEmailActionType != EmailActionType.editDraft) return;
-    answering = EmailAnswering.fromEmail(draft);
-    // A cached draft can come without its headers, which proves nothing about what it answers.
-    final hasHeaders = draft?.headers?.isNotEmpty == true;
-    if (answering == null && !hasHeaders) return;
-    unawaited(releaseRestrictedDistributionOfDraft(hasInReplyTo: EmailAnswering.hasInReplyTo(draft)));
   }
 
   void _setupEmailContentState({

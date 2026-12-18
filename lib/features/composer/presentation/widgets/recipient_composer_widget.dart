@@ -305,7 +305,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
                         suggestionValid: suggestionValid,
                         highlight: highlight,
                         onSelectedAction: (emailAddress) {
-                          if (!_isDuplicatedRecipient(emailAddress.emailAddress)) {
+                          if (widget.canAddRecipients && !_isDuplicatedRecipient(emailAddress.emailAddress)) {
                             stateSetter(() => _currentListEmailAddress.add(emailAddress));
                           }
                           _updateListEmailAddressAction();
@@ -565,7 +565,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
     SuggestionEmailAddress suggestionEmailAddress,
     StateSetter stateSetter
   ) {
-    if (!_isDuplicatedRecipient(suggestionEmailAddress.emailAddress.emailAddress)) {
+    if (widget.canAddRecipients && !_isDuplicatedRecipient(suggestionEmailAddress.emailAddress.emailAddress)) {
       stateSetter(() => _currentListEmailAddress.add(suggestionEmailAddress.emailAddress));
       _updateListEmailAddressAction();
     }
@@ -577,6 +577,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
   ) => _createMailTag(value, stateSetter);
 
   void _createMailTag(String value, StateSetter stateSetter) {
+    if (!widget.canAddRecipients) return;
     final valueTrimmed = value.trim();
     final namedAddresses = StringConvert.extractNamedAddresses(valueTrimmed);
     if (namedAddresses.isNotEmpty) {
@@ -668,6 +669,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
   }
 
   void _onEmailAddressReceived(String input, StateSetter stateSetter) {
+    if (!widget.canAddRecipients) return;
     final emailAddressRecord = _generateEmailAddressFromString(input);
     if (!_isDuplicatedRecipient(emailAddressRecord.$1)) {
       stateSetter(() => _currentListEmailAddress.add(emailAddressRecord.$2));

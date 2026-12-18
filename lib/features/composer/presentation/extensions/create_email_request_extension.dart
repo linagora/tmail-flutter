@@ -212,7 +212,7 @@ extension CreateEmailRequestExtension on CreateEmailRequest {
     );
   }
 
-  // A locked draft can have lost what it answers, and must still reopen locked.
+  // A locked email can have lost what it answers, and must still reopen locked.
   EmailAnswering? get _draftAnswering =>
       answering ?? (isRestrictedDistributionRequired ? EmailAnswering.unknown : null);
 
@@ -228,6 +228,7 @@ extension CreateEmailRequestExtension on CreateEmailRequest {
         emailIdAnsweredOrForwarded: answerForwardEmailId,
         emailActionType: emailActionType,
         previousEmailId: unsubscribeEmailId,
+        answering: _draftAnswering,
       );
     }
   }

@@ -4,8 +4,10 @@ import 'package:core/utils/app_logger.dart';
 import 'package:flutter/material.dart';
 import 'package:jmap_dart_client/jmap/core/properties/properties.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email_header.dart';
 import 'package:model/email/email_action_type.dart';
 import 'package:model/email/email_property.dart';
+import 'package:model/email/presentation_email.dart';
 import 'package:get/get.dart';
 import 'package:tmail_ui_user/features/composer/domain/model/email_answering.dart';
 import 'package:tmail_ui_user/features/composer/presentation/bridge/composer_restricted_distribution_source.dart';
@@ -86,29 +88,19 @@ extension RestrictedDistributionComposerExtension on ComposerController {
     if (!_answersEmailOf(arguments)) return;
     _restrictedDistributionSource.setRequired(composerId, true);
     // A draft is released once its content is loaded, an answer never.
-    if (_isReleasedFromArguments(arguments)) {
+    if (_isReleasedFromArguments) {
       unawaited(releaseRestrictedDistributionOfDraft(
-        hasInReplyTo: arguments.messageId?.ids.isNotEmpty == true,
+        hasInReplyTo: arguments.messageId?.ids.isNotEmpty == true ||
+            EmailAnswering.hasInReplyTo(arguments.sendingEmail?.email),
       ));
     }
   }
 
-  bool _isReleasedFromArguments(ComposerArguments arguments) => switch (currentEmailActionType) {
-        EmailActionType.reopenComposerBrowser ||
-        EmailActionType.restoreComposerFromPersistentCache =>
-          true,
-        EmailActionType.editSendingEmail =>
-          !_actionsLosingTheAnswer.contains(arguments.sendingEmail?.emailActionType),
-        _ => false,
-      };
-
-  // A queue entry of these actions does not name the email it answers, so it stays locked.
-  static const _actionsLosingTheAnswer = {
-    EmailActionType.editDraft,
-    EmailActionType.reopenComposerBrowser,
-    EmailActionType.restoreComposerFromPersistentCache,
-    EmailActionType.editSendingEmail,
-  };
+  bool get _isReleasedFromArguments => const {
+        EmailActionType.reopenComposerBrowser,
+        EmailActionType.restoreComposerFromPersistentCache,
+        EmailActionType.editSendingEmail,
+      }.contains(currentEmailActionType);
 
   EmailAnswering? _answeringOf(ComposerArguments arguments) => switch (arguments.emailActionType) {
         EmailActionType.reopenComposerBrowser ||
@@ -120,7 +112,8 @@ extension RestrictedDistributionComposerExtension on ComposerController {
 
   EmailAnswering? _answeringOfSendingEmail(SendingEmail? sendingEmail) => sendingEmail == null
       ? null
-      : EmailAnswering.ofAction(sendingEmail.emailActionType, sendingEmail.emailIdAnsweredOrForwarded);
+      : sendingEmail.answering ??
+          EmailAnswering.ofAction(sendingEmail.emailActionType, sendingEmail.emailIdAnsweredOrForwarded);
 
   /// Fails closed: a restricted draft is locked until [releaseRestrictedDistributionOfDraft]
   /// finds that it answers no restricted email.
@@ -157,19 +150,64 @@ extension RestrictedDistributionComposerExtension on ComposerController {
   }
 
   Future<bool> _isRestrictedEmailOnServer(EmailId emailId) async {
+    final answeredEmail = await _readEmail(emailId, Properties({EmailProperty.keywords}));
+    return answeredEmail == null || RestrictedDistribution.hasRestrictedKeyword(answeredEmail.keywords);
+  }
+
+  /// Null when [emailId] cannot be read, so that every caller fails closed.
+  Future<PresentationEmail?> _readEmail(EmailId emailId, Properties properties, {bool skipCache = false}) async {
     final session = mailboxDashBoardController.sessionCurrent;
     final accountId = composerAccountId;
-    if (session == null || accountId == null) return true;
+    if (session == null || accountId == null) return null;
     try {
       final state = await Get.find<GetEmailByIdInteractor>()
-          .execute(session, accountId, emailId, properties: Properties({EmailProperty.keywords}))
+          .execute(session, accountId, emailId, properties: properties, skipCache: skipCache)
           .last;
-      final answeredEmail = state.fold((_) => null, (success) => success is GetEmailByIdSuccess ? success.email : null);
-      return answeredEmail == null || RestrictedDistribution.hasRestrictedKeyword(answeredEmail.keywords);
+      return state.fold<PresentationEmail?>((_) => null, (success) => success is GetEmailByIdSuccess ? success.email : null);
     } catch (e) {
-      logWarning('RestrictedDistributionComposerExtension::_isRestrictedEmailOnServer: $e');
-      return true;
+      logWarning('RestrictedDistributionComposerExtension::_readEmail: $e');
+      return null;
     }
+  }
+
+  /// Takes what a reopened draft answers from its content. A cached draft can come
+  /// without its headers, which proves nothing, so they are read from the server.
+  void setupAnsweringOfDraft(Email? draft) {
+    if (currentEmailActionType != EmailActionType.editDraft) return;
+    if (_hasAnsweringHeaders(draft)) {
+      _applyAnsweringOfDraft(draft!);
+    } else {
+      unawaited(resolveAnsweringOfDraft());
+    }
+  }
+
+  /// Reads what a locked draft answers from the server while it is unknown, so that
+  /// a save keeps it instead of writing the unknown email.
+  Future<void> resolveAnsweringOfDraft() async {
+    final draftId = _draftIdWithUnknownAnswering;
+    if (draftId == null) return;
+    final draft = await _readEmail(draftId, Properties({EmailProperty.headers}), skipCache: true);
+    final headers = draft?.emailHeader ?? const <EmailHeader>[];
+    if (headers.isEmpty || !_isAnsweringStillUnknown) return;
+    _applyAnsweringOfDraft(Email(headers: headers.toSet()));
+  }
+
+  /// Null unless this is a locked draft that does not know yet what it answers.
+  EmailId? get _draftIdWithUnknownAnswering {
+    if (currentEmailActionType != EmailActionType.editDraft || !_isLockedWithUnknownAnswering) return null;
+    return composerArguments.value?.presentationEmail?.id;
+  }
+
+  bool get _isLockedWithUnknownAnswering => isRestrictedDistributionRequired && _isAnsweringStillUnknown;
+
+  bool get _isAnsweringStillUnknown => answering == null && !isClosed;
+
+  bool _hasAnsweringHeaders(Email? draft) =>
+      draft?.headers?.isNotEmpty == true || EmailAnswering.fromEmail(draft) != null;
+
+  void _applyAnsweringOfDraft(Email draft) {
+    answering = EmailAnswering.fromEmail(draft);
+    unawaited(releaseRestrictedDistributionOfDraft(hasInReplyTo: EmailAnswering.hasInReplyTo(draft)));
   }
 
   void disposeRestrictedDistribution() => _restrictedDistributionSource.clear(composerId);

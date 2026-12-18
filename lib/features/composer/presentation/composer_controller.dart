@@ -2010,15 +2010,16 @@ class ComposerController extends BaseController
     Identity? formerIdentity,
     Identity newIdentity
   ) async {
+    // An answer of a restricted email takes no Bcc from any identity, so the Bcc it has are its own.
+    final appliesIdentityBcc = !isRestrictedDistributionRequired;
     if (formerIdentity != null) {
-      if (formerIdentity.bcc?.isNotEmpty == true) {
+      if (appliesIdentityBcc && formerIdentity.bcc?.isNotEmpty == true) {
         _removeBccEmailAddressFromFormerIdentity(formerIdentity.bcc!);
       }
       await _removeSignature();
     }
 
-    // An answer of a restricted email takes no recipient beyond the ones it answers.
-    if (newIdentity.bcc?.isNotEmpty == true && !isRestrictedDistributionRequired) {
+    if (appliesIdentityBcc && newIdentity.bcc?.isNotEmpty == true) {
       _applyBccEmailAddressFromIdentity(newIdentity.bcc!);
     }
 
@@ -2663,7 +2664,8 @@ class ComposerController extends BaseController
     EmailId? draftEmailId,
     CancelToken? cancelToken,
     bool isUpdateDraftToClose = false,
-  }) {
+  }) async {
+    await resolveAnsweringOfDraft();
     final childWidget = PointerInterceptor(
       child: SavingMessageDialogView(
         createEmailRequest: CreateEmailRequest(

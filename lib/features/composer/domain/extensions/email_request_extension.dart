@@ -24,7 +24,8 @@ extension EmailRequestExtension on EmailRequest {
       identityId: identityId,
       mailboxNameRequest: mailboxRequest?.newName,
       sendingState: newState,
-      previousEmailId: previousEmailId
+      previousEmailId: previousEmailId,
+      answering: answering,
     );
   }
 
@@ -38,6 +39,7 @@ extension EmailRequestExtension on EmailRequest {
       emailActionType: emailActionType,
       storedSendingId: storedSendingId,
       previousEmailId: previousEmailId,
+      answering: answering,
     );
   }
 }

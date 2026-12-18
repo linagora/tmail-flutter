@@ -4,6 +4,7 @@ import 'package:jmap_dart_client/jmap/identities/identity.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:model/email/email_action_type.dart';
+import 'package:tmail_ui_user/features/composer/domain/model/email_answering.dart';
 
 class EmailRequest with EquatableMixin {
 
@@ -15,6 +16,8 @@ class EmailRequest with EquatableMixin {
   final EmailActionType emailActionType;
   final String? storedSendingId;
   final EmailId? previousEmailId;
+  /// What the email answers, kept only in the local sending queue.
+  final EmailAnswering? answering;
 
   EmailRequest({
     required this.email,
@@ -25,6 +28,7 @@ class EmailRequest with EquatableMixin {
     this.emailIdAnsweredOrForwarded,
     this.storedSendingId,
     this.previousEmailId,
+    this.answering,
   });
 
   @override
@@ -36,6 +40,7 @@ class EmailRequest with EquatableMixin {
     emailIdAnsweredOrForwarded,
     emailActionType,
     storedSendingId,
+    answering,
     previousEmailId,
   ];
 
