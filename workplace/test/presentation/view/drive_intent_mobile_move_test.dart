@@ -111,9 +111,15 @@ void _dismissalTests() {
     await move.sendMove(message('readyToUse'));
     await move.sendMove(message('hideCross'));
 
-    await LiveDriveWebViews.closeAll();
-    await tester.pumpAndSettle();
+    var closed = false;
+    final closing = LiveDriveWebViews.closeAll().then((_) => closed = true);
+    await tester.pump();
+    expect(find.byType(DriveIntentWebViewModal), findsOneWidget);
+    expect(closed, isFalse);
 
+    await tester.pumpAndSettle();
+    await closing;
+    expect(find.byType(DriveIntentWebViewModal), findsNothing);
     expect(await move.moveResult, isA<DriveMoveCancelled>());
   });
 
