@@ -756,5 +756,16 @@ void main() {
       expect(email.keywords?.containsKey(RestrictedDistribution.keywordIdentifier), isFalse);
       expect(email.individualHeaders.containsKey(RestrictedDistribution.header), isFalse);
     });
+
+    test('should tell a restricted request apart from the same request without the option', () {
+      expect(
+        buildRequest(isRestrictedDistribution: true),
+        isNot(buildRequest(isRestrictedDistribution: false)),
+      );
+      expect(
+        buildRequest(isRestrictedDistribution: true),
+        buildRequest(isRestrictedDistribution: true),
+      );
+    });
   });
 }
