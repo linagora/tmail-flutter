@@ -79,8 +79,8 @@ class SaveLookupFailuresScenario extends SaveToDriveE2eScenario {
     await _end();
   }
 
-  /// U4: the user leaves while the create is held and Drive refuses it; reopening checks Drive,
-  /// finds nothing and the next Save uploads one copy.
+  /// U4: the user leaves while the create is held and Drive refuses it; reopening shows checking while it
+  /// asks Drive, finds nothing and the next Save uploads one copy.
   Future<void> _recoveryMiss() async {
     final attachment = await openCaseEmail('m2-u4');
     final held = await _gate.add(DriveGateRules.fileCreate(attachment.name, {'action': 'hold'}));
@@ -91,14 +91,19 @@ class SaveLookupFailuresScenario extends SaveToDriveE2eScenario {
     // The released rule would hold the next create too.
     await _gate.reset();
 
-    final lookup = await _gate.add(DriveGateRules.lookupIntent({}));
+    // Holding the recovery LOOKUP keeps the chip checking long enough to see it.
+    final lookup = await _gate.add(
+      DriveGateRules.lookupIntent({'action': 'hold', 'release': 'forward', 'times': 1}),
+    );
     await reopenCaseEmail('m2-u4');
     // The recovery LOOKUP runs 15 s or more after the dispatch.
     await waitForCondition(
-      () async => await _gate.hits(lookup) >= 1,
+      () => _gate.isHeld(lookup),
       timeout: TestTimeouts.long,
       reason: 'Expected a recovery LOOKUP',
     );
+    await driveRobot.waitForChecking(attachment);
+    await _gate.release(lookup);
     await driveRobot.waitForSaveAction(attachment);
     await driveRobot.save(attachment);
     await driveRobot.waitForSaved(attachment);
