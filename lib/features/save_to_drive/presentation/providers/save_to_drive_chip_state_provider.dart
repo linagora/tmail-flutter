@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_drive_results.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
@@ -28,18 +29,15 @@ LinagoraAttachmentDriveState saveToDriveChipState(
   final emailResults = ref.watch(saveToDriveResultsProvider)[emailKey];
   final result = emailResults?.blobs[blobId];
   if (result?.showsSaved == true) return LinagoraAttachmentDriveState.saved;
-  final saved = hasKeyword || (emailResults?.blobs.values.any((result) => result.showsSaved) ?? false);
   final checking = result is BlobNotConfirmedResult ||
       ref.watch(driveLookupSessionProvider(key)).contains(emailKey) ||
-      (saved && _isLookupDue(ref, key, emailKey));
+      (!ref.watch(driveLookupAskedProvider(key)).contains(emailKey) &&
+          isLookupDueOnOpen(
+            hasKeyword: hasKeyword,
+            stored: emailResults,
+            canLookup: ref.watch(saveToDriveAvailabilityProvider).canLookup,
+            now: DateTime.now(),
+          ));
   if (checking) return LinagoraAttachmentDriveState.checking;
   return activity == null ? LinagoraAttachmentDriveState.idle : LinagoraAttachmentDriveState.saving;
-}
-
-/// A LOOKUP the view is about to start on open (the email is saved): Checking shows
-/// from the first frame instead of after the post-frame start. Mirrors DriveLookupSession.onOpen.
-bool _isLookupDue(Ref ref, DriveSaveScopeKey key, String emailKey) {
-  if (!ref.watch(saveToDriveAvailabilityProvider).canLookup) return false;
-  if (ref.watch(driveLookupAskedProvider(key)).contains(emailKey)) return false;
-  return !ref.read(saveToDriveResultsProvider.notifier).isLookupFresh(emailKey, DateTime.now());
 }

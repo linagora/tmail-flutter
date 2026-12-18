@@ -8,6 +8,7 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_res
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_unreachable_error.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_drive_results.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/lookup_answer_batch.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
@@ -79,9 +80,13 @@ class DriveLookupSession extends _$DriveLookupSession {
         scheduleRecovery(target.accountId, target.emailKey, blobId.value, result.dispatchedAt);
       }
     }
-    if (target.hasKeyword && target.blobIds.isNotEmpty) {
-      unawaited(ensure(target.emailKey));
-    }
+    final due = isLookupDueOnOpen(
+      hasKeyword: target.hasKeyword,
+      stored: ref.read(saveToDriveResultsProvider)[target.emailKey],
+      canLookup: ref.read(saveToDriveAvailabilityProvider).canLookup,
+      now: DateTime.now(),
+    );
+    if (due && target.blobIds.isNotEmpty) unawaited(ensure(target.emailKey));
   }
 
   /// Completes when the recovery of [blobKey] ends; null when none is pending.
