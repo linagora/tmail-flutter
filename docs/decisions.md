@@ -281,7 +281,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-17, [Architecture] Mail reuses the Drive token across Workplace calls
 
-- Decision: Mail keeps the last exchanged Drive token in memory for one Drive server and reuses it for every bearer call. A token Drive refuses (`403` on `/intents`, `invalid_token` elsewhere) is dropped, one exchange replaces it and the refused request is sent again once. `WorkplaceAccessModeRunner` owns the token, `WorkplaceRequestExecutor` catches refusals, and every session end clears it. Details in ADR-0125.
+- Decision: Mail keeps the last exchanged Drive token in memory for one Drive server and reuses it for every bearer call. A token Drive refuses (`403` on `/intents`, `invalid_token` elsewhere) is dropped, one exchange replaces it and the refused request is sent again once. `WorkplaceAccessModeRunner` owns the token, `WorkplaceRequestExecutor` catches refusals, and every session end clears it through the session-end registry. Details in ADR-0125.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5344.
 - Why: each action runs its own exchange. With reuse a session costs one exchange until Drive refuses its token, and the exchange response gives no lifetime to cache by.
-- Scope: `workplace_access_mode_runner.dart`, `workplace_request_executor.dart`, `base_controller.dart`, ADR-0125, amends ADR-0108, ADR-0118, ADR-0120.
+- Scope: `workplace_access_mode_runner.dart`, `workplace_request_executor.dart`, `session_end_bindings.dart`, `drive_token_session_teardown.dart`, ADR-0125, amends ADR-0108, ADR-0118, ADR-0120.
