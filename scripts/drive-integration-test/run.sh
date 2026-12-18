@@ -162,7 +162,7 @@ for run in $(seq 1 "$runs"); do
     docker logs --tail 80 drive-it-fault-gate >&2 2>&1 || true
     printf 'Agent log:\n' >&2
     tail -n 60 "$IT_WORK/agent.log" >&2
-    printf 'Patrol failed in iteration %s (screenshot: set IT_FAIL_SCREENSHOT to keep it past teardown).\n' "$run" >&2
+    printf 'Patrol failed in iteration %s. The logcat, screenshot and gate trace above come from the end of the run, not from the failing test (screenshot: set IT_FAIL_SCREENSHOT to keep it past teardown).\n' "$run" >&2
     exit "$status"
   }
   [[ -z "${IT_GATE_LOG:-}" ]] || docker logs drive-it-fault-gate 2>&1 | tail -n "$IT_GATE_LOG"
