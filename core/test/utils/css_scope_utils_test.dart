@@ -237,6 +237,19 @@ void main() {
       );
     });
 
+    test('should rewrite body in a grouping rule whose prelude nests a {} block in brackets', () {
+      expect(
+        CssScopeUtils.scope('@media all, [x{}] { body { margin: 0 } }', root),
+        scoped('@media all, [x{}] { ${scopeRoot('body')} { margin: 0 } }'),
+      );
+    });
+
+    test('should not rewrite body in a declaration of a rule nested in a grouping rule', () {
+      const css = '@media all { a { font-family: body } }';
+
+      expect(CssScopeUtils.scope(css, root), scoped(css));
+    });
+
     test('should rewrite html after a {} block nested in a function of the same selector', () {
       expect(
         CssScopeUtils.scope(':is({}@x, *) html{color:red}', root),
