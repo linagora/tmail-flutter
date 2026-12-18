@@ -60,6 +60,7 @@ class SaveLookupFailuresScenario extends SaveToDriveE2eScenario {
     );
     await driveRobot.waitForSaveAction(attachment);
     await driveRobot.expectNoToast(_labels.couldNotReachDrive);
+    expect(await _gate.hits(lookup), 1, reason: 'Expected no LOOKUP retry');
     expectDriveFile(attachment, count: 1);
     await _end();
   }
