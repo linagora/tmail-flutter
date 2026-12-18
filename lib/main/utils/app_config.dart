@@ -89,6 +89,15 @@ class AppConfig {
         source: 'PRIVACY_NOTICE_URL',
       );
 
+  /// Whether a folder refresh reads only the `updatedProperties` of
+  /// Mailbox/changes. On unless set to `false`.
+  static bool get isJmapUpdatedPropertiesEnabled =>
+      !dotenv.isInitialized ||
+      dotenv
+          .get('JMAP_UPDATED_PROPERTIES_ENABLED', fallback: 'true')
+          .trim()
+          .toLowerCase() != 'false';
+
   static final RegExp _languageRegionSeparator = RegExp('[-_]');
 
   /// Language codes from `ALLOWED_LANGUAGES` (e.g. `mn,en`), lowercased and

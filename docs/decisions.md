@@ -334,3 +334,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: hoangdat, in linagora/tmail-flutter#5315.
 - Why: the options turned on processing of the user's and their correspondents' emails by an AI service without saying so. The privacy notice, and the provider it names, differ from one deployment to the next, so the link is a deployment setting.
 - Scope: `app_config.dart` (`privacyNoticeUrl`), `privacy_notice_url.dart`, `privacy_notice_url_provider.dart`, `privacy_notice_ecosystem_handler.dart`, `linagora_ecosystem.dart`, `preference_option.dart`, `preference_options.dart`, `preferences_option_item.dart`, `app_localizations.dart` and the shipped `.arb` locales, `env.file`, `docs/configuration/privacy_notice_configuration.md`.
+
+## 2026-12-18, [Tech] A folder refresh asks only for the properties the server says it updated
+
+- Decision: the `Mailbox/get` of the updated folders refers to the `updatedProperties` of `Mailbox/changes` instead of listing every property. When the answer cannot be merged (a folder missing from the cache, or ids only), the same changes are asked again with every property. `JMAP_UPDATED_PROPERTIES_ENABLED=false` in `env.file` always asks for every property; missing or empty means enabled.
+- Decided by: Benoit Tellier.
+- Why: most refreshes only change counters, and the server reads the parent of each folder to answer `parentId`. The properties were listed for Stalwart (linagora/tmail-flutter#2315), which answers the ids only when `updatedProperties` is null: the setting saves it the second request.
+- Scope: `mailbox_repository_impl.dart`, `app_config.dart`, `env.file`.
