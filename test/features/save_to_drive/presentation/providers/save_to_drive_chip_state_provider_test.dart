@@ -73,11 +73,15 @@ void main() {
             session: account.session,
             accountId: account.accountId,
             emailId: EmailId(Id('email-1')),
-            blobIds: [Id('blob-1')],
+            blobIds: [Id('blob-1'), Id('blob-2')],
             keywords: {savedToDriveKeyword: true},
           ),
         );
     expect(container.read(chipState), LinagoraAttachmentDriveState.checking);
+    expect(
+      container.read(saveToDriveChipStateProvider(key, DriveChipKey(emailKey: emailKey, blobId: 'blob-2'))),
+      LinagoraAttachmentDriveState.checking,
+    );
 
     pending.complete(DriveLookupAnswered({'${account.accountId.id.value}:email-1:blob-1': null}, const {}));
     await Future<void>.delayed(Duration.zero);

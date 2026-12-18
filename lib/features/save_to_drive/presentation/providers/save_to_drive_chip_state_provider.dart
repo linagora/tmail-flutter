@@ -30,8 +30,10 @@ LinagoraAttachmentDriveState saveToDriveChipState(
   final emailResults = ref.watch(saveToDriveResultsProvider)[emailKey];
   final result = emailResults?.blobs[blobId];
   if (result?.showsSaved == true) return LinagoraAttachmentDriveState.saved;
+  final checkingKeys = ref.watch(driveLookupSessionProvider(key));
   final checking = result is BlobNotConfirmedResult ||
-      ref.watch(driveLookupSessionProvider(key)).contains(emailKey) ||
+      checkingKeys.contains(emailKey) ||
+      checkingKeys.contains('$emailKey/$blobId') ||
       (!ref.watch(driveLookupAskedProvider(key)).contains(emailKey) &&
           isLookupDueOnOpen(
             hasKeyword: chip.hasKeyword,

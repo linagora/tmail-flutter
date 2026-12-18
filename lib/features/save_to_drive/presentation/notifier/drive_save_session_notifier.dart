@@ -227,7 +227,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     final lookup = ref.read(driveLookupSessionProvider(key).notifier);
     await lookup.recoveryOf(target.blobKey);
     if (_emailsAskedThisRun.add(target.emailKey)) {
-      await lookup.ensure(target.emailKey);
+      await lookup.ensure(target.emailKey, forBlob: target.blobKey);
     }
     if (!ref.mounted || _stop.isCancelled) return true;
     return results.resultOf(target.emailKey, target.attachment.blobId!.value)?.showsSaved == true;
