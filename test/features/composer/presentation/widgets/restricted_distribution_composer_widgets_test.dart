@@ -1,5 +1,6 @@
 import 'package:core/presentation/extensions/composer_attachment_extension_registry.dart';
 import 'package:core/presentation/resources/image_paths.dart';
+import 'package:core/utils/platform_info.dart';
 import 'package:custom_pop_up_menu/custom_pop_up_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -13,6 +14,7 @@ import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tabl
 import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_composer_chip.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/bottom_bar_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/web/more_options_menu_composer_widget.dart';
 import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
 
@@ -25,6 +27,7 @@ void main() {
   late ProviderContainer container;
   late CustomPopupMenuController menuController;
   late int toggleCount;
+  late List<String> actions;
 
   ProviderContainer createContainer({
     required RestrictedDistributionStatus status,
@@ -46,6 +49,7 @@ void main() {
 
   setUp(() {
     toggleCount = 0;
+    actions = [];
     menuController = CustomPopupMenuController();
     container = createContainer(status: RestrictedDistributionStatus.off);
   });
@@ -70,6 +74,15 @@ void main() {
       child: Scaffold(body: child),
     ));
     await tester.pumpAndSettle();
+  }
+
+  void enablePrint() {
+    PlatformInfo.isTestingForWeb = true;
+    PlatformInfo.isTestingForCanvasKit = true;
+    addTearDown(() {
+      PlatformInfo.isTestingForWeb = false;
+      PlatformInfo.isTestingForCanvasKit = false;
+    });
   }
 
   group('RestrictedDistributionComposerChip', () {
@@ -186,11 +199,11 @@ void main() {
   });
 
   group('BottomBarComposerWidget', () {
-    Widget bar() => BottomBarComposerWidget(
+    Widget bar({bool isEmailChanged = false}) => BottomBarComposerWidget(
       composerId: _composerId,
       imagePaths: ImagePaths(),
       isCodeViewEnabled: false,
-      isEmailChanged: false,
+      isEmailChanged: isEmailChanged,
       isFormattingOptionsEnabled: false,
       hasReadReceipt: false,
       isMarkAsImportant: false,
@@ -203,15 +216,15 @@ void main() {
       sendMessageAction: () {},
       toggleCodeViewAction: () {},
       toggleRequestReadReceiptAction: () {},
-      printDraftAction: () {},
+      printDraftAction: () => actions.add('print'),
       toggleMarkAsImportantAction: () {},
       toggleRestrictedDistributionAction: () => toggleCount++,
-      saveAsTemplateAction: () {},
+      saveAsTemplateAction: () => actions.add('template'),
       onOpenInsertLink: () {},
     );
 
-    Future<void> openMoreMenu(WidgetTester tester) async {
-      await pump(tester, bar());
+    Future<void> openMoreMenu(WidgetTester tester, {bool isEmailChanged = false}) async {
+      await pump(tester, bar(isEmailChanged: isEmailChanged));
       await tester.tap(find.byType(PopupMenuOverlayWidget));
       await tester.pumpAndSettle();
     }
@@ -271,6 +284,77 @@ void main() {
 
       expect(toggleCount, 0);
       expect(tester.getSemantics(find.byKey(_optionKey)), isSemantics(isEnabled: false, hasEnabledState: true));
+    });
+
+    testWidgets('should print and save as template WHEN the restriction is not required', (tester) async {
+      enablePrint();
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true);
+      await openMoreMenu(tester, isEmailChanged: true);
+      await tester.tap(find.text('Print'));
+      await tester.pumpAndSettle();
+      await openMoreMenu(tester, isEmailChanged: true);
+      await tester.tap(find.byKey(const Key(UiKeys.saveTemplatePopupItem)));
+      await tester.pumpAndSettle();
+
+      expect(actions, ['print', 'template']);
+    });
+
+    testWidgets('should offer neither print nor template WHEN the restriction is required', (tester) async {
+      enablePrint();
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+      await openMoreMenu(tester, isEmailChanged: true);
+
+      expect(find.byKey(_optionKey), findsOneWidget);
+      expect(find.text('Print'), findsNothing);
+      expect(find.byKey(const Key(UiKeys.saveTemplatePopupItem)), findsNothing);
+    });
+  });
+
+  group('MoreOptionsMenuComposerWidget', () {
+    Future<void> openMenu(WidgetTester tester) async {
+      await pump(tester, MoreOptionsMenuComposerWidget(
+        imagePaths: ImagePaths(),
+        menuController: menuController,
+        overflowMenuItems: const [],
+        isCodeViewEnabled: false,
+        hasRequestReadReceipt: false,
+        isMarkAsImportant: false,
+        isEmailChanged: true,
+        toggleCodeViewAction: () {},
+        toggleRequestReadReceiptAction: () {},
+        printDraftAction: () => actions.add('print'),
+        saveToDraftsAction: () {},
+        saveToTemplateAction: () => actions.add('template'),
+        deleteComposerAction: () {},
+        toggleMarkAsImportantAction: () {},
+        composerId: _composerId,
+        toggleRestrictedDistributionAction: () => toggleCount++,
+      ));
+      await tester.tap(find.byKey(const Key(UiKeys.composerMoreButton)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('should print and save as template WHEN the restriction is not required', (tester) async {
+      enablePrint();
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true);
+      await openMenu(tester);
+      await tester.tap(find.text('Print'));
+      await tester.pumpAndSettle();
+      await openMenu(tester);
+      await tester.tap(find.byKey(const Key(UiKeys.saveTemplatePopupItem)));
+      await tester.pumpAndSettle();
+
+      expect(actions, ['print', 'template']);
+    });
+
+    testWidgets('should tell why the option stays on and offer neither print nor template WHEN the restriction is required', (tester) async {
+      enablePrint();
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+      await openMenu(tester);
+
+      expect(tester.widget<PopupItemWidget>(find.byKey(_optionKey)).secondaryName, 'Required by the original message');
+      expect(find.text('Print'), findsNothing);
+      expect(find.byKey(const Key(UiKeys.saveTemplatePopupItem)), findsNothing);
     });
   });
 
