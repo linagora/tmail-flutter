@@ -12,6 +12,7 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 
 - [#4376](https://github.com/linagora/tmail-flutter/issues/4376) Attachment from Drive
 - [ADR-0108](0108-workplace-call-transport.md) holds the Workplace call transport
+- [ADR-0124](0124-session-end-registry.md) holds the session-end registry
 
 ## Context
 
@@ -68,7 +69,8 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 ### Lifetime of the token
 
 - Every session end clears it: sign out, a forced logout, a switch to another account.
-  `BaseController.clearAllData` calls the runner's `clearDriveToken()`, next to the Workplace FQDN resets.
+  A `DriveTokenSessionTeardown` in stage `session`, registered in `SessionEndBindings` like `EcosystemSessionTeardown`,
+  calls the runner's `clearDriveToken()`.
 - Clearing bumps the generation and drops the running exchange. A call that starts after it never joins an older exchange.
 - An exchange from an older generation is not stored. Only the calls that joined it before the clear get its token.
 - An OIDC refresh does not clear it.
@@ -93,4 +95,5 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - [ADR-0108: Workplace call transport](0108-workplace-call-transport.md)
 - [ADR-0107: Workplace OIDC refresh via shared interceptor](0107-workplace-oidc-refresh-via-shared-interceptor.md)
 - [ADR-0118: Save an attachment to Twake Drive](0118-save-attachment-to-drive.md)
+- [ADR-0124: Session-end registry](0124-session-end-registry.md)
 - cozy-stack [model/permission/errors.go](https://github.com/cozy/cozy-stack/blob/master/model/permission/errors.go) and [web/middlewares/permissions.go](https://github.com/cozy/cozy-stack/blob/master/web/middlewares/permissions.go)
