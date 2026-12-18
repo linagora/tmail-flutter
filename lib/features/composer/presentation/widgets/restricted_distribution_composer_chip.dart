@@ -3,8 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/composer_restricted_distribution_notifier.dart';
-import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
-import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 /// Next to the subject, so the author sees the restriction with every menu closed.
@@ -15,8 +13,8 @@ class RestrictedDistributionComposerChip extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isOffered = ref.watch(restrictedDistributionStatusProvider) == RestrictedDistributionStatus.on;
-    if (!isOffered || !ref.watch(composerRestrictedDistributionProvider(composerId))) {
+    // Shown whenever the email is sent restricted, also while the labels load or fail to load.
+    if (!ref.watch(composerRestrictedDistributionSentProvider(composerId))) {
       return const SizedBox.shrink();
     }
     final style = LinagoraStatusBadgeStyle.material();
