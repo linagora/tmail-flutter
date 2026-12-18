@@ -20,6 +20,7 @@ import 'drive_intent_mobile_fakes.dart';
 void main() {
   _outcomeTests();
   _dismissalTests();
+  _closeTests();
   _pageTests();
 }
 
@@ -106,6 +107,26 @@ void _dismissalTests() {
     expect(await move.moveResult, isA<DriveMoveCancelled>());
   });
 
+  testWidgets('MOVE skeleton drops its Close while Drive hides the cross', (tester) async {
+    final move = await _openMove(tester);
+    final buttons = find.byType(TMailButtonWidget);
+    final withClose = tester.widgetList(buttons).length;
+
+    await move.sendMove(message('hideCross'));
+    await tester.pump();
+    expect(buttons, findsNWidgets(withClose - 1));
+
+    await move.sendMove(message('showCross'));
+    await tester.pump();
+    expect(buttons, findsNWidgets(withClose));
+
+    await move.sendMove(message('cancel'));
+    await tester.pumpAndSettle();
+    expect(await move.moveResult, isA<DriveMoveCancelled>());
+  });
+}
+
+void _closeTests() {
   testWidgets('MOVE closes with the other live Drive views before the logout wipe', (tester) async {
     final move = await _openMove(tester);
     await move.sendMove(message('readyToUse'));
@@ -128,24 +149,6 @@ void _dismissalTests() {
     await move.sendMove(message('readyToUse'));
     await tester.pump();
     await tester.tap(find.byType(TMailButtonWidget));
-    await tester.pumpAndSettle();
-    expect(await move.moveResult, isA<DriveMoveCancelled>());
-  });
-
-  testWidgets('MOVE skeleton drops its Close while Drive hides the cross', (tester) async {
-    final move = await _openMove(tester);
-    final buttons = find.byType(TMailButtonWidget);
-    final withClose = tester.widgetList(buttons).length;
-
-    await move.sendMove(message('hideCross'));
-    await tester.pump();
-    expect(buttons, findsNWidgets(withClose - 1));
-
-    await move.sendMove(message('showCross'));
-    await tester.pump();
-    expect(buttons, findsNWidgets(withClose));
-
-    await move.sendMove(message('cancel'));
     await tester.pumpAndSettle();
     expect(await move.moveResult, isA<DriveMoveCancelled>());
   });
