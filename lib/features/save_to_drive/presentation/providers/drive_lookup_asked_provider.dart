@@ -12,11 +12,20 @@ class DriveLookupAsked extends _$DriveLookupAsked {
   @override
   Set<String> build(DriveSaveScopeKey key) => const {};
 
-  void mark(String emailKey) => state = {...state, emailKey};
+  /// Counts marks per email so a deferred unmark can tell a re-show happened.
+  final _marks = <String, int>{};
+
+  void mark(String emailKey) {
+    _marks[emailKey] = (_marks[emailKey] ?? 0) + 1;
+    state = {...state, emailKey};
+  }
 
   /// The email's attachments left the view: its next show is due again.
-  /// Deferred because it is called from a dispose.
-  void unmarkLater(String emailKey) => scheduleMicrotask(() {
-        if (ref.mounted) state = {...state}..remove(emailKey);
-      });
+  /// Deferred because it is called from a dispose; a mark made meanwhile wins.
+  void unmarkLater(String emailKey) {
+    final marks = _marks[emailKey];
+    scheduleMicrotask(() {
+      if (ref.mounted && _marks[emailKey] == marks) state = {...state}..remove(emailKey);
+    });
+  }
 }
