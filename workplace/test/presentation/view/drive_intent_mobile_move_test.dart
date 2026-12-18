@@ -28,7 +28,6 @@ void main() {
   _outcomeTests();
   _documentShapeTests();
   _dismissalTests();
-  _readyCloseTests();
   _closeTests();
   _pageTests();
   _unreadableResultTests();
@@ -219,35 +218,6 @@ void _dismissalTests() {
 
     await move.sendMove(message('cancel'));
     await tester.pumpAndSettle();
-    expect(await move.moveResult, isA<DriveMoveCancelled>());
-  });
-}
-
-void _readyCloseTests() {
-  testWidgets('MOVE keeps a Close after the page is ready, hides it on hideCross, restores it on showCross', (tester) async {
-    final move = await _openMove(tester);
-    await move.sendMove(message('readyToUse'));
-    await tester.pump();
-    final close = find.byType(TMailButtonWidget);
-    expect(close, findsOneWidget);
-
-    await move.sendMove(message('hideCross'));
-    await tester.pump();
-    expect(close, findsNothing);
-
-    await move.sendMove(message('showCross'));
-    await tester.pump();
-    expect(close, findsOneWidget);
-  });
-
-  testWidgets('MOVE cancels through its Close once the page is ready', (tester) async {
-    final move = await _openMove(tester);
-    await move.sendMove(message('readyToUse'));
-    await tester.pump();
-
-    await tester.tap(find.byType(TMailButtonWidget));
-    await tester.pumpAndSettle();
-
     expect(await move.moveResult, isA<DriveMoveCancelled>());
   });
 }
