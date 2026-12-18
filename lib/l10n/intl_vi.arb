@@ -6691,6 +6691,52 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "sendAsMe": "Gửi với tư cách tôi",
+  "@sendAsMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "letDelegateSendAsYou": "Cho phép {name} gửi với tư cách bạn; khi tắt, thư của họ cho biết được gửi thay mặt bạn",
+  "@letDelegateSendAsYou": {
+    "type": "text",
+    "placeholders_order": [
+      "name"
+    ],
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "youSendAsThem": "Bạn gửi với tư cách người này",
+  "@youSendAsThem": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "youSendOnTheirBehalf": "Bạn gửi thay mặt người này",
+  "@youSendOnTheirBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendAsYou": "Người này có thể gửi email với tư cách bạn.",
+  "@delegatesCanSendAsYou": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendOnlyOnYourBehalf": "Người này chỉ có thể gửi email thay mặt bạn: email của họ ghi họ là người gửi.",
+  "@delegatesCanSendOnlyOnYourBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotChangeDelegateSendAs": "Không thể thay đổi cài đặt.",
+  "@couldNotChangeDelegateSendAs": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "sendAnonymously": "Gửi ẩn danh",
   "@sendAnonymously": {
     "type": "text",

@@ -1280,5 +1280,51 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "sendAsMe": "Enviar como yo",
+  "@sendAsMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "letDelegateSendAsYou": "Permitir que {name} envíe como usted; si está desactivado, sus mensajes indican que se enviaron en su nombre",
+  "@letDelegateSendAsYou": {
+    "type": "text",
+    "placeholders_order": [
+      "name"
+    ],
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "youSendAsThem": "Envía como esta persona",
+  "@youSendAsThem": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "youSendOnTheirBehalf": "Envía en nombre de esta persona",
+  "@youSendOnTheirBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendAsYou": "Puede enviar correos como usted.",
+  "@delegatesCanSendAsYou": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendOnlyOnYourBehalf": "Solo puede enviar correos en su nombre: sus correos la muestran como remitente.",
+  "@delegatesCanSendOnlyOnYourBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotChangeDelegateSendAs": "No se pudo cambiar el ajuste.",
+  "@couldNotChangeDelegateSendAs": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

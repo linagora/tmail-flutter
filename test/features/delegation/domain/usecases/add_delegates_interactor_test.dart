@@ -66,6 +66,21 @@ void main() {
     );
   });
 
+  test('should pass sendAs false to the repository when the delegates may only send on my behalf', () async {
+    final result = AddDelegatesResult(addedUsernames: ['bob@example.com'], rejectedUsernames: {}, delegates: [delegate]);
+    when(repository.addDelegates(personalAccountId, usernames, sendAs: false)).thenAnswer((_) async => result);
+
+    await expectLater(
+      interactor.execute(session, usernames, sendAs: false),
+      emitsInOrder([
+        Right(AddingDelegates()),
+        Right(AddDelegatesSuccess(result)),
+      ]),
+    );
+    verify(repository.addDelegates(personalAccountId, usernames, sendAs: false)).called(1);
+    verifyNever(repository.addDelegates(any, any, sendAs: true));
+  });
+
   test('should emit a failure when the repository throws', () {
     final exception = Exception('forbidden');
     when(repository.addDelegates(personalAccountId, usernames)).thenThrow(exception);

@@ -6358,5 +6358,51 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "sendAsMe": "Send as me",
+  "@sendAsMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "letDelegateSendAsYou": "Let {name} send as you; when off, their messages show they were sent on your behalf",
+  "@letDelegateSendAsYou": {
+    "type": "text",
+    "placeholders_order": [
+      "name"
+    ],
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "youSendAsThem": "You send as them",
+  "@youSendAsThem": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "youSendOnTheirBehalf": "You send on their behalf",
+  "@youSendOnTheirBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendAsYou": "They can send emails as you.",
+  "@delegatesCanSendAsYou": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendOnlyOnYourBehalf": "They can send emails only on your behalf: their emails show them as the sender.",
+  "@delegatesCanSendOnlyOnYourBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotChangeDelegateSendAs": "The setting could not be changed.",
+  "@couldNotChangeDelegateSendAs": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

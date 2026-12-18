@@ -20,6 +20,7 @@ import 'package:tmail_ui_user/features/delegation/domain/usecases/get_delegates_
 import 'package:tmail_ui_user/features/contact/data/datasource_impl/tmail_contact_datasource_impl.dart';
 import 'package:tmail_ui_user/features/contact/data/network/contact_api.dart';
 import 'package:tmail_ui_user/features/delegation/domain/usecases/remove_delegate_interactor.dart';
+import 'package:tmail_ui_user/features/delegation/domain/usecases/update_delegate_send_as_interactor.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/state/get_all_mailboxes_state.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/usecases/get_cached_mailboxes_interactor.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
@@ -52,6 +53,10 @@ AddDelegatesInteractor addDelegatesInteractor(Ref ref) =>
 @riverpod
 RemoveDelegateInteractor removeDelegateInteractor(Ref ref) =>
     RemoveDelegateInteractor(ref.watch(delegateRepositoryProvider));
+
+@riverpod
+UpdateDelegateSendAsInteractor updateDelegateSendAsInteractor(Ref ref) =>
+    UpdateDelegateSendAsInteractor(ref.watch(delegateRepositoryProvider));
 
 /// Null when my account has no TMail contact autocomplete, so delegation offers no suggestion and shows
 /// addresses. Built here instead of read from GetX, which registers it only once a controller injects it.

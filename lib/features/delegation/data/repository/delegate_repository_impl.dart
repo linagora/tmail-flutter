@@ -15,8 +15,12 @@ class DelegateRepositoryImpl extends DelegateRepository {
       _datasource.getDelegates(accountId);
 
   @override
-  Future<AddDelegatesResult> addDelegates(AccountId accountId, Set<String> usernames) =>
-      _datasource.addDelegates(accountId, usernames);
+  Future<AddDelegatesResult> addDelegates(AccountId accountId, Set<String> usernames, {bool sendAs = true}) =>
+      _datasource.addDelegates(accountId, usernames, sendAs: sendAs);
+
+  @override
+  Future<List<Delegate>?> updateDelegateSendAs(AccountId accountId, Delegate delegate, bool sendAs) =>
+      _datasource.updateDelegateSendAs(accountId, delegate, sendAs);
 
   @override
   Future<RemoveDelegateResult> removeDelegate(AccountId accountId, Delegate delegate) =>

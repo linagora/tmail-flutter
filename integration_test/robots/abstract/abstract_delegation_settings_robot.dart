@@ -13,4 +13,7 @@ abstract class AbstractDelegationSettingsRobot {
   Future<void> confirmRemoveAccess();
 
   Future<void> confirmRemoveDelegate();
+
+  /// Flips "Send as me" of [delegateAddress] in my delegates list.
+  Future<void> toggleDelegateSendAs(String delegateAddress);
 }

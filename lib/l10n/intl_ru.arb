@@ -6703,6 +6703,52 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "sendAsMe": "Отправлять от моего имени",
+  "@sendAsMe": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "letDelegateSendAsYou": "Разрешить {name} отправлять от вашего имени; если выключено, письма показывают, что отправлены по вашему поручению",
+  "@letDelegateSendAsYou": {
+    "type": "text",
+    "placeholders_order": [
+      "name"
+    ],
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "youSendAsThem": "Вы отправляете от её имени",
+  "@youSendAsThem": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "youSendOnTheirBehalf": "Вы отправляете по её поручению",
+  "@youSendOnTheirBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendAsYou": "Может отправлять письма от вашего имени.",
+  "@delegatesCanSendAsYou": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "delegatesCanSendOnlyOnYourBehalf": "Может отправлять письма только по вашему поручению: в письмах он указан как отправитель.",
+  "@delegatesCanSendOnlyOnYourBehalf": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotChangeDelegateSendAs": "Не удалось изменить настройку.",
+  "@couldNotChangeDelegateSendAs": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "sendAnonymously": "Отправить анонимно",
   "@sendAnonymously": {
     "type": "text",

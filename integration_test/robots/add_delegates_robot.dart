@@ -28,6 +28,11 @@ class AddDelegatesRobot extends CoreRobot implements AbstractAddDelegatesRobot {
   }
 
   @override
+  Future<void> toggleSendAs() async {
+    await $(const ValueKey(UiKeys.addDelegatesSendAsSwitch)).$(InkWell).tap();
+  }
+
+  @override
   Future<void> tapSubmit() async {
     await $(const ValueKey(UiKeys.addDelegatesSubmitButton)).tap();
   }

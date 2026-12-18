@@ -46,6 +46,27 @@ class DelegationFixtures {
     );
   }
 
+  /// [session] whose delegation capability says the owner may limit a delegate to sending on their behalf, when [supported].
+  static Session withSendAs(Session session, {bool supported = true}) {
+    if (!supported) return session;
+    return Session(
+      {
+        ...session.capabilities,
+        DelegationConstants.delegationCapability: DefaultCapability(<String, dynamic>{
+          DelegationConstants.sendAsSupportedProperty: true,
+        }),
+      },
+      session.accounts,
+      session.primaryAccounts,
+      session.username,
+      session.apiUrl,
+      session.downloadUrl,
+      session.uploadUrl,
+      session.eventSourceUrl,
+      session.state,
+    );
+  }
+
   /// Same as [session] but without `urn:apache:james:params:jmap:delegation`.
   static Session sessionWithoutDelegationCapability({
     String username = aliceAddress,

@@ -6759,4 +6759,54 @@ class AppLocalizations {
       name: 'sentBy',
     );
   }
+  String get sendAsMe {
+    return Intl.message(
+      'Send as me',
+      name: 'sendAsMe',
+    );
+  }
+
+  String letDelegateSendAsYou(String name) {
+    return Intl.message(
+      'Let $name send as you; when off, their messages show they were sent on your behalf',
+      name: 'letDelegateSendAsYou',
+      args: [name],
+    );
+  }
+
+  String get youSendAsThem {
+    return Intl.message(
+      'You send as them',
+      name: 'youSendAsThem',
+    );
+  }
+
+  String get youSendOnTheirBehalf {
+    return Intl.message(
+      'You send on their behalf',
+      name: 'youSendOnTheirBehalf',
+    );
+  }
+
+  String get delegatesCanSendAsYou {
+    return Intl.message(
+      'They can send emails as you.',
+      name: 'delegatesCanSendAsYou',
+    );
+  }
+
+  String get delegatesCanSendOnlyOnYourBehalf {
+    return Intl.message(
+      'They can send emails only on your behalf: their emails show them as the sender.',
+      name: 'delegatesCanSendOnlyOnYourBehalf',
+    );
+  }
+
+  String get couldNotChangeDelegateSendAs {
+    return Intl.message(
+      'The setting could not be changed.',
+      name: 'couldNotChangeDelegateSendAs',
+    );
+  }
+
 }

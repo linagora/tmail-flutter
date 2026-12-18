@@ -264,3 +264,17 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat H. Pham, in linagora/tmail-flutter#5302.
 - Why: once a user logs out, as much of the account's data as possible must go. Tests pinning the logout before the registry showed two places where the registry left more on disk: the caches waited for the credential delete, and on web an unreadable token box was kept.
 - Scope: `session_end_handler.dart`, `credentials_session_teardown.dart`, `session_end_bindings.dart`, `token_oidc_cache_manager.dart`, `test/features/base/logout_regression_test.dart`.
+
+## 2026-12-16, [UI] A delegate row in Settings puts "Send as me" on the name line from 480 px wide
+
+- Decision: in Settings › Delegation, a delegate row at least 480 px wide (the width grows by how much the system enlarges body text, read at 14 px since Android 14+ scales large sizes less) shows the name, then "Send as me" with its switch, then remove, on one line. The switch takes at most a third of that row, so a long label wraps. A narrower row puts the switch below the name and keeps remove on the name line.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5326.
+- Why: the one-line row matches the reference web client, but on a phone it would leave too little room for the name and address.
+- Scope: `my_delegates_section.dart`, `switch_label_button_widget.dart`, `delegate_send_as_switch.dart`.
+
+## 2026-12-16, [UX] Settings › Delegation keeps a stale list on screen only after a "Send as me" change
+
+- Decision: when a reload of My delegates fails, the section shows the error with Retry. Only the reload that follows a "Send as me" change the server accepted keeps the list on screen, with the new switch value. After an add or remove, the list the request re-read is shown only if no other list was shown since its dialog opened, otherwise the list is read again.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5338.
+- Why: a failed reload after an add, a remove or a Retry left an outdated list that looked current, and an older re-read could hide a change shown meanwhile. After a "Send as me" change the shown list is known to match the server.
+- Scope: `my_delegates_notifier.dart`, `my_delegates_section.dart`.

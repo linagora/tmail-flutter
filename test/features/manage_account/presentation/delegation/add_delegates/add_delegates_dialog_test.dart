@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/base/widget/switch_label_button_widget.dart';
 import 'package:tmail_ui_user/features/base/urgent_exception_handler.dart';
 import 'package:tmail_ui_user/features/contact/presentation/widgets/contact_input_tag_item.dart';
 import 'package:delegation/model/delegate.dart';
@@ -113,7 +114,7 @@ void main() {
     return tester.widget<ButtonStyleButton>(button.first).enabled;
   }
 
-  Future<void> openDialog(WidgetTester tester, {String? username}) async {
+  Future<void> openDialog(WidgetTester tester, {String? username, bool sendAsSupported = false}) async {
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
       child: GetMaterialApp(
@@ -129,7 +130,9 @@ void main() {
           body: Builder(
             builder: (_) => TextButton(
               onPressed: () => AddDelegatesDialog.show(AddDelegatesDialog(
-                session: DelegationFixtures.session(username: username ?? DelegationFixtures.aliceAddress),
+                session: DelegationFixtures.withSendAs(DelegationFixtures.session(
+                  username: username ?? DelegationFixtures.aliceAddress
+                ), supported: sendAsSupported),
                 loadSuggestions: loadSuggestions,
                 onDelegatesAdded: addedResults.add,
                 onAddFailed: () => failedAdds++,
@@ -786,5 +789,76 @@ void main() {
 
     expect(repository.addCalls, hasLength(1));
     await replyAdd(tester, AddDelegatesResult(addedUsernames: [DelegationFixtures.bobAddress], rejectedUsernames: const {}));
+  });
+
+  group('send as me', () {
+    const sendAsSwitch = ValueKey(UiKeys.addDelegatesSendAsSwitch);
+
+    SwitchLabelButtonWidget switchWidget(WidgetTester tester) => tester.widget<SwitchLabelButtonWidget>(find.byKey(sendAsSwitch));
+
+    Future<void> tapSwitch(WidgetTester tester) async {
+      await tester.tap(find.descendant(of: find.byKey(sendAsSwitch), matching: find.byType(InkWell)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('should show no switch when the server cannot limit delegates to sending on my behalf', (tester) async {
+      await openDialog(tester);
+
+      expect(find.byKey(sendAsSwitch), findsNothing);
+      expect(find.text(l10n.delegatesCanSendAsYou), findsNothing);
+    });
+
+    testWidgets('should start on with the helper saying they can send as me', (tester) async {
+      await openDialog(tester, sendAsSupported: true);
+
+      expect(switchWidget(tester).isActive, isTrue);
+      expect(find.text(l10n.delegatesCanSendAsYou), findsOneWidget);
+      expect(find.text(l10n.delegatesCanSendOnlyOnYourBehalf), findsNothing);
+    });
+
+    testWidgets('should switch the helper and send sendAs false once turned off', (tester) async {
+      await openDialog(tester, sendAsSupported: true);
+      await tapSwitch(tester);
+
+      expect(switchWidget(tester).isActive, isFalse);
+      expect(find.text(l10n.delegatesCanSendOnlyOnYourBehalf), findsOneWidget);
+
+      await typeAddress(tester, DelegationFixtures.bobAddress);
+      await tapAdd(tester);
+      await replyAdd(tester, AddDelegatesResult(addedUsernames: [DelegationFixtures.bobAddress], rejectedUsernames: const {}));
+
+      expect(repository.addSendAs, [false]);
+    });
+
+    testWidgets('should send sendAs true when left on', (tester) async {
+      await openDialog(tester, sendAsSupported: true);
+      await typeAddress(tester, DelegationFixtures.bobAddress);
+      await tapAdd(tester);
+      await replyAdd(tester, AddDelegatesResult(addedUsernames: [DelegationFixtures.bobAddress], rejectedUsernames: const {}));
+
+      expect(repository.addSendAs, [true]);
+    });
+
+    testWidgets('should lock the switch while the request runs', (tester) async {
+      await openDialog(tester, sendAsSupported: true);
+      await typeAddress(tester, DelegationFixtures.bobAddress);
+      await tapAdd(tester);
+
+      expect(switchWidget(tester).onSwitchAction, isNull);
+      repository.pendingAdds.last.completeError(Exception('boom'));
+      await tester.pumpAndSettle();
+      expect(switchWidget(tester).onSwitchAction, isNotNull);
+    });
+
+    testWidgets('should read as a toggled switch to screen readers', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await openDialog(tester, sendAsSupported: true);
+
+      expect(
+        tester.getSemantics(find.byKey(sendAsSwitch)),
+        isSemantics(label: l10n.sendAsMe, hasToggledState: true, isToggled: true, isEnabled: true, hasTapAction: true),
+      );
+      semantics.dispose();
+    });
   });
 }

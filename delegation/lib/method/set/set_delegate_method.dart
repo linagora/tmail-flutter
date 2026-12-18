@@ -6,7 +6,7 @@ import 'package:jmap_dart_client/jmap/core/capability/capability_identifier.dart
 import 'package:jmap_dart_client/jmap/core/method/request/set_method.dart';
 import 'package:jmap_dart_client/jmap/core/request/request_invocation.dart';
 
-/// The server implements only create and destroy.
+/// The server implements create, destroy and the `sendAs` update.
 class SetDelegateMethod extends SetMethod<DelegateCreation> {
   SetDelegateMethod(super.accountId);
 
@@ -21,7 +21,7 @@ class SetDelegateMethod extends SetMethod<DelegateCreation> {
 
   @override
   List<Object?> get props =>
-      [methodName, accountId, ifInState, create, destroy, referenceDestroy, requiredCapabilities];
+      [methodName, accountId, ifInState, create, update, destroy, referenceDestroy, requiredCapabilities];
 
   @override
   Map<String, dynamic> toJson() => {
@@ -30,6 +30,10 @@ class SetDelegateMethod extends SetMethod<DelegateCreation> {
         if (create != null)
           'create': create!.map(
             (id, creation) => MapEntry(const IdConverter().toJson(id), creation.toJson()),
+          ),
+        if (update != null)
+          'update': update!.map(
+            (id, patch) => MapEntry(const IdConverter().toJson(id), patch.toJson()),
           ),
         if (destroy != null)
           'destroy': destroy!.map(const IdConverter().toJson).toList(),

@@ -48,12 +48,16 @@ class AddDelegatesForm with EquatableMixin {
   /// Chips dropped once the team mailbox list loaded, kept apart so the typed address keeps its refusal.
   final bool hasDroppedTeamMailboxes;
 
+  /// False lets the new delegates send only on my behalf.
+  final bool sendAs;
+
   const AddDelegatesForm({
     this.candidates = const [],
     this.isSubmitting = false,
     this.pendingAddress = '',
     this.refusal,
     this.hasDroppedTeamMailboxes = false,
+    this.sendAs = true,
   });
 
   bool get canAdd {
@@ -74,6 +78,7 @@ class AddDelegatesForm with EquatableMixin {
     String? pendingAddress,
     RefusedDelegateAddress? refusal,
     bool? hasDroppedTeamMailboxes,
+    bool? sendAs,
     bool clearRefusal = false,
   }) {
     return AddDelegatesForm(
@@ -82,11 +87,12 @@ class AddDelegatesForm with EquatableMixin {
       pendingAddress: pendingAddress ?? this.pendingAddress,
       refusal: clearRefusal ? null : refusal ?? this.refusal,
       hasDroppedTeamMailboxes: !clearRefusal && (hasDroppedTeamMailboxes ?? this.hasDroppedTeamMailboxes),
+      sendAs: sendAs ?? this.sendAs,
     );
   }
 
   @override
-  List<Object?> get props => [candidates, isSubmitting, pendingAddress, refusal, hasDroppedTeamMailboxes];
+  List<Object?> get props => [candidates, isSubmitting, pendingAddress, refusal, hasDroppedTeamMailboxes, sendAs];
 }
 
 /// What a tap on Add led to.
