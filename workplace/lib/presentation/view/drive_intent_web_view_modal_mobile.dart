@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 
@@ -66,9 +67,12 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
       ? const WebDriveOriginValidator()
       : const MobileDriveOriginValidator();
 
-  // Logout closes a visible MOVE like a headless view, before it wipes Drive's cookies.
-  Future<void> _closeForLogout() async {
+  final _disposed = Completer<void>();
+
+  // Logout waits for the visible MOVE teardown before it wipes Drive's cookies.
+  Future<void> _closeForLogout() {
     if (mounted) cancel();
+    return _disposed.future;
   }
 
   @override
@@ -81,6 +85,7 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
   @override
   void dispose() {
     LiveDriveWebViews.remove(_closeForLogout);
+    if (!_disposed.isCompleted) _disposed.complete();
     super.dispose();
   }
 
