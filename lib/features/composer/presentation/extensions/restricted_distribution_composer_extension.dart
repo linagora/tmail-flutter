@@ -57,6 +57,11 @@ extension RestrictedDistributionComposerExtension on ComposerController {
       composerId,
       RestrictedDistribution.hasRestrictedKeyword(keywords),
     );
+    // The account dropping the restriction is not an edit of the author.
+    _restrictedDistributionSource.listenRestrictionDropped(
+      composerId,
+      () => applyComposerDefault(() {}, wasRestrictedDistribution: true),
+    );
   }
 
   void disposeRestrictedDistribution() => _restrictedDistributionSource.clear(composerId);
