@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/delegation/domain/model/active_account.da
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/lookup_answer_batch.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_in_run.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/actions/drive_organizer.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
@@ -209,6 +210,48 @@ void main() {
     failure.onActionClick!();
     await tester.pump();
     expect(client.configs.map((c) => c.fileIds), [['f1', 'f2'], ['f1', 'f2']]);
+  });
+
+  testWidgets('a done answer Mail cannot read does not say Organize could not open', (tester) async {
+    await pumpHost(tester);
+    // What the MOVE launcher returns when Drive answered done with a document it cannot parse.
+    client.outcomes.add(const DriveMoveFailed(FormatException('MOVE result entry has no id')));
+
+    await organizer().organize(context, saved);
+
+    expect(toasts.errors.map((toast) => toast.message), isNot(contains('Could not open Organize')));
+  });
+
+  testWidgets('done keeps the email\'s LOOKUP time and leaves blobs it did not move', (tester) async {
+    await pumpHost(tester);
+    final scope = saved.first.scope;
+    final lookupAt = DateTime.now();
+    results().writeLookup(
+      scope,
+      LookupAnswerBatch(fileIdByBlobId: const {'blob-3': 'f3'}, startedAt: lookupAt, answeredAt: lookupAt),
+    );
+    client.outcomes.add(const DriveMoveDone([movedFirst]));
+
+    await organizer().organize(context, saved);
+
+    expect(results().isLookupFresh(scope.emailKey, lookupAt), isTrue);
+    expect(results().resultOf(scope.emailKey, 'blob-3'), isA<BlobFoundResult>());
+    container.dispose();
+  });
+
+  testWidgets('done after the store was cleared writes nothing', (tester) async {
+    await pumpHost(tester);
+    client.gate = Completer<void>();
+    client.outcomes.add(const DriveMoveDone([movedFirst]));
+
+    final open = organizer().organize(context, saved);
+    // Another account is shown while the picker is open: the store is cleared.
+    expect(container.read(activeAccountProvider.notifier).select(DelegationFixtures.bobAccountId), isTrue);
+    client.gate!.complete();
+    await open;
+
+    expect(results().resultOf('k:email-1', 'blob-1'), isNull);
+    container.dispose();
   });
 
   testWidgets('a pill from another account opens nothing', (tester) async {

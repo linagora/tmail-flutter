@@ -111,6 +111,7 @@ Future<void> _pump(
 void main() {
   _visibilityTests();
   _checkingTests();
+  _checkingBlocksSaveTests();
 }
 
 void _visibilityTests() {
@@ -213,6 +214,42 @@ void _checkingTests() {
     expect(client.requests, isEmpty);
     expect(container.read(saveProvider), isEmpty);
     expect(tester.widget<LinagoraAttachmentDriveAction>(button).state, LinagoraAttachmentDriveState.saved);
+  });
+}
+
+// ADR-0118: "Checking shows while LOOKUP runs for that file and blocks Save."
+void _checkingBlocksSaveTests() {
+  testWidgets('a tap while checking queues no save and the chip stays checking', (tester) async {
+    final pending = Completer<DriveLookupAnswer>();
+    final client = FakeDriveIntentClient()..lookupAnswers.add(pending.future);
+    final saveSession = _RecordingSaveSession();
+    final availability = _availability();
+    final attachment = _attachment();
+    final saveProvider = driveSaveSessionProvider(_scopeKey);
+    await _pump(tester, attachment, overrides: [
+      saveToDriveAvailabilityProvider.overrideWithValue(availability),
+      saveProvider.overrideWith(() => saveSession),
+      driveIntentClientProvider.overrideWithValue(client),
+      unauthenticatedBlobAccessApiProvider.overrideWithValue(FakeUnauthenticatedBlobAccessApi()),
+      workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+      savedToDriveKeywordRepositoryProvider.overrideWithValue(FakeKeywordEmailRepository()),
+    ]);
+    final button = find.byType(LinagoraAttachmentDriveAction);
+    final container = ProviderScope.containerOf(tester.element(button));
+    _startLookup(container, availability.account!, attachment.blobId!);
+    await tester.pump();
+    expect(tester.widget<LinagoraAttachmentDriveAction>(button).state, LinagoraAttachmentDriveState.checking);
+
+    // The chip row overlaps the action's centre, so a pointer tap would miss it.
+    tester.widget<InkWell>(find.descendant(of: button, matching: find.byType(InkWell))).onTap?.call();
+    await tester.pump();
+
+    expect(saveSession.calls, isEmpty);
+    expect(container.read(saveProvider), isEmpty);
+    expect(tester.widget<LinagoraAttachmentDriveAction>(button).state, LinagoraAttachmentDriveState.checking);
+
+    pending.complete(const DriveLookupAnswered({}, {}));
+    await tester.pumpAndSettle();
   });
 }
 

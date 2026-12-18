@@ -1,6 +1,10 @@
 @TestOn('vm')
 
 import 'package:core/presentation/views/button/tmail_button_widget.dart';
+import 'package:core/utils/logging/app_logger_registry.dart';
+import 'package:core/utils/logging/log_handler.dart';
+import 'package:core/utils/logging/log_level.dart';
+import 'package:core/utils/logging/log_record.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
@@ -24,8 +28,55 @@ void main() {
   _outcomeTests();
   _documentShapeTests();
   _dismissalTests();
+  _readyCloseTests();
   _closeTests();
   _pageTests();
+  _unreadableResultTests();
+}
+
+class _ErrorLevelRecorder extends LogHandler {
+  final records = <LogRecord>[];
+
+  @override
+  bool acceptsLevel(Level level) => level == Level.error || level == Level.critical;
+
+  @override
+  void handle(LogRecord record) => records.add(record);
+}
+
+_ErrorLevelRecorder _recordErrors() {
+  final recorder = _ErrorLevelRecorder();
+  AppLoggerRegistry.instance.registerHandler(recorder);
+  addTearDown(AppLoggerRegistry.instance.resetForTesting);
+  return recorder;
+}
+
+// Drive may already have moved the files when its answer cannot be read: that must leave a trace.
+void _unreadableResultTests() {
+  for (final (name, document) in [
+    ('not a document', false),
+    ('an entry without an id', [{'name': 'no id'}]),
+  ]) {
+    testWidgets('MOVE logs a done result it cannot read: $name', (tester) async {
+      final recorder = _recordErrors();
+      final move = await _openMove(tester);
+      await move.sendMove(message('done', extra: {'document': document}));
+      await tester.pumpAndSettle();
+
+      expect(await move.moveResult, _invalidMove);
+      expect(recorder.records, isNotEmpty);
+    });
+  }
+
+  testWidgets('MOVE logs no error for a done result it can read', (tester) async {
+    final recorder = _recordErrors();
+    final move = await _openMove(tester);
+    await move.sendMove(message('done', extra: {'document': [{'_id': 'f1', 'dir_id': 'folder'}]}));
+    await tester.pumpAndSettle();
+
+    expect(await move.moveResult, isA<DriveMoveDone>());
+    expect(recorder.records, isEmpty);
+  });
 }
 
 void _outcomeTests() {
@@ -168,6 +219,35 @@ void _dismissalTests() {
 
     await move.sendMove(message('cancel'));
     await tester.pumpAndSettle();
+    expect(await move.moveResult, isA<DriveMoveCancelled>());
+  });
+}
+
+void _readyCloseTests() {
+  testWidgets('MOVE keeps a Close after the page is ready, hides it on hideCross, restores it on showCross', (tester) async {
+    final move = await _openMove(tester);
+    await move.sendMove(message('readyToUse'));
+    await tester.pump();
+    final close = find.byType(TMailButtonWidget);
+    expect(close, findsOneWidget);
+
+    await move.sendMove(message('hideCross'));
+    await tester.pump();
+    expect(close, findsNothing);
+
+    await move.sendMove(message('showCross'));
+    await tester.pump();
+    expect(close, findsOneWidget);
+  });
+
+  testWidgets('MOVE cancels through its Close once the page is ready', (tester) async {
+    final move = await _openMove(tester);
+    await move.sendMove(message('readyToUse'));
+    await tester.pump();
+
+    await tester.tap(find.byType(TMailButtonWidget));
+    await tester.pumpAndSettle();
+
     expect(await move.moveResult, isA<DriveMoveCancelled>());
   });
 }
