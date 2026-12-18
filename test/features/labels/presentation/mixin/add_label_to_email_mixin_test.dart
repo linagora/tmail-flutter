@@ -155,13 +155,16 @@ void main() {
 
   /// Registers the bindings while a page route is current, as the dashboard
   /// route does in production.
-  Future<_AddLabelToEmailHost> pumpHost(WidgetTester tester) async {
+  Future<_AddLabelToEmailHost> pumpHost(
+    WidgetTester tester, {
+    List<Label>? labels,
+  }) async {
     await tester.pumpWidget(
       WidgetFixtures.makeTestableWidget(child: const SizedBox.shrink()),
     );
     await tester.pump();
     EmailActionInteractorBindings(mockEmailRepository).dependencies();
-    return _AddLabelToEmailHost([workLabel, travelLabel]);
+    return _AddLabelToEmailHost(labels ?? [workLabel, travelLabel]);
   }
 
   /// Picks [label] in a freshly opened modal and returns a weak reference to
@@ -358,6 +361,84 @@ void main() {
         verify(mockEmailRepository.addLabelToEmail(any, any, any, any))
             .called(4);
         expect(modalRoutes.where((route) => route.target != null), isEmpty);
+      },
+    );
+  });
+
+  group('AddLabelToEmailMixin with the restricted distribution label', () {
+    final restrictedKeyword = KeyWordIdentifier('dr');
+    final restrictedLabel = Label(
+      keyword: restrictedKeyword,
+      displayName: 'Restricted',
+    );
+
+    testWidgets(
+      'should not offer the restricted label in the label modal',
+      (tester) async {
+        final host = await pumpHost(
+          tester,
+          labels: [workLabel, restrictedLabel],
+        );
+
+        final modalClosed = host.openAddLabelToEmailDialogModal(
+          email: buildEmail([restrictedKeyword]),
+          onCreateANewLabelAction: () {},
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Work'), findsOneWidget);
+        expect(find.text('Restricted'), findsNothing);
+
+        popBack();
+        await tester.pumpAndSettle();
+        await modalClosed;
+      },
+    );
+
+    for (final keyword in ['dr', 'DR']) {
+      testWidgets(
+        'should send no request '
+        'when the label with keyword $keyword is toggled on or off',
+        (tester) async {
+          final label = Label(
+            keyword: KeyWordIdentifier(keyword),
+            displayName: 'Restricted',
+          );
+          final host = await pumpHost(tester, labels: [label]);
+
+          host.toggleLabelToEmail(emailId, label, true);
+          host.toggleLabelToEmail(emailId, label, false);
+          await tester.pumpAndSettle();
+
+          verifyNever(mockEmailRepository.addLabelToEmail(any, any, any, any));
+          verifyNever(
+            mockEmailRepository.removeLabelFromEmail(any, any, any, any),
+          );
+          verifyNever(mockToastManager.showMessageFailure(any));
+        },
+      );
+    }
+
+    testWidgets(
+      'should still add an ordinary label '
+      'when the account has the restricted label',
+      (tester) async {
+        when(mockEmailRepository.addLabelToEmail(any, any, any, any))
+            .thenAnswer((_) async {});
+        final host = await pumpHost(
+          tester,
+          labels: [workLabel, restrictedLabel],
+        );
+
+        host.toggleLabelToEmail(emailId, workLabel, true);
+        await tester.pumpAndSettle();
+
+        verify(mockEmailRepository.addLabelToEmail(
+          session,
+          accountId,
+          emailId,
+          workKeyword,
+        )).called(1);
       },
     );
   });

@@ -271,3 +271,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: chibenwa, in linagora/tmail-flutter#5263, following the contract of the React client (Crash--/twake-mail-frontend#1252).
 - Why: a restricted message must stay among the people of its conversation. Showing Forward for a moment while the labels load would already break that promise.
 - Scope: `restricted_distribution.dart`, `restricted_distribution_providers.dart`, `single_email_controller.dart`, `email_action_reactor.dart`, `email_more_action_context_menu_mixin.dart`, `email_action_controller.dart`, `label_change_listener.dart`, `email_view.dart` and its app and bottom bars. The composer, the labels and the answers follow in later changes of the same issue. See ADR-0125.
+
+## 2026-12-15, [Product] The restricted distribution label is never added, removed, edited or deleted by hand
+
+- Decision: the label whose keyword is `dr`, compared without case, is left out of every label choice (the Label as menu and modal, the bulk label modal, whose empty state counts only the other labels), its chip on an email has no remove button, and its sidebar item offers no edit or delete. A toggle of it that still reaches the email or thread label actions sends nothing. It stays shown on the emails and in the sidebar, and it is filtered by its keyword alone, whether or not the account status is known.
+- Decided by: chibenwa, in linagora/tmail-flutter#5263, following the contract of the React client (Crash--/twake-mail-frontend#1252).
+- Why: only the server sets `dr`, at delivery. A user who removes it would lift the restriction from a message that must stay among the people of its conversation, and one who adds it would restrict a message the server never restricted.
+- Scope: `restricted_distribution.dart`, `label_list_context_menu.dart`, `add_label_to_email_modal.dart`, `choose_label_modal.dart`, `email_subject_widget.dart`, `sidebar_label_item.dart`, `add_label_to_email_mixin.dart`, `add_label_to_thread_extension.dart`, `add_list_labels_to_list_emails_params.dart`.

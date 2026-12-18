@@ -22,6 +22,7 @@ import 'package:tmail_ui_user/features/labels/domain/exceptions/label_exceptions
 import 'package:tmail_ui_user/features/labels/presentation/widgets/add_label_to_email_modal.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_list_context_menu.dart';
 import 'package:tmail_ui_user/features/thread/domain/exceptions/thread_exceptions.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/main/routes/dialog_router.dart';
 import 'package:tmail_ui_user/main/utils/toast_manager.dart';
 
@@ -51,6 +52,7 @@ mixin AddLabelToEmailMixin on EmitStateMixin {
   OnSyncLabelForEmail? get onSyncLabelForEmail;
 
   void toggleLabelToEmail(EmailId emailId, Label label, bool isSelected) {
+    if (RestrictedDistribution.isRestrictedLabel(label)) return;
     if (isSelected) {
       _addALabelToAnEmail(emailId: emailId, label: label);
     } else {

@@ -2,6 +2,8 @@
 
 Date: 2026-12-18
 
+Updated: 2026-12-18
+
 ## Status
 
 Accepted
@@ -21,6 +23,7 @@ Accepted
 - The action guards fail closed: an email with `dr` is restricted while the status is `on` or `unknown`. Forward, Print and Edit as new email leave the bottom bar, the app bar, the email menus of the reading view, the mailbox and the search results, and the thread detail, and the controller refuses them when they still arrive, from a keyboard shortcut for instance. Print also leaves the PDF preview of the email's attachments, and the open preview follows a change of the status.
 - The banner is shown only while the status is `on`, so a failed load never tells the reader that a normal email is restricted.
 - Each email of a thread is judged on its own keywords. Reply, Reply all and Download as EML stay.
+- Only the server sets the `dr` label. The label pickers leave it out (Label as menus, the label modal and the bulk label choice), its chip on an email has no remove button, the sidebar offers no edit or delete for it, and the label write paths drop it. The label is matched by keyword whatever the account status, and it still shows as a chip and in the sidebar.
 - Widgets read the status with `ref.watch`. The controllers read it with `ProviderScope.containerOf` on the context they already have, not with the frozen `appProviderContainer` (ADR-0092). Without a context the status is `unknown`, so the guard stays closed.
 
 ## Consequences
@@ -29,5 +32,5 @@ Accepted
 - On an account whose labels fail to load, every email with `dr` loses Forward, Print and Edit as new email until a retry or a later reload succeeds, without a banner. An email without `dr` is never affected.
 - One extra `Label/get` per shown account, also when the label setting is off, plus one per pushed label change and per return of the app to the screen.
 - The PDF preview exists on web only. On mobile an attachment opens in the system viewer, which the app cannot restrict.
-- Composing, labels and answers in restricted distribution come in later changes of the same feature.
-- Covered by unit tests on the domain rules, the providers (load, failure, bounded retry, reload on push and on return to the screen, account switch, delegated account without labels), the guards, the menus, the banner and the PDF viewer, including a status change while the preview is open, and by Patrol e2e tests on the reading view and the PDF preview.
+- Composing and answers in restricted distribution come in later changes of the same feature.
+- Covered by unit tests on the domain rules, the providers (load, failure, bounded retry, reload on push and on return to the screen, account switch, delegated account without labels), the guards, the menus, the banner, the PDF viewer, including a status change while the preview is open, the label pickers, the label chip, the sidebar label row and the label write paths, and by Patrol e2e tests on the reading view, the PDF preview and the label picker.

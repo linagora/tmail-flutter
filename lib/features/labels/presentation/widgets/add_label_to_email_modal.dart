@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:labels/labels.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_item_context_menu.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_list_context_menu.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -46,6 +47,7 @@ class _AddLabelToEmailModalState extends State<AddLabelToEmailModal> {
 
   @override
   Widget build(BuildContext context) {
+    final labels = RestrictedDistribution.assignableLabels(widget.labels);
     final appLocalizations = AppLocalizations.of(context);
     final theme = Theme.of(context);
 
@@ -100,7 +102,7 @@ class _AddLabelToEmailModalState extends State<AddLabelToEmailModal> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (widget.labels.isNotEmpty)
+                if (labels.isNotEmpty)
                   Flexible(
                     child: Container(
                       padding: const EdgeInsetsDirectional.symmetric(
@@ -109,9 +111,9 @@ class _AddLabelToEmailModalState extends State<AddLabelToEmailModal> {
                       child: ListView.builder(
                         shrinkWrap: true,
                         padding: EdgeInsets.zero,
-                        itemCount: widget.labels.length,
+                        itemCount: labels.length,
                         itemBuilder: (context, index) {
-                          final label = widget.labels[index];
+                          final label = labels[index];
                           final isSelected = widget.emailLabels.contains(label);
                           return LabelItemContextMenu(
                             label: label,
