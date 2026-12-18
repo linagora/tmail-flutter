@@ -31,8 +31,9 @@ class DriveOrganizer {
   static bool _open = false;
 
   Future<void> organize(BuildContext context, List<SavedInRun> saved) async {
+    if (_open || saved.isEmpty) return;
     // A pill outlives the account that made it: never open another account's Drive.
-    if (_open || saved.isEmpty || !results.isCurrent(saved.first.scope)) return;
+    if (!results.isCurrent(saved.first.scope)) return;
     _open = true;
     final DriveMoveOutcome outcome;
     try {
