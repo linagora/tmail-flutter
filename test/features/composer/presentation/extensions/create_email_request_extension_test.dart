@@ -830,6 +830,14 @@ void main() {
         );
       });
 
+      test('should keep what an email answers in the queued request', () {
+        expect(buildAnswer(answering: answering).createEmailRequest(emailObject: Email()).answering, answering);
+      });
+
+      test('should queue the unknown email WHEN a locked email lost what it answers', () {
+        expect(buildAnswer(isRequired: true).createEmailRequest(emailObject: Email()).answering, EmailAnswering.unknown);
+      });
+
       final typed = {EmailAddress(null, 'typed@example.com')};
       final replyToCases = <({String name, Set<EmailAddress>? typed})>[
         (name: 'should not add the Reply-To of the identity', typed: null),

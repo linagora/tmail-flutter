@@ -23,6 +23,7 @@ extension SendingEmailExtension on SendingEmail {
       mailboxNameRequest?.name,
       sendingState.name,
       previousEmailId?.asString,
+      answering?.headerValue,
     );
   }
 
@@ -36,6 +37,7 @@ extension SendingEmailExtension on SendingEmail {
       identityId: identityId,
       storedSendingId: sendingId,
       previousEmailId: previousEmailId,
+      answering: answering,
     );
   }
 
@@ -53,6 +55,7 @@ extension SendingEmailExtension on SendingEmail {
       sendingState: sendingState,
       selectMode: selectMode == SelectMode.INACTIVE ? SelectMode.ACTIVE : SelectMode.INACTIVE,
       previousEmailId: previousEmailId,
+      answering: answering,
     );
   }
 
@@ -70,6 +73,7 @@ extension SendingEmailExtension on SendingEmail {
       sendingState: sendingState,
       selectMode: SelectMode.INACTIVE,
       previousEmailId: previousEmailId,
+      answering: answering,
     );
   }
 
@@ -87,6 +91,7 @@ extension SendingEmailExtension on SendingEmail {
       sendingState: newState,
       selectMode: selectMode,
       previousEmailId: previousEmailId,
+      answering: answering,
     );
   }
 }
