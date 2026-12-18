@@ -12,7 +12,8 @@ class DriveFaultRule {
 /// prefix, query pairs, body substring), counts every match in `hits`, and acts
 /// on the first `times` matches: `status`, `hold` or `rewrite`.
 class DriveFaultGate {
-  DriveFaultGate() : _base = Uri.parse(const String.fromEnvironment('DRIVE_IT_GATE_URL'));
+  DriveFaultGate()
+    : _base = itHelperUrl('DRIVE_IT_GATE_URL', const String.fromEnvironment('DRIVE_IT_GATE_URL'));
 
   final Uri _base;
 

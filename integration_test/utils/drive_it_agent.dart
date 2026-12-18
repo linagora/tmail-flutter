@@ -3,7 +3,8 @@ import 'it_http_call.dart';
 /// Test-side client of scripts/drive-integration-test/it-agent.py, which runs the host
 /// scripts that reset the stack before a test and check Drive after it.
 class DriveItAgent {
-  DriveItAgent() : _base = Uri.parse(const String.fromEnvironment('DRIVE_IT_AGENT_URL'));
+  DriveItAgent()
+    : _base = itHelperUrl('DRIVE_IT_AGENT_URL', const String.fromEnvironment('DRIVE_IT_AGENT_URL'));
 
   final Uri _base;
 

@@ -1,6 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
+/// The URL of a host-side helper, from a dart-define that must be set.
+Uri itHelperUrl(String define, String value) {
+  if (value.isEmpty) throw StateError('$define is not set');
+  return Uri.parse(value);
+}
+
 /// One HTTP call to a host-side Drive IT helper (the fault gate, the IT agent).
 Future<({int status, Object? json})> itHttpCall(
   Uri base,
@@ -11,7 +17,6 @@ Future<({int status, Object? json})> itHttpCall(
   int expect = 200,
   Duration timeout = const Duration(seconds: 30),
 }) async {
-  if (base.host.isEmpty) throw StateError('A Drive IT helper URL is not set');
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
   try {
     final request = await client.openUrl(method, base.replace(path: path));
