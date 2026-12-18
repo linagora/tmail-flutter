@@ -205,6 +205,13 @@ void main() {
       expect(mailAddress.stripDetails(), equals(mailAddress));
     });
 
+    test('asEncodedString() should still encode a quote in the details of an unquoted local part', () {
+      final mailAddress = MailAddress.validateAddress('user+a"b"@domain.com');
+
+      expect(mailAddress.getLocalPartDetails(), equals('a"b"'));
+      expect(mailAddress.asEncodedString(), equals('user+a%22b%22@domain.com'));
+    });
+
     test('getLocalPartDetails() should work', () {
       final mailAddress = MailAddress.validateAddress("user+details@domain.com");
       expect(mailAddress.getLocalPartDetails(), equals("details"));
