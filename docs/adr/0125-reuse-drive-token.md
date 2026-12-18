@@ -66,7 +66,8 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - Renew drops the stored token only when it equals the refused one, then exchanges.
   When a newer token is stored, renew returns it and exchanges nothing.
 - A lease whose server is no longer the stored one renews by its own exchange, which is not stored.
-- `DriveIntentCreator`'s `403` retry and `runSession`'s renew are covered by the executor.
+- `DriveIntentCreator`'s `403` retry and `runSession`'s renew are removed, since the executor renews.
+  A `POST /intents` refused again after its re-send still throws `WorkplaceIntentForbiddenException`.
 
 ### Lifetime of the token
 
