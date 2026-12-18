@@ -8,6 +8,7 @@ import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/state/success.dart';
 import 'package:dartz/dartz.dart' hide State;
 import 'package:flutter/services.dart' show PlatformException;
+import 'package:tmail_ui_user/features/home/domain/state/get_session_state.dart';
 import 'package:tmail_ui_user/features/login/data/network/config/oidc_constant.dart';
 import 'package:tmail_ui_user/features/login/domain/exceptions/logout_exception.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/state/log_out_oidc_state.dart';
@@ -530,11 +531,23 @@ void main() {
       });
     }
 
-    test('still logs out on a rejected sign-in whose credentials are set', () async {
-      when(mockAuthorizationInterceptors.authenticationType)
-          .thenReturn(AuthenticationType.oidc);
+    for (final type in [AuthenticationType.basic, AuthenticationType.oidc]) {
+      test('still logs out on a rejected $type sign-in whose credentials are set', () async {
+        when(mockAuthorizationInterceptors.authenticationType).thenReturn(type);
+        Get.routing.current = AppRoutes.twakeWelcome;
+        mockBaseController.handleUrgentException(exception: const BadCredentialsException());
+        await pumpEventQueue();
+        expect(mockBaseController.logoutCalls, 1);
+      });
+    }
+
+    test('still logs out when the sign-in session load hits a dead refresh token', () async {
       Get.routing.current = AppRoutes.twakeWelcome;
-      mockBaseController.handleUrgentException(exception: const BadCredentialsException());
+      final exception = RefreshTokenFailedException();
+      mockBaseController.handleUrgentException(
+        failure: GetSessionFailure(exception),
+        exception: exception,
+      );
       await pumpEventQueue();
       expect(mockBaseController.logoutCalls, 1);
     });
