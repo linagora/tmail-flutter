@@ -36,7 +36,7 @@ class SaveLookupFailuresScenario extends SaveToDriveE2eScenario {
     await _gate.reset();
   }
 
-  /// U1: the file was removed in Drive, so the chip offers Save again, with no toast.
+  /// U1: the file was trashed in Drive, so the chip offers Save again, with no toast.
   Future<void> _fileTrashed() async {
     final lookup = await _gate.add(DriveGateRules.lookupIntent({}));
     final attachment = await reopenCaseEmail('m2-u1');
