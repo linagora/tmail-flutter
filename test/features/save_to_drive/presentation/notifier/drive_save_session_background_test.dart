@@ -80,6 +80,18 @@ void main() {
 
   Future<void> flushSaveQueue() => Future<void>.delayed(Duration.zero);
 
+  test('Stop after a file ended leaves that file signal alone', () async {
+    client.outcomes['a'] = Future.value(saved);
+    client.outcomes['b'] = Completer<DriveUploadOutcome>().future;
+    session.save([first, second]);
+    await flushSaveQueue();
+    expect(client.fileSignals, hasLength(2));
+
+    session.stop(first.emailKey);
+    expect(client.fileSignals.last.isCancelled, isTrue);
+    expect(client.fileSignals.first.isCancelled, isFalse);
+  });
+
   BlobDriveResult? firstResult() => container.read(saveToDriveResultsProvider.notifier)
       .resultOf(first.emailKey, 'a');
 

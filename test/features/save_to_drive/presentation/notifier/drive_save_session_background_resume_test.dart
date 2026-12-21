@@ -52,12 +52,16 @@ void main() {
   late Completer<void> foreground;
   late bool backgrounded;
   late int gateCalls;
+  late int watchStarts;
+  late int watchStops;
 
   setUp(() {
     client = FakeDriveIntentClient();
     foreground = Completer<void>.sync();
     backgrounded = false;
     gateCalls = 0;
+    watchStarts = 0;
+    watchStops = 0;
     container = ProviderContainer.test(overrides: [
       driveIntentClientProvider.overrideWithValue(client),
       workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
@@ -66,10 +70,10 @@ void main() {
       saveToDriveAvailabilityProvider.overrideWithValue(SaveToDriveAvailability(
         account: account, platformUrl: Uri.https('drive.example.com'), unsupported: const {},
       )),
-      backgroundWatcherProvider.overrideWithValue(() => (
-        wasBackgrounded: () => backgrounded,
-        stop: () {},
-      )),
+      backgroundWatcherProvider.overrideWithValue(() {
+        watchStarts++;
+        return (wasBackgrounded: () => backgrounded, stop: () => watchStops++);
+      }),
       foregroundGateProvider.overrideWithValue((_) {
         gateCalls++;
         return foreground.future;
@@ -81,6 +85,17 @@ void main() {
     container.listen(lookupProvider, (_, _) {});
     session = container.read(sessionProvider.notifier);
     lookup = container.read(lookupProvider.notifier);
+  });
+
+  test('every file stops its background watch', () async {
+    client.outcomes['a'] = Future.value(saved);
+    client.outcomes['b'] = Future.value(saved);
+    session.save([first, second]);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(client.uploadedBlobIds, ['a', 'b']);
+    expect(watchStarts, 2);
+    expect(watchStops, 2);
   });
 
   BlobDriveResult? firstResult() => container.read(saveToDriveResultsProvider.notifier)
