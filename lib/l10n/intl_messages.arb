@@ -6311,7 +6311,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "saveRunSaved": "{count} saved",
+  "saveRunSaved": "{count,plural, =1{{count} saved}other{{count} saved}}",
   "@saveRunSaved": {
     "type": "text",
     "placeholders_order": [
@@ -6321,7 +6321,7 @@
       "count": {}
     }
   },
-  "saveRunNotSaved": "{count} not saved",
+  "saveRunNotSaved": "{count,plural, =1{{count} not saved}other{{count} not saved}}",
   "@saveRunNotSaved": {
     "type": "text",
     "placeholders_order": [
@@ -6331,7 +6331,7 @@
       "count": {}
     }
   },
-  "saveRunNotConfirmed": "{count} not confirmed",
+  "saveRunNotConfirmed": "{count,plural, =1{{count} not confirmed}other{{count} not confirmed}}",
   "@saveRunNotConfirmed": {
     "type": "text",
     "placeholders_order": [

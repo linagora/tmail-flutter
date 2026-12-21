@@ -6706,24 +6706,30 @@ class AppLocalizations {
   }
 
   String saveRunSaved(int count) {
-    return Intl.message(
-      '$count saved',
+    return Intl.plural(
+      count,
+      one: '$count saved',
+      other: '$count saved',
       name: 'saveRunSaved',
       args: [count],
     );
   }
 
   String saveRunNotSaved(int count) {
-    return Intl.message(
-      '$count not saved',
+    return Intl.plural(
+      count,
+      one: '$count not saved',
+      other: '$count not saved',
       name: 'saveRunNotSaved',
       args: [count],
     );
   }
 
   String saveRunNotConfirmed(int count) {
-    return Intl.message(
-      '$count not confirmed',
+    return Intl.plural(
+      count,
+      one: '$count not confirmed',
+      other: '$count not confirmed',
       name: 'saveRunNotConfirmed',
       args: [count],
     );
