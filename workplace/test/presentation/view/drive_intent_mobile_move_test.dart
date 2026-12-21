@@ -1,5 +1,7 @@
 @TestOn('vm')
 
+import 'dart:async';
+
 import 'package:core/presentation/views/button/tmail_button_widget.dart';
 import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:core/utils/logging/log_handler.dart';
@@ -29,6 +31,7 @@ void main() {
   _documentShapeTests();
   _dismissalTests();
   _closeTests();
+  _hungPageTests();
   _pageTests();
   _unreadableResultTests();
 }
@@ -219,6 +222,28 @@ void _dismissalTests() {
     await move.sendMove(message('cancel'));
     await tester.pumpAndSettle();
     expect(await move.moveResult, isA<DriveMoveCancelled>());
+  });
+}
+
+void _hungPageTests() {
+  testWidgets('MOVE on an iPhone keeps a way out when the Drive page stops answering after ready', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.physicalSize = const Size(1179, 2556);
+    tester.view.devicePixelRatio = 3;
+    tester.view.padding = const FakeViewPadding(top: 59 * 3, bottom: 34 * 3);
+    addTearDown(tester.view.reset);
+    final move = await _openMove(tester);
+    await move.sendMove(message('readyToUse'));
+    await tester.pump(const Duration(minutes: 5));
+
+    var ended = false;
+    unawaited(move.moveResult.then((_) => ended = true));
+    await tester.tapAt(const Offset(196, 20)); // the status bar strip, outside the dialog
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(ended, isFalse, reason: 'iOS has no Back; the strip is the only area outside the dialog');
+    expect(find.byType(TMailButtonWidget), findsOneWidget, reason: 'a hung page leaves no other exit');
   });
 }
 
