@@ -289,6 +289,15 @@ void main() {
       expectFastResult(() => CssScopeUtils.scope(css, root), budgetMs: 2000);
     });
 
+    // Scanning the open blocks for a `[` on every `html` or `body` would be quadratic here.
+    test('should check html and body deep in parentheses within 2 seconds', () {
+      final inBraces = 'a:is(${'{body {html ' * 40000}';
+      final inParentheses = 'a${'(' * 60000}${'body ' * 60000}';
+
+      expectFastResult(() => CssScopeUtils.scope(inBraces, root), budgetMs: 2000);
+      expectFastResult(() => CssScopeUtils.scope(inParentheses, root), budgetMs: 2000);
+    });
+
     test('should restart selector detection after a statement at-rule', () {
       expect(
         CssScopeUtils.scope('@charset "utf-8"; body {}', root),

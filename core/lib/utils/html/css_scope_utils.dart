@@ -234,6 +234,9 @@ class _CssBlockConfiner {
   final List<_CodeUnit> _expectedClosings = [];
   /// How many `(` and `[` of [_expectedClosings] are open.
   int _openGroupings = 0;
+  /// How many `[` of [_expectedClosings] are open, so that telling a
+  /// selector inside an attribute selector costs no scan of the stack.
+  int _openBrackets = 0;
   final List<_Identifier> _rewrites = [];
   final _RuleContext _rules = _RuleContext();
   int _index = 0;
@@ -352,6 +355,9 @@ class _CssBlockConfiner {
   void _countGrouping(_CodeUnit closing, int delta) {
     if (closing != _CodeUnit.closeBrace) {
       _openGroupings += delta;
+    }
+    if (closing == _CodeUnit.closeBracket) {
+      _openBrackets += delta;
     }
   }
 
@@ -513,7 +519,7 @@ class _CssBlockConfiner {
   bool _isRootTypeSelector(_Identifier identifier) =>
       _rootTypeSelectors.contains(identifier.name)
           && _rules.inSelector
-          && !_expectedClosings.contains(_CodeUnit.closeBracket)
+          && _openBrackets == 0
           && !_isQualified(identifier);
 
   bool _isQualified(_Identifier identifier) {
