@@ -29,12 +29,13 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 
 - Mail keeps the last exchanged Drive token in memory, for one Drive server.
 - The server is the call's `platformUrl`, compared by origin.
-- A call over the bearer token takes that token when one exists. It exchanges only when none exists.
-- One exchange runs at a time per server, as one shared `Future`.
+- The stored server is the server of the first bearer call after the token is cleared.
+- A call for the stored server takes the stored token when one exists. It exchanges only when none exists.
+- One exchange for the stored server runs at a time, as one shared `Future`.
   A call for the stored server that starts while it runs waits for it and shares its token.
   A request whose refused token was dropped waits for it too.
 - Waiters keep waiting while that exchange runs its own OIDC refresh retry in the same generation. When it fails, they all fail.
-- A call for another server does not wait. It exchanges its own token and replaces the stored one.
+- A call for any other server runs its own exchange. It stores nothing and waits for nothing.
 - The token is never persisted and never renewed with a refresh token.
 - Mail does not guess its lifetime: no expiry timer, no age limit, no reading of the token.
 - A call over the bridge uses no token. On web, a `bearerReplay` call that falls back from the bridge
@@ -57,7 +58,7 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 
 - `WorkplaceAccessModeRunner` (package `workplace`) owns the token. Its one keepAlive provider,
   `workplaceAccessModeRunnerProvider`, serves every caller.
-- The runner holds the stored token and its server, one exchange `Future` per server, and a generation number.
+- The runner holds one token, its server, one exchange `Future` and a generation number.
 - A bearer call gets a `BearerTokenAccessMode` that carries a lease: the token, its generation,
   and a renew callback into the runner. Renew updates the lease, so the call's later requests send the new token.
 - `WorkplaceRequestExecutor` detects a refusal, calls the lease's renew and re-sends that one request.
@@ -68,7 +69,7 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - The executor sends `Accept: application/json` and matches the `error` field of a `400` body.
 - Renew drops the stored token only when it equals the refused one, then exchanges.
   When a newer token is stored, renew returns it and exchanges nothing.
-- A lease whose server is no longer the stored one renews by its own exchange, which is not stored.
+- A lease for another server renews by its own exchange, which is not stored.
 - Renew fails the call for a lease whose generation is older than the runner's.
   A call from an ended session never gets a token of the next session, nor an exchange under it.
 - Only the executor renews. `DriveIntentCreator` and `runSession` do not.
