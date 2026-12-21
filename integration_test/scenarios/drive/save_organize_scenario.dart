@@ -56,7 +56,13 @@ class SaveOrganizeScenario extends SaveToDriveE2eScenario {
     final attachment = await _saveAndOrganize(id);
     await driveRobot.waitForMovePicker();
     await closePicker();
-    await driveRobot.expectNoToast(_labels.movedToDrive);
+    await driveRobot.waitForMovePickerClosed();
+    await driveRobot.expectNoToasts([
+      _labels.movedToDrive,
+      _labels.movedTo('/Downloads/Mail'),
+      _labels.movedTo(_target.path),
+      _labels.couldNotOpenOrganize,
+    ]);
     await driveRobot.waitForSaved(attachment);
     expectDriveFile(attachment, count: 1);
     await backToInbox();

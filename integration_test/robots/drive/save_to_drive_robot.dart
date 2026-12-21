@@ -5,6 +5,7 @@ import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_item_widget.dart';
 import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
 
 import '../../base/core_robot.dart';
 import '../../utils/test_timeouts.dart';
@@ -114,6 +115,12 @@ class SaveToDriveRobot extends CoreRobot {
 
   Future<void> cancelMovePicker() => $.platform.android.pressBack();
 
+  /// The picker is gone, so the exit that closed it was taken.
+  Future<void> waitForMovePickerClosed() => waitForCondition(() async {
+    await $.pump();
+    return !$(DriveIntentWebViewModal).exists;
+  }, reason: 'Expected the Drive picker to close');
+
   /// Drive's own Cancel on the MOVE page, an exit Drive draws itself (no host Close after `ready`).
   Future<void> tapDriveCancel() =>
       $.platform.mobile.tap(Selector(text: 'Cancel'), timeout: TestTimeouts.native);
@@ -148,11 +155,17 @@ class SaveToDriveRobot extends CoreRobot {
   }
 
   /// No toast with [text] shows for [within]: a late failure toast would still fail the test.
-  Future<void> expectNoToast(String text, {Duration within = const Duration(seconds: 3)}) async {
+  Future<void> expectNoToast(String text, {Duration within = const Duration(seconds: 3)}) =>
+      expectNoToasts([text], within: within);
+
+  /// None of [texts] shows during the same [within].
+  Future<void> expectNoToasts(List<String> texts, {Duration within = const Duration(seconds: 3)}) async {
     final end = DateTime.now().add(within);
     while (DateTime.now().isBefore(end)) {
       await $.pump(const Duration(milliseconds: 200));
-      expect($(text).exists, isFalse, reason: 'Unexpected toast: $text');
+      for (final text in texts) {
+        expect($(text).exists, isFalse, reason: 'Unexpected toast: $text');
+      }
     }
   }
 }
