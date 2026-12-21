@@ -36,6 +36,11 @@ final _idleButton = find.byTooltip('Save all to Drive');
 final _stopButton = find.byTooltip('Stop saving');
 
 void main() {
+  _visibilityTests();
+  _saveTests();
+}
+
+void _visibilityTests() {
   testWidgets('hides when only one attachment has a blob ID', (tester) async {
     await _pump(tester, attachments: [_attachments.first, Attachment()]);
 
@@ -77,7 +82,9 @@ void main() {
 
     expect(_idleButton, findsNothing);
   });
+}
 
+void _saveTests() {
   testWidgets('passes all eligible targets to the save session', (tester) async {
     final session = _RecordingSaveSession();
     await _pump(
