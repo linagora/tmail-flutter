@@ -32,6 +32,27 @@ const _bridgeStub = '<head><script>const calls = [];'
     'window.handlerCalls = JSON.stringify(calls);'
     '}};</script>';
 
+// Makes the page measure like WebKit while `window.emulateWebKitZoom` is set:
+// WebKit leaves a CSS zoom out of the rects it returns, which Chrome scales.
+const _webKitZoomStub = '<script>'
+    'function zoomFrom(element) { let zoom = 1;'
+    'for (; element; element = element.parentElement) zoom *= parseFloat(element.style && element.style.zoom) || 1;'
+    'return zoom; }'
+    'function unscaled(rect, zoom) {'
+    'return new DOMRect(rect.x / zoom, rect.y / zoom, rect.width / zoom, rect.height / zoom); }'
+    'const elementRect = Element.prototype.getBoundingClientRect;'
+    'Element.prototype.getBoundingClientRect = function() {'
+    'const rect = elementRect.call(this);'
+    'return window.emulateWebKitZoom ? unscaled(rect, zoomFrom(this)) : rect; };'
+    'const rangeRects = Range.prototype.getClientRects;'
+    'Range.prototype.getClientRects = function() {'
+    'const rects = rangeRects.call(this);'
+    'if (!window.emulateWebKitZoom) return rects;'
+    'const container = this.startContainer;'
+    'const zoom = zoomFrom(container.nodeType === Node.ELEMENT_NODE ? container : container.parentElement);'
+    'return Array.from(rects).map(rect => unscaled(rect, zoom)); };'
+    '</script>';
+
 // Long enough for a frame to be painted on a busy CI runner.
 const _postTimeout = Duration(seconds: 5);
 // One frame at 60 Hz, how often the page is checked for a new handler call.
@@ -44,14 +65,14 @@ class _SelectionPage {
 
   _SelectionPage(this.frame);
 
-  static Future<_SelectionPage> open() async {
+  static Future<_SelectionPage> open({String headScripts = ''}) async {
     final document = HtmlViewerDocumentBuilder.buildNativeDocument(
       configuration: const HtmlContentViewerConfiguration(
         content: HtmlContentViewerContent(html: _email),
       ),
       platform: HtmlContentViewerPlatform.mobile,
       isAndroid: false,
-    ).replaceFirst('<head>', _bridgeStub);
+    ).replaceFirst('<head>', '$_bridgeStub$headScripts');
 
     final frame = web.HTMLIFrameElement()
       ..width = '320'
@@ -79,6 +100,8 @@ class _SelectionPage {
   }
 
   web.Document get document => frame.contentDocument!;
+
+  set emulateWebKitZoom(bool value) => frame.contentWindow!.setProperty('emulateWebKitZoom'.toJS, value.toJS);
 
   web.Selection get _selection => frame.contentWindow!.getSelection()!;
 
@@ -336,6 +359,21 @@ void main() {
         ..setStart(page.element(_Id.zoomed).firstChild!, 0)
         ..setEnd(page.element(_Id.zoomed).firstChild!, 6);
       expect(await page.nextPost(), _textEdges(zoomed, zoomed));
+    });
+
+    test('SHOULD scale the handles by the CSS zoom WHEN the engine leaves the zoom out of its rects, as WebKit does', () async {
+      final page = await _SelectionPage.open(headScripts: _webKitZoomStub);
+
+      page.emulateWebKitZoom = true;
+      page.select(_Id.zoomed, 0, _Id.zoomed, 6);
+      final edges = await page.nextPost();
+      page.emulateWebKitZoom = false;
+
+      final zoomed = page.textRange(page.element(_Id.zoomed))..setEnd(page.element(_Id.zoomed).firstChild!, 6);
+      final drawn = _textEdges(zoomed, zoomed);
+      for (var i = 0; i < drawn.length; i++) {
+        expect(edges[i], closeTo(drawn[i], 0.5), reason: 'edge $i');
+      }
     });
   });
 }
