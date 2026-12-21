@@ -864,6 +864,12 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "languageJapanese": "Tiếng Nhật",
+  "@languageJapanese": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "languageVietnamese": "Tiếng Việt",
   "@languageVietnamese": {
     "type": "text",

@@ -1428,6 +1428,12 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "languageJapanese": "Японский",
+  "@languageJapanese": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "languageVietnamese": "Вьетнамский",
   "@languageVietnamese": {
     "type": "text",

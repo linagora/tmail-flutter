@@ -1,5 +1,5 @@
 {
-  "@@last_modified": "2026-12-15T09:38:53.328815",
+  "@@last_modified": "2026-12-21T16:36:20.222341",
   "initializing_data": "Initializing data...",
   "@initializing_data": {
     "type": "text",
@@ -1708,6 +1708,12 @@
   },
   "languageMongolian": "Mongolian",
   "@languageMongolian": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "languageJapanese": "Japanese",
+  "@languageJapanese": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

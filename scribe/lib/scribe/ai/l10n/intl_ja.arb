@@ -90,6 +90,30 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "languageMongolian": "モンゴル語",
+  "@languageMongolian": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "languageGerman": "ドイツ語",
+  "@languageGerman": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "languageSpanish": "スペイン語",
+  "@languageSpanish": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "languageItalian": "イタリア語",
+  "@languageItalian": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "customPromptAction": "文章作成を依頼",
   "@customPromptAction": {
     "type": "text",
