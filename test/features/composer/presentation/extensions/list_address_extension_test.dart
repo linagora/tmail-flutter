@@ -89,5 +89,12 @@ void main() {
 
       expect(result.map((e) => e.emailAddress), ['b@example.com']);
     });
+
+    test('keeps a quoted local part holding "+" whole', () {
+      final result = ['"john+doe"@example.com'].toFilteredEmailAddressList([]);
+
+      expect(result.single.name, isNull);
+      expect(result.single.email, equals('"john+doe"@example.com'));
+    });
   });
 }
