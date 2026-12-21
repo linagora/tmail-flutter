@@ -92,6 +92,11 @@ void main() {
       expect(emailUnsubscribe.mailtoLinks, ['mailto:a@b.com']);
     });
 
+    test('parsingUnsubscribe stops a bare http entry at a stray closing angle bracket', () {
+      expect(EmailUtils.parsingUnsubscribe('https://a.com>')!.httpLinks, ['https://a.com']);
+      expect(EmailUtils.parsingUnsubscribe('<<>https://a.com>')!.httpLinks, ['https://a.com']);
+    });
+
     test('parsingUnsubscribe reads the http scheme case-insensitively', () {
       final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<HTTPS://EXAMPLE.COM/U>');
       expect(emailUnsubscribe!.httpLinks, ['HTTPS://EXAMPLE.COM/U']);

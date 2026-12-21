@@ -100,10 +100,11 @@ class EmailUtils {
   }
 
   /// An angle-bracketed URL, which may hold commas, or a bare entry up to
-  /// the next comma. The bracketed body excludes `<` as well as `>`, so an
+  /// the next comma or angle bracket, so a stray `>` never ends up in the
+  /// link. The bracketed body excludes `<` as well as `>`, so an
   /// unclosed `<` stops at the next `<` instead of scanning to the end of the
   /// header from every `<`, which keeps the scan linear.
-  static final RegExp _listUnsubscribeEntry = RegExp(r'<([^<>]*)>|[^,<]+');
+  static final RegExp _listUnsubscribeEntry = RegExp(r'<([^<>]*)>|[^,<>]+');
 
   /// RFC 2369 lists the URLs comma separated, each one usually in angle
   /// brackets: only an entry that is itself an http(s) URL counts, not any
