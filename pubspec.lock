@@ -1489,8 +1489,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: "feature/TF-5249-drive-action-tap-while-checking"
-      resolved-ref: "59912f97c451373908410613f237df92a80a6d49"
+      ref: master
+      resolved-ref: "4c1344f3976ce2f961f70530ed57c1189a106c2e"
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
     version: "0.4.4"
