@@ -101,6 +101,8 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - A token revoked by Drive is found when it is next used.
 - Calls that wait on one exchange fail together when it fails.
 - Every bearer call shares the token. A call cannot ask for its own.
+- A session whose Workplace FQDN changes after its first bearer call keeps the first server stored.
+  Every call to the new server runs its own exchange until the session ends.
 - A refused upload is sent again whole, so its body costs twice.
 - A call still running when its session ends fails at its next refusal, or when the exchange it waits on ends.
 
