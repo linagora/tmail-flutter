@@ -4984,5 +4984,35 @@
       "name": {},
       "email": {}
     }
+  },
+  "aiLabelCategorizationSettingExplanation": "Jede eingehende E-Mail wird mit ihrem Inhalt an den KI-Dienst Ihrer Organisation gesendet, um Ihre Labels anhand ihrer Beschreibung anzuwenden. Zum Beenden deaktivieren.",
+  "@aiLabelCategorizationSettingExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "aiScribeSettingExplanation": "KI zum Schreiben und Verbessern Ihrer E-Mails verwenden. Wenn Sie sie auf markierten Text anwenden, wird dieser Text an den KI-Dienst Ihrer Organisation gesendet. Wenn Sie sie über die Symbolleiste des Editors öffnen, wird die gesamte E-Mail, die Sie schreiben, gesendet, einschließlich zitierter Nachrichten.",
+  "@aiScribeSettingExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "aiPrivacyNotice": "Wie Ihre Daten verarbeitet werden",
+  "@aiPrivacyNotice": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInNewTab": "öffnet sich in einem neuen Tab",
+  "@opensInNewTab": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInBrowser": "öffnet sich in Ihrem Browser",
+  "@opensInBrowser": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

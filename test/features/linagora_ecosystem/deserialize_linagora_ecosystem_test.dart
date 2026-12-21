@@ -306,6 +306,22 @@ void main() {
       );
     });
 
+    test('Should return the privacy notice URL when it is set', () {
+      final linagoraEcosystem = LinagoraEcosystem.deserialize({
+        'privacyNoticeUrl': ' https://legal.example.org/ai ',
+      });
+
+      expect(linagoraEcosystem.privacyNoticeUrl, 'https://legal.example.org/ai');
+    });
+
+    test('Should return null when the privacy notice URL is missing or blank', () {
+      expect(LinagoraEcosystem.deserialize({}).privacyNoticeUrl, isNull);
+      expect(
+        LinagoraEcosystem.deserialize({'privacyNoticeUrl': '   '}).privacyNoticeUrl,
+        isNull,
+      );
+    });
+
     test('Should return null when workplace FQDN fallback template is missing', () {
       final linagoraEcosystem = LinagoraEcosystem.deserialize({
         'scribePromptUrl': 'https://domain.tld/scribe',

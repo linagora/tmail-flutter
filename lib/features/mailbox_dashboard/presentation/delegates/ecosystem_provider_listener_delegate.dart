@@ -8,6 +8,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/delegates/dashboard_provider_listener_delegate.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/drive_attachment_ecosystem_handler.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/linagora_ecosystem_handler_registry.dart';
+import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/privacy_notice_ecosystem_handler.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/scribe_ecosystem_handler.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/sentry_ecosystem_handler.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/web_sentry_ecosystem_handler.dart';
@@ -59,7 +60,8 @@ class EcosystemProviderListenerDelegate
         resolveOwnerEmail: () =>
             getBinding<MailboxDashBoardController>()?.sessionCurrent?.username.value,
       ))
-      ..register(ScribeEcosystemHandler());
+      ..register(ScribeEcosystemHandler())
+      ..register(PrivacyNoticeEcosystemHandler(ref: registry.ref));
     if (PlatformInfo.isWeb && SentryConfig.hasEnvironmentConfiguration) {
       registry.register(WebSentryEcosystemHandler());
     } else {

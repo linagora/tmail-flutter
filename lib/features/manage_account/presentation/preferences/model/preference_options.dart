@@ -111,6 +111,9 @@ class AILabelCategorizationPreferenceOption extends ServerPreferenceOption {
   String toggleDescription(AppLocalizations l) => l.aiLabelCategorizationToggleDescription;
 
   @override
+  bool get linksPrivacyNotice => true;
+
+  @override
   bool isEnabled(PreferencesContext context) =>
       context.serverOptions?.isAILabelCategorizationEnabled ?? false;
 
@@ -190,6 +193,9 @@ class AIScribePreferenceOption extends LocalPreferenceOption {
 
   @override
   String toggleDescription(AppLocalizations l) => l.aiScribeToggleDescription;
+
+  @override
+  bool get linksPrivacyNotice => true;
 
   @override
   bool isEnabled(PreferencesContext context) =>

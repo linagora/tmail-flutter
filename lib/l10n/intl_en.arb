@@ -3321,7 +3321,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "Use AI to help write and improve your emails",
+  "aiScribeSettingExplanation": "Use AI to help write and improve your emails. When you use it on selected text, that text is sent to the AI service of your organisation. When you open it from the composer toolbar, the whole email you are writing is sent, quoted messages included.",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -3469,6 +3469,30 @@
   },
   "delegatedMailboxUnavailable": "This delegated mailbox isn't available, so your mailbox is shown",
   "@delegatedMailboxUnavailable": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "aiLabelCategorizationSettingExplanation": "Each incoming email, with its content, is sent to the AI service of your organisation to apply your labels using their description. Turn off to stop.",
+  "@aiLabelCategorizationSettingExplanation": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "aiPrivacyNotice": "How your data is processed",
+  "@aiPrivacyNotice": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInNewTab": "opens in a new tab",
+  "@opensInNewTab": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "opensInBrowser": "opens in your browser",
+  "@opensInBrowser": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

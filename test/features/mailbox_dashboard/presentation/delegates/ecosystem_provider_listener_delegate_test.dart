@@ -24,6 +24,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/sentry_eco
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/providers/active_ecosystem_provider.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/riverpod_widgets/mailbox_dashboard_provider_listener_widget.dart';
 import 'package:tmail_ui_user/features/paywall/presentation/providers/premium_cta_provider.dart';
+import 'package:tmail_ui_user/main/providers/privacy_notice/privacy_notice_url_provider.dart';
 import 'package:tmail_ui_user/main/providers/workplace/fqdn/workplace_fqdn_provider.dart';
 
 mockControllerCallback() => InternalFinalCallback<void>(callback: () {});
@@ -687,6 +688,34 @@ void main() {
       await tester.pump();
 
       expect(container.read(workplaceFqdnProvider), 'alice.twake.linagora.com');
+    },
+  );
+
+  // The delegate is the only thing registering the privacy notice handler, the
+  // only source of the link in a store build of the mobile apps.
+  testWidgets(
+    'registers the privacy notice handler',
+    (tester) async {
+      dotenv.testLoad();
+      addTearDown(dotenv.clean);
+      _registerDashboardController('first');
+
+      final container = await _pumpDelegate(tester);
+      container.read(_ecosystemStateProvider.notifier).setState(
+            EcosystemAvailable(LinagoraEcosystem.deserialize({
+              'privacyNoticeUrl': 'https://example.com/privacy',
+            })),
+          );
+      await tester.pump();
+
+      expect(container.read(privacyNoticeUrlProvider), 'https://example.com/privacy');
+
+      container
+          .read(_ecosystemStateProvider.notifier)
+          .setState(const EcosystemUnavailable(EcosystemUnavailableReason.loadFailed));
+      await tester.pump();
+
+      expect(container.read(privacyNoticeUrlProvider), isNull);
     },
   );
 }
