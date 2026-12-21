@@ -72,6 +72,7 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - A lease for another server renews by its own exchange, which is not stored.
 - Renew fails the call for a lease whose generation is older than the runner's.
   A call from an ended session never gets a token of the next session, nor an exchange under it.
+  The executor checks the lease's generation before each request and fails the call when it is older, so an ended session sends no further request with its token.
 - Only the executor renews. Every Workplace call goes through `run`,
   `drive_lookup_session_notifier.dart` and `drive_save_session_notifier.dart` included.
   `DriveIntentClient` and `DriveIntentCreator` receive the call's `WorkplaceAccessMode`, with no way to renew it.
@@ -104,7 +105,7 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - A session whose Workplace FQDN changes after its first bearer call keeps the first server stored.
   Every call to the new server runs its own exchange until the session ends.
 - A refused upload is sent again whole, so its body costs twice.
-- A call still running when its session ends fails at its next refusal, or when the exchange it waits on ends.
+- A call still running when its session ends fails at its next request, or when the exchange it waits on ends.
 
 ## Sources
 
