@@ -64,6 +64,9 @@ Proposed
 - `POST /intents?force_session_id=true` returns a Drive URL
   with a `session_code` for login-free page load.
 - UPLOAD and LOOKUP run in a headless WebView. MOVE runs in a visible WebView.
+- MOVE runs full screen. Mail shows its own Close until Drive sends `ready`.
+  After `ready`, Drive's cross and Cancel close it, and Android Back follows
+  Drive's `hideCross` and `showCross`.
 - Follow ADR-0096 for the handshake: wait for `intent-<id>:ready`, then dispatch the
   data to the intent client origin. Handle `done`, `error`, and `cancel`.
 - Each WebView delivers its intent messages to its own host. Its owner, lifecycle,
@@ -158,6 +161,8 @@ an iOS Simulator and a real iPhone. Not proven yet:
   Fail early on main-frame load errors.
 - Fail the active intent on Android `onRenderProcessGone` or iOS
   `onWebContentProcessDidTerminate`. Allow subsequent intents to run.
+- On iOS, a MOVE page that stops responding after `ready` has no exit until the
+  app is closed. A renderer loss still fails the intent and closes it.
 - Mint each download URL just before UPLOAD. Hold one UPLOAD per blob from
   the mint until the UPLOAD ends, so no later mint ends a URL Drive has not fetched.
 - A mint for the same blob from another device or session ends the earlier URL.
