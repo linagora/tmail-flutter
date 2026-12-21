@@ -2,6 +2,7 @@ import 'package:core/data/model/source_type/data_source_type.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/core/error/error_type.dart';
+import 'package:jmap_dart_client/jmap/core/error/method/error_method_response.dart';
 import 'package:jmap_dart_client/jmap/core/error/set_error.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/properties/properties.dart';
@@ -24,6 +25,7 @@ import 'package:tmail_ui_user/features/mailbox/domain/exceptions/mailbox_excepti
 import 'package:tmail_ui_user/features/mailbox/domain/model/cache_mailbox_response.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/model/jmap_mailbox_response.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/repository/mailbox_repository.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/method_level_exception.dart';
 
 import '../../../fixtures/mailbox_fixtures.dart';
 import '../../../fixtures/session_fixtures.dart';
@@ -445,6 +447,56 @@ void main() {
 
         expect(askedProperties, [null, MailboxConstants.propertiesDefault]);
         expect(cache.values, [folder('a', name: 'New', unread: 1)]);
+      });
+
+      test('SHOULD keep a local rename saved while the changes request runs', () async {
+        givenPages([]);
+        when(networkDataSource.getChanges(any, any, any, properties: anyNamed('properties')))
+          .thenAnswer((_) async {
+            cache[MailboxId(Id('a'))] = folder('a', name: 'Renamed', parentId: 'p', role: Role('archive'), unread: 1);
+            return MailboxChangeResponse(
+              updated: [folder('a', unread: 5)],
+              updatedProperties: countProperties,
+              newStateChanges: State('S1'));
+          });
+
+        await refresh();
+
+        expect(cache.values, [
+          folder('a', name: 'Renamed', parentId: 'p', role: Role('archive'), unread: 5),
+        ]);
+      });
+
+      test('SHOULD ask again with all properties WHEN the server refuses the updatedProperties reference', () async {
+        givenPages([]);
+        final askedProperties = <Properties?>[];
+        when(networkDataSource.getChanges(any, any, any, properties: anyNamed('properties')))
+          .thenAnswer((invocation) async {
+            final properties = invocation.namedArguments[#properties] as Properties?;
+            askedProperties.add(properties);
+            if (properties == null) {
+              throw MethodLevelErrors(ErrorMethodResponse.invalidResultReference);
+            }
+            return MailboxChangeResponse(
+              updated: [folder('a', name: 'New', unread: 1)],
+              newStateChanges: State('S1'));
+          });
+
+        await refresh();
+
+        expect(askedProperties, [null, MailboxConstants.propertiesDefault]);
+        expect(cache.values, [folder('a', name: 'New', unread: 1)]);
+      });
+
+      test('SHOULD NOT ask again WHEN the changes request fails with another method error', () async {
+        givenPages([]);
+        when(networkDataSource.getChanges(any, any, any, properties: anyNamed('properties')))
+          .thenThrow(MethodLevelErrors(ErrorMethodResponse.serverFail));
+
+        await expectLater(refresh(), throwsA(isA<MethodLevelErrors>()));
+
+        verify(networkDataSource.getChanges(any, any, any, properties: null)).called(1);
+        verifyNever(networkDataSource.getChanges(any, any, any, properties: MailboxConstants.propertiesDefault));
       });
 
       for (final (value, expected) in [
