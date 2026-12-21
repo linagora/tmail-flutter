@@ -85,4 +85,8 @@ void main() {
   test('Domain.of(args) should throw ArgumentError when too long', () {
     expect(() => Domain.of('a' * 254), throwsArgumentError);
   });
+
+  test('Domain.of(args) should throw ArgumentError when 254 long with valid parts', () {
+    expect(() => Domain.of('${'aaaaaaaaa.' * 25}aaaa'), throwsArgumentError);
+  });
 }

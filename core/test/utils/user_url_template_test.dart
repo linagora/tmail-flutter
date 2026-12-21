@@ -183,6 +183,19 @@ void main() {
         }
       },
     );
+
+    test(
+      'SHOULD resolve the domain from the split owner email '
+      'WHEN MailAddress rejects it but Domain accepts the domain',
+      () {
+        expect(
+          UserUrlTemplate('https://{domainName}').resolve(
+            ownerEmail: 'user+@example.com',
+          ),
+          'https://example.com',
+        );
+      },
+    );
   });
 }
 
