@@ -1489,11 +1489,11 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: master
-      resolved-ref: d7cf2e63973cd27f29f9cf57136fdbb9a35442d4
+      ref: "fix/TF-5367-text-theme-font-fallback"
+      resolved-ref: "03e6eeca1e35f5136a24c8137dd6622bbf13a248"
       url: "https://github.com/linagora/linagora-design-flutter.git"
     source: git
-    version: "0.4.4"
+    version: "0.4.5"
   linkify:
     dependency: transitive
     description:
