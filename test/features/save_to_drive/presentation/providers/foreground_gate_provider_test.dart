@@ -50,6 +50,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('waitForForeground ignores a cancel that comes after the resume', (tester) async {
+    changeState(AppLifecycleState.resumed);
+    changeState(AppLifecycleState.inactive);
+    changeState(AppLifecycleState.hidden);
+    final cancel = Completer<void>();
+    var completions = 0;
+    unawaited(waitForForeground(cancel.future).then((_) => completions++));
+
+    changeState(AppLifecycleState.inactive);
+    changeState(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(completions, 1);
+
+    cancel.complete();
+    await tester.pump();
+    expect(completions, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('watchBackground started while hidden counts as backgrounded', (tester) async {
     changeState(AppLifecycleState.resumed);
     changeState(AppLifecycleState.inactive);
@@ -57,6 +76,19 @@ void main() {
     final watch = watchBackground();
     expect(watch.wasBackgrounded(), isTrue);
     watch.stop();
+    changeState(AppLifecycleState.inactive);
+    changeState(AppLifecycleState.resumed);
+  });
+
+  testWidgets('watchBackground started while paused counts as backgrounded', (tester) async {
+    changeState(AppLifecycleState.resumed);
+    changeState(AppLifecycleState.inactive);
+    changeState(AppLifecycleState.hidden);
+    changeState(AppLifecycleState.paused);
+    final watch = watchBackground();
+    expect(watch.wasBackgrounded(), isTrue);
+    watch.stop();
+    changeState(AppLifecycleState.hidden);
     changeState(AppLifecycleState.inactive);
     changeState(AppLifecycleState.resumed);
   });
