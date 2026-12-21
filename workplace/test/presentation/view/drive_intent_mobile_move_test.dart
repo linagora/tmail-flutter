@@ -146,6 +146,15 @@ void _documentShapeTests() {
       'attributes': {'name': 'invoice.pdf', 'dir_id': 'dir'},
       'path': '/Projects/invoice.pdf',
     }),
+    ('inside attributes', {
+      '_id': 'f1',
+      'attributes': {'name': 'invoice.pdf', 'dir_id': 'dir', 'path': '/Projects/invoice.pdf'},
+    }),
+    ('beside and inside attributes', {
+      '_id': 'f1',
+      'attributes': {'name': 'invoice.pdf', 'dir_id': 'dir', 'path': '/Old/invoice.pdf'},
+      'path': '/Projects/invoice.pdf',
+    }),
   ]) {
     testWidgets('MOVE keeps the path Drive sends on a $name document', (tester) async {
       final move = await _openMove(tester);
