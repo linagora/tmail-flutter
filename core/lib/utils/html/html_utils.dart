@@ -1120,9 +1120,14 @@ class HtmlUtils {
               url.toLowerCase().startsWith('data:')) {
             nodes.add(dom.Text(url));
           } else {
-            // Normalize href
+            // Normalize href: the scheme is lower-cased so that consumers
+            // matching it case-sensitively, such as the web reader's
+            // `a[href^="mailto:"]` hook, still recognize the link.
             final href = url.startsWith(_protocolRegex)
-                ? url
+                ? url.replaceFirstMapped(
+                    _protocolRegex,
+                    (match) => match[0]!.toLowerCase(),
+                  )
                 : 'https://$url';
 
             final link = dom.Element.tag('a')
