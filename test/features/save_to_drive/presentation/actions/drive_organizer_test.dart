@@ -219,7 +219,12 @@ void main() {
 
     await organizer().organize(context, saved);
 
-    expect(toasts.errors.map((toast) => toast.message), isNot(contains('Could not open Organize')));
+    expect(toasts.successes, ['Moved in Drive']);
+    expect(toasts.errors, isEmpty);
+    expect(
+      results().resultOf('k:email-1', 'blob-1'),
+      isA<BlobSavedResult>().having((r) => r.file, 'file', first),
+    );
   });
 
   testWidgets('done keeps the email\'s LOOKUP time and leaves blobs it did not move', (tester) async {
