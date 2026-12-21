@@ -446,6 +446,31 @@ void main() {
     expect(client.moveConfigs.single.fileIds, ['f1']);
   });
 
+  savingTest('a run whose last email saves nothing still offers Organize', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    final firstUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = firstUpload.future;
+    const failed = DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch);
+    client.outcomes['blob-2'] = Future.value(failed);
+    client.outcomes['blob-3'] = Future.value(failed);
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.save([
+      makeSaveTarget(account, 'blob-2', emailId: 'email-2'),
+      makeSaveTarget(account, 'blob-3', emailId: 'email-2'),
+    ]);
+    await flush(tester);
+    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    await flush(tester);
+
+    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
+    expect(find.text(l.couldNotSaveTheAttachment), findsOneWidget);
+    await tapPill(tester, l);
+    expect(client.moveConfigs.single.fileIds, ['f1']);
+  });
+
   savingTest('a run that ends on a LOOKUP hit still offers Organize', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();

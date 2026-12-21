@@ -73,7 +73,12 @@ void showSaveRunFeedback(
   final l = AppLocalizations.of(context);
   final toast = Get.find<AppToast>();
   if (summary.saved == 0 && !summary.stopped && summary.cause != null) {
-    toast.showToastErrorMessage(context, saveToDriveCauseText(l, summary.cause!));
+    final text = saveToDriveCauseText(l, summary.cause!);
+    if (onOrganize != null) {
+      _showOrganizeToast(context, text, _styleOf(_Tone.error), onOrganize);
+    } else {
+      toast.showToastErrorMessage(context, text);
+    }
     return;
   }
   final allSaved = !summary.hasFailure && !summary.userStop;
