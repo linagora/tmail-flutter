@@ -71,7 +71,7 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - A lease whose server is no longer the stored one renews by its own exchange, which is not stored.
 - Renew fails the call for a lease whose generation is older than the runner's.
   A call from an ended session never gets a token of the next session, nor an exchange under it.
-- `DriveIntentCreator`'s `403` retry and `runSession`'s renew are removed, since the executor renews.
+- Only the executor renews. `DriveIntentCreator` and `runSession` do not.
   `DriveIntentCreator` turns a `403` from `POST /intents` that is refused again after its re-send into `WorkplaceIntentForbiddenException`.
 
 ### Lifetime of the token
