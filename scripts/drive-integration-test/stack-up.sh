@@ -273,7 +273,6 @@ fi
 # shellcheck source=scripts/drive-integration-test/drive-reset.sh
 source "$here/drive-reset.sh"
 drive_session
-drive_api -fsS -X POST "$drive_url/files/io.cozy.files.root-dir?Type=directory&Name=IT%20Organize" >/dev/null
 jmap_up() {
   curl -q -fsS --max-time 5 --noproxy '*' --resolve jmap.twake.local:443:127.0.0.1 \
     --cacert "$ssl/root-ca.crt" --user user1@twake.local:user1 https://jmap.twake.local/jmap/session |
@@ -287,5 +286,7 @@ cozy_jmap_up() {
 }
 wait_for "The tmail-backend JMAP session did not become ready." jmap_up
 wait_for "The Cozy status endpoint did not return HTTP 200." cozy_up
+# Cozy answers only once its status is up: a create sent earlier can be reset by Traefik.
+drive_api -fsS -X POST "$drive_url/files/io.cozy.files.root-dir?Type=directory&Name=IT%20Organize" >/dev/null
 wait_for "Cozy could not reach JMAP via Traefik." cozy_jmap_up
 wait_for "The Drive fault gate did not start." gate_up
