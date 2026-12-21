@@ -11,7 +11,7 @@ import 'save_to_drive_e2e_scenario.dart';
 class SaveOrganizeScenario extends SaveToDriveE2eScenario {
   SaveOrganizeScenario(super.$, super.robots);
 
-  static const _target = DriveFolder('IT Organize', rowText: 'IT Org');
+  static const _target = DriveFolder.itOrganize;
 
   final _gate = DriveFaultGate();
   final _labels = AppLocalizations();
