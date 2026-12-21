@@ -251,6 +251,40 @@ void main() {
     await flush();
   });
 
+  test('a file queued behind an upload stays Saving while another file of its email recovers', () async {
+    client.lookupAnswers.add(Future.value(answered({'blob-1': null, 'blob-2': null})));
+    final recovery = Completer<DriveLookupAnswer>();
+    client.lookupAnswers.add(recovery.future);
+    final upload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-2'] = upload.future;
+    client.outcomes['blob-3'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f3')));
+    final queuedTarget = makeSaveTarget(account, 'blob-3');
+    final queuedChip = saveToDriveChipStateProvider(key, DriveChipKey(emailKey: target.emailKey, blobId: 'blob-3'));
+    container.listen(queuedChip, (_, _) {});
+
+    container.read(saveProvider.notifier).saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush();
+    container.read(saveProvider.notifier).saveOne(queuedTarget);
+    await flush();
+    container.read(lookupProvider.notifier).scheduleRecovery(
+          account.accountId,
+          target.emailKey,
+          'blob-1',
+          DateTime.now().subtract(const Duration(seconds: 20)),
+        );
+    await flush();
+    await flush();
+
+    expect(container.read(lookupProvider), {target.blobKey});
+    expect(container.read(saveProvider)[queuedTarget.blobKey], BlobActivity.queued);
+    expect(container.read(queuedChip), LinagoraAttachmentDriveState.saving);
+
+    recovery.complete(answered({'blob-1': null}));
+    upload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    await flush();
+    await flush();
+  });
+
   test('a save joins the LOOKUP already running', () async {
     final pending = Completer<DriveLookupAnswer>();
     client.lookupAnswers.add(pending.future);
