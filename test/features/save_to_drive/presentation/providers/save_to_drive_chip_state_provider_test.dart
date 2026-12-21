@@ -263,6 +263,18 @@ void main() {
       await Future<void>.delayed(Duration.zero);
     });
 
+    test('a LOOKUP started without onOpen leaves the asked mark alone', () async {
+      client.lookupAnswers.add(Future.value(const DriveLookupAnswered({}, {})));
+      container.listen(driveLookupAskedProvider(key), (_, _) {});
+      container.listen(driveLookupSessionProvider(key), (_, _) {});
+      final session = container.read(driveLookupSessionProvider(key).notifier)
+        ..register(targetOf(keyword: true));
+
+      await session.ensure(emailKey, force: true);
+
+      expect(container.read(driveLookupAskedProvider(key)), isNot(contains(emailKey)));
+    });
+
     test('is idle when LOOKUP is unsupported', () {
       final unsupported = ProviderContainer.test(
         overrides: [

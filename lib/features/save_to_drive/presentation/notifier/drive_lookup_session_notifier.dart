@@ -164,7 +164,6 @@ class DriveLookupSession extends _$DriveLookupSession {
     SaveToDriveResultsNotifier results,
   ) async {
     final emailKey = target.emailKey;
-    ref.read(driveLookupAskedProvider(key).notifier).mark(emailKey);
     state = {...state, emailKey};
     try {
       await _lookup(target, platformUrl, results);

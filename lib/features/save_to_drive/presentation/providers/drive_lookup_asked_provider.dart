@@ -5,7 +5,7 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_sco
 
 part 'drive_lookup_asked_provider.g.dart';
 
-/// Emails this conversation view has opened or asked a LOOKUP for: a due LOOKUP
+/// Emails this conversation view has opened: a due LOOKUP
 /// shows Checking only until then, so one that is skipped or gets no answer ends idle.
 @riverpod
 class DriveLookupAsked extends _$DriveLookupAsked {
