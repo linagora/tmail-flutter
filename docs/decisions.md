@@ -257,3 +257,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5342.
 - Why: Drive's MOVE page draws its own cross and Cancel, and its move-intent docs ask hosts not to add a close that bypasses its `hideCross` guard while a move runs. A host Close would duplicate the cross and could cancel a move Drive has not finished.
 - Scope: `drive_intent_web_view_modal_mobile.dart`, ADR-0118, #5261.
+
+## 2026-12-21, [UX] A Save tapped while the chip shows Checking is queued behind that LOOKUP
+
+- Decision: the chip's Save action stays tappable while it shows Checking. A tap queues one save for that file, which waits for the running LOOKUP: a LOOKUP hit shows the file saved with no upload, a miss uploads it.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5342 and linagora/linagora-design-flutter#161.
+- Why: a tap during the short LOOKUP is kept instead of lost, and the LOOKUP answer still prevents a duplicate upload.
+- Scope: `save_to_drive_attachment_chip.dart`, `drive_save_session_notifier.dart`, `LinagoraAttachmentDriveAction` (linagora-design-flutter), ADR-0118.
