@@ -42,14 +42,20 @@ Future<DriveMoveOutcome> launchDriveMove(
 }
 
 DriveMoveOutcome _moved(Object? document) {
-  if (document is! List) {
-    return const DriveMoveFailed(FormatException('MOVE result is not a list'));
+  // Accept a list of moved documents or a single document.
+  final entries = switch (document) {
+    List() => document,
+    Map() => [document],
+    _ => null,
+  };
+  if (entries == null) {
+    return const DriveMoveDoneUnreadable(FormatException('MOVE result is not a document'));
   }
   final files = <DriveStoredFile>[];
-  for (final entry in document) {
+  for (final entry in entries) {
     final file = parseStoredFile(entry);
     if (file == null) {
-      return const DriveMoveFailed(FormatException('MOVE result entry has no id'));
+      return const DriveMoveDoneUnreadable(FormatException('MOVE result entry has no id'));
     }
     files.add(file);
   }

@@ -250,3 +250,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat and Dat H. Pham, in linagora/tmail-flutter#5341.
 - Why: Drive hides the MOVE Close while a move runs, and closing it on Back would cancel a move Drive has not finished. A dialog that refuses to close is not closed behind its back.
 - Scope: `route_navigation.dart` (`popBackOrLetDialogHandleIt`), `mailbox_dashboard_controller.dart` (`onBackButtonInterceptor`).
+
+## 2026-12-21, [UX] The Drive MOVE dialog has no host Close once Drive is ready
+
+- Decision: the MOVE WebView is full screen. Mail shows its own Close only while Drive's page loads, until `ready`. After `ready`, Drive's cross and Cancel are the exits, and Android Back closes the dialog only while Drive shows its cross; it is refused after `hideCross`. On iOS, a Drive page that stops responding after `ready` leaves no exit until the app is closed. A renderer loss still fails the intent and closes the dialog.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5342.
+- Why: Drive's MOVE page draws its own cross and Cancel, and its move-intent docs ask hosts not to add a close that bypasses its `hideCross` guard while a move runs. A host Close would duplicate the cross and could cancel a move Drive has not finished.
+- Scope: `drive_intent_web_view_modal_mobile.dart`, ADR-0118, #5261.

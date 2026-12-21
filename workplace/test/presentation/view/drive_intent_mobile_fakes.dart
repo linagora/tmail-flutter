@@ -36,11 +36,17 @@ class MobileDriveWebView {
       );
 }
 
+/// The creation params of the last stubbed web view, for asserting its scripts and settings.
+PlatformInAppWebViewWidgetCreationParams? lastDriveWebViewParams;
+
 class _StubWebViewPlatform extends InAppWebViewPlatform {
   @override
   PlatformInAppWebViewWidget createPlatformInAppWebViewWidget(
     PlatformInAppWebViewWidgetCreationParams params,
-  ) => _StubWebView(params);
+  ) {
+    lastDriveWebViewParams = params;
+    return _StubWebView(params);
+  }
 
   @override
   PlatformWebMessageListener createPlatformWebMessageListener(

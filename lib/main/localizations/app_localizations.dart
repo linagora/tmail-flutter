@@ -6759,4 +6759,40 @@ class AppLocalizations {
       name: 'sentBy',
     );
   }
+
+  String get organize {
+    return Intl.message(
+      'Organize',
+      name: 'organize',
+    );
+  }
+
+  String get saveTo {
+    return Intl.message(
+      'Save to',
+      name: 'saveTo',
+    );
+  }
+
+  String get movedToDrive {
+    return Intl.message(
+      'Moved in Drive',
+      name: 'movedToDrive',
+    );
+  }
+
+  String get couldNotOpenOrganize {
+    return Intl.message(
+      'Could not open Organize',
+      name: 'couldNotOpenOrganize',
+    );
+  }
+
+  String movedTo(String path) {
+    return Intl.message(
+      'Moved to $path',
+      name: 'movedTo',
+      args: [path],
+    );
+  }
 }
