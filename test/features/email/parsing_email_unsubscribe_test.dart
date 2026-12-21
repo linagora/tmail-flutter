@@ -135,6 +135,52 @@ void main() {
       expect(afterUnclosed.mailtoLinks, ['mailto:a@b.com']);
     });
 
+    test('parsingUnsubscribe takes a bare http link after a leading comment', () {
+      expect(
+        EmailUtils.parsingUnsubscribe('(Use this link to get off the list) https://example.com/unsub')!.httpLinks,
+        ['https://example.com/unsub'],
+      );
+      expect(EmailUtils.parsingUnsubscribe('(c)https://example.com/unsub')!.httpLinks, ['https://example.com/unsub']);
+      expect(EmailUtils.parsingUnsubscribe('(c)\thttps://example.com/unsub')!.httpLinks, ['https://example.com/unsub']);
+    });
+
+    test('parsingUnsubscribe drops a comment after a bare http link', () {
+      expect(EmailUtils.parsingUnsubscribe('https://example.com/unsub (one click)')!.httpLinks, ['https://example.com/unsub']);
+      expect(
+        EmailUtils.parsingUnsubscribe('https://en.wikipedia.org/wiki/Foo_(bar) (c)')!.httpLinks,
+        ['https://en.wikipedia.org/wiki/Foo_(bar)'],
+      );
+    });
+
+    test('parsingUnsubscribe skips nested and escaped parentheses in comments around a bare http link', () {
+      expect(
+        EmailUtils.parsingUnsubscribe('(a (nested) comment) https://example.com/unsub (b (c))')!.httpLinks,
+        ['https://example.com/unsub'],
+      );
+      expect(EmailUtils.parsingUnsubscribe(r'(c\)) https://example.com/unsub')!.httpLinks, ['https://example.com/unsub']);
+    });
+
+    test('parsingUnsubscribe ignores a bare http entry with text other than comments around the link', () {
+      final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<mailto:a@b.com>, https://example.com/unsub (c) x, https://example.com/x )');
+      expect(emailUnsubscribe!.httpLinks, isEmpty);
+      expect(emailUnsubscribe.mailtoLinks, ['mailto:a@b.com']);
+    });
+
+    test('parsingUnsubscribe skips 100 KB of comment parentheses in linear time', () {
+      final stopwatch = Stopwatch()..start();
+      expect(
+        EmailUtils.parsingUnsubscribe('${'(' * 50000}${')' * 50000} https://example.com/unsub')!.httpLinks,
+        ['https://example.com/unsub'],
+      );
+      expect(
+        EmailUtils.parsingUnsubscribe('https://example.com/unsub ${'(' * 100000}')!.httpLinks,
+        ['https://example.com/unsub'],
+      );
+      expect(EmailUtils.parsingUnsubscribe('(' * 100000), isNull);
+      // Linear parsing takes milliseconds, a quadratic scan of 100 KB takes minutes.
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
     test('parsingUnsubscribe returns null for input with invalid links', () {
       expect(EmailUtils.parsingUnsubscribe('Invalid link: invalid'), isNull);
     });

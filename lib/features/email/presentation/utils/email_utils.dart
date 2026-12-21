@@ -112,7 +112,8 @@ class EmailUtils {
   static List<String> _extractHttpLinksFromListUnsubscribe(String listUnsubscribe) {
     return _listUnsubscribeEntry
       .allMatches(listUnsubscribe)
-      .map((match) => (match.group(1) ?? match.group(0)!).trim())
+      .map((match) => match.group(1)?.trim() ?? match.group(0)!.bareEntryUrl)
+      .nonNulls
       .where(_isHttpUrl)
       .toList();
   }
@@ -378,4 +379,46 @@ class EmailUtils {
       return '';
     }
   }
+}
+
+extension _ListUnsubscribeBareEntry on String {
+  /// A bare entry is its URL between optional RFC 2369 comments, as in
+  /// `(Unsubscribe) https://host/u (one click)`; null when it holds anything
+  /// else. A `(` right after the URL belongs to it, since URLs may hold
+  /// parentheses.
+  String? get bareEntryUrl {
+    final urlStart = _skipCommentsFrom(0);
+    var urlEnd = urlStart;
+    while (urlEnd < length && !this[urlEnd]._isWhitespace) {
+      urlEnd++;
+    }
+    return _skipCommentsFrom(urlEnd) == length ? substring(urlStart, urlEnd) : null;
+  }
+
+  /// The index after the whitespace and comments that start at [index]. A
+  /// comment may nest and escape a character with `\`; an unclosed one runs
+  /// to the end. Every character is read once, so the scan stays linear.
+  int _skipCommentsFrom(int index) {
+    var depth = 0;
+    for (var position = index; position < length; position++) {
+      final character = this[position];
+      if (depth > 0) {
+        depth += character._commentDepthChange;
+        if (character == r'\') position++;
+      } else if (character == '(') {
+        depth = 1;
+      } else if (!character._isWhitespace) {
+        return position;
+      }
+    }
+    return length;
+  }
+
+  int get _commentDepthChange => switch (this) {
+    '(' => 1,
+    ')' => -1,
+    _ => 0,
+  };
+
+  bool get _isWhitespace => trim().isEmpty;
 }
