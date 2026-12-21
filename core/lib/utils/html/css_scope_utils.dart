@@ -183,7 +183,8 @@ enum _Prelude { none, selector, atRule, groupingAtRule }
 /// Tells a selector, where `html` and `body` are rewritten, from
 /// declarations and at-rule preludes.
 class _RuleContext {
-  /// One entry per open `{`: whether the block holds rules or declarations.
+  /// One entry per open `{` that starts a rule block, so not one inside a
+  /// `(`, `[` or function: whether that block holds rules or declarations.
   final List<bool> _blockHoldsRules = [];
   _Prelude _prelude = _Prelude.none;
 
