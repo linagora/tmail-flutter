@@ -99,6 +99,16 @@ class MailboxAssertionRobot extends CoreRobot implements AbstractMailboxAssertio
     await waitForCondition(() => selectedMailbox.exists);
   }
 
+  /// The count follows the server push, which lands a moment after the email is added.
+  @override
+  Future<void> expectMailboxUnreadCount(PatrolFinder mailbox, int count) async {
+    final mailboxWithCount = mailbox.$('$count');
+    await waitForCondition(
+      () => mailboxWithCount.exists,
+      reason: 'Mailbox $mailbox does not show $count unread emails',
+    );
+  }
+
   @override
   Future<void> expectLabelSelected(PatrolFinder label) async {
     final selectedLabel = label.which<SidebarLabelItem>((w) => w.isSelected);

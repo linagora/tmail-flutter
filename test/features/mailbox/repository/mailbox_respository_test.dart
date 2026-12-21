@@ -449,8 +449,10 @@ void main() {
 
       for (final (value, expected) in [
         ('false', MailboxConstants.propertiesDefault),
+        ('FALSE', MailboxConstants.propertiesDefault),
         ('', null),
         ('true', null),
+        ('no', null),
       ]) {
         test('SHOULD ask for ${expected == null ? 'the updated' : 'all'} properties '
             'WHEN JMAP_UPDATED_PROPERTIES_ENABLED is "$value"', () async {

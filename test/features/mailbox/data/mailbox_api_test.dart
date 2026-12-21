@@ -5,6 +5,7 @@ import 'package:jmap_dart_client/jmap/core/error/method/error_method_response.da
 import 'package:jmap_dart_client/jmap/core/error/method/exception/error_method_response_exception.dart';
 import 'package:jmap_dart_client/jmap/core/error/set_error.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:jmap_dart_client/jmap/core/properties/properties.dart';
 import 'package:jmap_dart_client/jmap/core/state.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:mockito/annotations.dart';
@@ -616,6 +617,96 @@ void main() {
           data: anyNamed('data'),
           cancelToken: anyNamed('cancelToken'),
         )).called(1);
+      });
+
+      group('updated mailbox properties::', () {
+        Map<String, dynamic> countsOnlyAnswer() => {
+          "methodResponses": [
+            [
+              "Mailbox/changes",
+              {
+                "accountId": accountId.asString,
+                "oldState": "old",
+                "newState": "new",
+                "hasMoreChanges": false,
+                "updatedProperties": ["totalEmails", "unreadEmails", "totalThreads", "unreadThreads"],
+                "created": [],
+                "updated": ["inbox-id"],
+                "destroyed": [],
+              },
+              "c0"
+            ],
+            [
+              "Mailbox/get",
+              {
+                "accountId": accountId.asString,
+                "state": "new",
+                "list": [
+                  {
+                    "id": "inbox-id",
+                    "totalEmails": 4,
+                    "unreadEmails": 2,
+                    "totalThreads": 4,
+                    "unreadThreads": 2,
+                  },
+                ],
+                "notFound": [],
+              },
+              "c1"
+            ],
+            [
+              "Mailbox/get",
+              {"accountId": accountId.asString, "state": "new", "list": [], "notFound": []},
+              "c2"
+            ],
+          ],
+          "sessionState": "0"
+        };
+
+        Map<String, dynamic> sentUpdatedMailboxGet() {
+          final sent = verify(httpClient.post(
+            '',
+            data: captureAnyNamed('data'),
+            cancelToken: anyNamed('cancelToken'),
+          )).captured.single as Map<String, dynamic>;
+          final getUpdated = (sent['methodCalls'] as List)[1] as List;
+          expect(getUpdated[0], 'Mailbox/get');
+          return getUpdated[1] as Map<String, dynamic>;
+        }
+
+        setUp(() {
+          when(httpClient.post(
+            '',
+            data: anyNamed('data'),
+            cancelToken: anyNamed('cancelToken'),
+          )).thenAnswer((_) async => countsOnlyAnswer());
+        });
+
+        test('Should refer to the updatedProperties of Mailbox/changes when no properties are given', () async {
+          final result = await mailboxAPI.getChanges(session, accountId, State('old'));
+
+          final args = sentUpdatedMailboxGet();
+          expect(args['#properties'], {
+            'resultOf': 'c0',
+            'name': 'Mailbox/changes',
+            'path': '/updatedProperties',
+          });
+          expect(args.containsKey('properties'), isFalse);
+          expect(result.updatedProperties?.value, {'totalEmails', 'unreadEmails', 'totalThreads', 'unreadThreads'});
+        });
+
+        test('Should list the given properties instead of referring to updatedProperties', () async {
+          await mailboxAPI.getChanges(
+            session,
+            accountId,
+            State('old'),
+            properties: Properties({'id', 'name', 'unreadEmails'}),
+          );
+
+          final args = sentUpdatedMailboxGet();
+          expect(args['properties'], ['id', 'name', 'unreadEmails']);
+          expect(args.containsKey('#properties'), isFalse);
+        });
       });
     });
 
