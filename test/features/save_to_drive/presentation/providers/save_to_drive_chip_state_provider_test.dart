@@ -241,6 +241,15 @@ void main() {
       expect(container.read(chipState), LinagoraAttachmentDriveState.checking);
     });
 
+    test('tells a chip with the keyword from one without on the same file', () {
+      container.listen(chipState, (_, _) {});
+      container.listen(dueChipState, (_, _) {});
+
+      expect(chipState, saveToDriveChipStateProvider(key, DriveChipKey(emailKey: emailKey, blobId: 'blob-1')));
+      expect(container.read(chipState), LinagoraAttachmentDriveState.idle);
+      expect(container.read(dueChipState), LinagoraAttachmentDriveState.checking);
+    });
+
     test('is idle when LOOKUP is unsupported', () {
       final unsupported = ProviderContainer.test(
         overrides: [
