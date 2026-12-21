@@ -17,7 +17,9 @@ import 'package:tmail_ui_user/features/delegation/domain/model/active_account.da
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/email/presentation/controller/single_email_controller.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_lookup_asked_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/save_to_drive_attachment_chip.dart';
@@ -123,6 +125,13 @@ void main() {
     await tester.pump();
   }
 
+  /// The view starts the LOOKUP of an email with the keyword when it shows it.
+  void markLookupAsked() => openContainer!
+      .read(driveLookupAskedProvider(
+        DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1'),
+      ).notifier)
+      .mark(SaveToDriveTarget.emailKeyOf(account.accountId, EmailId(Id('email-1'))));
+
   LinagoraAttachmentDriveState driveState(WidgetTester tester) =>
       tester.widget<LinagoraAttachmentChip>(find.byType(LinagoraAttachmentChip)).data.driveState;
 
@@ -195,6 +204,9 @@ void main() {
       keywords: {savedToDriveKeyword: true},
       keywordRepository: keywordRepository,
     );
+    expect(driveState(tester), LinagoraAttachmentDriveState.checking);
+    markLookupAsked();
+    await tester.pump();
 
     await tester.tap(find.bySemanticsLabel('Save to Drive'));
     await tester.pump();

@@ -8,6 +8,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_lookup_asked_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
 
 /// Keeps one save session alive while the same conversation view is shown.
@@ -57,7 +58,8 @@ class _DriveSaveConversationScopeState
     if (key == null) return;
     _subscriptions
       ..add(ref.listenManual(driveSaveSessionProvider(key), (_, __) {}))
-      ..add(ref.listenManual(driveLookupSessionProvider(key), (_, __) {}));
+      ..add(ref.listenManual(driveLookupSessionProvider(key), (_, __) {}))
+      ..add(ref.listenManual(driveLookupAskedProvider(key), (_, __) {}));
   }
 
   void _close() {

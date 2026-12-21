@@ -14,7 +14,7 @@ part 'save_to_drive_results_notifier.g.dart';
 /// Cleared when the account changes or on logout.
 @Riverpod(keepAlive: true)
 class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
-  static const lookupFreshFor = Duration(seconds: 60);
+  static const lookupFreshFor = EmailDriveResults.lookupFreshFor;
   static const evictAfter = Duration(minutes: 5);
 
   int _generation = 0;
@@ -39,10 +39,8 @@ class SaveToDriveResultsNotifier extends _$SaveToDriveResultsNotifier {
   BlobDriveResult? resultOf(String emailKey, String blobId) =>
       state[emailKey]?.blobs[blobId];
 
-  bool isLookupFresh(String emailKey, DateTime now) {
-    final at = state[emailKey]?.lookupAt;
-    return at != null && now.difference(at) < lookupFreshFor;
-  }
+  bool isLookupFresh(String emailKey, DateTime now) =>
+      state[emailKey]?.isLookupFresh(now) ?? false;
 
   void show(String emailKey) {
     _shown.add(emailKey);
