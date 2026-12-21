@@ -33,7 +33,7 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - One exchange runs at a time per server, as one shared `Future`.
   A call for the stored server that starts while it runs waits for it and shares its token.
   A request whose refused token was dropped waits for it too.
-- Waiters keep waiting while that exchange runs its own OIDC refresh retry. When it fails, they all fail.
+- Waiters keep waiting while that exchange runs its own OIDC refresh retry in the same generation. When it fails, they all fail.
 - A call for another server does not wait. It exchanges its own token and replaces the stored one.
 - The token is never persisted and never renewed with a refresh token.
 - Mail does not guess its lifetime: no expiry timer, no age limit, no reading of the token.
@@ -77,7 +77,8 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
   A `DriveTokenSessionTeardown` in stage `session`, registered in `SessionEndBindings` like `EcosystemSessionTeardown`,
   calls the runner's `clearDriveToken()`.
 - Clearing bumps the generation and drops the running exchange. A call that starts after it never joins an older exchange.
-- An exchange from an older generation is not stored. Only the calls that joined it before the clear get its token.
+- An exchange keeps the generation it started under. When the generation changes before its OIDC refresh retry or its end,
+  it stops: no OIDC retry, nothing stored, and every call waiting on it fails.
 - An OIDC refresh does not clear it.
 - A failed exchange stores nothing. The next call exchanges again.
 
@@ -94,7 +95,7 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - Calls that wait on one exchange fail together when it fails.
 - Every bearer call shares the token. A call cannot ask for its own.
 - A refused upload is sent again whole, so its body costs twice.
-- A call still running when its session ends fails at its next refusal.
+- A call still running when its session ends fails at its next refusal, or when the exchange it waits on ends.
 
 ## Sources
 
