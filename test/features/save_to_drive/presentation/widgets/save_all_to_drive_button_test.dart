@@ -38,6 +38,7 @@ final _stopButton = find.byTooltip('Stop saving');
 void main() {
   _visibilityTests();
   _saveTests();
+  _runningQueueTests();
 }
 
 void _visibilityTests() {
@@ -143,6 +144,35 @@ void _saveTests() {
 
     expect(session.stops, [_emailKey]);
     expect(session.saves, isEmpty);
+  });
+}
+
+void _runningQueueTests() {
+  testWidgets('stays idle while another email of the view has a queue', (tester) async {
+    final progress = await _pump(tester);
+
+    progress.publish({
+      '${_account.accountId.id.value}:email-2': const SaveQueueProgress(done: 0, total: 2),
+    });
+    await tester.pump();
+
+    expect(_idleButton, findsOneWidget);
+    expect(_stopButton, findsNothing);
+  });
+
+  testWidgets('keeps Stop saving when UPLOAD is unsupported during a run', (tester) async {
+    final session = _RecordingSaveSession();
+    await _pump(
+      tester,
+      uploadUnsupported: true,
+      session: session,
+      progress: const SaveQueueProgress(done: 1, total: 2),
+    );
+
+    expect(find.text('1/2'), findsOneWidget);
+    await tester.tap(_stopButton);
+
+    expect(session.stops, [_emailKey]);
   });
 }
 

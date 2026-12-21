@@ -130,6 +130,15 @@ void main() {
         expect(find.byType(SaveToDriveAttachmentChip), findsNothing);
         expect(find.byType(AttachmentItemWidget), findsOneWidget);
       });
+
+      testWidgets('two attachments put Save all in the header', (tester) async {
+        await pump(tester, size: size, email: shownEmail, attachments: [
+          attachment,
+          Attachment(name: 'notes.txt', blobId: Id('blob-2'), size: UnsignedInt(5)),
+        ]);
+
+        expect(find.byTooltip('Save all to Drive'), findsOneWidget);
+      });
     });
   }
 
