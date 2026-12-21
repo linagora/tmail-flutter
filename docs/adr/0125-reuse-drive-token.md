@@ -63,7 +63,7 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
   and a renew callback into the runner. Renew updates the lease, so the call's later requests send the new token.
 - `WorkplaceRequestExecutor` detects a refusal, calls the lease's renew and re-sends that one request.
   A request carries its body as a factory, so the re-send opens a fresh stream.
-  `run` and `runSession` callers never see a token or a refusal.
+  Callers of `run` never see a token or a refusal.
 - A `WorkplaceRequestRoute` declares whether a `403` is a refusal. Only `POST /intents` does.
   A `403` on any other route is a real permission denial and is not renewed.
 - The executor sends `Accept: application/json` and matches the `error` field of a `400` body.
@@ -72,7 +72,9 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - A lease for another server renews by its own exchange, which is not stored.
 - Renew fails the call for a lease whose generation is older than the runner's.
   A call from an ended session never gets a token of the next session, nor an exchange under it.
-- Only the executor renews. `DriveIntentCreator` and `runSession` do not.
+- Only the executor renews. Every Workplace call goes through `run`,
+  `drive_lookup_session_notifier.dart` and `drive_save_session_notifier.dart` included.
+  `DriveIntentClient` and `DriveIntentCreator` receive the call's `WorkplaceAccessMode`, with no way to renew it.
   `DriveIntentCreator` turns a `403` from `POST /intents` that is refused again after its re-send into `WorkplaceIntentForbiddenException`.
 
 ### Lifetime of the token
