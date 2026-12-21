@@ -172,4 +172,19 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(seen?.anchorId, 'e2');
   });
+
+  testWidgets('the save session lives while its email is shown and ends when it is left', (tester) async {
+    dashboard.selectedEmail.value = _email('e1');
+    await pump(tester);
+    final session = driveSaveSessionProvider(seen!);
+
+    await tester.pump();
+    expect(container.exists(session), isTrue);
+
+    dashboard.selectedEmail.value = _email('e2');
+    await tester.pump();
+    await tester.pump();
+
+    expect(container.exists(session), isFalse);
+  });
 }

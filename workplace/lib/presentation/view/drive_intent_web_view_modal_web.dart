@@ -141,18 +141,15 @@ class _DriveIntentWebViewModalState extends State<DriveIntentWebViewModal>
               closeButton: crossHidden ? null : closeButton,
             )
           : null,
-      child: withMoveCloseButton(
-        HtmlIframeWidget(
-          key: const ValueKey('drive-intent-webview'),
-          borderRadius: 6,
-          onIframeCreated: (iframe) {
-            final viewRecreated = _iframeElement != null &&
-                !identical(_iframeElement, iframe);
-            _iframeElement = iframe;
-            notifyPlatformViewReady(viewRecreated: viewRecreated);
-          },
-        ),
-        widget.imageAssets.closeIcon,
+      child: HtmlIframeWidget(
+        key: const ValueKey('drive-intent-webview'),
+        borderRadius: 6,
+        onIframeCreated: (iframe) {
+          final viewRecreated = _iframeElement != null &&
+              !identical(_iframeElement, iframe);
+          _iframeElement = iframe;
+          notifyPlatformViewReady(viewRecreated: viewRecreated);
+        },
       ),
     );
     // Keep the iframe ancestry stable across resize (#4738).

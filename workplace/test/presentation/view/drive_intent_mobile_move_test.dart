@@ -1,16 +1,23 @@
 @TestOn('vm')
 
 import 'package:core/presentation/views/button/tmail_button_widget.dart';
+import 'package:core/utils/logging/app_logger_registry.dart';
+import 'package:core/utils/logging/log_handler.dart';
+import 'package:core/utils/logging/log_level.dart';
+import 'package:core/utils/logging/log_record.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workplace/domain/entity/drive_move_outcome.dart';
+import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_creator.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_protocol.dart';
 import 'package:workplace/presentation/intent_client/live_drive_web_views.dart';
+import 'package:workplace/presentation/mixin/drive_intent_shims.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal_shell.dart';
 
@@ -19,9 +26,56 @@ import 'drive_intent_mobile_fakes.dart';
 
 void main() {
   _outcomeTests();
+  _documentShapeTests();
   _dismissalTests();
   _closeTests();
   _pageTests();
+  _unreadableResultTests();
+}
+
+class _ErrorLevelRecorder extends LogHandler {
+  final records = <LogRecord>[];
+
+  @override
+  bool acceptsLevel(Level level) => level == Level.error || level == Level.critical;
+
+  @override
+  void handle(LogRecord record) => records.add(record);
+}
+
+_ErrorLevelRecorder _recordErrors() {
+  final recorder = _ErrorLevelRecorder();
+  AppLoggerRegistry.instance.registerHandler(recorder);
+  addTearDown(AppLoggerRegistry.instance.resetForTesting);
+  return recorder;
+}
+
+// Drive may already have moved the files when its answer cannot be read: that must leave a trace.
+void _unreadableResultTests() {
+  for (final (name, document) in [
+    ('not a document', false),
+    ('an entry without an id', [{'name': 'no id'}]),
+  ]) {
+    testWidgets('MOVE logs a done result it cannot read: $name', (tester) async {
+      final recorder = _recordErrors();
+      final move = await _openMove(tester);
+      await move.sendMove(message('done', extra: {'document': document}));
+      await tester.pumpAndSettle();
+
+      expect(await move.moveResult, _invalidMove);
+      expect(recorder.records, isNotEmpty);
+    });
+  }
+
+  testWidgets('MOVE logs no error for a done result it can read', (tester) async {
+    final recorder = _recordErrors();
+    final move = await _openMove(tester);
+    await move.sendMove(message('done', extra: {'document': [{'_id': 'f1', 'dir_id': 'folder'}]}));
+    await tester.pumpAndSettle();
+
+    expect(await move.moveResult, isA<DriveMoveDone>());
+    expect(recorder.records, isEmpty);
+  });
 }
 
 void _outcomeTests() {
@@ -63,8 +117,59 @@ void _outcomeTests() {
   });
 }
 
+void _documentShapeTests() {
+  testWidgets('MOVE accepts a single Cozy document', (tester) async {
+    final move = await _openMove(tester);
+    await move.sendMove(message('done', extra: {
+      'document': {
+        'id': 'f1',
+        '_id': 'f1',
+        '_type': 'io.cozy.files',
+        'attributes': {'name': 'report.pdf', 'dir_id': 'folder', 'size': 10},
+      },
+    }));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DriveIntentWebViewModal), findsNothing);
+    expect(
+      await move.moveResult,
+      isA<DriveMoveDone>().having((done) => done.files, 'files', const [
+        DriveStoredFile(fileId: 'f1', name: 'report.pdf', dirId: 'folder', size: 10),
+      ]),
+    );
+  });
+
+  for (final (name, document) in [
+    ('flat', {'_id': 'f1', 'name': 'invoice.pdf', 'dir_id': 'dir', 'path': '/Projects/invoice.pdf'}),
+    ('with attributes', {
+      '_id': 'f1',
+      'attributes': {'name': 'invoice.pdf', 'dir_id': 'dir'},
+      'path': '/Projects/invoice.pdf',
+    }),
+    ('inside attributes', {
+      '_id': 'f1',
+      'attributes': {'name': 'invoice.pdf', 'dir_id': 'dir', 'path': '/Projects/invoice.pdf'},
+    }),
+    ('beside and inside attributes', {
+      '_id': 'f1',
+      'attributes': {'name': 'invoice.pdf', 'dir_id': 'dir', 'path': '/Old/invoice.pdf'},
+      'path': '/Projects/invoice.pdf',
+    }),
+  ]) {
+    testWidgets('MOVE keeps the path Drive sends on a $name document', (tester) async {
+      final move = await _openMove(tester);
+      await move.sendMove(message('done', extra: {'document': [document]}));
+      await tester.pumpAndSettle();
+      expect(
+        await move.moveResult,
+        isA<DriveMoveDone>().having((done) => done.files.single.path, 'path', '/Projects/invoice.pdf'),
+      );
+    });
+  }
+}
+
 void _dismissalTests() {
-  testWidgets('MOVE stays open and restores Close and Back after showCross', (tester) async {
+  testWidgets('MOVE shows no Flutter Close and restores Back after showCross', (tester) async {
     final move = await _openMove(tester);
     await move.sendMove(message('ready'));
     await tester.pump();
@@ -72,7 +177,7 @@ void _dismissalTests() {
     await move.sendMove(message('readyToUse'));
     await tester.pump(const Duration(minutes: 2));
     final close = find.byType(TMailButtonWidget);
-    expect(close, findsOneWidget);
+    expect(close, findsNothing);
 
     await move.sendMove(message('hideCross'));
     await tester.pump();
@@ -83,7 +188,7 @@ void _dismissalTests() {
 
     await move.sendMove(message('showCross'));
     await tester.pump();
-    expect(close, findsOneWidget);
+    expect(close, findsNothing);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(await move.moveResult, isA<DriveMoveCancelled>());
@@ -141,15 +246,6 @@ void _closeTests() {
     await tester.pumpAndSettle();
     await closing;
     expect(find.byType(DriveIntentWebViewModal), findsNothing);
-    expect(await move.moveResult, isA<DriveMoveCancelled>());
-  });
-
-  testWidgets('MOVE cancels through its visible Close control', (tester) async {
-    final move = await _openMove(tester);
-    await move.sendMove(message('readyToUse'));
-    await tester.pump();
-    await tester.tap(find.byType(TMailButtonWidget));
-    await tester.pumpAndSettle();
     expect(await move.moveResult, isA<DriveMoveCancelled>());
   });
 }
@@ -211,9 +307,27 @@ void _pageTests() {
     await tester.pumpAndSettle();
     expect(await move.moveResult, isA<DriveMoveCancelled>());
   });
+
+  for (final (platform, injected) in [(TargetPlatform.iOS, true), (TargetPlatform.android, false)]) {
+    testWidgets('MOVE injects the focus-zoom shim only on iOS ($platform)', (tester) async {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        final move = await _openMove(tester);
+        final params = lastDriveWebViewParams!;
+        final sources = params.initialUserScripts!.map((script) => script.source);
+        expect(sources.contains(DriveIntentShims.noInputZoomShim), injected);
+        expect(params.initialSettings!.ignoresViewportScaleLimits, isTrue);
+        await move.sendMove(message('cancel'));
+        await tester.pumpAndSettle();
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
+  }
 }
 
-final _invalidMove = _failure(isA<FormatException>());
+final _invalidMove =
+    isA<DriveMoveDoneUnreadable>().having((done) => done.error, 'error', isA<FormatException>());
 final _pageLoadFailure = _failure(isA<DriveIntentPageLoadException>());
 
 Matcher _failure(Matcher error) =>
