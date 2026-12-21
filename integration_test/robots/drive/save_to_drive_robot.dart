@@ -118,12 +118,9 @@ class SaveToDriveRobot extends CoreRobot {
   Future<void> tapDriveCancel() =>
       $.platform.mobile.tap(Selector(text: 'Cancel'), timeout: TestTimeouts.native);
 
+  /// Drive returns each moved file with its path, so the toast names the folder.
   Future<void> waitForMovedToast(DriveFolder folder) =>
-      $(Text)
-          .which<Text>(
-            (widget) => widget.data == _labels.movedToDrive || widget.data == _labels.movedTo(folder.path),
-          )
-          .waitUntilVisible(timeout: TestTimeouts.medium);
+      $(_labels.movedTo(folder.path)).waitUntilVisible(timeout: TestTimeouts.medium);
 
   /// The attachment's chip is on screen and offers no Save to Drive action.
   Future<void> expectNoSaveAction(DriveAttachment attachment) async {
