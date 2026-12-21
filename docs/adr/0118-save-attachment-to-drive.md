@@ -107,8 +107,7 @@ Proposed
 
 - Reveal in order: chip save → Organize → Save all → saved state, once a Drive release ships LOOKUP.
 - The attachment chip has idle, checking, saving, and saved states.
-  Checking shows while LOOKUP runs for that file. A Save tapped while checking
-  is queued behind that LOOKUP and uploads only if LOOKUP finds no saved file.
+  Checking shows while LOOKUP runs for that file and blocks Save.
   An attachment that is not eligible ([ADR-0120](0120-save-all-to-drive.md)) shows no Save.
   A saved file keeps the saved state until a later LOOKUP returns null for it,
   except a file saved without a reference ([ADR-0121](0121-drive-lookup-saved-state.md)).
