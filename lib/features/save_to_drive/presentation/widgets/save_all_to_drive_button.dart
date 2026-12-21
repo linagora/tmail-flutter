@@ -64,25 +64,28 @@ class SaveAllToDriveButton extends ConsumerWidget {
 
     final l = AppLocalizations.of(context);
     final session = ref.read(driveSaveSessionProvider(scopeKey).notifier);
-    return LinagoraSaveAllDriveButton(
-      saveIcon: SvgPicture.asset(imagePaths.icCloudPlus, width: 24, height: 24),
-      label: l.saveAllToDrive,
-      stopIcon: SvgPicture.asset(imagePaths.icStopSaving, width: 24, height: 24),
-      stopLabel: l.stopSaving,
-      progress: progress == null ? null : '${progress.done}/${progress.total}',
-      onStop: () => session.stop(emailKey),
-      onSave: () {
-        session.save([
-          for (final attachment in eligible)
-            SaveToDriveTarget(
-              session: account.session,
-              accountId: account.accountId,
-              emailId: emailId,
-              attachment: attachment,
-              keywords: email.keywords,
-            ),
-        ]);
-      },
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(end: 4),
+      child: LinagoraSaveAllDriveButton(
+        saveIcon: SvgPicture.asset(imagePaths.icCloudPlus, width: 24, height: 24),
+        label: l.saveAllToDrive,
+        stopIcon: SvgPicture.asset(imagePaths.icStopSaving, width: 24, height: 24),
+        stopLabel: l.stopSaving,
+        progress: progress == null ? null : '${progress.done}/${progress.total}',
+        onStop: () => session.stop(emailKey),
+        onSave: () {
+          session.save([
+            for (final attachment in eligible)
+              SaveToDriveTarget(
+                session: account.session,
+                accountId: account.accountId,
+                emailId: emailId,
+                attachment: attachment,
+                keywords: email.keywords,
+              ),
+          ]);
+        },
+      ),
     );
   }
 }

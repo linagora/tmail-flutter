@@ -69,10 +69,7 @@ class AttachmentsInfo extends StatelessWidget {
             child: titleHeaderAttachment,
           ),
         ),
-        Padding(
-          padding: const EdgeInsetsDirectional.only(end: 4),
-          child: saveAllButton,
-        ),
+        saveAllButton,
         if (onTapDownloadAllButton != null)
           TMailButtonWidget(
             key: const ValueKey(UiKeys.downloadAllAttachmentsButton),
