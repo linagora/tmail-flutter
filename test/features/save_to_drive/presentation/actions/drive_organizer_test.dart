@@ -19,7 +19,9 @@ import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/entity/workplace_theme.dart';
+import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/data/transport/workplace_access_session.dart';
+import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
@@ -41,6 +43,12 @@ class _MoveClient extends Fake implements DriveIntentClient {
     await gate?.future;
     return outcomes.removeAt(0);
   }
+}
+
+class _ThrowingRunner extends Fake implements WorkplaceAccessModeRunner {
+  @override
+  Future<T> runSession<T>(Uri platformUrl, BridgePolicy bridgePolicy, WorkplaceSessionBody<T> body) =>
+      Future.error(StateError('token exchange failed'));
 }
 
 class _Toasts extends Fake implements AppToast {
@@ -181,6 +189,52 @@ void main() {
     await organizer().organize(context, saved);
 
     expect(toasts.successes, ['Moved in Drive']);
+    container.dispose();
+  });
+
+  testWidgets('done with no files shows the plain moved text and keeps the stored files', (tester) async {
+    await pumpHost(tester);
+    client.outcomes.add(const DriveMoveDone([]));
+
+    await organizer().organize(context, saved);
+
+    expect(toasts.successes, ['Moved in Drive']);
+    expect(
+      results().resultOf('k:email-1', 'blob-1'),
+      isA<BlobSavedResult>().having((r) => r.file, 'file', first),
+    );
+    container.dispose();
+  });
+
+  testWidgets('done on a file at the Drive root shows the plain moved text', (tester) async {
+    await pumpHost(tester);
+    client.outcomes.add(const DriveMoveDone([DriveStoredFile(fileId: 'f1', dirId: 'root', path: '/a.pdf')]));
+
+    await organizer().organize(context, saved);
+
+    expect(toasts.successes, ['Moved in Drive']);
+    container.dispose();
+  });
+
+  testWidgets('a session that cannot start shows Retry and a later tap opens Organize', (tester) async {
+    await pumpHost(tester);
+    final failing = DriveOrganizer(
+      client: client,
+      runner: _ThrowingRunner(),
+      results: results(),
+      platformUrl: Uri.https('drive.example.com'),
+    );
+
+    await failing.organize(context, saved);
+
+    final failure = toasts.errors.single;
+    expect(failure.message, 'Could not open Organize');
+    expect(failure.actionName, 'Retry');
+    expect(client.configs, isEmpty);
+
+    client.outcomes.add(const DriveMoveCancelled());
+    await organizer().organize(context, saved);
+    expect(client.configs, hasLength(1));
     container.dispose();
   });
 
