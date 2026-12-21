@@ -114,6 +114,10 @@ class SaveToDriveRobot extends CoreRobot {
 
   Future<void> cancelMovePicker() => $.platform.android.pressBack();
 
+  /// Drive's own Cancel on the MOVE page, an exit Drive draws itself (no host Close after `ready`).
+  Future<void> tapDriveCancel() =>
+      $.platform.mobile.tap(Selector(text: 'Cancel'), timeout: TestTimeouts.native);
+
   Future<void> waitForMovedToast(DriveFolder folder) =>
       $(Text)
           .which<Text>(
