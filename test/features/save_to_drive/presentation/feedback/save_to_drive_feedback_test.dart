@@ -136,18 +136,20 @@ void main() {
       final context = await _pump(tester);
       final l = AppLocalizations.of(context);
 
-      showSaveOneFeedback(context, outcome: scenario.outcome, cause: scenario.cause);
+      final shown = showSaveOneFeedback(context, outcome: scenario.outcome, cause: scenario.cause);
 
       final message = scenario.message;
       expect(toast.messages, message == null ? isEmpty : [message(l)]);
+      expect(shown, message != null);
     });
   }
 
   testWidgets('shows no toast without an outcome or a cause', (tester) async {
     final context = await _pump(tester);
 
-    showSaveOneFeedback(context, outcome: null, cause: null);
+    final shown = showSaveOneFeedback(context, outcome: null, cause: null);
 
     expect(toast.messages, isEmpty);
+    expect(shown, isFalse);
   });
 }
