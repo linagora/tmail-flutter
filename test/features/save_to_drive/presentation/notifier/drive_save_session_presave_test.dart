@@ -221,6 +221,36 @@ void main() {
     expect(client.requests.map((r) => r.reference.blobId), ['blob-1']);
   });
 
+  test('a file of another email queued behind the pre-save LOOKUP stays Saving', () async {
+    final pending = Completer<DriveLookupAnswer>();
+    client.lookupAnswers.add(pending.future);
+    final otherTarget = SaveToDriveTarget(
+      session: account.session,
+      accountId: account.accountId,
+      emailId: EmailId(Id('email-2')),
+      attachment: Attachment(blobId: Id('blob-9'), name: 'blob-9.pdf'),
+    );
+    client.outcomes['blob-9'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f9')));
+    final otherChip = saveToDriveChipStateProvider(
+      key,
+      DriveChipKey(emailKey: otherTarget.emailKey, blobId: 'blob-9'),
+    );
+    container.listen(otherChip, (_, _) {});
+
+    save();
+    await flush();
+    container.read(saveProvider.notifier).saveOne(otherTarget);
+    await flush();
+
+    expect(container.read(lookupProvider), {target.blobKey});
+    expect(container.read(saveProvider)[otherTarget.blobKey], BlobActivity.queued);
+    expect(container.read(otherChip), LinagoraAttachmentDriveState.saving);
+
+    pending.complete(answered({'blob-1': null}));
+    await flush();
+    await flush();
+  });
+
   test('a save joins the LOOKUP already running', () async {
     final pending = Completer<DriveLookupAnswer>();
     client.lookupAnswers.add(pending.future);
