@@ -244,6 +244,24 @@ void main() {
     container.dispose();
   });
 
+  testWidgets('a host gone when MOVE ends shows nothing but still records the moved files', (tester) async {
+    await pumpHost(tester);
+    client.gate = Completer<void>();
+    client.outcomes.add(const DriveMoveDone([movedFirst]));
+
+    final open = organizer().organize(context, saved);
+    await tester.pumpWidget(const SizedBox.shrink());
+    client.gate!.complete();
+    await open;
+
+    expect(toasts.successes, isEmpty);
+    expect(
+      results().resultOf('k:email-1', 'blob-1'),
+      isA<BlobSavedResult>().having((r) => r.file, 'file', movedFirst),
+    );
+    container.dispose();
+  });
+
   testWidgets('done after the store was cleared writes nothing', (tester) async {
     await pumpHost(tester);
     client.gate = Completer<void>();

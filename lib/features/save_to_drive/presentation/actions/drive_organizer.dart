@@ -41,6 +41,8 @@ class DriveOrganizer {
     } finally {
       _open = false;
     }
+    // Drive already moved the files: record them even when the host is gone.
+    if (outcome case DriveMoveDone(:final files)) _recordMoved(saved, files);
     if (!context.mounted) return;
     _report(context, saved, outcome);
   }
@@ -48,7 +50,6 @@ class DriveOrganizer {
   void _report(BuildContext context, List<SavedInRun> saved, DriveMoveOutcome outcome) {
     switch (outcome) {
       case DriveMoveDone(:final files):
-        _recordMoved(saved, files);
         showMovedFeedback(context, files.isEmpty ? null : files.first.path);
       case DriveMoveDoneUnreadable():
         // Drive moved the files: say so, with no path and no Retry.
