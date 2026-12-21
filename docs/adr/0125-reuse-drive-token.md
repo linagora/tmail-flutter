@@ -74,8 +74,8 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 ### Lifetime of the token
 
 - Every session end clears it: sign out, a forced logout, a switch to another account.
-  A `DriveTokenSessionTeardown` in stage `session`, registered in `SessionEndBindings` like `EcosystemSessionTeardown`,
-  calls the runner's `clearDriveToken()`.
+  A `DriveTokenSessionTeardown` in stage `storage`, registered in `SessionEndBindings` after `CredentialsSessionTeardown`,
+  calls the runner's `clearDriveToken()`. The OIDC token is dropped first, so an exchange that starts after the clear finds no id token.
 - Clearing bumps the generation and drops the running exchange. A call that starts after it never joins an older exchange.
 - An exchange keeps the generation it started under. When the generation changes before its OIDC refresh retry or its end,
   it stops: no OIDC retry, nothing stored, and every call waiting on it fails.
