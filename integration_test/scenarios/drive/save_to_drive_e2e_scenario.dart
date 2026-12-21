@@ -113,6 +113,35 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
     return attachment;
   }
 
+  /// `<caseId>-<part>-<runId>.txt` for each part, in attachment order.
+  List<DriveAttachment> caseAttachments(String caseId, List<String> parts) =>
+      [for (final part in parts) DriveAttachment('$caseId-$part-$runId.txt')];
+
+  /// Provisions `Drive IT <caseId> <runId>` with one text file per part and opens it.
+  Future<List<DriveAttachment>> openCaseEmailWith(String caseId, List<String> parts) async {
+    final subject = caseSubject(caseId);
+    final attachments = caseAttachments(caseId, parts);
+    final files = <File>[];
+    for (final attachment in attachments) {
+      final file = await preparingTxtFile('$subject ${attachment.name}');
+      files.add(await file.rename('${file.parent.path}/${attachment.name}'));
+    }
+    await provisionAttachments(subject, files);
+    await robots.threadRobot().openEmailWithSubject(subject);
+    return attachments;
+  }
+
+  /// The toast that ends a Save all run: the counts, then the cause when there is one.
+  String runToast({int saved = 0, int notSaved = 0, int notConfirmed = 0, String? cause}) {
+    final labels = AppLocalizations();
+    final counts = [
+      if (saved > 0) labels.saveRunSaved(saved),
+      if (notSaved > 0) labels.saveRunNotSaved(notSaved),
+      if (notConfirmed > 0) labels.saveRunNotConfirmed(notConfirmed),
+    ].join(', ');
+    return cause == null ? counts : '$counts. $cause';
+  }
+
   /// Opens an email an earlier step of the test provisioned.
   Future<DriveAttachment> reopenCaseEmail(String caseId) async {
     await robots.threadRobot().openEmailWithSubject(caseSubject(caseId));

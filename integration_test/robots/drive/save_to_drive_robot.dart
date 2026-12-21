@@ -23,6 +23,8 @@ class DriveAttachment {
 class DriveFolder {
   const DriveFolder(this.name, {required this.rowText});
 
+  static const itOrganize = DriveFolder('IT Organize', rowText: 'IT Org');
+
   final String name;
 
   String get path => '/$name';
@@ -53,13 +55,17 @@ class SaveToDriveRobot extends CoreRobot {
   PatrolFinder _action(PatrolFinder parent, String label) =>
       parent.$(Semantics).which<Semantics>((widget) => widget.properties.label == label);
 
+  PatrolFinder get _saveAll => $(LinagoraSaveAllDriveButton);
+
   PatrolFinder get _savedToast => $(_labels.savedToTwakeDrive);
 
   Future<void> _tap(PatrolFinder finder) =>
       finder.tap(visibleTimeout: TestTimeouts.medium, settlePolicy: SettlePolicy.noSettle);
 
-  Future<void> waitForSaveAction(DriveAttachment attachment) =>
-      _action(_chip(attachment), _labels.saveToDrive).waitUntilExists(timeout: TestTimeouts.medium);
+  Future<void> waitForSaveAction(
+    DriveAttachment attachment, {
+    Duration timeout = TestTimeouts.medium,
+  }) => _action(_chip(attachment), _labels.saveToDrive).waitUntilExists(timeout: timeout);
 
   Future<void> waitForSaved(DriveAttachment attachment) =>
       _driveAction(attachment, {LinagoraAttachmentDriveState.saved})
@@ -85,10 +91,37 @@ class SaveToDriveRobot extends CoreRobot {
     expect($.tester.any(action.hitTestable()), isFalse, reason: 'Expected the busy action to ignore taps');
   }
 
+  Future<void> saveAll() => _tap(_action(_saveAll, _labels.saveAllToDrive));
+
+  Future<void> stopSaving() => _tap(_action(_saveAll, _labels.stopSaving));
+
+  Future<void> waitForProgress(String doneOfTotal) =>
+      _saveAll.$(doneOfTotal).waitUntilVisible(timeout: TestTimeouts.medium);
+
+  Future<void> waitForSaveAllHidden() => waitForCondition(() async {
+    await $.pump();
+    return !_saveAll.exists;
+  }, reason: 'Expected Save all to disappear');
+
+  /// Returns once Flutter knows the app left the foreground: Home alone returns before the lifecycle
+  /// change reaches Dart, and an answer that arrives in that gap would not count as arriving in the background.
+  Future<void> sendAppToBackground() async {
+    await $.platform.mobile.pressHome();
+    await waitForCondition(() async {
+      final state = WidgetsBinding.instance.lifecycleState;
+      return state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    }, reason: 'Expected the app to leave the foreground');
+  }
+
+  Future<void> bringAppBack() => $.platform.mobile.openApp();
+
   Future<void> waitForSavedToast() =>
       _savedToast.waitUntilVisible(timeout: TestTimeouts.medium);
 
   Future<void> waitForToast(String text) => $(text).waitUntilVisible(timeout: TestTimeouts.medium);
+
+  /// The toast that ends a Save all run: each file takes several seconds, so it comes after all of them.
+  Future<void> waitForRunToast(String text) => $(text).waitUntilVisible(timeout: TestTimeouts.long);
 
   /// The Organize pill rides the toast that ends a save run.
   Future<void> tapOrganize() => _tap($(_labels.organize));

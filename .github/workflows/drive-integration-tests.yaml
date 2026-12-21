@@ -138,6 +138,8 @@ jobs:
             integration_test/tests/drive/save_lookup_test.dart
             integration_test/tests/drive/save_lookup_failures_test.dart
             integration_test/tests/drive/save_organize_test.dart
+            integration_test/tests/drive/save_all_test.dart
+            integration_test/tests/drive/save_all_failures_test.dart
         run: bash scripts/drive-integration-test/run.sh
 
       - name: Upload the failure screenshot
