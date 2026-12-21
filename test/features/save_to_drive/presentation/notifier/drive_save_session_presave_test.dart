@@ -204,13 +204,18 @@ void main() {
     final pending = Completer<DriveLookupAnswer>();
     client.lookupAnswers.add(pending.future);
     client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+    final chipB = saveToDriveChipStateProvider(key, DriveChipKey(emailKey: target.emailKey, blobId: 'blob-2'));
+    container.listen(chipB, (_, _) {});
 
     save();
     await flush();
     container.read(saveProvider.notifier).saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush();
+    expect(container.read(chipB), LinagoraAttachmentDriveState.checking);
     pending.complete(answered({'blob-1': null, 'blob-2': 'file-2'}));
     await flush();
     await flush();
+    expect(container.read(chipB), LinagoraAttachmentDriveState.saved);
 
     expect(client.lookedUp, hasLength(1));
     expect(client.requests.map((r) => r.reference.blobId), ['blob-1']);

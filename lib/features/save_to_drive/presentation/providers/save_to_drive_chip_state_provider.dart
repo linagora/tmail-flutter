@@ -34,6 +34,7 @@ LinagoraAttachmentDriveState saveToDriveChipState(
   final checking = result is BlobNotConfirmedResult ||
       checkingKeys.contains(emailKey) ||
       checkingKeys.contains('$emailKey/$blobId') ||
+      (activity == BlobActivity.queued && checkingKeys.any((checkKey) => checkKey.startsWith('$emailKey/'))) ||
       (!ref.watch(driveLookupAskedProvider(key)).contains(emailKey) &&
           isLookupDueOnOpen(
             hasKeyword: chip.hasKeyword,
