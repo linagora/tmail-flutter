@@ -1,7 +1,6 @@
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/app_toast.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
-import 'package:core/presentation/views/toast/tmail_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -11,6 +10,24 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/email
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 
+class _RecordingToast extends Fake implements AppToast {
+  static const _kinds = {
+    #showToastSuccessMessage: 'success',
+    #showToastWarningMessage: 'warning',
+    #showToastErrorMessage: 'error',
+  };
+
+  final messages = <String>[];
+
+  // Records calls by name so the fake skips the wide AppToast signatures.
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    final kind = _kinds[invocation.memberName];
+    if (kind == null) return super.noSuchMethod(invocation);
+    messages.add('$kind:${invocation.positionalArguments[1]}');
+  }
+}
+
 void main() {
   final l = AppLocalizations();
   final scenarios = <(String, SaveRunSummary, String)>[
@@ -18,42 +35,51 @@ void main() {
       'all saved',
       const SaveRunSummary(saved: 2, savedUnreferenced: 0, notSaved: 0,
           notConfirmed: 0, cause: null, userStop: false, stopped: false),
-      l.savedToTwakeDrive,
+      'success:${l.savedToTwakeDrive}',
     ),
     (
       'partial save with a cause',
       const SaveRunSummary(saved: 2, savedUnreferenced: 0, notSaved: 1,
           notConfirmed: 1, cause: SaveToDriveFailureCause.driveFull, userStop: false, stopped: true),
-      '${l.saveRunSaved(2)}, ${l.saveRunNotSaved(1)}, ${l.saveRunNotConfirmed(1)}. ${l.yourDriveIsFull}',
+      'warning:${l.saveRunSaved(2)}, ${l.saveRunNotSaved(1)}, ${l.saveRunNotConfirmed(1)}. ${l.yourDriveIsFull}',
     ),
     (
       'none saved with a cause',
       const SaveRunSummary(saved: 0, savedUnreferenced: 0, notSaved: 2,
           notConfirmed: 0, cause: SaveToDriveFailureCause.denied, userStop: false, stopped: false),
-      l.driveAccessDenied,
+      'error:${l.driveAccessDenied}',
     ),
     (
       'no files saved before a fatal stop',
       const SaveRunSummary(saved: 0, savedUnreferenced: 0, notSaved: 3,
           notConfirmed: 1, cause: SaveToDriveFailureCause.driveFull, userStop: false, stopped: true),
-      '${l.saveRunNotSaved(3)}, ${l.saveRunNotConfirmed(1)}. ${l.yourDriveIsFull}',
+      'warning:${l.saveRunNotSaved(3)}, ${l.saveRunNotConfirmed(1)}. ${l.yourDriveIsFull}',
     ),
     (
       'user stop with counts only',
       const SaveRunSummary(saved: 1, savedUnreferenced: 0, notSaved: 2,
           notConfirmed: 0, cause: null, userStop: true, stopped: false),
-      '${l.saveRunSaved(1)}, ${l.saveRunNotSaved(2)}',
+      'warning:${l.saveRunSaved(1)}, ${l.saveRunNotSaved(2)}',
+    ),
+    (
+      'a user stop after every file saved',
+      const SaveRunSummary(saved: 2, savedUnreferenced: 0, notSaved: 0,
+          notConfirmed: 0, cause: null, userStop: true, stopped: false),
+      'warning:${l.saveRunSaved(2)}',
     ),
     (
       'saved unreferenced',
       const SaveRunSummary(saved: 2, savedUnreferenced: 1, notSaved: 0,
           notConfirmed: 0, cause: null, userStop: false, stopped: false),
-      l.savedButOtherDevicesWillNotShowIt,
+      'warning:${l.savedButOtherDevicesWillNotShowIt}',
     ),
   ];
 
+  late _RecordingToast toast;
+
   setUp(() {
-    Get.put(AppToast());
+    toast = _RecordingToast();
+    Get.put<AppToast>(toast);
     Get.put(ImagePaths());
     Get.put(ResponsiveUtils());
   });
@@ -72,9 +98,7 @@ void main() {
       await tester.tap(find.text('Show feedback'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(ToastCard), findsOneWidget);
-      expect(find.text(message), findsOneWidget);
-      await tester.pump(const Duration(seconds: 10));
+      expect(toast.messages, [message]);
     });
   }
 }

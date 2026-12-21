@@ -209,6 +209,8 @@ void main() {
     expect(progress(), {first.emailKey: step(0, 1)});
     session.save([second]);
     expect(progress(), {first.emailKey: step(0, 2)});
+    await tester.pump(Duration.zero);
+    expect(client.uploadedBlobIds, ['a']);
     pending.complete(saved);
     await expectToast(tester, '${l.saveRunSaved(1)}, ${l.saveRunNotSaved(1)}. ${l.couldNotSaveTheAttachment}');
   });
@@ -246,6 +248,23 @@ void main() {
     expect(client.uploadedBlobIds, ['a']);
     await expectToast(tester, l.savedToTwakeDrive);
   });
+
+  savingTest('stopping during the LOOKUP counts the waiting file as not saved', (tester) async {
+    await host(tester);
+    final lookup = driveLookupSessionProvider(key);
+    container.listen(lookup, (_, _) {});
+    container.read(lookup.notifier).register(DriveLookupTarget(
+      session: account.session, accountId: account.accountId, emailId: first.emailId,
+      blobIds: [first.attachment.blobId!],
+    ));
+    client.lookupAnswers.add(Completer<DriveLookupAnswer>().future);
+    session.saveOne(first);
+    await tester.pump(Duration.zero);
+    session.stop(first.emailKey);
+    expect(client.uploadedBlobIds, isEmpty);
+    await expectToast(tester, l.saveRunNotSaved(1));
+  });
+
   Future<void> expectFatalStop(WidgetTester tester, DriveNotSavedReason reason, String cause) async {
     uploadResult(first);
     uploadResult(second, DriveUploadNotSaved(reason));

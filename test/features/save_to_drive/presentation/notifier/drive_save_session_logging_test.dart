@@ -14,8 +14,12 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
+import 'package:workplace/data/transport/workplace_access_session.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
+import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
+import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import 'drive_save_session_fakes.dart';
@@ -37,6 +41,17 @@ class _OfflineRunner extends Fake implements WorkplaceAccessModeRunner {
     BridgePolicy bridgePolicy,
     WorkplaceSessionBody<T> body,
   ) async =>
+      throw WorkplaceTokenUnavailableException('Drive access token exchange failed');
+}
+
+class _OfflineUploadClient extends FakeDriveIntentClient {
+  @override
+  Future<DriveUploadOutcome> upload(
+    WorkplaceAccessSession session,
+    Uri platformUrl,
+    DriveUploadRequest request, {
+    DriveIntentCancelSignal? cancel,
+  }) async =>
       throw WorkplaceTokenUnavailableException('Drive access token exchange failed');
 }
 
@@ -71,10 +86,10 @@ void main() {
     blobAccess = FakeUnauthenticatedBlobAccessApi();
   });
 
-  Future<void> saveOnce({WorkplaceAccessModeRunner? runner}) async {
+  Future<void> saveOnce({WorkplaceAccessModeRunner? runner, FakeDriveIntentClient? client}) async {
     final container = ProviderContainer.test(
       overrides: [
-        driveIntentClientProvider.overrideWithValue(FakeDriveIntentClient()),
+        driveIntentClientProvider.overrideWithValue(client ?? FakeDriveIntentClient()),
         workplaceAccessModeRunnerProvider.overrideWithValue(
           runner ?? FakeWorkplaceAccessModeRunner(),
         ),
@@ -97,6 +112,12 @@ void main() {
 
   test('a failed token exchange, as when offline, logs no error event', () async {
     await saveOnce(runner: _OfflineRunner());
+
+    expect(recorder.records, isEmpty);
+  });
+
+  test('an upload whose token renewal fails logs no error event', () async {
+    await saveOnce(client: _OfflineUploadClient());
 
     expect(recorder.records, isEmpty);
   });
