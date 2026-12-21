@@ -250,6 +250,19 @@ void main() {
       expect(container.read(dueChipState), LinagoraAttachmentDriveState.checking);
     });
 
+    test('onOpen asks for an email with a saved file but no keyword once the answer is stale', () async {
+      final pending = Completer<DriveLookupAnswer>();
+      client.lookupAnswers.add(pending.future);
+      container.listen(driveLookupSessionProvider(key), (_, _) {});
+      writeLookup(const {'blob-2': 'file-1'}, complete: false);
+
+      container.read(driveLookupSessionProvider(key).notifier).onOpen(targetOf(keyword: false));
+
+      expect(container.read(driveLookupSessionProvider(key)), contains(emailKey));
+      pending.complete(const DriveLookupAnswered({}, {}));
+      await Future<void>.delayed(Duration.zero);
+    });
+
     test('is idle when LOOKUP is unsupported', () {
       final unsupported = ProviderContainer.test(
         overrides: [
