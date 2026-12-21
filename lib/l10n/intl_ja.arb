@@ -5028,7 +5028,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiScribeSettingExplanation": "AI を使って、メールの作成と推敲を支援します",
+  "aiScribeSettingExplanation": "AI を使って、メールの作成と推敲を支援します。選択したテキストに使うと、そのテキストが組織の AI サービスに送信されます。作成画面のツールバーから開くと、引用されたメッセージを含め、作成中のメール全体が送信されます。",
   "@aiScribeSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -5777,7 +5777,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "aiLabelCategorizationSettingExplanation": "ラベルの説明をもとに、受信メールに自分のラベルを付けます",
+  "aiLabelCategorizationSettingExplanation": "受信した各メールはその内容とともに組織の AI サービスに送信され、ラベルの説明をもとにラベルが付けられます。停止するにはオフにしてください。",
   "@aiLabelCategorizationSettingExplanation": {
     "type": "text",
     "placeholders_order": [],

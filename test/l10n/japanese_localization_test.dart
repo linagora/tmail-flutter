@@ -96,6 +96,15 @@ void main() {
       );
     });
 
+    test('Japanese AI explanations say what is sent to the AI service', () {
+      final japanese = _readArb('lib/l10n/intl_ja.arb');
+
+      expect(japanese['aiScribeSettingExplanation'],
+          allOf(contains('AI サービスに送信'), contains('引用されたメッセージを含め')));
+      expect(japanese['aiLabelCategorizationSettingExplanation'],
+          allOf(contains('AI サービスに送信'), contains('オフ')));
+    });
+
     test('AppLocalizations loads the Japanese catalog for ja_JP', () async {
       final localizations = await AppLocalizations.load(const Locale('ja', 'JP'));
 
