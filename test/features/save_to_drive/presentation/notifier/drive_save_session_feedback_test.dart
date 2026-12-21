@@ -370,24 +370,25 @@ void main() {
     expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-2']?.showsSaved, isTrue);
   });
 
-  savingTest('a run that ends on a LOOKUP hit keeps the unreferenced warning on the pill', (tester) async {
+  savingTest('a run whose last email ends on a LOOKUP hit keeps the unreferenced warning on the pill', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     final firstUpload = Completer<DriveUploadOutcome>();
     client.outcomes['blob-1'] = firstUpload.future;
     client.outcomes['blob-2'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final otherEmail = makeSaveTarget(account, 'blob-3', emailId: 'email-2');
     final session = container.read(sessionProvider.notifier);
 
     session.saveOne(first);
     session.saveOne(makeSaveTarget(account, 'blob-2'));
-    session.saveOne(makeSaveTarget(account, 'blob-3'));
+    session.saveOne(otherEmail);
     await flush(tester);
-    // Drive already holds blob-3: the run ends with no toast of its own.
+    // Drive already holds blob-3: the last email's run ends with no toast of its own.
     final results = container.read(saveToDriveResultsProvider.notifier);
     results.writeSaveOutcome(
       EmailResultsScope(
         accountId: account.accountId,
-        emailKey: first.emailKey,
+        emailKey: otherEmail.emailKey,
         generation: results.generation,
       ),
       'blob-3',
@@ -397,10 +398,7 @@ void main() {
     await flush(tester);
 
     expect(client.uploadedBlobIds, ['blob-1', 'blob-2']);
-    expect(toast.messages, [
-      'warning:${l.savedButOtherDevicesWillNotShowIt}',
-      'success:${l.savedToTwakeDrive}',
-    ]);
+    expect(toast.messages, ['warning:${l.savedButOtherDevicesWillNotShowIt}']);
     expect(find.text(l.savedButOtherDevicesWillNotShowIt), findsOneWidget);
     expect(pillOf(l), findsOneWidget);
   });
