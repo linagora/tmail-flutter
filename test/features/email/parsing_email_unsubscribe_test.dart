@@ -97,6 +97,12 @@ void main() {
       expect(EmailUtils.parsingUnsubscribe('<<>https://a.com>')!.httpLinks, ['https://a.com']);
     });
 
+    test('parsingUnsubscribe ignores http entries that Uri cannot parse', () {
+      final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<https://[::1/unsub>, <mailto:a@b.com>');
+      expect(emailUnsubscribe!.httpLinks, isEmpty);
+      expect(emailUnsubscribe.mailtoLinks, ['mailto:a@b.com']);
+    });
+
     test('parsingUnsubscribe reads the http scheme case-insensitively', () {
       final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<HTTPS://EXAMPLE.COM/U>');
       expect(emailUnsubscribe!.httpLinks, ['HTTPS://EXAMPLE.COM/U']);
@@ -118,6 +124,15 @@ void main() {
       expect(EmailUtils.parsingUnsubscribe('<a' * 50000), isNull);
       // Linear parsing takes milliseconds, a quadratic scan of 100 KB takes minutes.
       expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
+    test('parsingUnsubscribe takes the http link after a leading comment or an unclosed entry', () {
+      final afterComment = EmailUtils.parsingUnsubscribe('(Use this link to get off the list) <https://example.com/unsub>');
+      expect(afterComment!.httpLinks, ['https://example.com/unsub']);
+
+      final afterUnclosed = EmailUtils.parsingUnsubscribe('<mailto:a@b.com, <https://example.com/unsub>');
+      expect(afterUnclosed!.httpLinks, ['https://example.com/unsub']);
+      expect(afterUnclosed.mailtoLinks, ['mailto:a@b.com']);
     });
 
     test('parsingUnsubscribe returns null for input with invalid links', () {
