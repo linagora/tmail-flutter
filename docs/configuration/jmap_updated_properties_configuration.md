@@ -15,3 +15,8 @@ In [env.file]:
     or leave it empty, or remove the key.
 - To always ask for all the properties, which saves the second request on Stalwart:
 ```JMAP_UPDATED_PROPERTIES_ENABLED=false```
+
+### Web only
+- The fallback value is `true`: a missing or empty key, or any value other than `false`, keeps it on.
+- Web reads `env.file` as an asset that each deployment can replace, so `false` works per deployment.
+- Mobile bundles `env.file` into the app at build time, and one store build serves every server, so it always runs with the repository value, `true`. On Stalwart this only costs the second request on structural changes.

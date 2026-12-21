@@ -90,7 +90,9 @@ class AppConfig {
       );
 
   /// Whether a folder refresh reads only the `updatedProperties` of
-  /// Mailbox/changes. On unless set to `false`.
+  /// Mailbox/changes. Falls back to `true` (on unless set to `false`).
+  /// Web only: mobile bundles `env.file` at build time, so it always runs
+  /// with the repository value, `true`.
   static bool get isJmapUpdatedPropertiesEnabled =>
       !dotenv.isInitialized ||
       dotenv
