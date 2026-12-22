@@ -1,3 +1,4 @@
+import 'package:core/presentation/extensions/color_extension.dart';
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/app_toast.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
@@ -118,6 +119,40 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(toast.messages, [message]);
+    });
+  }
+
+  // The pill toast is not an AppToast call, so only its color tells the kind.
+  const colorOf = {
+    'success': AppColor.toastSuccessBackgroundColor,
+    'warning': AppColor.toastWarningBackgroundColor,
+    'error': AppColor.toastErrorBackgroundColor,
+  };
+
+  for (final (description, summary, message) in scenarios) {
+    testWidgets('shows $description with the Organize pill', (tester) async {
+      final cut = message.indexOf(':');
+      final kind = message.substring(0, cut);
+      final text = message.substring(cut + 1);
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: const [AppLocalizationsDelegate()],
+        home: Builder(builder: (context) => TextButton(
+          onPressed: () => showSaveRunFeedback(context, summary, onOrganize: () {}),
+          child: const Text('Show feedback'),
+        )),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Show feedback'));
+      await tester.pump();
+
+      final box = tester.widget<Container>(find.ancestor(
+        of: find.text(text),
+        matching: find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration),
+      ).first);
+      expect((box.decoration! as BoxDecoration).color, colorOf[kind]);
+      expect(find.widgetWithText(OutlinedButton, l.organize), findsOneWidget);
+      expect(toast.messages, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
     });
   }
 }
