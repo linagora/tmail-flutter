@@ -177,6 +177,17 @@ void main() {
       }
     });
 
+    test('parsingUnsubscribe ends the bare text at a comma or an angle bracket right before a link', () {
+      for (final MapEntry(key: header, value: httpLinks) in {
+        'Unsubscribe,https://a.com/u': ['https://a.com/u'],
+        'Unsubscribe<https://a.com/u>': ['https://a.com/u'],
+        'Unsubscribe>https://a.com/u': ['https://a.com/u'],
+        'https://a.com/u<https://b.com/u>': ['https://b.com/u'],
+      }.entries) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, httpLinks, reason: header);
+      }
+    });
+
     test('parsingUnsubscribe takes bare http links only when no entry is in angle brackets', () {
       for (final MapEntry(key: header, value: httpLinks) in {
         '<https://a.com/u>, see https://b.com/help': ['https://a.com/u'],
