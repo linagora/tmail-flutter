@@ -30,7 +30,6 @@ import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_run
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
-import 'package:workplace/data/transport/workplace_access_session.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 
 part 'drive_save_session_notifier.g.dart';
@@ -141,7 +140,11 @@ class DriveSaveSession extends _$DriveSaveSession {
       if (platformUrl == null) return await _runQueue(queue, null);
       await ref
           .read(workplaceAccessModeRunnerProvider)
-          .runSession(platformUrl, BridgePolicy.noBearerReplay, (session) => _runQueue(queue, session));
+          .runSession(
+            platformUrl,
+            BridgePolicy.noBearerReplay,
+            (session) => _runQueue(queue, (platformUrl: platformUrl, session: session)),
+          );
     } catch (error, stack) {
       if (isDriveUnreachableError(error)) {
         logWarning('DriveSaveSession::session: Drive could not be reached: ${error.runtimeType}');
@@ -152,10 +155,10 @@ class DriveSaveSession extends _$DriveSaveSession {
     }
   }
 
-  Future<void> _runQueue(EmailSaveQueue queue, WorkplaceAccessSession? session) async {
+  Future<void> _runQueue(EmailSaveQueue queue, DriveRunSession? run) async {
     while (_canRun(queue)) {
       final item = queue.take();
-      await _runOne(queue, item, session);
+      await _runOne(queue, item, run);
       if (!ref.mounted) return;
       _setIdle([item]);
       _publishProgress();
@@ -169,7 +172,7 @@ class DriveSaveSession extends _$DriveSaveSession {
   Future<void> _runOne(
     EmailSaveQueue queue,
     QueuedSave item,
-    WorkplaceAccessSession? session,
+    DriveRunSession? run,
   ) async {
     final target = item.target;
     try {
@@ -183,7 +186,7 @@ class DriveSaveSession extends _$DriveSaveSession {
       }
       if (!ref.mounted) return;
       state = {...state, target.blobKey: BlobActivity.saving};
-      final end = await _uploader.upload(target, queue.cancel, session);
+      final end = await _uploader.upload(target, queue.cancel, run);
       _record(queue, item, end, results, support, repository);
     } catch (error, stack) {
       logError('DriveSaveSession::run: failed', exception: error, stackTrace: stack);

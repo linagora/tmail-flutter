@@ -17,6 +17,9 @@ import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 
+/// The run's session with the only address its token may be sent to.
+typedef DriveRunSession = ({Uri platformUrl, WorkplaceAccessSession session});
+
 /// Mints the blob URL and sends one UPLOAD in the run's session. Never throws.
 class DriveAttachmentUploader with InteractorConsumer {
   DriveAttachmentUploader(this._ref);
@@ -26,12 +29,13 @@ class DriveAttachmentUploader with InteractorConsumer {
   Future<SaveOneEnd> upload(
     SaveToDriveTarget target,
     DriveIntentCancelSignal cancel,
-    WorkplaceAccessSession? session,
+    DriveRunSession? run,
   ) async {
     try {
-      final platformUrl = _ref.read(saveToDriveAvailabilityProvider).platformUrl;
+      // Read live: turning Save to Drive off ends the run.
+      final available = _ref.read(saveToDriveAvailabilityProvider).platformUrl != null;
       final blobId = target.attachment.blobId;
-      if (platformUrl == null || blobId == null || session == null) {
+      if (!available || blobId == null || run == null) {
         return const SaveOneNotStarted(SaveToDriveFailureCause.unavailable);
       }
       final minted = await _mint(target, blobId);
@@ -50,7 +54,7 @@ class DriveAttachmentUploader with InteractorConsumer {
       );
       final outcome = await _ref
           .read(driveIntentClientProvider)
-          .upload(session, platformUrl, request, cancel: cancel);
+          .upload(run.session, run.platformUrl, request, cancel: cancel);
       final end = SaveOneUploaded(outcome);
       final cause = end.cause;
       if (cause != null) logWarning('DriveSaveSession::save: not saved (${cause.name})');

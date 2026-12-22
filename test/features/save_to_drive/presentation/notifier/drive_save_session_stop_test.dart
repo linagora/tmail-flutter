@@ -50,20 +50,22 @@ void main() {
   late _RecordingDriveClient client;
   late _RecordingSessionRunner runner;
   late DriveSaveSession session;
+  late SaveToDriveAvailability availability;
 
   setUp(() {
     client = _RecordingDriveClient();
     runner = _RecordingSessionRunner();
+    availability = SaveToDriveAvailability(
+      account: account,
+      platformUrl: Uri.https('drive.example.com'),
+      unsupported: const {},
+    );
     container = ProviderContainer.test(overrides: [
       driveIntentClientProvider.overrideWithValue(client),
       workplaceAccessModeRunnerProvider.overrideWithValue(runner),
       blobAccessOverride(FakeUnauthenticatedBlobAccessApi()),
       savedToDriveKeywordRepositoryProvider.overrideWithValue(FakeKeywordEmailRepository()),
-      saveToDriveAvailabilityProvider.overrideWithValue(SaveToDriveAvailability(
-        account: account,
-        platformUrl: Uri.https('drive.example.com'),
-        unsupported: const {},
-      )),
+      saveToDriveAvailabilityProvider.overrideWith((_) => availability),
     ]);
     container.read(activeAccountProvider.notifier).applySession(account.session);
     final results = container.read(saveToDriveResultsProvider.notifier);
@@ -177,6 +179,26 @@ void main() {
     expect(client.sessions.last, isNot(same(firstSession)));
   });
 
+  test('a run keeps its Workplace address when a new one arrives', () async {
+    final pending = Completer<DriveUploadOutcome>();
+    client.outcomes['a'] = pending.future;
+    client.outcomes['b'] = Future.value(saved);
+    session.save(batch.take(2).toList());
+    await flushSaveQueue();
+
+    availability = SaveToDriveAvailability(
+      account: account,
+      platformUrl: Uri.https('other-drive.example.com'),
+      unsupported: const {},
+    );
+    container.invalidate(saveToDriveAvailabilityProvider);
+    pending.complete(saved);
+    await flushSaveQueue();
+
+    expect(client.uploadedBlobIds, ['a', 'b']);
+    expect(client.platformUrls, everyElement(Uri.https('drive.example.com')));
+  });
+
   testWidgets('a failed Workplace session leaves all files idle and reports unreachable', (tester) async {
     Get.put(AppToast());
     Get.put(ImagePaths());
@@ -226,6 +248,7 @@ class _RecordingSessionRunner extends FakeWorkplaceAccessModeRunner {
 
 class _RecordingDriveClient extends FakeDriveIntentClient {
   final sessions = <WorkplaceAccessSession>[];
+  final platformUrls = <Uri>[];
 
   @override
   Future<DriveUploadOutcome> upload(
@@ -235,6 +258,7 @@ class _RecordingDriveClient extends FakeDriveIntentClient {
     DriveIntentCancelSignal? cancel,
   }) {
     sessions.add(session);
+    platformUrls.add(platformUrl);
     return super.upload(session, platformUrl, request, cancel: cancel);
   }
 }
