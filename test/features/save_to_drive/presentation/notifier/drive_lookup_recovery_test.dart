@@ -15,6 +15,7 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/lookup_answer_
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/foreground_gate_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
@@ -39,13 +40,19 @@ void main() {
   late FakeDriveIntentClient client;
   late DriveLookupSession lookup;
   late SaveToDriveResultsNotifier results;
+  // Set to keep the app in the background until it completes.
+  Completer<void>? background;
 
   setUp(() {
+    background = null;
     client = FakeDriveIntentClient();
     container = ProviderContainer.test(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
         workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+        foregroundGateProvider.overrideWithValue((cancelled) => background == null
+            ? Future.value()
+            : Future.any([background!.future, cancelled])),
         saveToDriveAvailabilityProvider.overrideWithValue(
           SaveToDriveAvailability(
             account: account,
@@ -115,6 +122,41 @@ void main() {
 
       async.elapse(const Duration(seconds: 2));
       expect(client.lookedUp, hasLength(1));
+    });
+  });
+
+  test('the recovery LOOKUP waits for the app to be in the foreground', () {
+    fakeAsync((async) {
+      final away = background = Completer<void>();
+      answerWith({'blob-1': 'file-1'});
+      scheduleAt(DateTime.now().subtract(const Duration(seconds: 20)));
+
+      async.elapse(const Duration(minutes: 1));
+      expect(client.lookedUp, isEmpty);
+      expect(stored(), isA<BlobNotConfirmedResult>());
+
+      away.complete();
+      async.flushMicrotasks();
+      expect(client.lookedUp, hasLength(1));
+      expect(stored(), isA<BlobFoundResult>());
+    });
+  });
+
+  test('leaving the view while the app is away runs no LOOKUP', () {
+    fakeAsync((async) {
+      final away = background = Completer<void>();
+      scheduleAt(DateTime.now().subtract(const Duration(seconds: 20)));
+      async.elapse(const Duration(seconds: 1));
+      var completed = false;
+      lookup.recoveryOf('$emailKey/blob-1')!.then((_) => completed = true);
+
+      container.invalidate(lookupProvider);
+      async.flushMicrotasks();
+      away.complete();
+      async.flushMicrotasks();
+
+      expect(completed, isTrue);
+      expect(client.lookedUp, isEmpty);
     });
   });
 

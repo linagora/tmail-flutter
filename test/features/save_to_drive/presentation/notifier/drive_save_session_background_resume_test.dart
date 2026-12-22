@@ -240,7 +240,7 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
-  test('a recovery LOOKUP hit restores the file while the queue waits for foreground', () {
+  test('a recovery LOOKUP hit restores the file once the app is back', () {
     fakeAsync((time) {
       lookup.register(DriveLookupTarget(
         session: account.session,
@@ -268,6 +268,11 @@ void main() {
       });
 
       time.elapse(DriveLookupSession.recoveryDelay);
+      expect(client.lookedUp, hasLength(1));
+      expect(client.uploadedBlobIds, ['a']);
+
+      foreground.complete();
+      time.flushMicrotasks();
       expect(client.lookedUp, hasLength(2));
       recoveryAnswer.complete(DriveLookupAnswered({'${first.emailKey}:a': 'recovered-file'}, const {}));
       time.flushMicrotasks();
@@ -276,11 +281,6 @@ void main() {
       expect(firstResult(), isA<BlobFoundResult>()
           .having((result) => result.showsSaved, 'showsSaved', isTrue)
           .having((result) => result.fileId, 'fileId', 'recovered-file'));
-      expect(foreground.isCompleted, isFalse);
-      expect(client.uploadedBlobIds, ['a']);
-
-      foreground.complete();
-      time.flushMicrotasks();
       expect(client.uploadedBlobIds, ['a', 'b']);
     });
   });

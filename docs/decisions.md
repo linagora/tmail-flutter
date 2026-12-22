@@ -362,3 +362,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5358.
 - Why: delaying a result, or moving another email's files, is worse than losing a shortcut to files that stay saved.
 - Scope: `docs/adr/0120-save-all-to-drive.md`.
+
+## 2026-12-22, [Tech] The recovery LOOKUP waits for the app to be in the foreground
+
+- Decision: the recovery LOOKUP of an unknown save outcome starts no earlier than 15 s after the UPLOAD dispatch, and only once the app is in the foreground. Details in ADR-0121.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5360.
+- Why: a LOOKUP cut in the background gets no answer, which returns the chip to idle although Drive may hold the file.
+- Scope: `drive_lookup_session_notifier.dart`, ADR-0121.

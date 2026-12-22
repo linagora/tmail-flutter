@@ -167,11 +167,12 @@ void main() {
     ));
     await tester.pump(DriveLookupSession.recoveryDelay);
     await tester.pump(DriveLookupSession.recoveryDelay);
-    expect(client.lookedUp, hasLength(2));
+    expect(client.lookedUp, hasLength(1));
     expect(client.uploadedBlobIds, ['a']);
 
     resume();
     await tester.pump();
+    expect(client.lookedUp, hasLength(2));
     expect(client.uploadedBlobIds, ['a', 'b']);
     final expiredSignal = client.cancelSignal!;
     hide();
@@ -189,11 +190,13 @@ void main() {
 
     firstRecovery.complete(noAnswer);
     await tester.pump();
+    expect(client.lookedUp, hasLength(2));
+
+    resume();
+    await tester.pump();
     expect(client.lookedUp, hasLength(3));
     expect(client.lookedUp.last.map((reference) => reference.blobId), contains('b'));
     expect(lookup.recoveryOf(second.blobKey), isNull);
-    resume();
-    await tester.pump();
     expect(container.read(progressProvider), isEmpty);
     expect(client.uploadedBlobIds, ['a', 'b']);
     container.dispose();

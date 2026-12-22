@@ -16,6 +16,7 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_lookup_asked_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/foreground_gate_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
@@ -128,6 +129,9 @@ class DriveLookupSession extends _$DriveLookupSession {
     final blobKey = '${scope.emailKey}/$blobId';
     _timers.remove(blobKey);
     try {
+      // A LOOKUP cut in the background would drop the unknown outcome without an answer.
+      await ref.read(foregroundGateProvider)(stop.whenCancelled);
+      if (stop.isCancelled) return;
       // A LOOKUP that started before the unknown outcome cannot answer for it.
       await _running[scope.emailKey];
       final askedAt = DateTime.now();
