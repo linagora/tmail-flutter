@@ -6470,5 +6470,39 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "organize": "整理",
+  "@organize": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveTo": "ここに保存",
+  "@saveTo": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "movedToDrive": "Drive 内で移動しました",
+  "@movedToDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotOpenOrganize": "整理画面を開けませんでした",
+  "@couldNotOpenOrganize": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "movedTo": "{path} に移動しました",
+  "@movedTo": {
+    "type": "text",
+    "placeholders_order": [
+      "path"
+    ],
+    "placeholders": {
+      "path": {}
+    }
   }
 }
