@@ -632,13 +632,13 @@ void main() {
     test(
         'lower-cases only the scheme in the href of a link whose scheme '
         'is not lower case', () {
-      const input = '<p>fTp://files.example.com HTTPS://example.com '
+      const input = '<p>fTp://files.example.com HTTPS://Example.com/Path '
           'Http://example.org MAILTO:a@example.com</p>';
       final result = HtmlUtils.wrapPlainTextLinks(input);
       expect(
         result.trim(),
         '<p><a href="ftp://files.example.com">fTp://files.example.com</a> '
-        '<a href="https://example.com">HTTPS://example.com</a> '
+        '<a href="https://Example.com/Path">HTTPS://Example.com/Path</a> '
         '<a href="http://example.org">Http://example.org</a> '
         '<a href="mailto:a@example.com">MAILTO:a@example.com</a></p>',
       );
