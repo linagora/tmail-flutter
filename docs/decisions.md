@@ -355,3 +355,17 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5342.
 - Why: Drive's MOVE page draws its own cross and Cancel, and its move-intent docs ask hosts not to add a close that bypasses its `hideCross` guard while a move runs. A host Close would duplicate the cross and could cancel a move Drive has not finished.
 - Scope: `drive_intent_web_view_modal_mobile.dart`, ADR-0118, #5261.
+
+## 2026-12-11, [UX] The retry toast names the cause of the failure
+
+- Decision: the retry toast names the cause: "No internet connection" for `NoNetworkError`, "Connection error" for `ConnectionError`, the server message for a method-level error, "Unknown error" otherwise.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5305.
+- Why: every retry toast said "Unknown error", even offline, so an offline start gave no hint that the network was the problem.
+- Scope: `BaseController.showRetryToast`.
+
+## 2026-12-11, [UX] Folders that failed to load offline reload by themselves once the network is back
+
+- Decision: when the folder list fails with `NoNetworkError` and can be retried, the folders reload once as soon as `NetworkConnectionController` reports the network back, and the retry toast closes. A manual retry, an account switch or closing the controller cancels the wait. Mobile and web use the same rule, each with its own network controller.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5305.
+- Why: the user had to tap Retry after the network came back, though the app already knew it was online.
+- Scope: `reload_folders_when_online_mixin.dart`, `mailbox_controller.dart`, `network_connection_controller.dart`, `web_network_connection_controller.dart`.

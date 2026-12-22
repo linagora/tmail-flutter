@@ -54,4 +54,11 @@ class MailboxNavigationRobot extends CoreRobot implements AbstractMailboxNavigat
     await finder.tap();
     await $.pumpAndSettle(duration: const Duration(seconds: 2));
   }
+
+  @override
+  Future<void> pullToRefreshFolders(PatrolFinder topFolder) async {
+    await _ensureReady(topFolder);
+    await $.tester.drag(topFolder.first, const Offset(0, 400));
+    await $.pump(const Duration(seconds: 1));
+  }
 }

@@ -79,6 +79,7 @@ import 'package:tmail_ui_user/features/mailbox/presentation/extensions/handle_ac
 import 'package:tmail_ui_user/features/mailbox/presentation/extensions/handle_navigation_extension.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/extensions/presentation_mailbox_extension.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/mixin/mailbox_widget_mixin.dart';
+import 'package:tmail_ui_user/features/mailbox/presentation/mixin/reload_folders_when_online_mixin.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_actions.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_categories_expand_mode.dart';
 import 'package:tmail_ui_user/features/mailbox/presentation/model/mailbox_collection.dart';
@@ -122,8 +123,10 @@ class MailboxController extends BaseMailboxController
         LauncherApplicationMixin,
         MailboxWidgetMixin,
         ActiveAccountReader,
-        ShownAccountStateConsumer {
+        ShownAccountStateConsumer,
+        ReloadFoldersWhenOnlineMixin {
 
+  @override
   final mailboxDashBoardController = Get.find<MailboxDashBoardController>();
   final isMailboxListScrollable = false.obs;
   final CreateNewMailboxInteractor _createNewMailboxInteractor;
@@ -628,6 +631,7 @@ class MailboxController extends BaseMailboxController
   }
 
   void _loadFoldersOfShownAccount(AccountId shownAccountId) {
+    cancelReloadFoldersWhenOnline();
     if (session == null || getAllMailboxInteractor == null) return;
     consumeShownAccountState(
       getAllMailboxInteractor!.execute(session!, shownAccountId),

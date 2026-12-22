@@ -75,11 +75,30 @@ class ThreadRobot extends CoreRobot {
   /// until the tile shows up. Each pump also yields to the event loop, which
   /// waitUntilVisible's frame-only retry loop does not (web XHR callbacks).
   Future<void> openEmailTile(PatrolFinder emailFinder) async {
+    await _refreshUntilListed(
+      () => emailFinder.evaluate().isNotEmpty,
+      reason: 'email tile to appear in the list',
+    );
+    await emailFinder.tap();
+    await $.pump(_emailOpenPumpDuration);
+  }
+
+  Future<void> waitForEmailsWithSubjectsDelivered(List<String> subjects) async {
+    await _refreshUntilListed(
+      () => subjects.every((subject) => $(subject).exists),
+      reason: 'emails delivered: $subjects',
+    );
+  }
+
+  Future<void> _refreshUntilListed(
+    bool Function() isListed, {
+    required String reason,
+  }) async {
     final sinceLastRefresh = Stopwatch()..start();
     await waitForCondition(
       () async {
         await $.pump();
-        if (emailFinder.evaluate().isNotEmpty) return true;
+        if (isListed()) return true;
         if (sinceLastRefresh.elapsed >= _emailListRefreshInterval) {
           sinceLastRefresh.reset();
           await Get.find<ThreadController>().refreshAllEmail();
@@ -87,10 +106,8 @@ class ThreadRobot extends CoreRobot {
         return false;
       },
       timeout: TestTimeouts.long,
-      reason: 'email tile to appear in the list',
+      reason: reason,
     );
-    await emailFinder.tap();
-    await $.pump(_emailOpenPumpDuration);
   }
 
   Future<void> openMailbox() async {
