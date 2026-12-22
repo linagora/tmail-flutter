@@ -102,13 +102,16 @@ class EmailUtils {
   /// The http(s) links of the header, in order: the entries in angle brackets
   /// that are themselves an http(s) URL with a host, not any `http` text inside
   /// another entry (`<mailto:unsub-http@host>`). The bare http(s) words of the
-  /// text count only when no entry at all is in angle brackets. Links inside
-  /// comments never count.
+  /// text may be anything, such as a help page, so they count only when no entry
+  /// in angle brackets is an http(s) or mailto link. Links inside comments never
+  /// count.
   static List<String> _extractHttpLinksFromListUnsubscribe(String listUnsubscribe) {
-    return _ListUnsubscribeScanner(listUnsubscribe)
-      .readUrls()
-      .where(_isHttpUrl)
-      .toList();
+    final urls = _ListUnsubscribeScanner(listUnsubscribe).readUrls();
+    final bracketedLinks = urls.bracketed.where(_isHttpUrl).toList();
+    final hasBracketedMailto = urls.bracketed.any((url) => url.startsWith('mailto:'));
+    return bracketedLinks.isNotEmpty || hasBracketedMailto
+      ? bracketedLinks
+      : urls.bare.where(_isHttpUrl).toList();
   }
 
   static bool _isHttpUrl(String link) {
@@ -375,18 +378,17 @@ class EmailUtils {
 }
 
 /// Reads the URLs of a List-Unsubscribe header (RFC 2369) from left to right,
-/// in linear time: the body of each pair of angle brackets or, only when the
-/// header has no such pair, each bare http(s) URL that starts a word. Comments
-/// are skipped, whatever they hold. RFC 2369 puts the links in brackets, so a
-/// URL in the text around them may be anything, such as a help page.
+/// in linear time: the body of each pair of angle brackets, and each bare
+/// http(s) URL that starts a word of the text around them. Comments are skipped,
+/// whatever they hold.
 class _ListUnsubscribeScanner {
   _ListUnsubscribeScanner(this._header)
     : _commentEnds = _findCommentEnds(_header);
 
   /// The body may hold commas. It excludes `<` as well as `>`, so an unclosed
   /// `<` stops at the next `<` instead of scanning to the end of the header
-  /// from every `<`, which keeps the scan linear. An empty `<>` is no entry.
-  static final RegExp _bracketedUrl = RegExp(r'<([^<>]+)>');
+  /// from every `<`, which keeps the scan linear.
+  static final RegExp _bracketedUrl = RegExp(r'<([^<>]*)>');
 
   /// Whitespace, with the zero-width characters that `\s` leaves out.
   static const String _blank = r'\s\u200B-\u200D';
@@ -404,7 +406,7 @@ class _ListUnsubscribeScanner {
   final List<String> _bareUrls = [];
   int _position = 0;
 
-  List<String> readUrls() {
+  ({List<String> bracketed, List<String> bare}) readUrls() {
     while (_position < _header.length) {
       switch (_header[_position]) {
         case '(':
@@ -415,7 +417,7 @@ class _ListUnsubscribeScanner {
           _readBareText();
       }
     }
-    return _bracketedUrls.isEmpty ? _bareUrls : _bracketedUrls;
+    return (bracketed: _bracketedUrls, bare: _bareUrls);
   }
 
   /// Maps the index of each `(` that has its `)` to the index after that `)`.

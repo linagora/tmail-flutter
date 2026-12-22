@@ -188,13 +188,18 @@ void main() {
       }
     });
 
-    test('parsingUnsubscribe takes bare http links only when no entry is in angle brackets', () {
+    test('parsingUnsubscribe takes bare http links only when no link is in angle brackets', () {
       for (final MapEntry(key: header, value: httpLinks) in {
         '<https://a.com/u>, see https://b.com/help': ['https://a.com/u'],
         'See https://b.com/help or <https://a.com/u>': ['https://a.com/u'],
         'https://b.com/1 <https://a.com/1> https://b.com/2 <https://a.com/2>': ['https://a.com/1', 'https://a.com/2'],
         'See https://a.com/u or https://b.com/u': ['https://a.com/u', 'https://b.com/u'],
         'https://a.com/u (not <https://b.com/help>)': ['https://a.com/u'],
+        'https://a.com/u (not <mailto:a@b.com>)': ['https://a.com/u'],
+        'mailto:a@b.com, https://a.com/u': ['https://a.com/u'],
+        '<MAILTO:a@b.com>, https://a.com/u': ['https://a.com/u'],
+        '<Unsubscribe> https://a.com/u': ['https://a.com/u'],
+        '<see mailto:a@b.com> https://a.com/u': ['https://a.com/u'],
       }.entries) {
         expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, httpLinks, reason: header);
       }
