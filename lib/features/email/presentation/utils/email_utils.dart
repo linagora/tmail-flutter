@@ -84,13 +84,13 @@ class EmailUtils {
       .map((match) => match.group(0))
       .nonNulls
       .toList();
-    log('EmailUtils::parsingUnsubscribe:listMailtoLinks: $listMailtoLinks');
+    log('EmailUtils::parsingUnsubscribe: ${listMailtoLinks.length} mailto link(s)');
 
     final listHttpLinks = _extractHttpLinksFromListUnsubscribe(
       _ListUnsubscribeScanner(listUnsubscribe).readUrls(),
       listMailtoLinks,
     );
-    log('EmailUtils::parsingUnsubscribe:listHttpLinks: $listHttpLinks');
+    log('EmailUtils::parsingUnsubscribe: ${listHttpLinks.length} http link(s)');
 
     if (listMailtoLinks.isNotEmpty || listHttpLinks.isNotEmpty) {
       return EmailUnsubscribe(
