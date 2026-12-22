@@ -209,6 +209,15 @@ void main() {
       }
     });
 
+    test('parsingUnsubscribe reads a backslash as an escape only inside a comment', () {
+      for (final header in [
+        r'(c\) https://b.com/help) https://a.com/u',
+        r'\(see https://b.com/h) https://a.com/u',
+      ]) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, ['https://a.com/u'], reason: header);
+      }
+    });
+
     test('parsingUnsubscribe ignores bare words that only hold or start like an http link', () {
       for (final header in ['see http', 'http://', 'https:/x', 'x-https://a.com/u', '<see https://a.com/u>']) {
         expect(EmailUtils.parsingUnsubscribe(header), isNull, reason: header);
