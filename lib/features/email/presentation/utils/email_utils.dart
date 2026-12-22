@@ -99,21 +99,12 @@ class EmailUtils {
     }
   }
 
-  /// An angle-bracketed URL, which may hold commas, or a bare entry up to
-  /// the next comma or angle bracket, so a stray `>` never ends up in the
-  /// link. The bracketed body excludes `<` as well as `>`, so an
-  /// unclosed `<` stops at the next `<` instead of scanning to the end of the
-  /// header from every `<`, which keeps the scan linear.
-  static final RegExp _listUnsubscribeEntry = RegExp(r'<([^<>]*)>|[^,<>]+');
-
   /// RFC 2369 lists the URLs comma separated, each one usually in angle
   /// brackets: only an entry that is itself an http(s) URL counts, not any
   /// `http` text inside another entry (`<mailto:unsub-http@host>`).
   static List<String> _extractHttpLinksFromListUnsubscribe(String listUnsubscribe) {
-    return _listUnsubscribeEntry
-      .allMatches(listUnsubscribe)
-      .map((match) => match.group(1)?.trim() ?? match.group(0)!.bareEntryUrl)
-      .nonNulls
+    return _ListUnsubscribeScanner(listUnsubscribe)
+      .readUrls()
       .where(_isHttpUrl)
       .toList();
   }
@@ -381,44 +372,89 @@ class EmailUtils {
   }
 }
 
-extension _ListUnsubscribeBareEntry on String {
-  /// A bare entry is its URL between optional RFC 2369 comments, as in
-  /// `(Unsubscribe) https://host/u (one click)`; null when it holds anything
-  /// else. A `(` right after the URL belongs to it, since URLs may hold
-  /// parentheses.
-  String? get bareEntryUrl {
-    final urlStart = _skipCommentsFrom(0);
-    var urlEnd = urlStart;
-    while (urlEnd < length && !this[urlEnd]._isWhitespace) {
-      urlEnd++;
-    }
-    return _skipCommentsFrom(urlEnd) == length ? substring(urlStart, urlEnd) : null;
-  }
+/// Reads the URLs of a List-Unsubscribe header (RFC 2369) from left to right:
+/// each angle-bracketed URL, and each bare text that stands alone between two
+/// commas or angle brackets. Comments are skipped, whatever they hold.
+class _ListUnsubscribeScanner {
+  _ListUnsubscribeScanner(this._header)
+    : _commentEnds = _findCommentEnds(_header);
 
-  /// The index after the whitespace and comments that start at [index]. A
-  /// comment may nest and escape a character with `\`; an unclosed one runs
-  /// to the end. Every character is read once, so the scan stays linear.
-  int _skipCommentsFrom(int index) {
-    var depth = 0;
-    for (var position = index; position < length; position++) {
-      final character = this[position];
-      if (depth > 0) {
-        depth += character._commentDepthChange;
-        if (character == r'\') position++;
-      } else if (character == '(') {
-        depth = 1;
-      } else if (!character._isWhitespace) {
-        return position;
+  /// The body may hold commas. It excludes `<` as well as `>`, so an unclosed
+  /// `<` stops at the next `<` instead of scanning to the end of the header
+  /// from every `<`, which keeps the scan linear.
+  static final RegExp _bracketedUrl = RegExp(r'<([^<>]*)>');
+
+  /// A `(` right after a bare URL belongs to it, since URLs may hold
+  /// parentheses.
+  static final RegExp _bareWord = RegExp(r'[^,<>\s]+');
+
+  static final RegExp _unclosedCommentText = RegExp(r'\([^,<>(]*');
+
+  final String _header;
+  final Map<int, int> _commentEnds;
+  final List<String> _urls = [];
+  final List<String> _bareWords = [];
+  int _position = 0;
+
+  List<String> readUrls() {
+    while (_position < _header.length) {
+      switch (_header[_position]) {
+        case '(':
+          _skipComment();
+        case '<':
+          _endBareEntry();
+          _readBracketedUrl();
+        case ',' || '>':
+          _endBareEntry();
+          _position++;
+        default:
+          _readBareWord();
       }
     }
-    return length;
+    _endBareEntry();
+    return _urls;
   }
 
-  int get _commentDepthChange => switch (this) {
-    '(' => 1,
-    ')' => -1,
-    _ => 0,
-  };
+  /// Maps the index of each `(` that has its `)` to the index after that `)`.
+  /// Comments may nest, and escape a character with `\`.
+  static Map<int, int> _findCommentEnds(String header) {
+    final openings = <int>[];
+    final ends = <int, int>{};
+    for (var index = 0; index < header.length; index++) {
+      switch (header[index]) {
+        case '(':
+          openings.add(index);
+        case ')' when openings.isNotEmpty:
+          ends[openings.removeLast()] = index + 1;
+        case r'\' when openings.isNotEmpty:
+          index++;
+      }
+    }
+    return ends;
+  }
 
-  bool get _isWhitespace => trim().isEmpty;
+  /// A `(` that is never closed only hides the text up to the next delimiter,
+  /// so the links after it are kept.
+  void _skipComment() {
+    _position = _commentEnds[_position]
+      ?? _unclosedCommentText.matchAsPrefix(_header, _position)!.end;
+  }
+
+  void _readBracketedUrl() {
+    final match = _bracketedUrl.matchAsPrefix(_header, _position);
+    if (match != null) _urls.add(match.group(1)!.trim());
+    _position = match?.end ?? _position + 1;
+  }
+
+  void _readBareWord() {
+    final match = _bareWord.matchAsPrefix(_header, _position);
+    if (match != null) _bareWords.add(match.group(0)!);
+    _position = match?.end ?? _position + 1;
+  }
+
+  /// A bare entry is a link only when it holds nothing but its URL.
+  void _endBareEntry() {
+    if (_bareWords.length == 1) _urls.add(_bareWords.single);
+    _bareWords.clear();
+  }
 }

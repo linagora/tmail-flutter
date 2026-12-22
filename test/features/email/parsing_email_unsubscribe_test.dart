@@ -186,6 +186,66 @@ void main() {
       expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
     });
 
+    test('parsingUnsubscribe does not take a link from inside a comment', () {
+      for (final header in [
+        '(note, (nested) https://example.com/help, end), <https://example.com/unsub>',
+        '(see <https://example.com/help>) <https://example.com/unsub>',
+        '<https://example.com/unsub> (or, <https://example.com/help>)',
+        '( (see <https://example.com/help>) <https://example.com/unsub>',
+      ]) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, ['https://example.com/unsub'], reason: header);
+      }
+    });
+
+    test('parsingUnsubscribe takes a bare http link after a comment that holds a comma or angle brackets', () {
+      for (final header in [
+        '(Use this, please) https://example.com/unsub',
+        '(see <x>) https://example.com/unsub',
+        r'(a\), b) https://example.com/unsub',
+        '(a (b, c)) https://example.com/unsub (d, e)',
+      ]) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, ['https://example.com/unsub'], reason: header);
+      }
+    });
+
+    test('parsingUnsubscribe keeps the http links around an unclosed parenthesis or angle bracket', () {
+      for (final header in [
+        '(unclosed <https://example.com/unsub>',
+        ':( , https://example.com/unsub',
+        'https://example.com/unsub (unclosed, <mailto:a@b.com>',
+        '<mailto:a@b.com> < https://example.com/unsub',
+      ]) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, ['https://example.com/unsub'], reason: header);
+      }
+      expect(
+        EmailUtils.parsingUnsubscribe('<https://a.com/u> (unclosed, <https://b.com/u>')!.httpLinks,
+        ['https://a.com/u', 'https://b.com/u'],
+      );
+    });
+
+    test('parsingUnsubscribe takes http links that an angle bracket separates instead of a comma', () {
+      for (final header in [
+        '<mailto:a@b.com> <https://example.com/unsub>',
+        '<mailto:a@b.com>; <https://example.com/unsub>',
+        'Unsubscribe <https://example.com/unsub> here',
+        'https://example.com/unsub <mailto:a@b.com> here',
+      ]) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, ['https://example.com/unsub'], reason: header);
+      }
+    });
+
+    test('parsingUnsubscribe scans 100 KB of unclosed or repeated delimiters in linear time', () {
+      final stopwatch = Stopwatch()..start();
+      for (final delimiters in ['(' * 100000, ',' * 100000, '(a' * 50000, '(<,' * 33000, r'(\(' * 33000]) {
+        expect(
+          EmailUtils.parsingUnsubscribe('<https://example.com/unsub> $delimiters')!.httpLinks,
+          ['https://example.com/unsub'],
+        );
+      }
+      // Linear parsing takes milliseconds, a quadratic scan of 100 KB takes minutes.
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
     test('parsingUnsubscribe returns null for input with invalid links', () {
       expect(EmailUtils.parsingUnsubscribe('Invalid link: invalid'), isNull);
     });
