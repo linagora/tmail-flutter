@@ -4,13 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:workplace/data/datasource_impl/workplace_request_executor.dart';
 import 'package:workplace/domain/entity/drive_shared_file.dart';
 import 'package:workplace/domain/entity/drive_uploaded_file.dart';
-import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/entity/workplace_upload_file_spec.dart';
 import 'package:workplace/domain/entity/workplace_upload_source.dart';
 import 'package:workplace/domain/entity/workplace_upload_transfer.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/domain/repository/workplace_repository.dart';
 import 'package:workplace/domain/usecase/upload_drive_file_interactor.dart';
+
+import '../../test_utils/bearer_mode.dart';
 
 class _StubUploadSource implements WorkplaceUploadSource {
   const _StubUploadSource();
@@ -70,7 +71,7 @@ class _RecordingRepository extends Fake implements WorkplaceRepository {
 void main() {
   final context = WorkplaceRequestContext(
     platformUrl: Uri.parse('https://user.example.com'),
-    accessMode: const BearerTokenAccessMode('test-token'),
+    accessMode: bearerMode('test-token'),
   );
   const spec = WorkplaceUploadFileSpec(
     fileName: 'report.pdf',

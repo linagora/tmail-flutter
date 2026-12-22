@@ -16,8 +16,6 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:tmail_ui_user/main/exceptions/thrower/exception_thrower.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
-import 'package:workplace/data/transport/workplace_access_session.dart';
-import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
 import 'package:workplace/domain/entity/drive_move_outcome.dart';
@@ -27,6 +25,7 @@ import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
+import 'package:workplace/domain/usecase/workplace_call.dart';
 
 SaveToDriveTarget makeSaveTarget(
   ActiveAccount account,
@@ -79,7 +78,7 @@ class FakeDriveIntentClient extends Fake implements DriveIntentClient {
   @override
   Future<DriveMoveOutcome> move(
     BuildContext context,
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     WorkplaceMoveIntentConfig config,
   ) {
@@ -92,7 +91,7 @@ class FakeDriveIntentClient extends Fake implements DriveIntentClient {
 
   @override
   Future<DriveUploadOutcome> upload(
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     DriveUploadRequest request, {
     DriveIntentCancelSignal? cancel,
@@ -104,7 +103,7 @@ class FakeDriveIntentClient extends Fake implements DriveIntentClient {
 
   @override
   Future<DriveLookupAnswer> lookup(
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     List<DriveAttachmentReference> references, {
     DriveIntentCancelSignal? cancel,
@@ -118,17 +117,8 @@ class FakeDriveIntentClient extends Fake implements DriveIntentClient {
 class FakeWorkplaceAccessModeRunner extends Fake
     implements WorkplaceAccessModeRunner {
   @override
-  Future<T> runSession<T>(
-    Uri platformUrl,
-    BridgePolicy bridgePolicy,
-    WorkplaceSessionBody<T> body,
-  ) {
-    final session = WorkplaceAccessSession(
-      const BridgeAccessMode(),
-      (_) async => throw UnsupportedError('The fake session cannot renew'),
-    );
-    return body(session);
-  }
+  Future<T> run<T>(Uri platformUrl, WorkplaceCall<T> workplaceCall) =>
+      workplaceCall(const BridgeAccessMode());
 }
 
 class FakeUnauthenticatedBlobAccessApi extends Fake

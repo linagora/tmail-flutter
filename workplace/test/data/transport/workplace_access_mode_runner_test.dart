@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/state/success.dart';
 import 'package:dartz/dartz.dart';
@@ -17,6 +19,7 @@ import 'package:workplace/domain/state/workplace_intent_state.dart';
 import 'package:workplace/domain/usecase/exchange_drive_token_interactor.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/domain/usecase/workplace_call.dart';
+import 'package:workplace/domain/usecase/workplace_closure_call.dart';
 
 // Queued items in order: a String succeeds, anything else is thrown.
 class _FakeWorkplaceRepository implements WorkplaceRepository {
@@ -37,7 +40,8 @@ class _FakeWorkplaceRepository implements WorkplaceRepository {
     final index = exchangeCallCount++;
     exchangedIdTokens.add(oidcIdToken);
     onCall?.call(index);
-    final item = _tokenQueue.removeAt(0);
+    var item = _tokenQueue.removeAt(0);
+    if (item is Future) item = await item;
     if (item is String) return item;
     throw item as Object;
   }
@@ -274,6 +278,7 @@ void main() {
       );
 
       final resultA = await runner.run(platformUrl, bearerEchoCall());
+      runner.clearDriveToken(); // So B exchanges instead of reusing A's token.
       isStale = true; // B started before A's refresh landed.
       final resultB = await runner.run(platformUrl, bearerEchoCall());
 
@@ -396,51 +401,279 @@ void main() {
     });
   });
 
-  group('WorkplaceAccessModeRunner::runSession::', () {
-    test('renew swaps in a freshly exchanged bearer token', () async {
-      final runner = makeRunner(
-        repository: _FakeWorkplaceRepository(['token-1', 'token-2']),
-      );
+  Future<BearerTokenAccessMode> modeOf(
+    WorkplaceAccessModeRunner runner, [
+    Uri? url,
+  ]) async =>
+      await runner.run(
+        url ?? platformUrl,
+        WorkplaceClosureCall<WorkplaceAccessMode>(BridgePolicy.never, (mode) async => mode),
+      ) as BearerTokenAccessMode;
 
-      final tokens = await runner.runSession(platformUrl, BridgePolicy.never, (session) async {
-        final before = (session.mode as BearerTokenAccessMode).accessToken;
-        await session.renew();
-        return [before, (session.mode as BearerTokenAccessMode).accessToken];
-      });
+  Future<String> tokenOf(WorkplaceAccessModeRunner runner, [Uri? url]) async =>
+      (await modeOf(runner, url)).accessToken;
 
-      expect(tokens, ['token-1', 'token-2']);
+  final otherServer = Uri.parse('https://other.example.com');
+  final ended = throwsA(isA<WorkplaceTokenUnavailableException>().having(
+    (e) => e.reason,
+    'reason',
+    contains('session ended'),
+  ));
+
+  group('WorkplaceAccessModeRunner::reuse::', () {
+    test('two calls cost one exchange', () async {
+      final repository = _FakeWorkplaceRepository(['token-1']);
+      final runner = makeRunner(repository: repository);
+
+      expect([await tokenOf(runner), await tokenOf(runner)], ['token-1', 'token-1']);
+      expect(repository.exchangeCallCount, 1);
     });
 
-    test('renew under the bridge throws forbidden', () async {
-      final runner = makeRunner(
-        repository: _FakeWorkplaceRepository([]),
-        isBridgeAvailable: () => true,
-      );
+    test('calls that start during an exchange share it', () async {
+      final pending = Completer<String>();
+      final repository = _FakeWorkplaceRepository([pending.future]);
+      final runner = makeRunner(repository: repository);
 
-      await expectLater(
-        runner.runSession(
-          platformUrl,
-          BridgePolicy.noBearerReplay,
-          (session) => session.renew(),
-        ),
-        throwsA(isA<WorkplaceIntentForbiddenException>()),
-      );
+      final calls = Future.wait([tokenOf(runner), tokenOf(runner)]);
+      pending.complete('token-1');
+
+      expect(await calls, ['token-1', 'token-1']);
+      expect(repository.exchangeCallCount, 1);
     });
 
-    test('renew without an OIDC token is a state error', () async {
-      var tokenAvailable = true;
-      final runner = makeRunner(
-        repository: _FakeWorkplaceRepository(['token-1']),
-        oidcTokenGetter: () => tokenAvailable ? 'oidc-token' : null,
-      );
+    test('calls that share a failed exchange fail together and store nothing', () async {
+      // Failed before the fake repository listens.
+      final pending = Completer<String>()..future.ignore();
+      final repository = _FakeWorkplaceRepository([pending.future, 'token-2']);
+      final runner = makeRunner(repository: repository);
+
+      final first = expectLater(tokenOf(runner), throwsA(isA<DioException>()));
+      final second = expectLater(tokenOf(runner), throwsA(isA<DioException>()));
+      pending.completeError(statusError(500));
+      await Future.wait([first, second]);
+
+      expect(await tokenOf(runner), 'token-2');
+      expect(repository.exchangeCallCount, 2);
+    });
+
+    test('the same origin with another path reuses the token', () async {
+      final repository = _FakeWorkplaceRepository(['token-1']);
+      final runner = makeRunner(repository: repository);
+
+      await tokenOf(runner);
+
+      expect(await tokenOf(runner, platformUrl.replace(path: '/drive')), 'token-1');
+    });
+
+    test('another server exchanges every time and leaves the stored token', () async {
+      final repository = _FakeWorkplaceRepository(['token-1', 'other-1', 'other-2']);
+      final runner = makeRunner(repository: repository);
+
+      await tokenOf(runner);
+
+      expect(await tokenOf(runner, otherServer), 'other-1');
+      expect(await tokenOf(runner, otherServer), 'other-2');
+      expect(await tokenOf(runner), 'token-1');
+    });
+
+    test('a call with no OIDC token does not choose the stored server', () async {
+      String? oidcToken;
+      final repository = _FakeWorkplaceRepository(['token-1']);
+      final runner = makeRunner(repository: repository, oidcTokenGetter: () => oidcToken);
 
       await expectLater(
-        runner.runSession(platformUrl, BridgePolicy.never, (session) {
-          tokenAvailable = false;
-          return session.renew();
-        }),
+        tokenOf(runner, otherServer),
         throwsA(isA<WorkplaceTokenUnavailableException>()),
       );
+      oidcToken = 'oidc-token';
+
+      expect([await tokenOf(runner), await tokenOf(runner)], ['token-1', 'token-1']);
+    });
+  });
+
+  group('WorkplaceAccessModeRunner::renew::', () {
+    test('a refused stored token is exchanged once and later calls reuse it', () async {
+      final repository = _FakeWorkplaceRepository(['token-1', 'token-2']);
+      final runner = makeRunner(repository: repository);
+      final mode = await modeOf(runner);
+
+      await mode.lease.renew('token-1');
+
+      expect(mode.accessToken, 'token-2');
+      expect(await tokenOf(runner), 'token-2');
+      expect(repository.exchangeCallCount, 2);
+    });
+
+    test('a refusal of an older token takes the newer one', () async {
+      final repository = _FakeWorkplaceRepository(['token-1', 'token-2']);
+      final runner = makeRunner(repository: repository);
+      final first = await modeOf(runner);
+      final late = await modeOf(runner);
+
+      await first.lease.renew('token-1');
+      await late.lease.renew('token-1');
+
+      expect(late.accessToken, 'token-2');
+      expect(repository.exchangeCallCount, 2);
+    });
+
+    test('concurrent refusals share one exchange', () async {
+      final pending = Completer<String>();
+      final repository = _FakeWorkplaceRepository(['token-1', pending.future]);
+      final runner = makeRunner(repository: repository);
+      final first = await modeOf(runner);
+      final second = await modeOf(runner);
+
+      final renewals = Future.wait([
+        first.lease.renew('token-1'),
+        second.lease.renew('token-1'),
+      ]);
+      pending.complete('token-2');
+      await renewals;
+
+      expect([first.accessToken, second.accessToken], ['token-2', 'token-2']);
+      expect(repository.exchangeCallCount, 2);
+    });
+
+    test('a lease for another server renews by its own exchange', () async {
+      final repository = _FakeWorkplaceRepository(['token-1', 'other-1', 'other-2']);
+      final runner = makeRunner(repository: repository);
+      await tokenOf(runner);
+      final other = await modeOf(runner, otherServer);
+
+      await other.lease.renew('other-1');
+
+      expect(other.accessToken, 'other-2');
+      expect(await tokenOf(runner), 'token-1');
+    });
+
+    test('a failed renewal is a token failure, not the refused request', () async {
+      final repository = _FakeWorkplaceRepository(['token-1', statusError(403)]);
+      final runner = makeRunner(repository: repository);
+      final mode = await modeOf(runner);
+
+      await expectLater(
+        mode.lease.renew('token-1'),
+        throwsA(isA<WorkplaceTokenUnavailableException>()),
+      );
+    });
+
+    test('a blank exchanged token is not stored', () async {
+      final repository = _FakeWorkplaceRepository([' ', 'token-2']);
+      final runner = makeRunner(repository: repository);
+
+      await expectLater(tokenOf(runner), throwsA(isA<WorkplaceTokenUnavailableException>()));
+
+      expect(await tokenOf(runner), 'token-2');
+    });
+  });
+
+  group('WorkplaceAccessModeRunner::clearDriveToken::', () {
+    test('the next call exchanges again and may choose another server', () async {
+      final repository = _FakeWorkplaceRepository(['token-1', 'other-1']);
+      final runner = makeRunner(repository: repository);
+      await tokenOf(runner);
+
+      runner.clearDriveToken();
+
+      expect(await tokenOf(runner, otherServer), 'other-1');
+      expect(await tokenOf(runner, otherServer), 'other-1');
+    });
+
+    test('a lease from an ended session neither sends nor renews', () async {
+      final repository = _FakeWorkplaceRepository(['token-1']);
+      final runner = makeRunner(repository: repository);
+      final mode = await modeOf(runner);
+
+      runner.clearDriveToken();
+
+      expect(mode.lease.ensureCurrent, ended);
+      await expectLater(mode.lease.renew('token-1'), ended);
+      expect(repository.exchangeCallCount, 1);
+    });
+
+    test('an exchange in flight fails and does not disturb the next one', () async {
+      final old = Completer<String>();
+      final next = Completer<String>();
+      final repository = _FakeWorkplaceRepository([old.future, next.future]);
+      final runner = makeRunner(repository: repository);
+
+      final oldCall = expectLater(tokenOf(runner), ended);
+      runner.clearDriveToken();
+      final nextCall = tokenOf(runner);
+      old.complete('old-token');
+      await oldCall;
+      final joined = tokenOf(runner);
+      next.complete('next-token');
+
+      expect(await Future.wait([nextCall, joined]), ['next-token', 'next-token']);
+      expect(repository.exchangeCallCount, 2);
+    });
+
+    test('an exchange refused after the session ended reads no OIDC token again', () async {
+      // Failed before the fake repository listens.
+      final pending = Completer<String>()..future.ignore();
+      var oidcReads = 0;
+      final refresh = countingTrigger('refreshed-oidc-token');
+      final runner = makeRunner(
+        repository: _FakeWorkplaceRepository([pending.future]),
+        oidcTokenGetter: () {
+          oidcReads++;
+          return 'oidc-token';
+        },
+        oidcRefreshTrigger: refresh.trigger,
+      );
+
+      final call = expectLater(tokenOf(runner), ended);
+      runner.clearDriveToken();
+      final readsAtClear = oidcReads;
+      pending.completeError(statusError(401));
+      await call;
+
+      expect(oidcReads, readsAtClear);
+      expect(refresh.callCount(), 0);
+    });
+
+    for (final refreshFails in [false, true]) {
+      test('a session ending during the OIDC refresh stops the exchange (fails: $refreshFails)', () async {
+        final refresh = Completer<String?>();
+        final started = Completer<void>();
+        final repository = _FakeWorkplaceRepository([statusError(401)]);
+        final runner = makeRunner(
+          repository: repository,
+          oidcRefreshTrigger: () {
+            started.complete();
+            return refresh.future;
+          },
+        );
+
+        final call = expectLater(tokenOf(runner), ended);
+        await started.future;
+        runner.clearDriveToken();
+        refreshFails ? refresh.completeError(StateError('dead session')) : refresh.complete('new-oidc');
+        await call;
+
+        expect(repository.exchangeCallCount, 1);
+      });
+    }
+
+    test('a bridge fallback from an ended session takes no token', () async {
+      final bridge = Completer<String>();
+      final repository = _FakeWorkplaceRepository([]);
+      final runner = makeRunner(repository: repository, isBridgeAvailable: () => true);
+
+      final call = expectLater(
+        runner.run(
+          platformUrl,
+          WorkplaceClosureCall<String>(BridgePolicy.bearerReplay, (_) => bridge.future),
+        ),
+        ended,
+      );
+      runner.clearDriveToken();
+      bridge.completeError(StateError('bridge rejected'));
+      await call;
+
+      expect(repository.exchangeCallCount, 0);
     });
   });
 }

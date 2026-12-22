@@ -167,8 +167,14 @@ class _FakeWorkplaceRepository implements WorkplaceRepository {
     return _uploadOutcome(spec);
   }
 
+  /// An exception outcome is thrown as it is, such as a dead session's.
+  void _throwIfException(Object? outcome) {
+    if (outcome is Exception) throw outcome;
+  }
+
   /// One outcome per fileName: succeeds unless it maps to a specific failure.
   Future<DriveUploadedFile> _uploadOutcome(WorkplaceUploadFileSpec spec) async {
+    _throwIfException(outcomesByFileName[spec.fileName]);
     switch (outcomesByFileName[spec.fileName]) {
       case _Failure.cancelled:
         throw WorkplaceUploadCancelledException();
@@ -531,6 +537,9 @@ void main() {
       await _settleDialogRoute(tester);
 
       setup.repository.holdExchange = holdSecond;
+      // Another Drive server: the same one would share the first batch's exchange.
+      setup.container.read(driveAttachmentUriValueProvider).value =
+          Uri.parse('https://other.example.com');
       await setup.recovery.recover(_failure, _makeRequest([_makeFile('b.zip')]));
       await tester.pump();
 
@@ -881,6 +890,20 @@ void main() {
         'a.zip': DriveOversizeTransferStatus.cancelled,
         'b.zip': DriveOversizeTransferStatus.failed,
       });
+      setup.container.dispose();
+    });
+
+    testWidgets('a dead session during an upload stops the batch and goes to the urgent handler', (tester) async {
+      final dashboard = _FakeDashboardController();
+      Get.put<MailboxDashBoardController>(dashboard);
+      final setup = await _setUpRecovery(tester, outcomesByFileName: {'a.zip': RefreshTokenFailedException()});
+
+      await setup.recovery.recover(_failure, _makeRequest([_makeFile('a.zip'), _makeFile('b.zip')]));
+      await tester.pumpAndSettle();
+
+      expect(dashboard.urgentExceptions.single, isA<RefreshTokenFailedException>());
+      expect(setup.repository.capturedSpecs, hasLength(1));
+      expect(setup.toast.failureMessages, isEmpty);
       setup.container.dispose();
     });
 

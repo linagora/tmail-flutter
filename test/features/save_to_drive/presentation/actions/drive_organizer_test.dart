@@ -20,9 +20,9 @@ import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/entity/workplace_theme.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
-import 'package:workplace/data/transport/workplace_access_session.dart';
-import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
+import 'package:workplace/domain/usecase/workplace_call.dart';
+import 'package:workplace/domain/entity/workplace_access_mode.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import '../notifier/drive_save_session_fakes.dart';
@@ -35,7 +35,7 @@ class _MoveClient extends Fake implements DriveIntentClient {
   @override
   Future<DriveMoveOutcome> move(
     BuildContext context,
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     WorkplaceMoveIntentConfig config,
   ) async {
@@ -47,7 +47,7 @@ class _MoveClient extends Fake implements DriveIntentClient {
 
 class _ThrowingRunner extends Fake implements WorkplaceAccessModeRunner {
   @override
-  Future<T> runSession<T>(Uri platformUrl, BridgePolicy bridgePolicy, WorkplaceSessionBody<T> body) =>
+  Future<T> run<T>(Uri platformUrl, WorkplaceCall<T> workplaceCall) =>
       Future.error(StateError('token exchange failed'));
 }
 

@@ -3,7 +3,9 @@ import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/usecase/workplace_closure_call.dart';
 
-const _accessMode = BearerTokenAccessMode('drive-token');
+import '../../test_utils/bearer_mode.dart';
+
+final _accessMode = bearerMode('drive-token');
 
 void main() {
   group('WorkplaceClosureCall::', () {

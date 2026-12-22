@@ -8,8 +8,7 @@ import '../repository/workplace_repository.dart';
 typedef DriveFileProgressCallback = void Function(int count, int total);
 
 /// One oversize attachment: write it to the Mail magic folder, then mint a
-/// public link for it. Both calls share the caller's access mode, so an
-/// upload costs at most one token exchange.
+/// public link for it. Both calls share the caller's access mode.
 /// Returns the name Drive stored, which a name conflict may have suffixed.
 /// Throws [WorkplaceUploadCancelledException] once [cancelSignal] fires.
 class UploadDriveFileInteractor {
