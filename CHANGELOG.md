@@ -1,3 +1,17 @@
+## [0.45.2] - 2026-12-22
+### Added
+- #5326 Let owners choose if delegates send as them or on their behalf
+- #5315 Say what the AI options send and link the privacy notice
+
+### Fixed
+- Mail addresses: reject invalid domains in release and web builds too
+- Composer recipients: do not split a quoted local part on + when encoding
+- EML preview CSS: keep a nested {} block from changing scoping rules
+
+### Changed
+- Ask only for the updated properties of the folders upon refresh
+- Register what each feature clears on logout in a session-end registry
+
 ## [0.45.1] - 2026-12-17
 ### Added
 - #5255 Show saved attachments from Drive LOOKUP with See in Drive
