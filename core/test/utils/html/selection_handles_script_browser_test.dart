@@ -201,6 +201,11 @@ List<double> _textEdges(web.Range startText, web.Range endText) {
   return [first.left, first.top, first.bottom, last.right, last.top, last.bottom];
 }
 
+// Chrome snaps each rect to 1/64 px, so one character and the run around it can differ by a fraction of a pixel.
+const _edgeTolerance = 0.5;
+
+List<Matcher> _closeToEdges(List<double> edges) => [for (final edge in edges) closeTo(edge, _edgeTolerance)];
+
 void main() {
   group('scriptsReportSelectionHandles', () {
     test('SHOULD post the caret edges at both ends of a one-word selection', () async {
@@ -406,8 +411,8 @@ void main() {
 
       final first = page.characterRect(_Id.mixed, 5);
       final last = page.characterRect(_Id.mixed, 69);
-      expect(edges.sublist(0, 3), [first.right, first.top, first.bottom]);
-      expect(edges.sublist(3), [last.right, last.top, last.bottom]);
+      expect(edges.sublist(0, 3), _closeToEdges([first.right, first.top, first.bottom]));
+      expect(edges.sublist(3), _closeToEdges([last.right, last.top, last.bottom]));
       expect(edges[4], greaterThan(edges[1]));
     });
 
@@ -419,7 +424,7 @@ void main() {
 
       final first = page.characterRect(_Id.mixed, 0);
       final last = page.characterRect(_Id.mixed, 8);
-      expect(edges, [first.left, first.top, first.bottom, last.left, last.top, last.bottom]);
+      expect(edges, _closeToEdges([first.left, first.top, first.bottom, last.left, last.top, last.bottom]));
     });
 
     test('SHOULD start on the right and end on the left of a right-to-left line that holds a left-to-right word', () async {
@@ -430,7 +435,7 @@ void main() {
 
       final first = page.characterRect(_Id.rtlWithLatin, 0);
       final last = page.characterRect(_Id.rtlWithLatin, 14);
-      expect(edges, [first.right, first.top, first.bottom, last.left, last.top, last.bottom]);
+      expect(edges, _closeToEdges([first.right, first.top, first.bottom, last.left, last.top, last.bottom]));
     });
 
     test('SHOULD start on the left of an indent of non-breaking spaces WHEN collapsed white space comes before it', () async {
@@ -441,7 +446,7 @@ void main() {
 
       final first = page.characterRect(_Id.indented, 1);
       final last = page.characterRect(_Id.indented, 11);
-      expect(edges, [first.left, first.top, first.bottom, last.right, last.top, last.bottom]);
+      expect(edges, _closeToEdges([first.left, first.top, first.bottom, last.right, last.top, last.bottom]));
     });
 
     test('SHOULD end on the left of right-to-left text WHEN collapsed white space comes after it', () async {
@@ -453,7 +458,7 @@ void main() {
 
       final rects = range.getClientRects();
       final last = page.characterRect(_Id.arabicInLtr, length - 4);
-      expect(edges.sublist(3), [last.left, last.top, last.bottom]);
+      expect(edges.sublist(3), _closeToEdges([last.left, last.top, last.bottom]));
       expect(edges[0], rects.item(0)!.right);
     });
 
@@ -465,7 +470,7 @@ void main() {
 
       final first = page.characterRect(_Id.rtl, 19);
       final last = page.characterRect(_Id.rtlWithLatin, 0);
-      expect(edges, [first.right, first.top, first.bottom, last.left, last.top, last.bottom]);
+      expect(edges, _closeToEdges([first.right, first.top, first.bottom, last.left, last.top, last.bottom]));
     });
 
     test('SHOULD take the side of one selected letter from the letter, not from its paragraph', () async {
@@ -477,7 +482,7 @@ void main() {
 
       final first = page.characterRect(_Id.latinInRtl, latinLength - 1);
       final last = page.characterRect(_Id.arabicInLtr, 3);
-      expect(edges, [first.left, first.top, first.bottom, last.left, last.top, last.bottom]);
+      expect(edges, _closeToEdges([first.left, first.top, first.bottom, last.left, last.top, last.bottom]));
     });
 
     test('SHOULD take the side of one selected punctuation mark from its paragraph', () async {
@@ -487,7 +492,7 @@ void main() {
       final edges = await page.nextPost();
 
       final last = page.characterRect(_Id.rtlMark, 0);
-      expect(edges.sublist(3), [last.left, last.top, last.bottom]);
+      expect(edges.sublist(3), _closeToEdges([last.left, last.top, last.bottom]));
     });
 
     for (final digit in ['٣', '۴']) {
@@ -499,7 +504,7 @@ void main() {
         final edges = await page.nextPost();
 
         final last = page.characterRect(_Id.rtlMark, 0);
-        expect(edges.sublist(3), [last.right, last.top, last.bottom]);
+        expect(edges.sublist(3), _closeToEdges([last.right, last.top, last.bottom]));
       });
     }
 
@@ -510,7 +515,7 @@ void main() {
       final edges = await page.nextPost();
 
       final last = page.characterRect(_Id.arabicInLtr, 6);
-      expect(edges.sublist(3), [last.left, last.top, last.bottom]);
+      expect(edges.sublist(3), _closeToEdges([last.left, last.top, last.bottom]));
     });
 
     test('SHOULD NOT search for the outer character WHEN it is visible', () async {
@@ -531,7 +536,7 @@ void main() {
       final edges = await page.nextPost();
 
       expect(page.measureCount, lessThan(50));
-      expect(edges[3], page.characterRect(_Id.first, 1).right);
+      expect(edges[3], closeTo(page.characterRect(_Id.first, 1).right, _edgeTolerance));
     });
 
     test('SHOULD post both edges of a single emoji', () async {
