@@ -257,6 +257,25 @@ void main() {
       }
     });
 
+    test('parsingUnsubscribe does not open a comment at a parenthesis inside angle brackets', () {
+      final withMailto = EmailUtils.parsingUnsubscribe(
+        r'<mailto:a@b.com?subject=(> \(see HTTPS://help.example/) https://list.example/unsub',
+      );
+      expect(withMailto!.httpLinks, isEmpty);
+      expect(withMailto.mailtoLinks, ['mailto:a@b.com?subject=(']);
+
+      for (final header in [
+        r'<see (> \(see HTTPS://help.example/) https://list.example/unsub',
+        '<see (> https://list.example/unsub (see https://help.example/)',
+        '<see (> https://list.example/unsub )',
+        '<see>(see https://help.example/) https://list.example/unsub',
+        '(a <https://help.example/)> https://list.example/unsub',
+        '< (see https://help.example/) https://list.example/unsub',
+      ]) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, ['https://list.example/unsub'], reason: header);
+      }
+    });
+
     test('parsingUnsubscribe ignores bare words that only hold or start like an http link', () {
       for (final header in ['see http', 'http://', 'https:/x', 'x-https://a.com/u', '<see https://a.com/u>']) {
         expect(EmailUtils.parsingUnsubscribe(header), isNull, reason: header);

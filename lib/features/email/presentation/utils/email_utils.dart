@@ -420,12 +420,15 @@ class _ListUnsubscribeScanner {
   }
 
   /// Maps the index of each `(` that has its `)` to the index after that `)`.
-  /// Comments may nest, and escape a character with `\`.
+  /// Comments may nest, and escape a character with `\`. A parenthesis inside
+  /// angle brackets is part of the URL, unless a comment is already open.
   static Map<int, int> _findCommentEnds(String header) {
     final openings = <int>[];
     final ends = <int, int>{};
     for (var index = 0; index < header.length; index++) {
       switch (header[index]) {
+        case '<' when openings.isEmpty:
+          index = (_bracketedUrl.matchAsPrefix(header, index)?.end ?? index + 1) - 1;
         case '(':
           openings.add(index);
         case ')' when openings.isNotEmpty:
