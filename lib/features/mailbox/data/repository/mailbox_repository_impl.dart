@@ -6,6 +6,7 @@ import 'package:core/presentation/state/success.dart';
 import 'package:core/utils/app_logger.dart';
 import 'package:dartz/dartz.dart' as dartz;
 import 'package:jmap_dart_client/jmap/account_id.dart';
+import 'package:jmap_dart_client/jmap/core/error/method/error_method_response.dart';
 import 'package:jmap_dart_client/jmap/core/error/set_error.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/properties/properties.dart';
@@ -22,7 +23,9 @@ import 'package:tmail_ui_user/features/email/data/datasource/email_datasource.da
 import 'package:tmail_ui_user/features/mailbox/data/datasource/mailbox_datasource.dart';
 import 'package:tmail_ui_user/features/mailbox/data/datasource/state_datasource.dart';
 import 'package:tmail_ui_user/features/mailbox/data/extensions/state_extension.dart';
+import 'package:tmail_ui_user/features/mailbox/data/model/mailbox_change_response.dart';
 import 'package:tmail_ui_user/features/mailbox/data/model/state_type.dart';
+import 'package:tmail_ui_user/features/mailbox/domain/constants/mailbox_constants.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/model/cache_mailbox_response.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/model/create_new_mailbox_request.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/model/get_mailbox_by_role_response.dart';
@@ -35,6 +38,8 @@ import 'package:tmail_ui_user/features/mailbox/domain/model/mailbox_right_reques
 import 'package:tmail_ui_user/features/mailbox/domain/model/subscribe_mailbox_request.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/model/subscribe_multiple_mailbox_request.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/repository/mailbox_repository.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/method_level_exception.dart';
+import 'package:tmail_ui_user/main/utils/app_config.dart';
 
 class MailboxRepositoryImpl extends MailboxRepository {
 
@@ -165,15 +170,60 @@ class MailboxRepositoryImpl extends MailboxRepository {
   Future<List<Mailbox>> getAllMailboxCache(AccountId accountId, UserName userName) =>
       mapDataSource[DataSourceType.local]!.getAllMailboxCache(accountId, userName);
 
+  /// Asks only for the properties the server says it updated, and for all
+  /// [properties] when the answer cannot be merged into the cache.
+  /// Returns the cache as read after the answer, so a rename saved meanwhile is kept.
+  Future<(MailboxChangeResponse, List<Mailbox>)> _getChanges(
+    Session session,
+    AccountId accountId,
+    State sinceState, {
+    required Properties properties,
+  }) async {
+    final networkDataSource = mapDataSource[DataSourceType.network]!;
+    final localDataSource = mapDataSource[DataSourceType.local]!;
+
+    if (AppConfig.isJmapUpdatedPropertiesEnabled) {
+      try {
+        final changesResponse = await networkDataSource.getChanges(session, accountId, sinceState);
+        final mailboxCacheList = await localDataSource.getAllMailboxCache(accountId, session.username);
+        if (!_hasIncompleteMailbox(changesResponse, mailboxCacheList)) {
+          return (changesResponse, mailboxCacheList);
+        }
+        log('MailboxRepositoryImpl::_getChanges: incomplete mailboxes, ask again with all properties');
+      } on MethodLevelErrors catch (e) {
+        // A server may refuse to resolve a null updatedProperties reference.
+        if (e.type != ErrorMethodResponse.invalidResultReference) rethrow;
+        logWarning('MailboxRepositoryImpl::_getChanges: invalidResultReference, ask again with all properties');
+      }
+    }
+
+    final changesResponse = await networkDataSource.getChanges(session, accountId, sinceState, properties: properties);
+    final mailboxCacheList = await localDataSource.getAllMailboxCache(accountId, session.username);
+    return (changesResponse, mailboxCacheList);
+  }
+
+  bool _hasIncompleteMailbox(MailboxChangeResponse changesResponse, List<Mailbox> mailboxCacheList) {
+    final updated = changesResponse.updated ?? <Mailbox>[];
+    if (changesResponse.updatedProperties == null) {
+      // All properties are expected, but Stalwart then answers the ids only.
+      return updated.any((mailbox) => mailbox.name == null);
+    }
+    final cachedIds = mailboxCacheList.map((mailbox) => mailbox.id).toSet();
+    return updated.any((mailbox) => !cachedIds.contains(mailbox.id));
+  }
+
   @override
   Stream<MailboxResponse> refresh(Session session, AccountId accountId, State currentState, {Properties? properties}) async* {
-    final localMailboxList = await mapDataSource[DataSourceType.local]!.getAllMailboxCache(accountId, session.username);
-
     bool hasMoreChanges = true;
     State? sinceState = currentState;
 
     while(hasMoreChanges && sinceState != null) {
-      final changesResponse = await mapDataSource[DataSourceType.network]!.getChanges(session, accountId, sinceState, properties: properties);
+      // The cache is read again for each page: a page merges into what the previous ones saved.
+      final (changesResponse, localMailboxList) = await _getChanges(
+        session,
+        accountId,
+        sinceState,
+        properties: properties ?? MailboxConstants.propertiesDefault);
 
       hasMoreChanges = changesResponse.hasMoreChanges;
       sinceState = changesResponse.newStateChanges;

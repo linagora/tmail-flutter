@@ -1,13 +1,18 @@
 import 'package:core/data/model/source_type/data_source_type.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/core/error/error_type.dart';
+import 'package:jmap_dart_client/jmap/core/error/method/error_method_response.dart';
 import 'package:jmap_dart_client/jmap/core/error/set_error.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:jmap_dart_client/jmap/core/properties/properties.dart';
 import 'package:jmap_dart_client/jmap/core/state.dart';
+import 'package:jmap_dart_client/jmap/core/unsigned_int.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:model/extensions/session_extension.dart';
+import 'package:model/mailbox/mailbox_property.dart';
 import 'package:tmail_ui_user/features/mailbox/data/datasource/mailbox_datasource.dart';
 import 'package:tmail_ui_user/features/mailbox/data/datasource/state_datasource.dart';
 import 'package:tmail_ui_user/features/mailbox/data/datasource_impl/mailbox_cache_datasource_impl.dart';
@@ -15,10 +20,12 @@ import 'package:tmail_ui_user/features/mailbox/data/model/mailbox_change_respons
 import 'package:tmail_ui_user/features/mailbox/data/model/state_cache.dart';
 import 'package:tmail_ui_user/features/mailbox/data/model/state_type.dart';
 import 'package:tmail_ui_user/features/mailbox/data/repository/mailbox_repository_impl.dart';
+import 'package:tmail_ui_user/features/mailbox/domain/constants/mailbox_constants.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/exceptions/mailbox_exception.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/model/cache_mailbox_response.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/model/jmap_mailbox_response.dart';
 import 'package:tmail_ui_user/features/mailbox/domain/repository/mailbox_repository.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/method_level_exception.dart';
 
 import '../../../fixtures/mailbox_fixtures.dart';
 import '../../../fixtures/session_fixtures.dart';
@@ -280,6 +287,240 @@ void main() {
         .captured
         .single as StateCache;
       expect(saved, StateCache(StateType.mailbox, 'S1'));
+    });
+
+    group('updated properties::', () {
+      final countProperties = Properties({
+        MailboxProperty.totalEmails,
+        MailboxProperty.unreadEmails,
+        MailboxProperty.totalThreads,
+        MailboxProperty.unreadThreads,
+      });
+
+      Mailbox folder(String id, {String? name, String? parentId, Role? role, int? unread}) => Mailbox(
+        id: MailboxId(Id(id)),
+        name: name == null ? null : MailboxName(name),
+        parentId: parentId == null ? null : MailboxId(Id(parentId)),
+        role: role,
+        unreadEmails: unread == null ? null : UnreadEmails(UnsignedInt(unread)));
+
+      late Map<MailboxId, Mailbox> cache;
+      late List<Properties?> askedProperties;
+
+      /// The network answers [pages] in order, the cache keeps what it is given.
+      void givenPages(List<MailboxChangeResponse> pages) {
+        askedProperties = [];
+        when(networkDataSource.getChanges(any, any, any, properties: anyNamed('properties')))
+          .thenAnswer((invocation) async {
+            askedProperties.add(invocation.namedArguments[#properties] as Properties?);
+            return pages[askedProperties.length - 1];
+          });
+        when(localDataSource.getAllMailboxCache(any, any))
+          .thenAnswer((_) async => cache.values.toList());
+        when(localDataSource.update(
+          any,
+          any,
+          updated: anyNamed('updated'),
+          created: anyNamed('created'),
+          destroyed: anyNamed('destroyed'),
+        )).thenAnswer((invocation) async {
+          final created = invocation.namedArguments[#created] as List<Mailbox>?;
+          final updated = invocation.namedArguments[#updated] as List<Mailbox>?;
+          for (final mailbox in [...?created, ...?updated]) {
+            cache[mailbox.id!] = mailbox;
+          }
+        });
+        when(refreshStateDataSource.saveState(any, any, any)).thenAnswer((_) async {});
+        when(refreshStateDataSource.getState(any, any, any)).thenAnswer((_) async => State('last'));
+      }
+
+      Future<void> refresh() => refreshRepository
+        .refresh(
+          sessionFixture,
+          accountIdFixture,
+          State('S0'),
+          properties: MailboxConstants.propertiesDefault)
+        .drain<void>();
+
+      setUp(() {
+        dotenv.testLoad();
+        cache = {
+          MailboxId(Id('a')): folder('a', name: 'Old', parentId: 'p', role: Role('archive'), unread: 1),
+        };
+      });
+
+      tearDown(dotenv.testLoad);
+
+      test('SHOULD ask only for the updated properties and keep the others from the cache', () async {
+        givenPages([
+          MailboxChangeResponse(
+            updated: [folder('a', unread: 5)],
+            updatedProperties: countProperties,
+            newStateChanges: State('S1')),
+        ]);
+
+        await refresh();
+
+        expect(askedProperties, [null]);
+        expect(cache.values, [
+          folder('a', name: 'Old', parentId: 'p', role: Role('archive'), unread: 5),
+        ]);
+      });
+
+      test('SHOULD replace the whole mailbox WHEN the server does not tell the updated properties', () async {
+        givenPages([
+          MailboxChangeResponse(
+            updated: [folder('a', name: 'New', unread: 1)],
+            newStateChanges: State('S1')),
+        ]);
+
+        await refresh();
+
+        expect(askedProperties, [null]);
+        expect(cache.values, [folder('a', name: 'New', unread: 1)]);
+      });
+
+      test('SHOULD keep the rename of a page WHEN the next page only updates counts', () async {
+        givenPages([
+          MailboxChangeResponse(
+            updated: [folder('a', name: 'New', unread: 1)],
+            newStateChanges: State('S1'),
+            hasMoreChanges: true),
+          MailboxChangeResponse(
+            updated: [folder('a', unread: 5)],
+            updatedProperties: countProperties,
+            newStateChanges: State('S2')),
+        ]);
+
+        await refresh();
+
+        expect(cache.values, [folder('a', name: 'New', unread: 5)]);
+      });
+
+      test('SHOULD merge counts into a mailbox created by the previous page', () async {
+        givenPages([
+          MailboxChangeResponse(
+            created: [folder('b', name: 'Created', unread: 0)],
+            newStateChanges: State('S1'),
+            hasMoreChanges: true),
+          MailboxChangeResponse(
+            updated: [folder('b', unread: 2)],
+            updatedProperties: countProperties,
+            newStateChanges: State('S2')),
+        ]);
+
+        await refresh();
+
+        expect(askedProperties, [null, null]);
+        expect(cache[MailboxId(Id('b'))], folder('b', name: 'Created', unread: 2));
+      });
+
+      test('SHOULD ask again with all properties WHEN an updated mailbox is not cached', () async {
+        givenPages([
+          MailboxChangeResponse(
+            updated: [folder('b', unread: 2)],
+            updatedProperties: countProperties,
+            newStateChanges: State('S1')),
+          MailboxChangeResponse(
+            updated: [folder('b', name: 'Missed', unread: 2)],
+            updatedProperties: countProperties,
+            newStateChanges: State('S1')),
+        ]);
+
+        await refresh();
+
+        expect(askedProperties, [null, MailboxConstants.propertiesDefault]);
+        expect(cache[MailboxId(Id('b'))], folder('b', name: 'Missed', unread: 2));
+      });
+
+      test('SHOULD ask again with all properties WHEN the server answers the ids only', () async {
+        givenPages([
+          MailboxChangeResponse(
+            updated: [folder('a')],
+            newStateChanges: State('S1')),
+          MailboxChangeResponse(
+            updated: [folder('a', name: 'New', unread: 1)],
+            newStateChanges: State('S1')),
+        ]);
+
+        await refresh();
+
+        expect(askedProperties, [null, MailboxConstants.propertiesDefault]);
+        expect(cache.values, [folder('a', name: 'New', unread: 1)]);
+      });
+
+      test('SHOULD keep a local rename saved while the changes request runs', () async {
+        givenPages([]);
+        when(networkDataSource.getChanges(any, any, any, properties: anyNamed('properties')))
+          .thenAnswer((_) async {
+            cache[MailboxId(Id('a'))] = folder('a', name: 'Renamed', parentId: 'p', role: Role('archive'), unread: 1);
+            return MailboxChangeResponse(
+              updated: [folder('a', unread: 5)],
+              updatedProperties: countProperties,
+              newStateChanges: State('S1'));
+          });
+
+        await refresh();
+
+        expect(cache.values, [
+          folder('a', name: 'Renamed', parentId: 'p', role: Role('archive'), unread: 5),
+        ]);
+      });
+
+      test('SHOULD ask again with all properties WHEN the server refuses the updatedProperties reference', () async {
+        givenPages([]);
+        final askedProperties = <Properties?>[];
+        when(networkDataSource.getChanges(any, any, any, properties: anyNamed('properties')))
+          .thenAnswer((invocation) async {
+            final properties = invocation.namedArguments[#properties] as Properties?;
+            askedProperties.add(properties);
+            if (properties == null) {
+              throw MethodLevelErrors(ErrorMethodResponse.invalidResultReference);
+            }
+            return MailboxChangeResponse(
+              updated: [folder('a', name: 'New', unread: 1)],
+              newStateChanges: State('S1'));
+          });
+
+        await refresh();
+
+        expect(askedProperties, [null, MailboxConstants.propertiesDefault]);
+        expect(cache.values, [folder('a', name: 'New', unread: 1)]);
+      });
+
+      test('SHOULD NOT ask again WHEN the changes request fails with another method error', () async {
+        givenPages([]);
+        when(networkDataSource.getChanges(any, any, any, properties: anyNamed('properties')))
+          .thenThrow(MethodLevelErrors(ErrorMethodResponse.serverFail));
+
+        await expectLater(refresh(), throwsA(isA<MethodLevelErrors>()));
+
+        verify(networkDataSource.getChanges(any, any, any, properties: null)).called(1);
+        verifyNever(networkDataSource.getChanges(any, any, any, properties: MailboxConstants.propertiesDefault));
+      });
+
+      for (final (value, expected) in [
+        ('false', MailboxConstants.propertiesDefault),
+        ('FALSE', MailboxConstants.propertiesDefault),
+        ('', null),
+        ('true', null),
+        ('no', null),
+      ]) {
+        test('SHOULD ask for ${expected == null ? 'the updated' : 'all'} properties '
+            'WHEN JMAP_UPDATED_PROPERTIES_ENABLED is "$value"', () async {
+          dotenv.testLoad(mergeWith: {'JMAP_UPDATED_PROPERTIES_ENABLED': value});
+          givenPages([
+            MailboxChangeResponse(
+              updated: [folder('a', unread: 5)],
+              updatedProperties: countProperties,
+              newStateChanges: State('S1')),
+          ]);
+
+          await refresh();
+
+          expect(askedProperties, [expected]);
+        });
+      }
     });
   });
 

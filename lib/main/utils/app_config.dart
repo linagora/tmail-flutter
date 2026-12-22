@@ -89,6 +89,17 @@ class AppConfig {
         source: 'PRIVACY_NOTICE_URL',
       );
 
+  /// Whether a folder refresh reads only the `updatedProperties` of
+  /// Mailbox/changes. Falls back to `true` (on unless set to `false`).
+  /// Web only: mobile bundles `env.file` at build time, so it always runs
+  /// with the repository value, `true`.
+  static bool get isJmapUpdatedPropertiesEnabled =>
+      !dotenv.isInitialized ||
+      dotenv
+          .get('JMAP_UPDATED_PROPERTIES_ENABLED', fallback: 'true')
+          .trim()
+          .toLowerCase() != 'false';
+
   static final RegExp _languageRegionSeparator = RegExp('[-_]');
 
   /// Language codes from `ALLOWED_LANGUAGES` (e.g. `mn,en`), lowercased and

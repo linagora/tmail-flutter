@@ -10,6 +10,7 @@ abstract class AbstractMailboxAssertionRobot {
     String childName,
   );
   Future<void> expectMailboxSelected(PatrolFinder mailbox);
+  Future<void> expectMailboxUnreadCount(PatrolFinder mailbox, int count);
   Future<void> expectLabelSelected(PatrolFinder label);
   Future<void> expectContextMenuActions({
     Set<String> shown = const {},
