@@ -20,13 +20,6 @@ void main() {
       _legacyHelpersFollowDesignSystemFont,
     );
   });
-
-  group('ThemeUtils.withFallbackForTesting', () {
-    testWidgets(
-      'rebuilding a style only replaces its font family fallback',
-      _rebuildingAStyleOnlyReplacesItsFallback,
-    );
-  });
 }
 
 Future<void> _inheritsEveryTextThemeSlot(WidgetTester tester) =>
@@ -97,41 +90,6 @@ Future<void> _legacyHelpersFollowDesignSystemFont(WidgetTester tester) =>
       );
     });
 
-// Every const-constructible TextStyle field populated (Paint/List-typed
-// fields — foreground, background, shadows, fontFeatures, fontVariations —
-// are left at their defaults since they can't appear in a const literal),
-// so a future SDK field that _withFallbackRequired forgets to copy shows up
-// as a mismatch here instead of silently vanishing from every
-// design-system-derived style.
-Future<void> _rebuildingAStyleOnlyReplacesItsFallback(WidgetTester tester) =>
-    _onDesktop(() async {
-      const original = TextStyle(
-        inherit: false,
-        fontFamily: 'SomeFont',
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        fontStyle: FontStyle.italic,
-        letterSpacing: 1,
-        wordSpacing: 2,
-        textBaseline: TextBaseline.alphabetic,
-        height: 1.5,
-        leadingDistribution: TextLeadingDistribution.even,
-        locale: Locale('en', 'US'),
-        color: Colors.red,
-        backgroundColor: Colors.blue,
-        decoration: TextDecoration.underline,
-        decorationColor: Colors.green,
-        decorationStyle: TextDecorationStyle.dashed,
-        decorationThickness: 2,
-        overflow: TextOverflow.ellipsis,
-      );
-
-      expect(
-        ThemeUtils.withFallbackForTesting(original),
-        original.copyWith(fontFamilyFallback: ConstantsUI.fontFamilyFallback),
-      );
-    });
-
 // ConstantsUI.fontFamilyFallback is null on mobile and the test binding
 // reports Android, so the fallback chain would never be exercised. The
 // override has to be undone inside the test body, otherwise the widget
@@ -173,9 +131,9 @@ void _expectSameMetrics(String slot, TextStyle? actual, TextStyle? expected) {
 void _expectUsableFallback(String slot, TextStyle? style) {
   expect(style?.fontFamilyFallback, ConstantsUI.webFontFamilyFallback,
       reason: '$slot lost the fallback chain');
-  // A design system style keeps its `package`, which would rewrite every
-  // fallback entry to `packages/linagora_design_flutter/<family>` — families
-  // the design system does not ship, silently killing the chain.
+  // A design system style built with `package:` would rewrite every fallback
+  // entry to `packages/linagora_design_flutter/<family>` — families the design
+  // system does not ship, silently killing the chain.
   expect(
     style?.fontFamilyFallback?.where((family) => family.startsWith('packages/')),
     isEmpty,

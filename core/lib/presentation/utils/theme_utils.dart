@@ -31,91 +31,27 @@ class ThemeUtils {
   static final String? _designSystemFontFamily =
       LinagoraTextTheme.material().bodyMedium?.fontFamily;
 
-  static final TextTheme _textTheme = _buildTextTheme();
+  static final TextTheme _textTheme = LinagoraTextTheme.material()
+      .apply(fontFamilyFallback: ConstantsUI.fontFamilyFallback);
 
   static final LinagoraTextThemeExtension _textThemeExtension =
       _buildTextThemeExtension();
 
-  /// Design system styles are built with `package: linagora_design_flutter`,
-  /// and [TextStyle.fontFamilyFallback] prefixes every entry it returns with
-  /// `packages/<package>/`. Passing our fallback list straight to a design
-  /// system style would therefore point it at families the design system does
-  /// not ship, silently disabling the whole fallback chain (emoji, Arabic,
-  /// CJK...). Rebuilding the style without a package keeps the chain intact.
-  ///
-  /// Drop this once the design system accepts a `fontFamilyFallback`:
-  /// https://github.com/linagora/linagora-design-flutter/issues/78
-  static TextStyle? _withFallback(TextStyle? style) {
-    if (style == null) return null;
-    return _withFallbackRequired(style);
-  }
-
-  @visibleForTesting
-  static TextStyle withFallbackForTesting(TextStyle style) =>
-      _withFallbackRequired(style);
-
-  static TextStyle _withFallbackRequired(TextStyle style) {
-    return TextStyle(
-      inherit: style.inherit,
-      fontFamily: style.fontFamily,
-      fontFamilyFallback: ConstantsUI.fontFamilyFallback,
-      fontSize: style.fontSize,
-      fontWeight: style.fontWeight,
-      fontStyle: style.fontStyle,
-      letterSpacing: style.letterSpacing,
-      wordSpacing: style.wordSpacing,
-      textBaseline: style.textBaseline,
-      height: style.height,
-      leadingDistribution: style.leadingDistribution,
-      locale: style.locale,
-      color: style.color,
-      backgroundColor: style.backgroundColor,
-      foreground: style.foreground,
-      background: style.background,
-      shadows: style.shadows,
-      fontFeatures: style.fontFeatures,
-      fontVariations: style.fontVariations,
-      decoration: style.decoration,
-      decorationColor: style.decorationColor,
-      decorationStyle: style.decorationStyle,
-      decorationThickness: style.decorationThickness,
-      overflow: style.overflow,
-    );
-  }
-
-  static TextTheme _buildTextTheme() {
-    final textTheme = LinagoraTextTheme.material();
-    return TextTheme(
-      displayLarge: _withFallback(textTheme.displayLarge),
-      displayMedium: _withFallback(textTheme.displayMedium),
-      displaySmall: _withFallback(textTheme.displaySmall),
-      headlineLarge: _withFallback(textTheme.headlineLarge),
-      headlineMedium: _withFallback(textTheme.headlineMedium),
-      headlineSmall: _withFallback(textTheme.headlineSmall),
-      titleLarge: _withFallback(textTheme.titleLarge),
-      titleMedium: _withFallback(textTheme.titleMedium),
-      titleSmall: _withFallback(textTheme.titleSmall),
-      labelLarge: _withFallback(textTheme.labelLarge),
-      labelMedium: _withFallback(textTheme.labelMedium),
-      labelSmall: _withFallback(textTheme.labelSmall),
-      bodyLarge: _withFallback(textTheme.bodyLarge),
-      bodyMedium: _withFallback(textTheme.bodyMedium),
-      bodySmall: _withFallback(textTheme.bodySmall),
-    );
-  }
+  static TextStyle _withFallback(TextStyle style) =>
+      style.copyWith(fontFamilyFallback: ConstantsUI.fontFamilyFallback);
 
   static LinagoraTextThemeExtension _buildTextThemeExtension() {
     final extension = LinagoraTextThemeExtension.material();
     return LinagoraTextThemeExtension(
-      titleSemibold: _withFallbackRequired(extension.titleSemibold),
-      titleSmall2: _withFallbackRequired(extension.titleSmall2),
-      bodyLargeBold: _withFallbackRequired(extension.bodyLargeBold),
-      bodyLarge1: _withFallbackRequired(extension.bodyLarge1),
-      bodyLarge2: _withFallbackRequired(extension.bodyLarge2),
-      bodyMedium1: _withFallbackRequired(extension.bodyMedium1),
-      bodyMedium2: _withFallbackRequired(extension.bodyMedium2),
-      bodyMedium3: _withFallbackRequired(extension.bodyMedium3),
-      bodyMedium4: _withFallbackRequired(extension.bodyMedium4),
+      titleSemibold: _withFallback(extension.titleSemibold),
+      titleSmall2: _withFallback(extension.titleSmall2),
+      bodyLargeBold: _withFallback(extension.bodyLargeBold),
+      bodyLarge1: _withFallback(extension.bodyLarge1),
+      bodyLarge2: _withFallback(extension.bodyLarge2),
+      bodyMedium1: _withFallback(extension.bodyMedium1),
+      bodyMedium2: _withFallback(extension.bodyMedium2),
+      bodyMedium3: _withFallback(extension.bodyMedium3),
+      bodyMedium4: _withFallback(extension.bodyMedium4),
     );
   }
 
