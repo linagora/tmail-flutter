@@ -85,9 +85,9 @@ class SaveAllFailuresScenario extends SaveToDriveE2eScenario {
     await _gate.reset();
     await driveRobot.expectNoToasts([
       _labels.savedToTwakeDrive,
-      runToast(notSaved: 1, cause: _labels.couldNotSaveTheAttachment),
-      runToast(notConfirmed: 1, cause: _labels.couldNotConfirmTheSave),
-      runToast(saved: 1, notConfirmed: 1, cause: _labels.couldNotConfirmTheSave),
+      runToast(saved: 1, notSaved: 1, notConfirmed: 1),
+      runToast(saved: 1, notSaved: 1, notConfirmed: 1, cause: _labels.couldNotConfirmTheSave),
+      runToast(saved: 2, notSaved: 1, cause: _labels.couldNotSaveTheAttachment),
     ], within: const Duration(seconds: 5));
 
     await driveRobot.openListedEmailWithoutSettling(caseSubject('m4-u3'));
