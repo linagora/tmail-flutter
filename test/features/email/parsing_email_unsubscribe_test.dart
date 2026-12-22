@@ -164,6 +164,10 @@ void main() {
         ['https://example.com/unsub'],
       );
       expect(EmailUtils.parsingUnsubscribe(r'(c\)) https://example.com/unsub')!.httpLinks, ['https://example.com/unsub']);
+      expect(
+        EmailUtils.parsingUnsubscribe('(note (nested) https://example.com/help) https://example.com/unsub')!.httpLinks,
+        ['https://example.com/unsub'],
+      );
     });
 
     test('parsingUnsubscribe takes every bare http link in the text of an entry', () {
