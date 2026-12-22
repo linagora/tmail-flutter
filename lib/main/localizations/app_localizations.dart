@@ -6735,6 +6735,16 @@ class AppLocalizations {
     );
   }
 
+  String otherDevicesWillNotShowSaved(int count) {
+    return Intl.plural(
+      count,
+      one: 'Other devices will not show it as saved',
+      other: 'Other devices will not show them as saved',
+      name: 'otherDevicesWillNotShowSaved',
+      args: [count],
+    );
+  }
+
   String get savingToTwakeDrive {
     return Intl.message(
       'Saving to Twake Drive',

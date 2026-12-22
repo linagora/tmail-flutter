@@ -398,7 +398,8 @@ void main() {
     await flush(tester);
 
     expect(client.uploadedBlobIds, ['blob-1', 'blob-2']);
-    expect(toast.messages, ['warning:${l.savedButOtherDevicesWillNotShowIt}']);
+    final warning = '${l.savedToTwakeDrive}. ${l.otherDevicesWillNotShowSaved(1)}';
+    expect(toast.messages, ['warning:$warning']);
     expect(find.text(l.savedButOtherDevicesWillNotShowIt), findsOneWidget);
     expect(pillOf(l), findsOneWidget);
   });
@@ -422,6 +423,27 @@ void main() {
     expect(pillOf(l), findsOneWidget);
     await tapPill(tester, l);
     expect(client.moveConfigs.single.fileIds, ['f1', 'f2']);
+  });
+
+  savingTest('a run with a failure still warns that other devices will not show the unreferenced file', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadSavedUnreferenced(DriveStoredFile(fileId: 'f1')));
+    client.outcomes['blob-2'] =
+        Future.value(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    await flush(tester);
+
+    expect(find.textContaining(l.saveRunNotSaved(1)), findsOneWidget);
+    // ADR-0118 Errors: a run with any unreferenced file says other devices will not show it.
+    expect(
+      find.textContaining(RegExp('other devices will not show it', caseSensitive: false)),
+      findsOneWidget,
+    );
   });
 
   savingTest('a run that ends on a failure still offers Organize for the saved files', (tester) async {

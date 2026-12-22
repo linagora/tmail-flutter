@@ -82,9 +82,7 @@ void showSaveRunFeedback(
     return;
   }
   final allSaved = !summary.hasFailure && !summary.userStop;
-  final message = allSaved
-      ? (summary.savedUnreferenced > 0 ? l.savedButOtherDevicesWillNotShowIt : l.savedToTwakeDrive)
-      : _countsText(l, summary);
+  final message = allSaved ? _allSavedText(l, summary) : _countsText(l, summary);
   final (color, icon) = allSaved && summary.savedUnreferenced == 0
       ? (AppColor.toastSuccessBackgroundColor, Get.find<ImagePaths>().icToastSuccessMessage)
       : (AppColor.toastWarningBackgroundColor, Get.find<ImagePaths>().icInfoCircleOutline);
@@ -104,8 +102,23 @@ String _countsText(AppLocalizations l, SaveRunSummary summary) {
     if (summary.notConfirmed > 0) l.saveRunNotConfirmed(summary.notConfirmed),
   ].join(', ');
   final cause = summary.cause;
-  return cause == null ? counts : '$counts. ${saveToDriveCauseText(l, cause)}';
+  return _sentences([
+    counts,
+    if (cause != null) saveToDriveCauseText(l, cause),
+    ..._unreferencedNote(l, summary),
+  ]);
 }
+
+String _allSavedText(AppLocalizations l, SaveRunSummary summary) =>
+    _sentences([l.savedToTwakeDrive, ..._unreferencedNote(l, summary)]);
+
+/// Said by every run toast that carries an unreferenced file (ADR-0118 Errors).
+List<String> _unreferencedNote(AppLocalizations l, SaveRunSummary summary) => [
+      if (summary.savedUnreferenced > 0)
+        l.otherDevicesWillNotShowSaved(summary.savedUnreferenced),
+    ];
+
+String _sentences(List<String> parts) => parts.join('. ');
 
 void _showOrganizeToast(
   BuildContext context,

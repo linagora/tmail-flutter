@@ -71,7 +71,26 @@ void main() {
       'saved unreferenced',
       const SaveRunSummary(saved: 2, savedUnreferenced: 1, notSaved: 0,
           notConfirmed: 0, cause: null, userStop: false, stopped: false),
-      'warning:${l.savedButOtherDevicesWillNotShowIt}',
+      'warning:${l.savedToTwakeDrive}. ${l.otherDevicesWillNotShowSaved(1)}',
+    ),
+    (
+      'several saved unreferenced',
+      const SaveRunSummary(saved: 2, savedUnreferenced: 2, notSaved: 0,
+          notConfirmed: 0, cause: null, userStop: false, stopped: false),
+      'warning:${l.savedToTwakeDrive}. ${l.otherDevicesWillNotShowSaved(2)}',
+    ),
+    (
+      'a failure with a cause next to an unreferenced save',
+      const SaveRunSummary(saved: 1, savedUnreferenced: 1, notSaved: 1,
+          notConfirmed: 0, cause: SaveToDriveFailureCause.uploadFailed, userStop: false, stopped: false),
+      'warning:${l.saveRunSaved(1)}, ${l.saveRunNotSaved(1)}. ${l.couldNotSaveTheAttachment}. '
+          '${l.otherDevicesWillNotShowSaved(1)}',
+    ),
+    (
+      'a user stop after an unreferenced save',
+      const SaveRunSummary(saved: 1, savedUnreferenced: 1, notSaved: 1,
+          notConfirmed: 0, cause: null, userStop: true, stopped: false),
+      'warning:${l.saveRunSaved(1)}, ${l.saveRunNotSaved(1)}. ${l.otherDevicesWillNotShowSaved(1)}',
     ),
   ];
 
