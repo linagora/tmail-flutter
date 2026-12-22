@@ -47,7 +47,7 @@ class WorkplaceDataSourceImpl implements WorkplaceDataSource {
         method: 'POST',
         pathSegments: ['intents'],
       ),
-      body: WorkplaceRequestBody(data: _buildIntentRequest(config)),
+      body: WorkplaceRequestBody(dataFactory: () => _buildIntentRequest(config)),
     );
     return parseIntentResponse(data);
   }

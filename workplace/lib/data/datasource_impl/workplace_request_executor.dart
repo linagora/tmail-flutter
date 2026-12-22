@@ -28,7 +28,7 @@ class WorkplaceRequestExecutor {
       BridgeAccessMode() => CozyBridge.fetchJson(
           method: route.method,
           path: _bridgePath(route),
-          body: body.data,
+          body: body.dataFactory?.call(),
           headers: body.headers.isEmpty ? null : body.headers,
         ),
       BearerTokenAccessMode(:final accessToken) => _sendWithBearerToken(
@@ -79,7 +79,7 @@ class WorkplaceRequestExecutor {
         sendTimeout: transfer.timeout,
         receiveTimeout: transfer.timeout,
       ),
-      data: body.data,
+      data: body.dataFactory?.call(),
       onSendProgress: transfer.onSendProgress,
       cancelToken: transfer.cancelToken,
     );

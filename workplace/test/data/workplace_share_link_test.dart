@@ -166,7 +166,7 @@ void main() {
       expect(executor.route?.method, equals('POST'));
       expect(executor.route?.pathSegments, equals(['permissions']));
       expect(executor.body?.headers, equals({'Content-Type': 'application/json'}));
-      final rule = (executor.body?.data as Map)['data']['attributes']['permissions']['file'];
+      final rule = (executor.body?.dataFactory?.call() as Map)['data']['attributes']['permissions']['file'];
       expect(rule['type'], equals('io.cozy.files'));
       expect(rule['verbs'], equals(['GET']));
       expect(rule['values'], equals(['file-1']));
