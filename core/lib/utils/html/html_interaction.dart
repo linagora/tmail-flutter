@@ -16,18 +16,70 @@ class HtmlInteraction {
         let hasReportedHandles = false;
         let isZoomLeftOutOfRects = null;
 
-        function isRightToLeft(node) {
-          const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
-          return !!element && getComputedStyle(element).direction === 'rtl';
+        function getTextRects(node, start, end) {
+          const textRange = document.createRange();
+          textRange.setStart(node, start);
+          textRange.setEnd(node, end);
+          return Array.from(textRange.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
         }
 
-        function getSelectedTextRects(range, node) {
-          if (!range.intersectsNode(node)) return [];
-          const textRange = document.createRange();
-          textRange.selectNodeContents(node);
-          if (node === range.startContainer) textRange.setStart(node, range.startOffset);
-          if (node === range.endContainer) textRange.setEnd(node, range.endOffset);
-          return Array.from(textRange.getClientRects()).filter(rect => rect.width > 0 && rect.height > 0);
+        function getSelectedOffsets(range, node) {
+          return {
+            start: node === range.startContainer ? range.startOffset : 0,
+            end: node === range.endContainer ? range.endOffset : node.length
+          };
+        }
+
+        // Collapsed white space and zero-width characters have no rect. Bisect, since measuring each character of a long run would stall the frame.
+        function findOuterOffset(node, offsets, isStart) {
+          const outermost = isStart ? offsets.start : offsets.end - 1;
+          if (getTextRects(node, outermost, outermost + 1).length > 0) return outermost;
+          let low = offsets.start;
+          let high = offsets.end - 1;
+          while (low < high) {
+            const middle = Math.floor((low + high) / 2);
+            const isAtOrBeforeMiddle = isStart
+              ? getTextRects(node, offsets.start, middle + 1).length > 0
+              : getTextRects(node, middle + 1, offsets.end).length === 0;
+            if (isAtOrBeforeMiddle) high = middle; else low = middle + 1;
+          }
+          return low;
+        }
+
+        function containsCenter(rect, inner) {
+          const x = (inner.left + inner.right) / 2;
+          const y = (inner.top + inner.bottom) / 2;
+          return rect.left <= x && x <= rect.right && rect.top <= y && y <= rect.bottom;
+        }
+
+        // Punctuation and emoji have no direction of their own and take the one of the paragraph.
+        function isRightToLeftAt(node, offset) {
+          const character = node.data[offset];
+          // Arabic digits are drawn left to right.
+          if (/[\\u0660-\\u0669\\u06F0-\\u06F9]/.test(character)) return false;
+          if (/[\\u0590-\\u08FF\\uFB1D-\\uFDFF\\uFE70-\\uFEFC]/.test(character)) return true;
+          if (/[\\p{L}\\p{N}]/u.test(character)) return false;
+          return getComputedStyle(node.parentElement).direction === 'rtl';
+        }
+
+        // The CSS direction is the one of the paragraph, not of the text in it, so the side is the one the outermost character sits on.
+        function getEdgeX(rect, character, isRightWhenAlone) {
+          const gapDifference = (character.left - rect.left) - (rect.right - character.right);
+          const isAlone = Math.abs(gapDifference) < 0.5;
+          const isOnRight = isAlone ? isRightWhenAlone : gapDifference > 0;
+          return isOnRight ? rect.right : rect.left;
+        }
+
+        function findTextEdge(range, node, isStart) {
+          if (!range.intersectsNode(node)) return null;
+          const offsets = getSelectedOffsets(range, node);
+          const rects = getTextRects(node, offsets.start, offsets.end);
+          if (rects.length === 0) return null;
+          const outerRect = isStart ? rects[0] : rects[rects.length - 1];
+          const outerOffset = findOuterOffset(node, offsets, isStart);
+          const character = getTextRects(node, outerOffset, outerOffset + 1)[0] || outerRect;
+          const rect = rects.find(rect => containsCenter(rect, character)) || outerRect;
+          return { node: node, x: getEdgeX(rect, character, isStart === isRightToLeftAt(node, outerOffset)), top: rect.top, bottom: rect.bottom };
         }
 
         function createTextWalker(range, container, offset) {
@@ -36,24 +88,24 @@ class HtmlInteraction {
           return walker;
         }
 
-        function findFirstTextRect(range) {
+        function findFirstTextEdge(range) {
           const walker = createTextWalker(range, range.startContainer, range.startOffset);
           let node = walker.currentNode.nodeType === Node.TEXT_NODE ? walker.currentNode : walker.nextNode();
           while (node && range.comparePoint(node, 0) !== 1) {
-            const rects = getSelectedTextRects(range, node);
-            if (rects.length > 0) return { node: node, rect: rects[0] };
+            const edge = findTextEdge(range, node, true);
+            if (edge) return edge;
             node = walker.nextNode();
           }
           return null;
         }
 
-        function findLastTextRect(range) {
+        function findLastTextEdge(range) {
           const container = range.endContainer;
           const walker = createTextWalker(range, container, range.endOffset);
           let node = container.nodeType === Node.TEXT_NODE ? container : walker.currentNode !== container ? walker.previousNode() : walker.lastChild() || walker.previousNode();
           while (node && range.intersectsNode(node)) {
-            const rects = getSelectedTextRects(range, node);
-            if (rects.length > 0) return { node: node, rect: rects[rects.length - 1] };
+            const edge = findTextEdge(range, node, false);
+            if (edge) return edge;
             node = walker.previousNode();
           }
           return null;
@@ -82,21 +134,19 @@ class HtmlInteraction {
           return zoom;
         }
 
-        function getVisibleEdge(edge, isStart) {
+        function getVisibleEdge(edge) {
           const zoom = isZoomLeftOutOfRectsOnce() ? getZoomOf(edge.node) : 1;
-          const isRtl = isRightToLeft(edge.node);
-          const x = isStart === isRtl ? edge.rect.right : edge.rect.left;
-          return [x * zoom, edge.rect.top * zoom, edge.rect.bottom * zoom];
+          return [edge.x * zoom, edge.top * zoom, edge.bottom * zoom];
         }
 
         // Range.getClientRects also returns the border box of each fully selected element, so the handles are measured on text only.
         function getHandleEdges(selection) {
           if (!selection || selection.isCollapsed || selection.rangeCount === 0) return [];
           const range = selection.getRangeAt(0);
-          const first = findFirstTextRect(range);
-          const last = findLastTextRect(range);
+          const first = findFirstTextEdge(range);
+          const last = findLastTextEdge(range);
           if (!first || !last) return [];
-          return getVisibleEdge(first, true).concat(getVisibleEdge(last, false));
+          return getVisibleEdge(first).concat(getVisibleEdge(last));
         }
 
         function reportHandles() {

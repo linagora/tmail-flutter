@@ -18,10 +18,17 @@ const _email = '<p id="first">Hello brave new world</p>'
     'Some words that are much wider than the box around them</div>'
     '<div id="padded" style="padding-left:80px"><p id="inner">Padded words here</p></div>'
     '<div id="empty"></div>'
-    '<div style="zoom:0.5"><p id="zoomed">Zoomed words here</p></div>';
+    '<div style="zoom:0.5"><p id="zoomed">Zoomed words here</p></div>'
+    '<div dir="rtl"><p id="latinInRtl">\n  These plain English words are long enough to wrap over several lines of the narrow frame</p></div>'
+    '<p id="arabicInLtr">\n  هذه كلمات عربية طويلة بما يكفي لتمتد على عدة أسطر داخل هذا الإطار الضيق من الصفحة\n  </p>'
+    '<p id="mixed">Note שלום לכולם וברוכים הבאים then plain English words that wrap over several lines</p>'
+    '<p id="rtlWithLatin" dir="rtl">שלום world עולם</p>'
+    '<p id="emoji">😀</p>'
+    '<p id="indented">\n&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Hi,</p>'
+    '<p id="rtlMark" dir="rtl">!</p>';
 
 /// The ids of the elements of [_email].
-enum _Id { first, second, rtl, wide, padded, inner, empty, zoomed }
+enum _Id { first, second, rtl, wide, padded, inner, empty, zoomed, latinInRtl, arabicInLtr, mixed, rtlWithLatin, emoji, indented, rtlMark }
 
 // Stands in for the bridge of the iOS web view: it keeps every handler call
 // as JSON text, which the test page can read across the frame boundary.
@@ -51,6 +58,15 @@ const _webKitZoomStub = '<script>'
     'const container = this.startContainer;'
     'const zoom = zoomFrom(container.nodeType === Node.ELEMENT_NODE ? container : container.parentElement);'
     'return Array.from(rects).map(rect => unscaled(rect, zoom)); };'
+    '</script>';
+
+// Counts how often the page measures text, in `window.measureCount`.
+const _measureCountStub = '<script>'
+    'window.measureCount = 0;'
+    'const countedRects = Range.prototype.getClientRects;'
+    'Range.prototype.getClientRects = function() {'
+    'window.measureCount++;'
+    'return countedRects.call(this); };'
     '</script>';
 
 // Long enough for a frame to be painted on a busy CI runner.
@@ -103,6 +119,8 @@ class _SelectionPage {
 
   set emulateWebKitZoom(bool value) => frame.contentWindow!.setProperty('emulateWebKitZoom'.toJS, value.toJS);
 
+  int get measureCount => frame.contentWindow!.getProperty<JSNumber>('measureCount'.toJS).toDartInt;
+
   web.Selection get _selection => frame.contentWindow!.getSelection()!;
 
   web.Element element(_Id id) => document.getElementById(id.name)!;
@@ -124,6 +142,12 @@ class _SelectionPage {
     ..addRange(range);
 
   web.Range textRange(web.Element element) => document.createRange()..selectNodeContents(element.firstChild!);
+
+  web.DOMRect characterRect(_Id id, int offset) => (document.createRange()
+        ..setStart(_textOf(id), offset)
+        ..setEnd(_textOf(id), offset + 1))
+      .getClientRects()
+      .item(0)!;
 
   void clearSelection() => _selection.removeAllRanges();
 
@@ -345,9 +369,177 @@ void main() {
 
       final rects = range.getClientRects();
       final first = rects.item(0)!;
-      final rtlRects = page.textRange(page.element(_Id.rtl)).getClientRects();
+      final rtlSelected = page.textRange(page.element(_Id.rtl))..setEnd(page.element(_Id.rtl).firstChild!, 5);
+      final last = rtlSelected.getClientRects().item(0)!;
       expect(edges.sublist(0, 3), [first.left, first.top, first.bottom]);
-      expect(edges[3], lessThan(rtlRects.item(0)!.right));
+      expect(edges.sublist(3), [last.left, last.top, last.bottom]);
+    });
+
+    test('SHOULD take the sides from left-to-right text inside a right-to-left element', () async {
+      final page = await _SelectionPage.open();
+
+      final range = page.select(_Id.latinInRtl, 0, _Id.latinInRtl, 60);
+      final edges = await page.nextPost();
+
+      expect(edges, _rectsOf(range));
+      expect(edges[4], greaterThan(edges[1]));
+    });
+
+    test('SHOULD take the sides from right-to-left text inside a left-to-right element', () async {
+      final page = await _SelectionPage.open();
+
+      final range = page.select(_Id.arabicInLtr, 0, _Id.arabicInLtr, 70);
+      final edges = await page.nextPost();
+
+      final rects = range.getClientRects();
+      final first = rects.item(0)!;
+      final last = rects.item(rects.length - 1)!;
+      expect(edges, [first.right, first.top, first.bottom, last.left, last.top, last.bottom]);
+      expect(edges[4], greaterThan(edges[1]));
+    });
+
+    test('SHOULD start on the right of a right-to-left run WHEN the selection starts inside it and ends lines lower', () async {
+      final page = await _SelectionPage.open();
+
+      page.select(_Id.mixed, 5, _Id.mixed, 70);
+      final edges = await page.nextPost();
+
+      final first = page.characterRect(_Id.mixed, 5);
+      final last = page.characterRect(_Id.mixed, 69);
+      expect(edges.sublist(0, 3), [first.right, first.top, first.bottom]);
+      expect(edges.sublist(3), [last.right, last.top, last.bottom]);
+      expect(edges[4], greaterThan(edges[1]));
+    });
+
+    test('SHOULD end on the left of a right-to-left run WHEN the selection ends inside it', () async {
+      final page = await _SelectionPage.open();
+
+      page.select(_Id.mixed, 0, _Id.mixed, 9);
+      final edges = await page.nextPost();
+
+      final first = page.characterRect(_Id.mixed, 0);
+      final last = page.characterRect(_Id.mixed, 8);
+      expect(edges, [first.left, first.top, first.bottom, last.left, last.top, last.bottom]);
+    });
+
+    test('SHOULD start on the right and end on the left of a right-to-left line that holds a left-to-right word', () async {
+      final page = await _SelectionPage.open();
+
+      page.select(_Id.rtlWithLatin, 0, _Id.rtlWithLatin, 15);
+      final edges = await page.nextPost();
+
+      final first = page.characterRect(_Id.rtlWithLatin, 0);
+      final last = page.characterRect(_Id.rtlWithLatin, 14);
+      expect(edges, [first.right, first.top, first.bottom, last.left, last.top, last.bottom]);
+    });
+
+    test('SHOULD start on the left of an indent of non-breaking spaces WHEN collapsed white space comes before it', () async {
+      final page = await _SelectionPage.open();
+
+      page.select(_Id.indented, 0, _Id.indented, 12);
+      final edges = await page.nextPost();
+
+      final first = page.characterRect(_Id.indented, 1);
+      final last = page.characterRect(_Id.indented, 11);
+      expect(edges, [first.left, first.top, first.bottom, last.right, last.top, last.bottom]);
+    });
+
+    test('SHOULD end on the left of right-to-left text WHEN collapsed white space comes after it', () async {
+      final page = await _SelectionPage.open();
+      final length = page.element(_Id.arabicInLtr).textContent!.length;
+
+      final range = page.select(_Id.arabicInLtr, 0, _Id.arabicInLtr, length);
+      final edges = await page.nextPost();
+
+      final rects = range.getClientRects();
+      final last = page.characterRect(_Id.arabicInLtr, length - 4);
+      expect(edges.sublist(3), [last.left, last.top, last.bottom]);
+      expect(edges[0], rects.item(0)!.right);
+    });
+
+    test('SHOULD start on the right and end on the left WHEN one right-to-left letter is selected at each end', () async {
+      final page = await _SelectionPage.open();
+
+      page.select(_Id.rtl, 19, _Id.rtlWithLatin, 1);
+      final edges = await page.nextPost();
+
+      final first = page.characterRect(_Id.rtl, 19);
+      final last = page.characterRect(_Id.rtlWithLatin, 0);
+      expect(edges, [first.right, first.top, first.bottom, last.left, last.top, last.bottom]);
+    });
+
+    test('SHOULD take the side of one selected letter from the letter, not from its paragraph', () async {
+      final page = await _SelectionPage.open();
+      final latinLength = page.element(_Id.latinInRtl).textContent!.length;
+
+      page.select(_Id.latinInRtl, latinLength - 1, _Id.arabicInLtr, 4);
+      final edges = await page.nextPost();
+
+      final first = page.characterRect(_Id.latinInRtl, latinLength - 1);
+      final last = page.characterRect(_Id.arabicInLtr, 3);
+      expect(edges, [first.left, first.top, first.bottom, last.left, last.top, last.bottom]);
+    });
+
+    test('SHOULD take the side of one selected punctuation mark from its paragraph', () async {
+      final page = await _SelectionPage.open();
+
+      page.select(_Id.rtl, 0, _Id.rtlMark, 1);
+      final edges = await page.nextPost();
+
+      final last = page.characterRect(_Id.rtlMark, 0);
+      expect(edges.sublist(3), [last.left, last.top, last.bottom]);
+    });
+
+    for (final digit in ['٣', '۴']) {
+      test('SHOULD end on the right of the single digit $digit in a right-to-left paragraph', () async {
+        final page = await _SelectionPage.open();
+        page.element(_Id.rtlMark).textContent = digit;
+
+        page.select(_Id.rtl, 0, _Id.rtlMark, 1);
+        final edges = await page.nextPost();
+
+        final last = page.characterRect(_Id.rtlMark, 0);
+        expect(edges.sublist(3), [last.right, last.top, last.bottom]);
+      });
+    }
+
+    test('SHOULD end on the left of a space between right-to-left words of a left-to-right paragraph', () async {
+      final page = await _SelectionPage.open();
+
+      page.select(_Id.arabicInLtr, 3, _Id.arabicInLtr, 7);
+      final edges = await page.nextPost();
+
+      final last = page.characterRect(_Id.arabicInLtr, 6);
+      expect(edges.sublist(3), [last.left, last.top, last.bottom]);
+    });
+
+    test('SHOULD NOT search for the outer character WHEN it is visible', () async {
+      final page = await _SelectionPage.open(headScripts: _measureCountStub);
+      page.element(_Id.first).textContent = 'a' * 1000;
+
+      page.select(_Id.first, 0, _Id.first, 1000);
+      await page.nextPost();
+
+      expect(page.measureCount, lessThan(10));
+    });
+
+    test('SHOULD NOT measure each character of a long zero-width run', () async {
+      final page = await _SelectionPage.open(headScripts: _measureCountStub);
+      page.element(_Id.first).textContent = 'Hi${'\u200c' * 1000}';
+
+      page.select(_Id.first, 0, _Id.first, 1002);
+      final edges = await page.nextPost();
+
+      expect(page.measureCount, lessThan(50));
+      expect(edges[3], page.characterRect(_Id.first, 1).right);
+    });
+
+    test('SHOULD post both edges of a single emoji', () async {
+      final page = await _SelectionPage.open();
+
+      final range = page.select(_Id.emoji, 0, _Id.emoji, 2);
+
+      expect(await page.nextPost(), _rectsOf(range));
     });
 
     test('SHOULD post the handles where they are drawn inside content scaled with a CSS zoom', () async {
