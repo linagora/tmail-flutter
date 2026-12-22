@@ -165,10 +165,39 @@ void main() {
       expect(EmailUtils.parsingUnsubscribe(r'(c\)) https://example.com/unsub')!.httpLinks, ['https://example.com/unsub']);
     });
 
-    test('parsingUnsubscribe ignores a bare http entry with text other than comments around the link', () {
-      final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<mailto:a@b.com>, https://example.com/unsub (c) x, https://example.com/x )');
-      expect(emailUnsubscribe!.httpLinks, isEmpty);
-      expect(emailUnsubscribe.mailtoLinks, ['mailto:a@b.com']);
+    test('parsingUnsubscribe takes every bare http link in the text of an entry', () {
+      for (final MapEntry(key: header, value: httpLinks) in {
+        'Unsubscribe https://a.com/u': ['https://a.com/u'],
+        'https://a.com/u\thttps://b.com/u or HTTPS://c.com/u': ['https://a.com/u', 'https://b.com/u', 'HTTPS://c.com/u'],
+        'https://a.com/u (c) x, https://b.com/u )': ['https://a.com/u', 'https://b.com/u'],
+        '(unclosed https://a.com/u, https://b.com/u': ['https://a.com/u', 'https://b.com/u'],
+        'click(here)https://a.com/u': ['https://a.com/u'],
+      }.entries) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, httpLinks, reason: header);
+      }
+    });
+
+    test('parsingUnsubscribe reads zero-width characters around an http link as whitespace', () {
+      for (final blank in ['\u200B', '\u200C', '\u200D', '\uFEFF']) {
+        final header = '${blank}https://a.com/u${blank}https://b.com/u, <${blank}https://c.com/u>';
+        expect(
+          EmailUtils.parsingUnsubscribe(header)!.httpLinks,
+          ['https://a.com/u', 'https://b.com/u', 'https://c.com/u'],
+          reason: 'U+${blank.codeUnitAt(0).toRadixString(16)}',
+        );
+      }
+    });
+
+    test('parsingUnsubscribe ends a bare http link at a comment that starts right after it', () {
+      for (final header in ['https://a.com/u(one click)', 'https://a.com/u(one, click)', 'https://a.com/u(or <https://b.com/u>)']) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, ['https://a.com/u'], reason: header);
+      }
+    });
+
+    test('parsingUnsubscribe ignores bare words that only hold or start like an http link', () {
+      for (final header in ['see http', 'http://', 'https:/x', 'x-https://a.com/u', '<see https://a.com/u>']) {
+        expect(EmailUtils.parsingUnsubscribe(header), isNull, reason: header);
+      }
     });
 
     test('parsingUnsubscribe skips 100 KB of comment parentheses in linear time', () {
@@ -236,7 +265,7 @@ void main() {
 
     test('parsingUnsubscribe scans 100 KB of unclosed or repeated delimiters in linear time', () {
       final stopwatch = Stopwatch()..start();
-      for (final delimiters in ['(' * 100000, ',' * 100000, '(a' * 50000, '(<,' * 33000, r'(\(' * 33000]) {
+      for (final delimiters in ['(' * 100000, ',' * 100000, '(a' * 50000, '(<,' * 33000, r'(\(' * 33000, 'a(' * 50000, 'a ' * 50000]) {
         expect(
           EmailUtils.parsingUnsubscribe('<https://example.com/unsub> $delimiters')!.httpLinks,
           ['https://example.com/unsub'],
