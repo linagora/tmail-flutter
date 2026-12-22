@@ -183,7 +183,8 @@ enum _Prelude { none, selector, atRule, groupingAtRule }
 /// Tells a selector, where `html` and `body` are rewritten, from
 /// declarations and at-rule preludes.
 class _RuleContext {
-  /// One entry per open `{`: whether the block holds rules or declarations.
+  /// One entry per open `{` that starts a rule block, so not one inside a
+  /// `(`, `[` or function: whether that block holds rules or declarations.
   final List<bool> _blockHoldsRules = [];
   _Prelude _prelude = _Prelude.none;
 
@@ -231,6 +232,11 @@ class _CssBlockConfiner {
 
   final List<_CodeUnit> _codeUnits;
   final List<_CodeUnit> _expectedClosings = [];
+  /// How many `(` and `[` of [_expectedClosings] are open.
+  int _openGroupings = 0;
+  /// How many `[` of [_expectedClosings] are open, so that telling a
+  /// selector inside an attribute selector costs no scan of the stack.
+  int _openBrackets = 0;
   final List<_Identifier> _rewrites = [];
   final _RuleContext _rules = _RuleContext();
   int _index = 0;
@@ -303,11 +309,13 @@ class _CssBlockConfiner {
   void _consumeDelimiter(_CodeUnit current) {
     final closing = _CodeUnit.closingOf[current];
     if (closing != null) {
+      _rules.onToken(_isRuleBlockBrace(current, _CodeUnit.openBrace) ? _TokenKind.openBrace : _TokenKind.other);
       _expectedClosings.add(closing);
-      _rules.onToken(current == _CodeUnit.openBrace ? _TokenKind.openBrace : _TokenKind.other);
+      _countGrouping(closing, 1);
     } else if (_isExpectedClosing(current)) {
       _expectedClosings.removeLast();
-      _rules.onToken(current == _CodeUnit.closeBrace ? _TokenKind.closeBrace : _TokenKind.other);
+      _countGrouping(current, -1);
+      _rules.onToken(_isRuleBlockBrace(current, _CodeUnit.closeBrace) ? _TokenKind.closeBrace : _TokenKind.other);
     } else if (_isUnmatchedCloseBrace(current)) {
       _codeUnits[_index] = _CodeUnit.space;
     } else {
@@ -316,11 +324,15 @@ class _CssBlockConfiner {
     _index++;
   }
 
-  static _TokenKind _otherDelimiterKind(_CodeUnit delimiter) {
+  /// A `;` inside `(`, `[` or a function is part of the prelude or value
+  /// around it, so, like a brace there, it does not end a statement.
+  _TokenKind _otherDelimiterKind(_CodeUnit delimiter) {
     if (delimiter.isWhitespace) {
       return _TokenKind.insignificant;
     }
-    return delimiter == _CodeUnit.semicolon ? _TokenKind.semicolon : _TokenKind.other;
+    return delimiter == _CodeUnit.semicolon && _openGroupings == 0
+        ? _TokenKind.semicolon
+        : _TokenKind.other;
   }
 
   /// `#name` (hash token) or `@name` (at-keyword token).
@@ -339,6 +351,21 @@ class _CssBlockConfiner {
       _rules.onToken(_TokenKind.atKeyword);
     }
   }
+
+  void _countGrouping(_CodeUnit closing, int delta) {
+    if (closing != _CodeUnit.closeBrace) {
+      _openGroupings += delta;
+    }
+    if (closing == _CodeUnit.closeBracket) {
+      _openBrackets += delta;
+    }
+  }
+
+  /// A `{` or `}` inside `(`, `[` or a function is part of the prelude or
+  /// value around it (CSS Syntax 3, consume a simple block), so it neither
+  /// starts nor ends a rule.
+  bool _isRuleBlockBrace(_CodeUnit codeUnit, _CodeUnit brace) =>
+      codeUnit == brace && _openGroupings == 0;
 
   bool _isExpectedClosing(_CodeUnit codeUnit) =>
       _expectedClosings.isNotEmpty && _expectedClosings.last == codeUnit;
@@ -492,7 +519,7 @@ class _CssBlockConfiner {
   bool _isRootTypeSelector(_Identifier identifier) =>
       _rootTypeSelectors.contains(identifier.name)
           && _rules.inSelector
-          && !_expectedClosings.contains(_CodeUnit.closeBracket)
+          && _openBrackets == 0
           && !_isQualified(identifier);
 
   bool _isQualified(_Identifier identifier) {

@@ -1,6 +1,8 @@
 import 'package:core/utils/html/css_scope_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'redos_test_utils.dart';
+
 void main() {
   const root = '.email-body';
 
@@ -226,6 +228,74 @@ void main() {
           '@counter-style body {} .a { .b body {} } .a { @media x { body {} } }';
 
       expect(CssScopeUtils.scope(css, root), scoped(css.replaceFirst('@font-face', '@dropped-font-face')));
+    });
+
+    // A `{}` inside `(`, `[` or a function belongs to the prelude or value
+    // around it, so it neither starts nor ends a rule.
+    test('should rewrite body in a grouping rule whose prelude nests a {} block in parentheses', () {
+      expect(
+        CssScopeUtils.scope('@media all, (x{}) { body { margin: 0 } }', root),
+        scoped('@media all, (x{}) { ${scopeRoot('body')} { margin: 0 } }'),
+      );
+    });
+
+    test('should rewrite body in a grouping rule whose prelude nests a {} block in brackets', () {
+      expect(
+        CssScopeUtils.scope('@media all, [x{}] { body { margin: 0 } }', root),
+        scoped('@media all, [x{}] { ${scopeRoot('body')} { margin: 0 } }'),
+      );
+    });
+
+    test('should not rewrite body in a declaration of a rule nested in a grouping rule', () {
+      const css = '@media all { a { font-family: body } }';
+
+      expect(CssScopeUtils.scope(css, root), scoped(css));
+    });
+
+    test('should rewrite html after a {} block nested in a function of the same selector', () {
+      expect(
+        CssScopeUtils.scope(':is({}@x, *) html{color:red}', root),
+        scoped(':is({}@x, *) ${scopeRoot('html')}{color:red}'),
+      );
+      expect(
+        CssScopeUtils.scope(r'htmlurl(\body{margin:0}@media)html', root),
+        scoped(r'htmlurl(\body{margin:0}@media)' + scopeRoot('html')),
+      );
+    });
+
+    test('should not rewrite body in a declaration after a {} block nested in a function', () {
+      const css = 'a:is({}@media){font-family: body} [x{}] html {}';
+
+      expect(
+        CssScopeUtils.scope(css, root),
+        scoped('a:is({}@media){font-family: body} [x{}] ${scopeRoot('html')} {}'),
+      );
+    });
+
+    test('should not let a ; nested in parentheses end a rule prelude', () {
+      const declaration = 'a:is({;@media}) { font-family: body }';
+
+      expect(CssScopeUtils.scope(declaration, root), scoped(declaration));
+      expect(
+        CssScopeUtils.scope('@media all, (x;y) { body { margin: 0 } }', root),
+        scoped('@media all, (x;y) { ${scopeRoot('body')} { margin: 0 } }'),
+      );
+    });
+
+    // Scanning the open blocks for a `(` or `[` on every brace would be quadratic here.
+    test('should scope braces nested deep in blocks and parentheses within 2 seconds', () {
+      final css = '${'{' * 40000}(${'{}' * 40000}';
+
+      expectFastResult(() => CssScopeUtils.scope(css, root), budgetMs: 2000);
+    });
+
+    // Scanning the open blocks for a `[` on every `html` or `body` would be quadratic here.
+    test('should check html and body deep in parentheses within 2 seconds', () {
+      final inBraces = 'a:is(${'{body {html ' * 40000}';
+      final inParentheses = 'a${'(' * 60000}${'body ' * 60000}';
+
+      expectFastResult(() => CssScopeUtils.scope(inBraces, root), budgetMs: 2000);
+      expectFastResult(() => CssScopeUtils.scope(inParentheses, root), budgetMs: 2000);
     });
 
     test('should restart selector detection after a statement at-rule', () {
