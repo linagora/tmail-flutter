@@ -30,6 +30,15 @@ abstract final class DriveGateRules {
     ...action,
   };
 
+  /// Creating the MOVE intent.
+  static Map<String, Object?> moveIntent(Map<String, Object?> action) => {
+    'method': 'POST',
+    'host': _cozy,
+    'path': '/intents',
+    'body': 'MOVE',
+    ...action,
+  };
+
   /// Minting the blob URL Drive downloads the attachment from.
   static Map<String, Object?> blobUrlMint(Map<String, Object?> action) => {
     'method': 'POST',

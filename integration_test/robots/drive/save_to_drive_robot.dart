@@ -5,6 +5,7 @@ import 'package:patrol/patrol.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_item_widget.dart';
 import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
 
 import '../../base/core_robot.dart';
 import '../../utils/test_timeouts.dart';
@@ -17,6 +18,19 @@ class DriveAttachment {
 
   Selector get _chromeFile =>
       Selector(textContains: name, pkg: 'com.android.chrome');
+}
+
+class DriveFolder {
+  const DriveFolder(this.name, {required this.rowText});
+
+  final String name;
+
+  String get path => '/$name';
+
+  /// Drive splits a folder name across TextViews ("IT Org" + "anize"): match the first part.
+  final String rowText;
+
+  Selector get _pickerRow => Selector(textContains: rowText);
 }
 
 class SaveToDriveRobot extends CoreRobot {
@@ -76,6 +90,45 @@ class SaveToDriveRobot extends CoreRobot {
 
   Future<void> waitForToast(String text) => $(text).waitUntilVisible(timeout: TestTimeouts.medium);
 
+  /// The Organize pill rides the toast that ends a save run.
+  Future<void> tapOrganize() => _tap($(_labels.organize));
+
+  Future<void> tapRetry() => _tap($(_labels.retry));
+
+  /// Drive's folder picker is a WebView: its confirm button is only reachable natively.
+  Future<void> waitForMovePicker() =>
+      $.platform.mobile.waitUntilVisible(Selector(text: _labels.saveTo), timeout: TestTimeouts.native);
+
+  /// The picker opens in the saved file's folder (/Downloads/Mail): go up two levels
+  /// to the Drive root, waiting for each level before the next tap.
+  Future<void> pickDriveFolder(DriveFolder folder) async {
+    final mobile = $.platform.mobile;
+    final back = Selector(text: 'Back');
+    await mobile.tap(back, timeout: TestTimeouts.native);
+    await mobile.waitUntilVisible(Selector(text: 'Downloads'), timeout: TestTimeouts.native);
+    await mobile.tap(back, timeout: TestTimeouts.native);
+    await mobile.tap(folder._pickerRow, timeout: TestTimeouts.native);
+  }
+
+  Future<void> confirmMove() =>
+      $.platform.mobile.tap(Selector(text: _labels.saveTo), timeout: TestTimeouts.native);
+
+  Future<void> cancelMovePicker() => $.platform.android.pressBack();
+
+  /// The picker is gone, so the exit that closed it was taken.
+  Future<void> waitForMovePickerClosed() => waitForCondition(() async {
+    await $.pump();
+    return !$(DriveIntentWebViewModal).exists;
+  }, reason: 'Expected the Drive picker to close');
+
+  /// Drive's own Cancel on the MOVE page, an exit Drive draws itself (no host Close after `ready`).
+  Future<void> tapDriveCancel() =>
+      $.platform.mobile.tap(Selector(text: 'Cancel'), timeout: TestTimeouts.native);
+
+  /// Drive returns each moved file with its path, so the toast names the folder.
+  Future<void> waitForMovedToast(DriveFolder folder) =>
+      $(_labels.movedTo(folder.path)).waitUntilVisible(timeout: TestTimeouts.medium);
+
   /// The attachment's chip is on screen and offers no Save to Drive action.
   Future<void> expectNoSaveAction(DriveAttachment attachment) async {
     final chip = _chip(attachment);
@@ -102,11 +155,17 @@ class SaveToDriveRobot extends CoreRobot {
   }
 
   /// No toast with [text] shows for [within]: a late failure toast would still fail the test.
-  Future<void> expectNoToast(String text, {Duration within = const Duration(seconds: 3)}) async {
+  Future<void> expectNoToast(String text, {Duration within = const Duration(seconds: 3)}) =>
+      expectNoToasts([text], within: within);
+
+  /// None of [texts] shows during the same [within].
+  Future<void> expectNoToasts(List<String> texts, {Duration within = const Duration(seconds: 3)}) async {
     final end = DateTime.now().add(within);
     while (DateTime.now().isBefore(end)) {
       await $.pump(const Duration(milliseconds: 200));
-      expect($(text).exists, isFalse, reason: 'Unexpected toast: $text');
+      for (final text in texts) {
+        expect($(text).exists, isFalse, reason: 'Unexpected toast: $text');
+      }
     }
   }
 }
