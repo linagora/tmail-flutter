@@ -29,6 +29,12 @@ void main() {
       'warning:${l.saveRunSaved(2)}, ${l.saveRunNotSaved(1)}, ${l.saveRunNotConfirmed(1)}. ${l.yourDriveIsFull}',
     ),
     (
+      'a save next to a file Drive did not confirm',
+      const SaveRunSummary(saved: 1, savedUnreferenced: 0, notSaved: 0,
+          notConfirmed: 1, cause: SaveToDriveFailureCause.notConfirmed, userStop: false, stopped: false),
+      'warning:${l.saveRunSaved(1)}, ${l.saveRunNotConfirmed(1)}. ${l.couldNotConfirmTheSave}',
+    ),
+    (
       'none saved with a cause',
       const SaveRunSummary(saved: 0, savedUnreferenced: 0, notSaved: 2,
           notConfirmed: 0, cause: SaveToDriveFailureCause.denied, userStop: false, stopped: false),

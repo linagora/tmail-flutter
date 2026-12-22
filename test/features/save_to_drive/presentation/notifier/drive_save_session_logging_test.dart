@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:core/utils/logging/log_handler.dart';
 import 'package:core/utils/logging/log_level.dart';
@@ -86,7 +88,10 @@ void main() {
     blobAccess = FakeUnauthenticatedBlobAccessApi();
   });
 
-  Future<void> saveOnce({WorkplaceAccessModeRunner? runner, FakeDriveIntentClient? client}) async {
+  Future<ProviderSubscription<Object?>> saveOnce({
+    WorkplaceAccessModeRunner? runner,
+    FakeDriveIntentClient? client,
+  }) async {
     final container = ProviderContainer.test(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client ?? FakeDriveIntentClient()),
@@ -105,9 +110,10 @@ void main() {
       ],
     );
     container.read(activeAccountProvider.notifier).applySession(account.session);
-    container.listen(sessionProvider, (_, _) {});
+    final subscription = container.listen(sessionProvider, (_, _) {});
     container.read(sessionProvider.notifier).saveOne(makeSaveTarget(account, 'blob-1'));
     await pumpEventQueue();
+    return subscription;
   }
 
   test('a failed token exchange, as when offline, logs no error event', () async {
@@ -126,6 +132,19 @@ void main() {
     blobAccess.error = const BlobAccessDenied(type: 'forbidden');
 
     await saveOnce();
+
+    expect(recorder.records, isEmpty);
+  });
+
+  test('leaving the view during an upload logs no error event', () async {
+    final upload = Completer<DriveUploadOutcome>();
+    final client = FakeDriveIntentClient()..outcomes['blob-1'] = upload.future;
+    final subscription = await saveOnce(client: client);
+
+    subscription.close();
+    await pumpEventQueue();
+    upload.complete(const DriveUploadNotSaved(DriveNotSavedReason.uploadError));
+    await pumpEventQueue();
 
     expect(recorder.records, isEmpty);
   });
