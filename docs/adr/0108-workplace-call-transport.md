@@ -4,7 +4,7 @@ Date: 2026-09-16
 
 ## Status
 
-Accepted
+Accepted. Amended by [ADR-0125](0125-reuse-drive-token.md) (Drive token lifetime, the call sketch, Consequences).
 
 ## Context
 
