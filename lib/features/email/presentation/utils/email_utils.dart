@@ -99,9 +99,11 @@ class EmailUtils {
     }
   }
 
-  /// RFC 2369 lists the URLs comma separated, each one usually in angle
-  /// brackets: only an entry that is itself an http(s) URL counts, not any
-  /// `http` text inside another entry (`<mailto:unsub-http@host>`).
+  /// The http(s) links of the header, in order: the entries in angle brackets
+  /// that are themselves an http(s) URL with a host, not any `http` text inside
+  /// another entry (`<mailto:unsub-http@host>`). The bare http(s) words of the
+  /// text count only when no entry at all is in angle brackets. Links inside
+  /// comments never count.
   static List<String> _extractHttpLinksFromListUnsubscribe(String listUnsubscribe) {
     return _ListUnsubscribeScanner(listUnsubscribe)
       .readUrls()
