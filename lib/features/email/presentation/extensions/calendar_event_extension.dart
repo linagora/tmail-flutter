@@ -23,6 +23,7 @@ import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/email/domain/model/event_action.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
+import 'package:tmail_ui_user/main/localizations/japanese_date_locale.dart';
 
 extension CalendarEventExtension on CalendarEvent {
 
@@ -147,6 +148,9 @@ extension CalendarEventExtension on CalendarEvent {
   }
 
   String formatDateTime(date_format.DateLocale locale, DateTime dateTime) {
+    if (locale is JapaneseDateLocale) {
+      return '${formatDate(locale, dateTime)} ${formatTime(locale, dateTime)}';
+    }
     return date_format.formatDate(
       dateTime,
       [
@@ -169,6 +173,13 @@ extension CalendarEventExtension on CalendarEvent {
   }
 
   String formatTime(date_format.DateLocale locale, DateTime dateTime) {
+    if (locale is JapaneseDateLocale) {
+      return date_format.formatDate(
+        dateTime,
+        JapaneseDateLocale.timeFormats,
+        locale: locale,
+      );
+    }
     return date_format.formatDate(
       dateTime,
       [
@@ -183,6 +194,13 @@ extension CalendarEventExtension on CalendarEvent {
   }
 
   String formatDate(date_format.DateLocale locale, DateTime dateTime) {
+    if (locale is JapaneseDateLocale) {
+      return date_format.formatDate(
+        dateTime,
+        JapaneseDateLocale.dateFormats,
+        locale: locale,
+      );
+    }
     return date_format.formatDate(
       dateTime,
       [

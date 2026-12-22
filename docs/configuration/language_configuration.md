@@ -2,7 +2,7 @@
 
 ### Context
 - By default, users can pick any language Twake Mail ships with
-  (fr, en, vi, ru, ar, it, de, mn, pt).
+  (fr, en, vi, ru, ar, it, de, mn, pt, ja).
 - An operator can limit the languages offered by the web app to a chosen set. This is optional.
 
 ### How to config

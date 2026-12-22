@@ -25,14 +25,15 @@ class ReceivedTimeBuilder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final appLocalizations = AppLocalizations.of(context);
+    final languageTag = Localizations.localeOf(context).toLanguageTag();
     final daysPast = getDaysPast(emailSelected.receivedAt, appLocalizations);
     
     return Padding(
       padding: padding ?? const EdgeInsetsDirectional.only(start: 16),
       child: Text(
         emailSelected.getReceivedAt(
-          Localizations.localeOf(context).toLanguageTag(),
-          pattern: emailSelected.receivedAt?.value.toLocal().toPatternForEmailView()
+          languageTag,
+          pattern: emailSelected.receivedAt?.value.toLocal().toPatternForEmailView(locale: languageTag)
         ).toLowerCase() + daysPast,
         maxLines: 1,
         overflow: CommonTextStyle.defaultTextOverFlow,
