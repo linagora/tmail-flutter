@@ -110,10 +110,10 @@ void main() {
   const colorOf = {
     'success': AppColor.toastSuccessBackgroundColor,
     'warning': AppColor.toastWarningBackgroundColor,
-    'error': AppColor.toastErrorBackgroundColor,
   };
 
-  for (final (description, summary, message) in scenarios) {
+  // A run that saved nothing has no file to organize.
+  for (final (description, summary, message) in scenarios.where((s) => s.$2.saved > 0)) {
     testWidgets('shows $description with the Organize pill', (tester) async {
       final cut = message.indexOf(':');
       final kind = message.substring(0, cut);
