@@ -31,6 +31,11 @@ final _placeholderName = RegExp(r'\{([A-Za-z_]\w*)[,}]');
 Set<String> _usedPlaceholders(String message) =>
     _placeholderName.allMatches(message).map((match) => match.group(1)!).toSet();
 
+final _pluralSelector = RegExp(r'(=\d+|zero|one|two|few|many|other)\{');
+
+Set<String> _pluralSelectors(String message) =>
+    _pluralSelector.allMatches(message).map((match) => match.group(1)!).toSet();
+
 /// Japanese has to cover every source key, keep its placeholders and carry
 /// no key the source no longer has.
 void _expectCatalogMatchesSource({
@@ -57,6 +62,8 @@ void _expectCatalogMatchesSource({
     if (sourceMessage.contains(',plural,')) {
       expect(japaneseMessage, contains(',plural,'), reason: key);
       expect(japaneseMessage, contains('other{'), reason: key);
+      expect(_pluralSelectors(japaneseMessage), _pluralSelectors(sourceMessage),
+          reason: '$key has different plural branches');
     }
   }
 }
@@ -127,6 +134,15 @@ void main() {
       Get.locale = const Locale('ja', 'JP');
 
       expect(AppUtils.getCurrentDateLocale(), isA<JapaneseDateLocale>());
+    });
+
+    test('an attendee without a name gets no honorific', () {
+      final japanese = _readArb('lib/l10n/intl_ja.arb');
+
+      expect(
+        '${japanese['anAttendee']}${japanese['messageEventActionBannerAttendeeAccepted']}',
+        '出席者 がこの招待を承諾しました',
+      );
     });
 
     test('Japanese date locale formats months, weekdays and meridiem', () {

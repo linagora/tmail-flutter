@@ -1,4 +1,5 @@
 
+import 'package:core/domain/extensions/japanese_date_pattern.dart';
 import 'package:flutter/material.dart';
 import 'package:jmap_dart_client/jmap/core/utc_date.dart';
 import 'package:jmap_dart_client/jmap/mail/vacation/vacation_response.dart';
@@ -97,16 +98,22 @@ extension VacationResponseExtension on VacationResponse {
       return AppLocalizations.of(context).yourVacationResponderIsEnabled;
     } else if (vacationResponderIsWaiting) {
       return AppLocalizations.of(context).messageEnableVacationResponderAutomatically(
-          fromDate.formatDateToLocal(
-              pattern: 'MMM d, y h:mm a',
-              locale: Localizations.localeOf(context).toLanguageTag()));
+          _formatNotificationDate(context, fromDate));
     } else if (vacationResponderIsStopped) {
       return AppLocalizations.of(context).messageDisableVacationResponderAutomatically(
-          toDate.formatDateToLocal(
-              pattern: 'MMM d, y h:mm a',
-              locale: Localizations.localeOf(context).toLanguageTag()));
+          _formatNotificationDate(context, toDate));
     } else {
       return '';
     }
+  }
+
+  String _formatNotificationDate(BuildContext context, UTCDate? date) {
+    final languageTag = Localizations.localeOf(context).toLanguageTag();
+    return date.formatDateToLocal(
+      pattern: JapaneseDatePattern.isJapanese(languageTag)
+          ? JapaneseDatePattern.yearMonthDayTime
+          : 'MMM d, y h:mm a',
+      locale: languageTag,
+    );
   }
 }

@@ -12,6 +12,7 @@ import 'package:jmap_dart_client/jmap/mail/calendar/properties/mail_address.dart
 import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:tmail_ui_user/features/email/domain/model/event_action.dart';
 import 'package:tmail_ui_user/features/email/presentation/extensions/calendar_event_extension.dart';
+import 'package:tmail_ui_user/main/localizations/japanese_date_locale.dart';
 
 void main() {
   const ownerEmail = 'user@example.com';
@@ -43,6 +44,16 @@ void main() {
       final formattedTime = calendarEvent.formatTime(locale, dateTime);
 
       expect(formattedTime, expectedFormattedTime);
+    });
+
+    test('Japanese writes the year first and a 24-hour time', () {
+      const japanese = JapaneseDateLocale();
+      final afternoon = DateTime(2026, 12, 7, 15, 4);
+      final calendarEvent = CalendarEvent(startDate: afternoon);
+
+      expect(calendarEvent.formatDate(japanese, afternoon), '2026年12月7日(月)');
+      expect(calendarEvent.formatTime(japanese, afternoon), '15:04');
+      expect(calendarEvent.formatDateTime(japanese, afternoon), '2026年12月7日(月) 15:04');
     });
   });
 

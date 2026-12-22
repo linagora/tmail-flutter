@@ -1,6 +1,8 @@
 
 import 'dart:ui';
 
+import 'package:core/domain/extensions/japanese_date_pattern.dart';
+
 extension DateTimeExtension on DateTime {
 
   bool isToday() {
@@ -49,7 +51,12 @@ extension DateTimeNullableExtension on DateTime? {
     return 'yMMMd';
   }
 
-  String toPatternForEmailView() {
+  String toPatternForEmailView({String? locale}) {
+    if (JapaneseDatePattern.isJapanese(locale)) {
+      return this?.isThisYear() == true
+          ? JapaneseDatePattern.monthDayTime
+          : JapaneseDatePattern.yearMonthDayTime;
+    }
     if (this?.isThisYear() == true) {
       return 'dd MMM, hh:mm a';
     } else {
@@ -58,7 +65,9 @@ extension DateTimeNullableExtension on DateTime? {
   }
 
   String toPatternForPrinting(String locale) {
-    if (locale == const Locale('en', 'US').toLanguageTag()) {
+    if (JapaneseDatePattern.isJapanese(locale)) {
+      return JapaneseDatePattern.yearMonthDayTime;
+    } else if (locale == const Locale('en', 'US').toLanguageTag()) {
       return 'MMM dd y, HH:mm';
     } else {
       return 'dd MMM y, HH:mm';

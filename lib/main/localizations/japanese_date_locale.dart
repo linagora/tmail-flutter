@@ -4,6 +4,14 @@ import 'package:date_format/date_format.dart';
 class JapaneseDateLocale implements DateLocale {
   const JapaneseDateLocale();
 
+  /// 2026年12月7日(月)
+  static const List<String> dateFormats = [
+    yyyy, '年', m, '月', d, '日(', D, ')',
+  ];
+
+  /// 15:04
+  static const List<String> timeFormats = [H, ':', nn];
+
   @override
   final List<String> monthsShort = const [
     '1月', '2月', '3月', '4月', '5月', '6月',

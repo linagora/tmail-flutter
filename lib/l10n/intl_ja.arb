@@ -2252,13 +2252,13 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "titleConfirmRuleWithRejectAction": "この条件に一致するすべてのメールを拒否しますか?",
+  "titleConfirmRuleWithRejectAction": "この条件に一致するすべてのメールを拒否しますか？",
   "@titleConfirmRuleWithRejectAction": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
   },
-  "messageConfirmationRuleWithRejectAction": "この操作は元に戻せません。続行してもよろしいですか?",
+  "messageConfirmationRuleWithRejectAction": "この操作は元に戻せません。続行してもよろしいですか？",
   "@messageConfirmationRuleWithRejectAction": {
     "type": "text",
     "placeholders_order": [],
@@ -3176,25 +3176,25 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "messageEventActionBannerAttendeeAccepted": " さんがこの招待を承諾しました",
+  "messageEventActionBannerAttendeeAccepted": " がこの招待を承諾しました",
   "@messageEventActionBannerAttendeeAccepted": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
   },
-  "messageEventActionBannerAttendeeTentative": " さんがこの招待に「未定」と返信しました",
+  "messageEventActionBannerAttendeeTentative": " がこの招待に「未定」と返信しました",
   "@messageEventActionBannerAttendeeTentative": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
   },
-  "messageEventActionBannerAttendeeDeclined": " さんがこの招待を辞退しました",
+  "messageEventActionBannerAttendeeDeclined": " がこの招待を辞退しました",
   "@messageEventActionBannerAttendeeDeclined": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
   },
-  "messageEventActionBannerAttendeeCounter": " さんがイベントの変更を提案しました",
+  "messageEventActionBannerAttendeeCounter": " がイベントの変更を提案しました",
   "@messageEventActionBannerAttendeeCounter": {
     "type": "text",
     "placeholders_order": [],
@@ -3236,7 +3236,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "attending": "参加しますか?",
+  "attending": "参加しますか？",
   "@attending": {
     "type": "text",
     "placeholders_order": [],
@@ -3688,7 +3688,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "unsubscribeMailDialogMessage": "{senderName} からの同様のメッセージの受信を停止してもよろしいですか?",
+  "unsubscribeMailDialogMessage": "{senderName} からの同様のメッセージの受信を停止してもよろしいですか？",
   "@unsubscribeMailDialogMessage": {
     "type": "text",
     "placeholders_order": [
@@ -4036,7 +4036,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "warningMessageWhenClickCloseComposer": "このメッセージを下書きフォルダーに保存して作成画面を閉じますか?",
+  "warningMessageWhenClickCloseComposer": "このメッセージを下書きフォルダーに保存して作成画面を閉じますか？",
   "@warningMessageWhenClickCloseComposer": {
     "type": "text",
     "placeholders_order": [],
@@ -4562,7 +4562,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "messageExportTraceLogDialog": "モバイル API のエラーメッセージログが記録されています。エクスポートしますか?",
+  "messageExportTraceLogDialog": "モバイル API のエラーメッセージログが記録されています。エクスポートしますか？",
   "@messageExportTraceLogDialog": {
     "type": "text",
     "placeholders_order": [],
@@ -4782,7 +4782,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "dialogWarningMessageForForwardsToOtherDomains": "これはセキュリティ上の脅威や違法なデータ持ち出しと見なされる可能性があります。続行しますか?",
+  "dialogWarningMessageForForwardsToOtherDomains": "これはセキュリティ上の脅威や違法なデータ持ち出しと見なされる可能性があります。続行しますか？",
   "@dialogWarningMessageForForwardsToOtherDomains": {
     "type": "text",
     "placeholders_order": [],
@@ -4988,13 +4988,13 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "attachmentReminderModalTitle": "ファイルの添付を忘れていませんか?",
+  "attachmentReminderModalTitle": "ファイルの添付を忘れていませんか？",
   "@attachmentReminderModalTitle": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
   },
-  "attachmentReminderModalMessage": "メッセージに「{keyword}」と書かれていますが、添付ファイルがありません。このまま送信しますか?",
+  "attachmentReminderModalMessage": "メッセージに「{keyword}」と書かれていますが、添付ファイルがありません。このまま送信しますか？",
   "@attachmentReminderModalMessage": {
     "type": "text",
     "placeholders_order": [
@@ -5004,7 +5004,7 @@
       "keyword": {}
     }
   },
-  "spamReports": "迷惑メールレポート",
+  "spamReports": "迷惑メールの通知",
   "@spamReports": {
     "type": "text",
     "placeholders_order": [],
@@ -5016,7 +5016,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "spamReportToggleDescription": "迷惑メールレポートを有効にする",
+  "spamReportToggleDescription": "迷惑メールの通知を有効にする",
   "@spamReportToggleDescription": {
     "type": "text",
     "placeholders_order": [],
@@ -5060,7 +5060,7 @@
       "count": {}
     }
   },
-  "defaultIdentitySetupSuccessful": "デフォルトのアイデンティティを設定しました",
+  "defaultIdentitySetupSuccessful": "既定のアイデンティティを設定しました",
   "@defaultIdentitySetupSuccessful": {
     "type": "text",
     "placeholders_order": [],
@@ -5655,7 +5655,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "areYouSureYouWantToDeleteTheLabel": "ラベル「{labelName}」を削除してもよろしいですか?",
+  "areYouSureYouWantToDeleteTheLabel": "ラベル「{labelName}」を削除してもよろしいですか？",
   "@areYouSureYouWantToDeleteTheLabel": {
     "type": "text",
     "placeholders_order": [
@@ -5813,7 +5813,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "signInWithLinkTitle": "このリンクでサインインしますか?",
+  "signInWithLinkTitle": "このリンクでサインインしますか？",
   "@signInWithLinkTitle": {
     "type": "text",
     "placeholders_order": [],
@@ -6055,7 +6055,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "removeYourAccessTitle": "自分のアクセス権を削除しますか?",
+  "removeYourAccessTitle": "自分のアクセス権を削除しますか？",
   "@removeYourAccessTitle": {
     "type": "text",
     "placeholders_order": [],
@@ -6221,7 +6221,7 @@
       "emailAddress": {}
     }
   },
-  "removeDelegateAccessTitle": "代理人のアクセス権を削除しますか?",
+  "removeDelegateAccessTitle": "代理人のアクセス権を削除しますか？",
   "@removeDelegateAccessTitle": {
     "type": "text",
     "placeholders_order": [],
