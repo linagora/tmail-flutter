@@ -24,14 +24,20 @@ LinagoraAttachmentDriveState saveToDriveChipState(
   final emailKey = chip.emailKey;
   final blobId = chip.blobId;
   ref.watch(driveEmailShownProvider(emailKey));
-  final activity = ref.watch(driveSaveSessionProvider(key))['$emailKey/$blobId'];
+  final activities = ref.watch(driveSaveSessionProvider(key));
+  final activity = activities['$emailKey/$blobId'];
   // Only a started upload is Saving; a queued save waits on its pre-save LOOKUP.
   if (activity == BlobActivity.saving) return LinagoraAttachmentDriveState.saving;
   final emailResults = ref.watch(saveToDriveResultsProvider)[emailKey];
   final result = emailResults?.blobs[blobId];
   if (result?.showsSaved == true) return LinagoraAttachmentDriveState.saved;
+  final checkingKeys = ref.watch(driveLookupSessionProvider(key));
   final checking = result is BlobNotConfirmedResult ||
-      ref.watch(driveLookupSessionProvider(key)).contains(emailKey) ||
+      checkingKeys.contains(emailKey) ||
+      checkingKeys.contains('$emailKey/$blobId') ||
+      // A queued file waits only on a LOOKUP run for a file of its email in this save queue.
+      (activity == BlobActivity.queued &&
+          checkingKeys.any((checkKey) => checkKey.startsWith('$emailKey/') && activities.containsKey(checkKey))) ||
       (!ref.watch(driveLookupAskedProvider(key)).contains(emailKey) &&
           isLookupDueOnOpen(
             hasKeyword: chip.hasKeyword,

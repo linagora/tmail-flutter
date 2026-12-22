@@ -73,11 +73,15 @@ void main() {
             session: account.session,
             accountId: account.accountId,
             emailId: EmailId(Id('email-1')),
-            blobIds: [Id('blob-1')],
+            blobIds: [Id('blob-1'), Id('blob-2')],
             keywords: {savedToDriveKeyword: true},
           ),
         );
     expect(container.read(chipState), LinagoraAttachmentDriveState.checking);
+    expect(
+      container.read(saveToDriveChipStateProvider(key, DriveChipKey(emailKey: emailKey, blobId: 'blob-2'))),
+      LinagoraAttachmentDriveState.checking,
+    );
 
     pending.complete(DriveLookupAnswered({'${account.accountId.id.value}:email-1:blob-1': null}, const {}));
     await Future<void>.delayed(Duration.zero);
@@ -99,6 +103,24 @@ void main() {
     container.listen(chipState, (_, _) {});
 
     expect(container.read(chipState), LinagoraAttachmentDriveState.checking);
+  });
+
+  test('is checking only on the file a LOOKUP was asked for', () {
+    client.lookupAnswers.add(Completer<DriveLookupAnswer>().future);
+    container.listen(driveLookupSessionProvider(key), (_, _) {});
+    final otherChip = saveToDriveChipStateProvider(key, DriveChipKey(emailKey: emailKey, blobId: 'blob-2'));
+    final lookup = container.read(driveLookupSessionProvider(key).notifier)
+      ..register(DriveLookupTarget(
+        session: account.session,
+        accountId: account.accountId,
+        emailId: EmailId(Id('email-1')),
+        blobIds: [Id('blob-1'), Id('blob-2')],
+      ));
+
+    unawaited(lookup.ensure(emailKey, forBlob: '$emailKey/blob-1'));
+
+    expect(container.read(chipState), LinagoraAttachmentDriveState.checking);
+    expect(container.read(otherChip), LinagoraAttachmentDriveState.idle);
   });
 
   group('LOOKUP due on open', () {
