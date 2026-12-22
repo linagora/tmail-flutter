@@ -11,23 +11,7 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/email
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 
-class _RecordingToast extends Fake implements AppToast {
-  static const _kinds = {
-    #showToastSuccessMessage: 'success',
-    #showToastWarningMessage: 'warning',
-    #showToastErrorMessage: 'error',
-  };
-
-  final messages = <String>[];
-
-  // Records calls by name so the fake skips the wide AppToast signatures.
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    final kind = _kinds[invocation.memberName];
-    if (kind == null) return super.noSuchMethod(invocation);
-    messages.add('$kind:${invocation.positionalArguments[1]}');
-  }
-}
+import '../recording_toast.dart';
 
 void main() {
   final l = AppLocalizations();
@@ -95,10 +79,10 @@ void main() {
     ),
   ];
 
-  late _RecordingToast toast;
+  late RecordingToast toast;
 
   setUp(() {
-    toast = _RecordingToast();
+    toast = RecordingToast();
     Get.put<AppToast>(toast);
     Get.put(ImagePaths());
     Get.put(ResponsiveUtils());

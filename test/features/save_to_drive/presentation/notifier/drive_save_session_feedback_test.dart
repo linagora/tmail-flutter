@@ -37,24 +37,8 @@ import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
+import '../recording_toast.dart';
 import 'drive_save_session_fakes.dart';
-
-class _RecordingToast extends Fake implements AppToast {
-  static const _kinds = {
-    #showToastSuccessMessage: 'success',
-    #showToastWarningMessage: 'warning',
-    #showToastErrorMessage: 'error',
-  };
-
-  final messages = <String>[];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    final kind = _kinds[invocation.memberName];
-    if (kind == null) return super.noSuchMethod(invocation);
-    messages.add('$kind:${invocation.positionalArguments[1]}');
-  }
-}
 
 class _GatedBlobAccessApi extends FakeUnauthenticatedBlobAccessApi {
   _GatedBlobAccessApi(this._gate);
@@ -88,14 +72,14 @@ void main() {
   final sessionProvider = driveSaveSessionProvider(scopeKey);
   final first = makeSaveTarget(account, 'blob-1');
 
-  late _RecordingToast toast;
+  late RecordingToast toast;
   late FakeDriveIntentClient client;
   late FakeUnauthenticatedBlobAccessApi blobAccess;
   late ProviderSubscription<Object?> view;
   ProviderContainer? openContainer;
 
   setUp(() {
-    toast = _RecordingToast();
+    toast = RecordingToast();
     Get.put<AppToast>(toast);
     Get.put(ImagePaths());
     Get.put(ResponsiveUtils());
