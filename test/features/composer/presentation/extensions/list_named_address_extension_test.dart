@@ -72,5 +72,16 @@ void main() {
       expect(result.length, 1);
       expect(result.first.emailAddress, 'test@example.com');
     });
+
+    test('keeps a quoted local part holding "+" whole when the name is empty', () {
+      final namedList = [
+        NamedAddress(name: '', address: '"john+doe smith"@example.com'),
+      ];
+
+      final result = namedList.toFilteredEmailAddressList([]);
+
+      expect(result.single.name, isNull);
+      expect(result.single.email, equals('"john+doe smith"@example.com'));
+    });
   });
 }

@@ -188,6 +188,30 @@ void main() {
       expect(mailAddress.asEncodedString(), equals("user+test-_.%21~%27%28%29%20@domain.com"));
     });
 
+    test('asEncodedString() should keep a quoted local part holding "+" unchanged', () {
+      for (final address in ['"+"@a', '"john+doe smith"@example.com']) {
+        final mailAddress = MailAddress.validateAddress(address);
+        final encoded = mailAddress.asEncodedString();
+
+        expect(encoded, equals(mailAddress.asString()));
+        expect(MailAddress.validateAddress(encoded), equals(mailAddress));
+      }
+    });
+
+    test('a quoted local part holding "+" should have no details', () {
+      final mailAddress = MailAddress.validateAddress('"john+doe smith"@example.com');
+      expect(mailAddress.getLocalPartDetails(), isNull);
+      expect(mailAddress.getLocalPartWithoutDetails(), equals('"john+doe smith"'));
+      expect(mailAddress.stripDetails(), equals(mailAddress));
+    });
+
+    test('asEncodedString() should still encode a quote in the details of an unquoted local part', () {
+      final mailAddress = MailAddress.validateAddress('user+a"b"@domain.com');
+
+      expect(mailAddress.getLocalPartDetails(), equals('a"b"'));
+      expect(mailAddress.asEncodedString(), equals('user+a%22b%22@domain.com'));
+    });
+
     test('getLocalPartDetails() should work', () {
       final mailAddress = MailAddress.validateAddress("user+details@domain.com");
       expect(mailAddress.getLocalPartDetails(), equals("details"));
