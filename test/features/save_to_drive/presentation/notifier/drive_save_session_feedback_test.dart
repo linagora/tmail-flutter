@@ -482,6 +482,24 @@ void main() {
     expect(pillOf(l), findsNothing);
   });
 
+  savingTest('a toast that throws does not block the next email', (tester) async {
+    await pumpApp(tester);
+    final container = makeContainer();
+    await Get.delete<AppToast>();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
+    client.outcomes['blob-2'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2', emailId: 'email-2'));
+    await flush(tester);
+
+    expect(client.uploadedBlobIds, ['blob-1', 'blob-2']);
+    expect(container.read(sessionProvider), isEmpty);
+  });
+
   savingTest('a run that ends on a LOOKUP hit still offers Organize', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
