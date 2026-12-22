@@ -8,8 +8,7 @@ import '../../utils/test_timeouts.dart';
 import '../../utils/wait_for_condition.dart';
 import 'save_to_drive_e2e_scenario.dart';
 
-/// M4 unhappy paths. Each case has its own three-file email; the denied case runs last
-/// because it ends Save for the rest of the session.
+/// M4 unhappy paths. Each case has its own three-file email.
 class SaveAllFailuresScenario extends SaveToDriveE2eScenario {
   SaveAllFailuresScenario(super.$, super.robots);
 
