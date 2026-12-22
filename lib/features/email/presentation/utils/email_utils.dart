@@ -105,9 +105,10 @@ class EmailUtils {
   /// The http(s) links of the header, in order: the entries in angle brackets
   /// that are themselves an http(s) URL with a host, not any `http` text inside
   /// another entry (`<mailto:unsub-http@host>`). The bare http(s) words of the
-  /// text may be anything, such as a help page, so they count only when no entry
-  /// in angle brackets is an http(s) or mailto link. Links inside comments never
-  /// count.
+  /// text may be anything, such as a help page, so an `<http(s)://...>` hides
+  /// them, and so does a lower-case `<mailto:...>` with a valid address when it
+  /// is the first of [mailtoLinks], the one the app opens. No other entry does.
+  /// Links inside comments never count.
   static List<String> _extractHttpLinksFromListUnsubscribe(_ListUnsubscribeUrls urls, List<String> mailtoLinks) {
     final bracketedLinks = urls.bracketed.where(_isHttpUrl).toList();
     return bracketedLinks.isNotEmpty || _isUsableBracketedMailto(urls, mailtoLinks)
