@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -11,11 +12,13 @@ import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/unsigned_int.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:model/email/attachment.dart';
+import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/email/presentation/controller/single_email_controller.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/attachment_item_widget.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_attachments_widget.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_progress_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/drive_save_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/widgets/save_to_drive_attachment_chip.dart';
@@ -65,6 +68,8 @@ void main() {
     bool inScope = true,
     SaveToDriveAvailability? availability,
     List<Attachment>? attachments,
+    Locale locale = const Locale('en'),
+    VoidCallback? onTapDownloadAllButton,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -76,7 +81,12 @@ void main() {
       child: DefaultAssetBundle(
         bundle: _SvgBundle(),
         child: MaterialApp(
-          localizationsDelegates: const [AppLocalizationsDelegate()],
+          locale: locale,
+          supportedLocales: [locale],
+          localizationsDelegates: const [
+            AppLocalizationsDelegate(),
+            ...GlobalMaterialLocalizations.delegates,
+          ],
           home: Scaffold(
             body: SingleChildScrollView(
               child: DriveSaveScope(
@@ -88,6 +98,8 @@ void main() {
                   responsiveUtils: ResponsiveUtils(),
                   imagePaths: ImagePaths(),
                   email: email,
+                  showDownloadAllAttachmentsButton: onTapDownloadAllButton != null,
+                  onTapDownloadAllButton: onTapDownloadAllButton,
                 ),
               ),
             ),
@@ -152,4 +164,47 @@ void main() {
     expect(chips, findsNWidgets(2));
     expect(tester.getTopLeft(chips.at(1)).dx, tester.getTopLeft(chips.at(0)).dx);
   });
+
+  testWidgets('narrow header fits Stop saving and Download all with large text', (tester) async {
+    await _loadAppFont();
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const screenWidth = 360.0;
+    const horizontalPadding = 16.0;
+    await pump(
+      tester,
+      size: const Size(screenWidth, 800),
+      email: shownEmail,
+      attachments: [
+        for (var i = 0; i < 12; i++)
+          Attachment(name: 'file-$i.pdf', blobId: Id('blob-$i'), size: UnsignedInt(10)),
+      ],
+      locale: const Locale('fr'),
+      onTapDownloadAllButton: () {},
+    );
+    ProviderScope.containerOf(tester.element(find.byType(EmailAttachmentsWidget)))
+        .read(driveSaveProgressProvider(
+          DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1'),
+        ).notifier)
+        .publish({
+      '${account.accountId.id.value}:email-1': const SaveQueueProgress(done: 10, total: 12),
+    });
+    await tester.pump();
+
+    expect(find.text('10/12'), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey(UiKeys.downloadAllAttachmentsButton))).right,
+      lessThanOrEqualTo(screenWidth - horizontalPadding),
+    );
+  });
 }
+
+/// The default test font is wider than the app font and would overflow too early.
+Future<void> _loadAppFont() => (FontLoader('packages/linagora_design_flutter/TwakeInter')
+      ..addFont(rootBundle.load(
+        'packages/linagora_design_flutter/assets/fonts/TwakeInter-Regular.ttf',
+      ))
+      ..addFont(rootBundle.load(
+        'packages/linagora_design_flutter/assets/fonts/TwakeInter-Medium.ttf',
+      )))
+    .load();
