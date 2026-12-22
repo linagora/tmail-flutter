@@ -6832,5 +6832,39 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "organize": "Sắp xếp",
+  "@organize": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveTo": "Lưu vào",
+  "@saveTo": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "movedToDrive": "Đã di chuyển trong Drive",
+  "@movedToDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotOpenOrganize": "Không thể mở mục Sắp xếp",
+  "@couldNotOpenOrganize": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "movedTo": "Đã chuyển đến {path}",
+  "@movedTo": {
+    "type": "text",
+    "placeholders_order": [
+      "path"
+    ],
+    "placeholders": {
+      "path": {}
+    }
   }
 }

@@ -6826,5 +6826,39 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "organize": "Organiser",
+  "@organize": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveTo": "Enregistrer dans",
+  "@saveTo": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "movedToDrive": "Déplacé dans Drive",
+  "@movedToDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotOpenOrganize": "Impossible d’ouvrir « Organiser »",
+  "@couldNotOpenOrganize": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "movedTo": "Déplacé vers {path}",
+  "@movedTo": {
+    "type": "text",
+    "placeholders_order": [
+      "path"
+    ],
+    "placeholders": {
+      "path": {}
+    }
   }
 }

@@ -6553,5 +6553,39 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "organize": "Цэгцлэх",
+  "@organize": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "saveTo": "Энд хадгалах",
+  "@saveTo": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "movedToDrive": "Drive дотор зөөв",
+  "@movedToDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "couldNotOpenOrganize": "Цэгцлэх цонхыг нээж чадсангүй",
+  "@couldNotOpenOrganize": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "movedTo": "{path} руу зөөв",
+  "@movedTo": {
+    "type": "text",
+    "placeholders_order": [
+      "path"
+    ],
+    "placeholders": {
+      "path": {}
+    }
   }
 }
