@@ -1,3 +1,16 @@
+## [0.45.3] - 2026-12-22
+### Added
+- #5249 Organize saved attachments into another folder with Drive MOVE
+
+### Fixed
+- #4791 Show Checking on attachment chips from the first frame on open
+- #5348 Show Checking only on the chip being saved
+- Keep a late auth error from resetting the sign-in page on mobile
+
+### Changed
+- #5261 Android Back keeps a dialog open when the dialog refuses to close
+- Translate vi, ru, fr, mn
+
 ## [0.45.2] - 2026-12-22
 ### Added
 - #5326 Let owners choose if delegates send as them or on their behalf
