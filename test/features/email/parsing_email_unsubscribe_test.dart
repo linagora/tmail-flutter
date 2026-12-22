@@ -217,6 +217,39 @@ void main() {
       }
     });
 
+    test('parsingUnsubscribe keeps a bare http link next to an angle-bracketed mailto link that the app cannot use', () {
+      for (final mailto in [
+        '<mailto:u@h.com\u200B>',
+        '<mailto:désabo@h.fr>',
+        '<mailto:%zz@h.com>',
+        '<mai\u200Blto:u@h.com>',
+        '<mailto:>',
+        '<mailto:?subject=unsub>',
+        '<mailto:null>',
+        '<mailto:{{unsub}}>',
+        '<mailto:u@h.com%2Cnull>',
+        '(mailto:help@h.com), <mailto:u@h.com>',
+        'mailto:help@h.com, <mailto:u@h.com>',
+      ]) {
+        expect(EmailUtils.parsingUnsubscribe('$mailto, https://h.com/u')!.httpLinks, ['https://h.com/u'], reason: mailto);
+      }
+    });
+
+    test('parsingUnsubscribe ignores a bare http link next to an angle-bracketed mailto link that the app can use', () {
+      for (final mailto in [
+        '<mailto:u@h.com>',
+        '< mailto:u@h.com >',
+        '<\u200Bmailto:u@h.com>',
+        '<mailto:u%40h.com>',
+        '<mailto:u+id=1@h.com?subject=stop, please&body=x>',
+        '<mailto:u@h.com%2Cv@h.com>',
+        '<mailto:u@localhost>',
+        '<Unsubscribe> <mailto:u@h.com> <mailto:>',
+      ]) {
+        expect(EmailUtils.parsingUnsubscribe('$mailto, https://h.com/u')!.httpLinks, isEmpty, reason: mailto);
+      }
+    });
+
     test('parsingUnsubscribe reads zero-width characters around a bare http link as whitespace', () {
       for (final blank in ['\u200B', '\u200C', '\u200D', '\uFEFF']) {
         expect(

@@ -86,7 +86,10 @@ class EmailUtils {
       .toList();
     log('EmailUtils::parsingUnsubscribe:listMailtoLinks: $listMailtoLinks');
 
-    final listHttpLinks = _extractHttpLinksFromListUnsubscribe(listUnsubscribe);
+    final listHttpLinks = _extractHttpLinksFromListUnsubscribe(
+      _ListUnsubscribeScanner(listUnsubscribe).readUrls(),
+      listMailtoLinks,
+    );
     log('EmailUtils::parsingUnsubscribe:listHttpLinks: $listHttpLinks');
 
     if (listMailtoLinks.isNotEmpty || listHttpLinks.isNotEmpty) {
@@ -105,13 +108,22 @@ class EmailUtils {
   /// text may be anything, such as a help page, so they count only when no entry
   /// in angle brackets is an http(s) or mailto link. Links inside comments never
   /// count.
-  static List<String> _extractHttpLinksFromListUnsubscribe(String listUnsubscribe) {
-    final urls = _ListUnsubscribeScanner(listUnsubscribe).readUrls();
+  static List<String> _extractHttpLinksFromListUnsubscribe(_ListUnsubscribeUrls urls, List<String> mailtoLinks) {
     final bracketedLinks = urls.bracketed.where(_isHttpUrl).toList();
-    final hasBracketedMailto = urls.bracketed.any((url) => url.startsWith('mailto:'));
-    return bracketedLinks.isNotEmpty || hasBracketedMailto
+    return bracketedLinks.isNotEmpty || _isUsableBracketedMailto(urls, mailtoLinks)
       ? bracketedLinks
       : urls.bare.where(_isHttpUrl).toList();
+  }
+
+  /// Whether the first of [mailtoLinks], which stop at the first comma, is in
+  /// angle brackets and opens the composer with valid recipients only.
+  static bool _isUsableBracketedMailto(_ListUnsubscribeUrls urls, List<String> mailtoLinks) {
+    final mailtoLink = mailtoLinks.firstOrNull;
+    if (mailtoLink == null || !urls.bracketed.any((url) => url.split(',').first == mailtoLink.trim())) {
+      return false;
+    }
+    final recipients = extractRecipientsFromMailtoLink(mailtoLink).toMailAddresses;
+    return recipients.isNotEmpty && recipients.every((recipient) => isValidEmail(recipient.email ?? ''));
   }
 
   static bool _isHttpUrl(String link) {
@@ -377,6 +389,8 @@ class EmailUtils {
   }
 }
 
+typedef _ListUnsubscribeUrls = ({List<String> bracketed, List<String> bare});
+
 /// Reads the URLs of a List-Unsubscribe header (RFC 2369) from left to right,
 /// in linear time: the body of each pair of angle brackets, and each bare
 /// http(s) URL that starts a word of the text around them. Comments are skipped,
@@ -405,7 +419,7 @@ class _ListUnsubscribeScanner {
   final List<String> _bareUrls = [];
   int _position = 0;
 
-  ({List<String> bracketed, List<String> bare}) readUrls() {
+  _ListUnsubscribeUrls readUrls() {
     while (_position < _header.length) {
       switch (_header[_position]) {
         case '(':
