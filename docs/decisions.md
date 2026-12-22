@@ -356,7 +356,14 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: Drive's MOVE page draws its own cross and Cancel, and its move-intent docs ask hosts not to add a close that bypasses its `hideCross` guard while a move runs. A host Close would duplicate the cross and could cancel a move Drive has not finished.
 - Scope: `drive_intent_web_view_modal_mobile.dart`, ADR-0118, #5261.
 
-## 2026-12-17, [Architecture] Mail reuses the Drive token across Workplace calls
+## 2026-12-22, [Architecture] Mobile ignores a signed-out session's auth error on the sign-in pages
+
+- Decision: on mobile, a `BadCredentialsException` or `RefreshTokenFailedException` that reaches the shared urgent handler on the login or Twake welcome page while no credentials are set is reported to Sentry with `will_logout=false` and ignored: no forced logout, no re-route. The Twake welcome page's own session load is never ignored, and the login page handles its own, so a rejected sign-in still logs out. Web is unchanged.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5343.
+- Why: a late 401 from the session that just signed out re-routed to the sign-in page and reset it mid sign-in. ADR-0107's forced logout on a dead refresh token still holds for every live session.
+- Scope: `base_controller.dart`, `twake_welcome_controller.dart`, ADR-0107.
+
+## 2026-12-22, [Architecture] Mail reuses the Drive token across Workplace calls
 
 - Decision: Mail keeps the last exchanged Drive token in memory for one Drive server and reuses it for every bearer call. A token Drive refuses (`403` on `/intents`, `400` `Expired token` or `Invalid JWT token` elsewhere) is dropped, one exchange replaces it and the refused request is sent again once. `WorkplaceAccessModeRunner` owns the token, `WorkplaceRequestExecutor` catches refusals, and every session end clears it through the session-end registry. Details in ADR-0125.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5344.

@@ -27,7 +27,6 @@ import 'package:tmail_ui_user/features/caching/caching_manager.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/bridge/account_not_found_reporter.dart';
 import 'package:tmail_ui_user/features/email/presentation/bindings/mdn_interactor_bindings.dart';
 import 'package:tmail_ui_user/features/home/domain/extensions/session_extensions.dart';
-import 'package:tmail_ui_user/features/home/domain/state/get_session_state.dart';
 import 'package:tmail_ui_user/features/login/data/network/config/oidc_constant.dart';
 import 'package:tmail_ui_user/features/login/data/network/interceptors/authorization_interceptors.dart';
 import 'package:tmail_ui_user/features/login/domain/exceptions/logout_exception.dart';
@@ -190,7 +189,7 @@ abstract class BaseController extends GetxController
     logWarning('$runtimeType::handleUrgentExceptionOnMobile():Failure: $failure | Exception: $exception');
     if (exception is ConnectionError) {
       _handleConnectionErrorException();
-    } else if (_isStaleAuthErrorOnSignInRoute(failure, exception)) {
+    } else if (_isStaleAuthErrorOnSignInRoute(exception)) {
       logError(
         '$runtimeType::handleUrgentExceptionOnMobile: will_logout=false | '
         'ignored ${exception.runtimeType} on ${Get.currentRoute}',
@@ -204,9 +203,7 @@ abstract class BaseController extends GetxController
   }
 
   // A signed-out session's late 401 must not re-route, it would reset the sign-in page.
-  bool _isStaleAuthErrorOnSignInRoute(Failure? failure, Exception? exception) {
-    // A live controller's own session load is never stale.
-    if (failure is GetSessionFailure && !isClosed) return false;
+  bool _isStaleAuthErrorOnSignInRoute(Exception? exception) {
     final isAuthError = exception is BadCredentialsException ||
         exception is RefreshTokenFailedException;
     final route = Get.currentRoute;
