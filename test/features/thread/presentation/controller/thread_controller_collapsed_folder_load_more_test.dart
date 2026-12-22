@@ -22,6 +22,7 @@ import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:model/email/presentation_email.dart';
+import 'package:model/extensions/presentation_email_extension.dart';
 import 'package:model/extensions/presentation_mailbox_extension.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:model/mailbox/select_mode.dart';
@@ -591,6 +592,74 @@ void main() {
         );
       });
 
+      group('load-more of a folder already read to its end', () {
+        Future<bool> canLoadMoreAfterRefresh({
+          required List<PresentationEmail> listed,
+          required List<PresentationEmail> refreshed,
+          required EmailChangeResponse changes,
+        }) async {
+          final controller = createController();
+          answerRefresh(refreshed, changes: changes);
+          await startAndList(controller, listed);
+          controller.canLoadMore = false;
+          await pushEmailStateChange();
+          return controller.canLoadMore;
+        }
+
+        final reply = makeEmails(1, from: 100, threadOf: (_) => 'thread0');
+        final newThread = makeEmails(1, from: 100);
+        final cases = <({
+          String name,
+          int listedCount,
+          FromListedRows<List<PresentationEmail>> refreshed,
+          FromListedRows<EmailChangeResponse> changes,
+          bool canLoadMore,
+        })>[
+          (
+            name: 'stays off when a reply lands in a listed thread',
+            listedCount: pageSize,
+            refreshed: (listed) => [...reply, ...listed.skip(1)],
+            changes: (_) => EmailChangeResponse(created: [reply.first.toEmail()]),
+            canLoadMore: false,
+          ),
+          (
+            name: 'turns on when the session get limit kept the refresh below the listed count',
+            listedCount: 600,
+            refreshed: (listed) => listed.take(500).toList(),
+            changes: (listed) => EmailChangeResponse(updated: [listed.first.toEmail()]),
+            canLoadMore: true,
+          ),
+          (
+            name: 'stays off when the session get limit capped a refresh that came back short',
+            listedCount: 600,
+            refreshed: (listed) => listed.take(10).toList(),
+            changes: (listed) => EmailChangeResponse(destroyed: listed.skip(10).map((email) => email.id!).toList()),
+            canLoadMore: false,
+          ),
+          (
+            name: 'turns on when a new thread pushes the oldest listed one past the refresh',
+            listedCount: pageSize,
+            refreshed: (listed) => [...newThread, ...listed.take(pageSize - 1)],
+            changes: (_) => EmailChangeResponse(created: [newThread.first.toEmail()]),
+            canLoadMore: true,
+          ),
+        ];
+
+        for (final refreshCase in cases) {
+          test(refreshCase.name, () async {
+            final listed = makeEmails(refreshCase.listedCount);
+            expect(
+              await canLoadMoreAfterRefresh(
+                listed: listed,
+                refreshed: refreshCase.refreshed(listed),
+                changes: refreshCase.changes(listed),
+              ),
+              refreshCase.canLoadMore,
+            );
+          });
+        }
+      });
+
       test('sends again a page dropped by the refresh, after the refreshed rows', () async {
         final listed = makeEmails(pageSize);
         final refreshed = makeEmails(pageSize + 2, from: 100);
@@ -770,3 +839,5 @@ void main() {
     });
   });
 }
+
+typedef FromListedRows<T> = T Function(List<PresentationEmail> listed);
