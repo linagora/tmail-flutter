@@ -194,10 +194,20 @@ void main() {
 
     test('parsingUnsubscribe reads zero-width characters around an http link as whitespace', () {
       for (final blank in ['\u200B', '\u200C', '\u200D', '\uFEFF']) {
-        final header = '${blank}https://a.com/u${blank}https://b.com/u, <${blank}https://c.com/u>';
+        final header = '${blank}https://a.com/u${blank}https://b.com/u, <${blank}https://c.com/u${blank}>';
         expect(
           EmailUtils.parsingUnsubscribe(header)!.httpLinks,
           ['https://c.com/u', 'https://a.com/u', 'https://b.com/u'],
+          reason: 'U+${blank.codeUnitAt(0).toRadixString(16)}',
+        );
+      }
+    });
+
+    test('parsingUnsubscribe drops zero-width characters inside an angle-bracketed http link', () {
+      for (final blank in ['\u200B', '\u200C', '\u200D', '\uFEFF']) {
+        expect(
+          EmailUtils.parsingUnsubscribe('<$blank https://c.com/${blank}u $blank>')!.httpLinks,
+          ['https://c.com/u'],
           reason: 'U+${blank.codeUnitAt(0).toRadixString(16)}',
         );
       }

@@ -389,7 +389,8 @@ class _ListUnsubscribeScanner {
   /// Whitespace, with the zero-width characters that `\s` leaves out.
   static const String _blank = r'\s\u200B-\u200D';
 
-  static final RegExp _leadingBlanks = RegExp('^[$_blank]+');
+  /// Never valid in a URL. `trim()` drops only U+FEFF, and only at the ends.
+  static final RegExp _zeroWidth = RegExp(r'[\u200B-\u200D\uFEFF]');
 
   static final RegExp _bareUrl = RegExp('https?://[^,<>$_blank]+', caseSensitive: false);
 
@@ -441,7 +442,7 @@ class _ListUnsubscribeScanner {
   void _readBracketedUrl() {
     final match = _bracketedUrl.matchAsPrefix(_header, _position);
     if (match != null) {
-      _bracketedUrls.add(match.group(1)!.trim().replaceFirst(_leadingBlanks, ''));
+      _bracketedUrls.add(match.group(1)!.replaceAll(_zeroWidth, '').trim());
     }
     _position = match?.end ?? _position + 1;
   }
