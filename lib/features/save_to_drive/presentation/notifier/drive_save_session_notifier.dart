@@ -99,8 +99,7 @@ class DriveSaveSession extends _$DriveSaveSession {
     final queue = _queues[emailKey];
     if (queue == null) return;
     if (_pumping && identical(queue, _queues.values.first)) {
-      queue.userStop = true;
-      _returnPendingToIdle(queue);
+      _setIdle(queue.stopByUser());
       queue.cancel.cancel();
     } else {
       _discard(queue);
@@ -130,7 +129,7 @@ class DriveSaveSession extends _$DriveSaveSession {
   void _finishQueue(EmailSaveQueue queue) {
     _queues.remove(queue.emailKey);
     if (!ref.mounted) return;
-    _returnPendingToIdle(queue);
+    _setIdle(queue.dropPending());
     _announceSafely(queue);
     _publishProgress();
   }
@@ -149,23 +148,22 @@ class DriveSaveSession extends _$DriveSaveSession {
       } else {
         logError('DriveSaveSession::session: failed', exception: error, stackTrace: stack);
       }
-      queue.firstCause ??= SaveToDriveFailureCause.unreachable;
+      queue.failSession();
     }
   }
 
   Future<void> _runQueue(EmailSaveQueue queue, WorkplaceAccessSession? session) async {
     while (_canRun(queue)) {
-      final item = queue.pending.removeFirst();
+      final item = queue.take();
       await _runOne(queue, item, session);
       if (!ref.mounted) return;
-      state = {...state}..remove(item.target.blobKey);
-      queue.done++;
+      _setIdle([item]);
       _publishProgress();
     }
   }
 
   bool _canRun(EmailSaveQueue queue) =>
-      ref.mounted && queue.pending.isNotEmpty && !queue.cancel.isCancelled;
+      ref.mounted && queue.hasPending && !queue.cancel.isCancelled;
 
   /// Never throws, so one failed save cannot stop the saves queued behind it.
   Future<void> _runOne(
@@ -180,7 +178,7 @@ class DriveSaveSession extends _$DriveSaveSession {
       final repository = ref.read(savedToDriveKeywordRepositoryProvider);
       // Still queued while Drive is asked: a hit must be able to mark it saved.
       if (await _isSavedAlready(queue, target, results)) {
-        if (queue.cancel.isCancelled && ref.mounted) queue.notSaved++;
+        queue.cancel.isCancelled ? queue.cut() : queue.foundSaved();
         return;
       }
       if (!ref.mounted) return;
@@ -189,7 +187,7 @@ class DriveSaveSession extends _$DriveSaveSession {
       _record(queue, item, end, results, support, repository);
     } catch (error, stack) {
       logError('DriveSaveSession::run: failed', exception: error, stackTrace: stack);
-      if (ref.mounted) queue.notSaved++;
+      queue.cut();
     }
   }
 
@@ -207,18 +205,18 @@ class DriveSaveSession extends _$DriveSaveSession {
     if (end.marksUnsupported) support.markUnsupported(WorkplaceAction.upload);
     if (end.marksDriveMissing) support.markUnsupported(WorkplaceAction.lookup);
     if (outcome != null) _writeOutcome(results, target, outcome, item.generation);
-    // Left the view or an urgent error took over: no toast, so it is not counted.
-    if (end is! SaveOneSilent) queue.count(outcome, end.cause);
+    SavedInRun? saved;
     if (outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced) {
-      _markEmailSaved(repository, target);
       final scope = EmailResultsScope(
         accountId: target.accountId,
         emailKey: target.emailKey,
         generation: item.generation,
       );
-      final saved = SavedInRun.of(scope, target.attachment.blobId!.value, outcome!);
-      if (saved != null) queue.savedFiles.add(saved);
+      saved = SavedInRun.of(scope, target.attachment.blobId!.value, outcome!);
     }
+    // Ended before the keyword write, so a throw there cannot change the count.
+    queue.ended(end, saved);
+    if (saved != null) _markEmailSaved(repository, target);
     if (ref.mounted) _stopOnFatalCause(queue, end.cause);
   }
 
@@ -230,27 +228,20 @@ class DriveSaveSession extends _$DriveSaveSession {
       SaveToDriveFailureCause.unavailable,
     };
     if (!fatal.contains(cause)) return;
-    queue.stopCause = cause;
-    _returnPendingToIdle(queue);
+    _setIdle(queue.stopOn(cause!));
     for (final waiting in _queues.values.where((other) => !identical(other, queue)).toList()) {
       _discard(waiting);
     }
   }
 
-  /// The files a stop returns to idle count as not saved.
-  void _returnPendingToIdle(EmailSaveQueue queue) {
-    for (final item in queue.pending) {
+  void _setIdle(List<QueuedSave> items) {
+    for (final item in items) {
       state = {...state}..remove(item.target.blobKey);
-      queue.notSaved++;
     }
-    queue.pending.clear();
   }
 
   void _discard(EmailSaveQueue queue) {
-    for (final item in queue.pending) {
-      state = {...state}..remove(item.target.blobKey);
-    }
-    queue.pending.clear();
+    _setIdle(queue.discard());
     queue.cancel.cancel();
     _queues.remove(queue.emailKey);
   }
@@ -278,12 +269,12 @@ class DriveSaveSession extends _$DriveSaveSession {
     if (context == null || !context.mounted) return;
     final summary = queue.summary;
     if (summary.isEmpty) return;
-    final onOrganize = _organizeCallback(context, List.of(queue.savedFiles));
+    final onOrganize = _organizeCallback(context, queue.savedFiles);
     if (summary.counted == 1 && !summary.userStop) {
       showSaveOneFeedback(
         context,
         outcome: queue.lastOutcome,
-        cause: queue.firstCause,
+        cause: summary.cause,
         onOrganize: onOrganize,
       );
     } else {

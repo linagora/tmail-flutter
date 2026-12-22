@@ -11,6 +11,9 @@ import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
+import 'package:tmail_ui_user/features/email/domain/repository/email_repository.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_access_exceptions.dart';
@@ -66,6 +69,17 @@ class _FailingExchangeRunner extends Fake implements WorkplaceAccessModeRunner {
       throw WorkplaceTokenUnavailableException('token exchange failed');
 }
 
+class _ThrowingKeywordRepository extends Fake implements EmailRepository {
+  @override
+  Future<void> addLabelToEmail(
+    Session session,
+    AccountId accountId,
+    EmailId emailId,
+    KeyWordIdentifier labelKeyword,
+  ) =>
+      throw StateError('keyword repository');
+}
+
 void main() {
   final account = ActiveAccount.personal(DelegationFixtures.session());
   final scopeKey = DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1');
@@ -113,11 +127,15 @@ void main() {
     return AppLocalizations.of(context);
   }
 
-  ProviderContainer makeContainer({WorkplaceAccessModeRunner? runner, bool hasDrive = true}) {
+  ProviderContainer makeContainer({
+    WorkplaceAccessModeRunner? runner,
+    bool hasDrive = true,
+    EmailRepository? keywords,
+  }) {
     final container = ProviderContainer.test(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
-        savedToDriveKeywordRepositoryProvider.overrideWithValue(FakeKeywordEmailRepository()),
+        savedToDriveKeywordRepositoryProvider.overrideWithValue(keywords ?? FakeKeywordEmailRepository()),
         workplaceAccessModeRunnerProvider.overrideWithValue(
           runner ?? FakeWorkplaceAccessModeRunner(),
         ),
@@ -175,6 +193,19 @@ void main() {
     expect(toast.messages, isEmpty);
     expect(pillOf(l), findsOneWidget);
     expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-1']?.showsSaved, isTrue);
+  });
+
+  savingTest('a keyword write that throws at once does not count the saved file twice', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer(keywords: _ThrowingKeywordRepository());
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(find.text(l.savedToTwakeDrive), findsOneWidget);
+    expect(pillOf(l), findsOneWidget);
   });
 
   savingTest('a size mismatch ends with the upload failure toast', (tester) async {

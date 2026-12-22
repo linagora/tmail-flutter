@@ -1,6 +1,7 @@
 import 'dart:collection';
 
 import 'package:equatable/equatable.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_one_end.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_failure_cause.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_in_run.dart';
@@ -46,58 +47,119 @@ class SaveRunSummary with EquatableMixin {
       [saved, savedUnreferenced, notSaved, notConfirmed, cause, userStop, stopped];
 }
 
-/// The files of one email that wait for, or run in, one queue run.
+/// The files of one email that wait for, or run in, one queue run. Ends each file once.
 class EmailSaveQueue {
   EmailSaveQueue(this.emailKey);
 
   final String emailKey;
-  final Queue<QueuedSave> pending = Queue();
   final DriveIntentCancelSignal cancel = DriveIntentCancelSignal();
+  bool askedDrive = false;
+
+  final Queue<QueuedSave> _pending = Queue();
+  final List<SavedInRun> _savedFiles = [];
+  int _done = 0;
+  int _total = 0;
+  int _saved = 0;
+  int _savedUnreferenced = 0;
+  int _notSaved = 0;
+  int _notConfirmed = 0;
+  bool _inHand = false;
+  bool _userStop = false;
+  SaveToDriveFailureCause? _firstCause;
+  SaveToDriveFailureCause? _stopCause;
+  DriveUploadOutcome? _lastOutcome;
+
+  bool get hasPending => _pending.isNotEmpty;
+  int get done => _done;
+  int get total => _total;
+  DriveUploadOutcome? get lastOutcome => _lastOutcome;
 
   /// The only files this run's Organize may move.
-  final List<SavedInRun> savedFiles = [];
-
-  int done = 0;
-  int total = 0;
-  int saved = 0;
-  int savedUnreferenced = 0;
-  int notSaved = 0;
-  int notConfirmed = 0;
-  bool askedDrive = false;
-  bool userStop = false;
-  SaveToDriveFailureCause? firstCause;
-  SaveToDriveFailureCause? stopCause;
-  DriveUploadOutcome? lastOutcome;
+  List<SavedInRun> get savedFiles => List.of(_savedFiles);
 
   void add(QueuedSave item) {
-    pending.add(item);
-    total++;
+    _pending.add(item);
+    _total++;
   }
 
-  /// Counts one finished file. A file that was only skipped is not counted.
-  void count(DriveUploadOutcome? outcome, SaveToDriveFailureCause? cause) {
-    lastOutcome = outcome;
-    firstCause ??= cause;
+  /// The next file, in hand until [ended], [foundSaved] or [cut].
+  QueuedSave take() {
+    _inHand = true;
+    return _pending.removeFirst();
+  }
+
+  /// A silent end is done but not counted.
+  void ended(SaveOneEnd end, SavedInRun? saved) {
+    if (!_endFile()) return;
+    if (end is! SaveOneSilent) _count(end.outcome, end.cause);
+    if (saved != null) _savedFiles.add(saved);
+  }
+
+  /// Drive already holds the file: done, not counted.
+  void foundSaved() => _endFile();
+
+  /// A Stop during the LOOKUP, or a throw: not saved.
+  void cut() {
+    if (_endFile()) _notSaved++;
+  }
+
+  bool _endFile() {
+    if (!_inHand) return false;
+    _inHand = false;
+    _done++;
+    return true;
+  }
+
+  /// The files a stop takes out of the queue count as not saved.
+  List<QueuedSave> stopByUser() {
+    _userStop = true;
+    return dropPending();
+  }
+
+  List<QueuedSave> stopOn(SaveToDriveFailureCause cause) {
+    _stopCause = cause;
+    return dropPending();
+  }
+
+  List<QueuedSave> dropPending() {
+    final dropped = discard();
+    _notSaved += dropped.length;
+    return dropped;
+  }
+
+  /// A waiting queue ends without a report.
+  List<QueuedSave> discard() {
+    final dropped = _pending.toList();
+    _pending.clear();
+    return dropped;
+  }
+
+  /// The Workplace session could not be opened or failed.
+  void failSession() => _firstCause ??= SaveToDriveFailureCause.unreachable;
+
+  void _count(DriveUploadOutcome? outcome, SaveToDriveFailureCause? cause) {
+    _lastOutcome = outcome;
+    _firstCause ??= cause;
     switch (outcome) {
       case DriveUploadSaved():
-        saved++;
+        _saved++;
       case DriveUploadSavedUnreferenced():
-        saved++;
-        savedUnreferenced++;
+        _saved++;
+        _savedUnreferenced++;
       case DriveUploadUnconfirmed():
-        notConfirmed++;
+        _notConfirmed++;
       default:
-        notSaved++;
+        _notSaved++;
     }
   }
 
   SaveRunSummary get summary => SaveRunSummary(
-        saved: saved,
-        savedUnreferenced: savedUnreferenced,
-        notSaved: notSaved,
-        notConfirmed: notConfirmed,
-        cause: userStop ? null : (stopCause ?? firstCause),
-        userStop: userStop,
-        stopped: stopCause != null,
+        saved: _saved,
+        savedUnreferenced: _savedUnreferenced,
+        notSaved: _notSaved,
+        notConfirmed: _notConfirmed,
+        cause: _userStop ? null : (_stopCause ?? _firstCause),
+        userStop: _userStop,
+        stopped: _stopCause != null,
       );
 }
