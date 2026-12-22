@@ -234,12 +234,14 @@ class DriveSaveSession extends _$DriveSaveSession {
   /// the file may be stored, so it is not confirmed. A full Drive stays definitive.
   SaveOneEnd _unconfirmedIfBackgrounded(SaveOneEnd end, bool backgrounded) {
     final outcome = end.outcome;
-    final definitive = outcome is! DriveUploadNotSaved ||
-        (outcome.reason != DriveNotSavedReason.uploadError &&
-            outcome.reason != DriveNotSavedReason.cancelled);
-    if (!backgrounded || definitive) return end;
+    if (!backgrounded || outcome is! DriveUploadNotSaved) return end;
+    final dispatchedAt = outcome.dispatchedAt;
+    final mayBeCut = outcome.reason == DriveNotSavedReason.uploadError ||
+        outcome.reason == DriveNotSavedReason.cancelled;
+    // Never sent: nothing can be stored in Drive.
+    if (dispatchedAt == null || !mayBeCut) return end;
     return SaveOneUploaded(
-      DriveUploadUnconfirmed(DriveUnconfirmedReason.backgrounded, dispatchedAt: DateTime.now()),
+      DriveUploadUnconfirmed(DriveUnconfirmedReason.backgrounded, dispatchedAt: dispatchedAt),
     );
   }
 

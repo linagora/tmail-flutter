@@ -14,11 +14,17 @@ final class DriveIntentErrored extends DriveIntentResult {
   final String? message;
   final int? status;
 
-  const DriveIntentErrored({this.message, this.status});
+  /// When posting began; null when nothing was posted.
+  final DateTime? sentAt;
+
+  const DriveIntentErrored({this.message, this.status, this.sentAt});
 }
 
 final class DriveIntentCancelledByDrive extends DriveIntentResult {
-  const DriveIntentCancelledByDrive();
+  /// When posting began; null when nothing was posted.
+  final DateTime? sentAt;
+
+  const DriveIntentCancelledByDrive({this.sentAt});
 }
 
 final class DriveIntentPageFailed extends DriveIntentResult {

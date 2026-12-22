@@ -145,11 +145,12 @@ void main() {
       expect(client.uploadedBlobIds, ['a']);
 
       backgrounded = true;
-      firstUpload.complete(DriveUploadNotSaved(reason));
+      final dispatchedAt = DateTime.now();
+      firstUpload.complete(DriveUploadNotSaved(reason, dispatchedAt: dispatchedAt));
       await tester.pump(Duration.zero);
 
       expect(firstResult(), isA<BlobNotConfirmedResult>()
-          .having((result) => result.dispatchedAt, 'dispatchedAt', isNotNull));
+          .having((result) => result.dispatchedAt, 'dispatchedAt', dispatchedAt));
       expect(lookup.recoveryOf(first.blobKey), isNotNull);
       expect(gateCalls, 1);
       expect(client.uploadedBlobIds, ['a']);
@@ -164,6 +165,21 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
   }
+
+  savingTest('a failure before the data was sent stays not saved after backgrounding', (tester) async {
+    await host(tester);
+    backgrounded = true;
+    client.outcomes['a'] = Future.value(const DriveUploadNotSaved(DriveNotSavedReason.uploadError));
+    client.outcomes['b'] = Future.value(saved);
+    session.save([first, second]);
+    await tester.pumpAndSettle();
+
+    expect(firstResult(), isNull);
+    expect(lookup.recoveryOf(first.blobKey), isNull);
+    expect(gateCalls, 0);
+    expect(client.uploadedBlobIds, ['a', 'b']);
+    await tester.pump(const Duration(seconds: 10));
+  });
 
   savingTest('quota exceeded after backgrounding is a definitive Drive-full stop', (tester) async {
     await host(tester);
