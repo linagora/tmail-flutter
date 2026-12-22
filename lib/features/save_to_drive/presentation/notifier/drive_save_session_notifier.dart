@@ -216,14 +216,18 @@ class DriveSaveSession extends _$DriveSaveSession {
     final watch = ref.read(backgroundWatcherProvider)();
     var expired = false;
     try {
-      final raw = await background.run(
-        () => _uploader.upload(target, fileCancel, run),
+      final result = await background.run(
+        // Read as the upload ends: ending the background task takes a round trip.
+        () async {
+          final end = await _uploader.upload(target, fileCancel, run);
+          return _unconfirmedIfBackgrounded(end, watch.wasBackgrounded());
+        },
         onExpire: () {
           expired = true;
           fileCancel.cancel();
         },
       );
-      return (result: _unconfirmedIfBackgrounded(raw, watch.wasBackgrounded()), expired: expired);
+      return (result: result, expired: expired);
     } finally {
       watch.stop();
       unlink();

@@ -13,6 +13,7 @@ import 'package:get/get.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
+import 'package:tmail_ui_user/features/save_to_drive/data/platform/ios_background_task.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_lookup_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
@@ -22,6 +23,7 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/foreground_gate_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/ios_background_task_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -54,6 +56,7 @@ void main() {
   late int gateCalls;
   late int watchStarts;
   late int watchStops;
+  late void Function() afterUpload;
 
   setUp(() {
     client = FakeDriveIntentClient();
@@ -62,6 +65,7 @@ void main() {
     gateCalls = 0;
     watchStarts = 0;
     watchStops = 0;
+    afterUpload = () {};
     container = ProviderContainer.test(overrides: [
       driveIntentClientProvider.overrideWithValue(client),
       workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
@@ -70,6 +74,7 @@ void main() {
       saveToDriveAvailabilityProvider.overrideWithValue(SaveToDriveAvailability(
         account: account, platformUrl: Uri.https('drive.example.com'), unsupported: const {},
       )),
+      iosBackgroundTaskProvider.overrideWithValue(_EndingBackgroundTask(() => afterUpload())),
       backgroundWatcherProvider.overrideWithValue(() {
         watchStarts++;
         return (wasBackgrounded: () => backgrounded, stop: () => watchStops++);
@@ -181,6 +186,21 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  savingTest('hiding the app after Drive answered keeps the file not saved', (tester) async {
+    await host(tester);
+    afterUpload = () => backgrounded = true;
+    client.outcomes['a'] = Future.value(
+      DriveUploadNotSaved(DriveNotSavedReason.uploadError, dispatchedAt: DateTime.now()),
+    );
+    session.saveOne(first);
+    await tester.pumpAndSettle();
+
+    expect(firstResult(), isNull);
+    expect(lookup.recoveryOf(first.blobKey), isNull);
+    expect(gateCalls, 0);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
   savingTest('quota exceeded after backgrounding is a definitive Drive-full stop', (tester) async {
     await host(tester);
     final firstUpload = Completer<DriveUploadOutcome>();
@@ -264,4 +284,20 @@ void main() {
       expect(client.uploadedBlobIds, ['a', 'b']);
     });
   });
+}
+
+class _EndingBackgroundTask extends IosBackgroundTask {
+  _EndingBackgroundTask(this.afterBody);
+
+  final void Function() afterBody;
+
+  @override
+  Future<T> run<T>(
+    Future<T> Function() body, {
+    required void Function() onExpire,
+  }) async {
+    final result = await body();
+    afterBody();
+    return result;
+  }
 }
