@@ -1,20 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:html/parser.dart' as html_parser;
-import 'package:jmap_dart_client/jmap/core/properties/properties.dart';
-import 'package:jmap_dart_client/jmap/core/unsigned_int.dart';
-import 'package:jmap_dart_client/jmap/mail/email/email_filter_condition.dart';
-import 'package:jmap_dart_client/jmap/mail/email/get/get_email_method.dart';
-import 'package:jmap_dart_client/jmap/mail/email/get/get_email_response.dart';
-import 'package:jmap_dart_client/jmap/mail/email/query/query_email_method.dart';
-import 'package:jmap_dart_client/jmap/mail/email/query/query_email_response.dart';
 import 'package:model/email/prefix_email_address.dart';
-import 'package:model/mailbox/presentation_mailbox.dart';
 
 import '../../base/base_test_scenario.dart';
-import '../../utils/jmap/jmap_test_client.dart';
+import '../../utils/jmap/received_html_body.dart';
 import '../../utils/send_and_wait_for_completion.dart';
-import '../../utils/test_timeouts.dart';
-import '../../utils/wait_for_condition.dart';
 
 /// The composer turns bare URLs into links when the mail is sent. A double
 /// quote right after a URL must end the link: the rest stays plain text.
@@ -46,7 +36,7 @@ class SendEmailWithQuotedUrlScenario extends BaseTestScenario {
     await composerRobot.waitForBodyContaining('example.com');
     await sendAndWaitForCompletion($, composerRobot);
 
-    final html = await _receivedHtmlBody(subject);
+    final html = await receivedHtmlBody(subject);
     final fragment = html_parser.parseFragment(html);
     final links = fragment
         .querySelectorAll('a')
@@ -56,40 +46,5 @@ class SendEmailWithQuotedUrlScenario extends BaseTestScenario {
     expect(links.single.attributes['href'], _url, reason: html);
     expect(links.single.text, _url, reason: html);
     expect(fragment.text, contains('$_url$_tail'), reason: html);
-  }
-
-  /// The HTML body as stored on the server, i.e. exactly what was sent.
-  Future<String> _receivedHtmlBody(String subject) async {
-    final client = await JmapTestClient.current();
-    final inboxId = await client.mailboxIdByRole(PresentationMailbox.roleInbox);
-    String? html;
-    await waitForCondition(
-      () async {
-        final query = await client.execute(
-          QueryEmailMethod(client.accountId)
-            ..addFilters(
-              EmailFilterCondition(inMailbox: inboxId, subject: subject),
-            )
-            ..addLimit(UnsignedInt(1)),
-          QueryEmailResponse.deserialize,
-        );
-        if (query.ids.isEmpty) return false;
-        final get = await client.execute(
-          GetEmailMethod(client.accountId)
-            ..addIds(query.ids.toSet())
-            ..addProperties(Properties({'htmlBody', 'bodyValues'}))
-            ..addFetchHTMLBodyValues(true),
-          GetEmailResponse.deserialize,
-        );
-        final received = get.list.single;
-        final partId = received.htmlBody?.first.partId;
-        html = received.bodyValues?[partId]?.value;
-        return html != null;
-      },
-      timeout: TestTimeouts.long,
-      interval: const Duration(seconds: 1),
-      reason: 'sent email to reach the inbox',
-    );
-    return html!;
   }
 }
