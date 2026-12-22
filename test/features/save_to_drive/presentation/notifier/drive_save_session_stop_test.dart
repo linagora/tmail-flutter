@@ -130,6 +130,29 @@ void main() {
     expect(container.read(progressProvider), isEmpty);
   });
 
+  test('Stop during a recovery wait starts no LOOKUP', () async {
+    final lookups = driveLookupSessionProvider(key);
+    container.listen(lookups, (_, _) {});
+    container.read(lookups.notifier)
+      ..register(DriveLookupTarget(
+        session: account.session,
+        accountId: account.accountId,
+        emailId: first.emailId,
+        blobIds: [first.attachment.blobId!],
+      ))
+      ..scheduleRecovery(account.accountId, first.emailKey, 'a', DateTime.now());
+    client.lookupAnswers.add(Completer<DriveLookupAnswer>().future);
+
+    session.saveOne(first);
+    await flushSaveQueue();
+    session.stop(first.emailKey);
+    await flushSaveQueue();
+
+    expect(client.lookedUp, isEmpty);
+    expect(container.read(lookups), isEmpty);
+    expect(container.read(sessionProvider), isEmpty);
+  });
+
   test('each email run shares one Workplace session across its uploads', () async {
     final lastUpload = Completer<DriveUploadOutcome>();
     client.outcomes.addAll({

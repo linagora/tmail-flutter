@@ -361,6 +361,8 @@ class DriveSaveSession extends _$DriveSaveSession {
   ) async {
     final lookup = ref.read(driveLookupSessionProvider(key).notifier);
     await _untilCancelled(queue, lookup.recoveryOf(target.blobKey));
+    // A Stop during that wait starts no LOOKUP.
+    if (!ref.mounted || queue.cancel.isCancelled) return true;
     if (!queue.askedDrive) {
       queue.askedDrive = true;
       await _untilCancelled(queue, lookup.ensure(target.emailKey, forBlob: target.blobKey));
