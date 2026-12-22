@@ -227,14 +227,19 @@ void main() {
       }
     });
 
-    test('parsingUnsubscribe drops zero-width characters inside an angle-bracketed http link', () {
+    test('parsingUnsubscribe drops zero-width characters only at the ends of an angle-bracketed http link', () {
       for (final blank in ['\u200B', '\u200C', '\u200D', '\uFEFF']) {
         expect(
-          EmailUtils.parsingUnsubscribe('<$blank https://c.com/${blank}u $blank>')!.httpLinks,
-          ['https://c.com/u'],
+          EmailUtils.parsingUnsubscribe('<https://c.com/u$blank>, <$blank https://c.com/${blank}u $blank>')!.httpLinks,
+          ['https://c.com/u', 'https://c.com/${blank}u'],
           reason: 'U+${blank.codeUnitAt(0).toRadixString(16)}',
         );
       }
+      expect(
+        EmailUtils.parsingUnsubscribe('<https://h.ir/لغو\u200Cعضو>')!.httpLinks,
+        ['https://h.ir/لغو\u200Cعضو'],
+      );
+      expect(EmailUtils.parsingUnsubscribe('<\u200B>'), isNull);
     });
 
     test('parsingUnsubscribe ends a bare http link at a comment that starts right after it', () {

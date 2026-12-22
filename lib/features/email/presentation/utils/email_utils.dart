@@ -393,8 +393,7 @@ class _ListUnsubscribeScanner {
   /// Whitespace, with the zero-width characters that `\s` leaves out.
   static const String _blank = r'\s\u200B-\u200D';
 
-  /// Never valid in a URL. `trim()` drops only U+FEFF, and only at the ends.
-  static final RegExp _zeroWidth = RegExp(r'[\u200B-\u200D\uFEFF]');
+  static final RegExp _notBlank = RegExp('[^$_blank]');
 
   static final RegExp _bareUrl = RegExp('https?://[^,<>$_blank]+', caseSensitive: false);
 
@@ -446,9 +445,16 @@ class _ListUnsubscribeScanner {
   void _readBracketedUrl() {
     final match = _bracketedUrl.matchAsPrefix(_header, _position);
     if (match != null) {
-      _bracketedUrls.add(match.group(1)!.replaceAll(_zeroWidth, '').trim());
+      _bracketedUrls.add(_trimBlanks(match.group(1)!));
     }
     _position = match?.end ?? _position + 1;
+  }
+
+  /// Keeps the zero-width characters inside the URL: they are part of its
+  /// target, such as the U+200C that Persian words hold.
+  static String _trimBlanks(String text) {
+    final start = text.indexOf(_notBlank);
+    return start < 0 ? '' : text.substring(start, text.lastIndexOf(_notBlank) + 1);
   }
 
   void _readBareText() {
