@@ -103,6 +103,11 @@ void main() {
       expect(emailUnsubscribe.mailtoLinks, ['mailto:a@b.com']);
     });
 
+    test('parsingUnsubscribe trims whitespace inside an angle-bracketed http link', () {
+      final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<mailto:a@b.com>,\r\n < https://example.com/unsub >');
+      expect(emailUnsubscribe!.httpLinks, ['https://example.com/unsub']);
+    });
+
     test('parsingUnsubscribe reads the http scheme case-insensitively', () {
       final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<HTTPS://EXAMPLE.COM/U>');
       expect(emailUnsubscribe!.httpLinks, ['HTTPS://EXAMPLE.COM/U']);
