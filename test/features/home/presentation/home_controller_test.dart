@@ -53,6 +53,7 @@ import 'package:tmail_ui_user/features/login/presentation/model/login_navigate_a
 import 'package:tmail_ui_user/features/manage_account/data/local/language_cache_manager.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/log_out_oidc_interactor.dart';
 import 'package:tmail_ui_user/main/bindings/network/binding_tag.dart';
+import 'package:tmail_ui_user/main/pages/app_pages.dart';
 import 'package:tmail_ui_user/main/routes/app_routes.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:tmail_ui_user/main/utils/email_receive_manager.dart';
@@ -383,6 +384,56 @@ void main() {
     );
 
     testWidgets(
+      'keeps the controller of the reopened dashboard alive '
+      'when the session is ready before the Home transition ends',
+      (tester) async {
+        addTearDown(() => Get.routing.args = null);
+        // GetX keeps the pages of earlier tests, which would hide the Home page under test.
+        Get.clearRouteTree();
+        addTearDown(Get.clearRouteTree);
+        when(mockGetSessionInteractor.execute()).thenAnswer((_) =>
+          Stream.value(Right<Failure, Success>(GetSessionSuccess(SessionFixtures.aliceSession))));
+        when(mockUpdateAccountCacheInteractor.execute(
+          session: anyNamed('session'),
+          baseUrl: anyNamed('baseUrl'),
+        )).thenAnswer((invocation) => Stream.value(Right<Failure, Success>(UpdateAccountCacheSuccess(
+          session: invocation.namedArguments[#session] as Session,
+          apiUrl: 'https://domain.com/jmap',
+        ))));
+        final dashboards = <_DashboardController>[];
+        await tester.pumpWidget(GetMaterialApp(
+          initialRoute: AppRoutes.dashboard,
+          getPages: [
+            GetPage(
+              name: AppRoutes.dashboard,
+              page: () => const SizedBox.shrink(),
+              binding: BindingsBuilder(() => dashboards.add(Get.put(_DashboardController()))),
+            ),
+            AppPages.pages.firstWhere((page) => page.name == AppRoutes.home).copy(
+              binding: BindingsBuilder(() => Get.lazyPut<HomeController>(() => startupController)),
+            ),
+          ],
+        ));
+
+        pushAndPopAll(
+          AppRoutes.home,
+          arguments: LoginNavigateArguments.autoSignIn(
+            autoSignInViaDeepLinkSuccess: AutoSignInViaDeepLinkSuccess(
+              OIDCFixtures.tokenOidcNotExpiredYet,
+              Uri.parse('https://domain.com/jmap'),
+              OIDCFixtures.oidcConfiguration,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(Get.currentRoute, AppRoutes.dashboard);
+        expect(dashboards.map((dashboard) => dashboard.isClosed), [true, false]);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
       'starts immediately on the web, including iOS browsers',
       (tester) async {
         PlatformInfo.isTestingForWeb = true;
@@ -409,6 +460,8 @@ void main() {
     );
   });
 }
+
+class _DashboardController extends GetxController {}
 
 /// Hands Home a sign-in link, keeps its switch callback, and holds the link
 /// sign-in until the test completes [signIn].
