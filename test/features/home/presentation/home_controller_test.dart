@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:jmap_dart_client/jmap/core/user_name.dart';
 import 'package:tmail_ui_user/features/home/domain/state/get_session_state.dart';
 import 'package:tmail_ui_user/main/deep_links/deep_link_callback_action_define.dart';
@@ -35,6 +36,7 @@ import 'package:tmail_ui_user/features/delegation/domain/repository/last_shown_a
 import 'package:tmail_ui_user/features/home/domain/state/auto_sign_in_via_deep_link_state.dart';
 import 'package:tmail_ui_user/features/home/domain/usecases/get_session_interactor.dart';
 import 'package:tmail_ui_user/features/home/presentation/home_controller.dart';
+import 'package:tmail_ui_user/features/home/presentation/home_view.dart';
 import 'package:tmail_ui_user/features/login/data/network/interceptors/authorization_interceptors.dart';
 import 'package:tmail_ui_user/features/login/domain/state/get_stored_token_oidc_state.dart';
 import 'package:tmail_ui_user/features/login/domain/state/update_authentication_account_state.dart';
@@ -47,9 +49,12 @@ import 'package:tmail_ui_user/features/login/domain/usecases/get_oidc_configurat
 import 'package:tmail_ui_user/features/login/domain/usecases/get_oidc_user_info_interactor.dart';
 import 'package:tmail_ui_user/features/login/domain/usecases/remove_auth_destination_url_interactor.dart';
 import 'package:tmail_ui_user/features/login/domain/usecases/update_account_cache_interactor.dart';
+import 'package:tmail_ui_user/features/login/presentation/model/login_navigate_arguments.dart';
 import 'package:tmail_ui_user/features/manage_account/data/local/language_cache_manager.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/log_out_oidc_interactor.dart';
 import 'package:tmail_ui_user/main/bindings/network/binding_tag.dart';
+import 'package:tmail_ui_user/main/routes/app_routes.dart';
+import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:tmail_ui_user/main/utils/email_receive_manager.dart';
 import 'package:tmail_ui_user/main/utils/toast_manager.dart';
 import 'package:tmail_ui_user/main/utils/twake_app_manager.dart';
@@ -335,6 +340,44 @@ void main() {
         await tester.pump();
 
         verify(startupCachingManager.getLatestVersion()).called(1);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'signs in the account handed over by the dashboard on Android '
+      'instead of starting with the cached account',
+      (tester) async {
+        addTearDown(() => Get.routing.args = null);
+        clearInteractions(mockGetSessionInteractor);
+        when(mockGetSessionInteractor.execute()).thenAnswer((_) => const Stream.empty());
+        await tester.pumpWidget(GetMaterialApp(
+          initialRoute: AppRoutes.dashboard,
+          getPages: [
+            GetPage(name: AppRoutes.dashboard, page: () => const SizedBox.shrink()),
+            GetPage(
+              name: AppRoutes.home,
+              page: () => const HomeView(),
+              binding: BindingsBuilder(() => Get.lazyPut<HomeController>(() => startupController)),
+            ),
+          ],
+        ));
+
+        pushAndPopAll(
+          AppRoutes.home,
+          arguments: LoginNavigateArguments.autoSignIn(
+            autoSignInViaDeepLinkSuccess: AutoSignInViaDeepLinkSuccess(
+              OIDCFixtures.tokenOidcNotExpiredYet,
+              Uri.parse('https://domain.com/jmap'),
+              OIDCFixtures.oidcConfiguration,
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        verify(mockGetSessionInteractor.execute()).called(1);
+        verifyNever(startupCachingManager.getLatestVersion());
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
