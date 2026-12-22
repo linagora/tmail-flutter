@@ -6,6 +6,10 @@ class HtmlInteraction {
   static const String contentSizeChangedEventJSChannelName = 'ContentSizeChangedEventListener';
   static const String selectionHandlesChangedJSChannelName = 'SelectionHandlesChangedListener';
 
+  static const String _arabicDigits = r'\u0660-\u0669\u06F0-\u06F9';
+  static const String _rightToLeftCharacters = r'\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFC';
+  static const String _lettersAndNumbers = r'\p{L}\p{N}';
+
   /// Posts where the selection handles sit (see `SelectionHandleAreas`) once
   /// per frame while the selection, a scroll position or the layout changes,
   /// and an empty list once when the selection collapses.
@@ -56,9 +60,9 @@ class HtmlInteraction {
         function isRightToLeftAt(node, offset) {
           const character = node.data[offset];
           // Arabic digits are drawn left to right.
-          if (/[\\u0660-\\u0669\\u06F0-\\u06F9]/.test(character)) return false;
-          if (/[\\u0590-\\u08FF\\uFB1D-\\uFDFF\\uFE70-\\uFEFC]/.test(character)) return true;
-          if (/[\\p{L}\\p{N}]/u.test(character)) return false;
+          if (/[$_arabicDigits]/.test(character)) return false;
+          if (/[$_rightToLeftCharacters]/.test(character)) return true;
+          if (/[$_lettersAndNumbers]/u.test(character)) return false;
           return getComputedStyle(node.parentElement).direction === 'rtl';
         }
 
