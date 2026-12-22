@@ -71,7 +71,7 @@ void main() {
     test('parsingUnsubscribe ignores entries that only start with http', () {
       expect(EmailUtils.parsingUnsubscribe('<https@example.com>'), isNull);
 
-      final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<mailto:a@b.com>, http%3A%2F%2Fexample.com%2F%3E');
+      final emailUnsubscribe = EmailUtils.parsingUnsubscribe('mailto:a@b.com, http%3A%2F%2Fexample.com%2F%3E');
       expect(emailUnsubscribe!.httpLinks, isEmpty);
       expect(emailUnsubscribe.mailtoLinks, ['mailto:a@b.com']);
     });
@@ -82,8 +82,8 @@ void main() {
     });
 
     test('parsingUnsubscribe keeps a comma inside an angle-bracketed http link', () {
-      final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<mailto:a@b.com>, <https://e.com/u?a=1,2>, http://f.com/x');
-      expect(emailUnsubscribe!.httpLinks, ['https://e.com/u?a=1,2', 'http://f.com/x']);
+      final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<mailto:a@b.com>, <https://e.com/u?a=1,2>, <http://f.com/x,y>');
+      expect(emailUnsubscribe!.httpLinks, ['https://e.com/u?a=1,2', 'http://f.com/x,y']);
     });
 
     test('parsingUnsubscribe ignores http entries without a host', () {
@@ -177,27 +177,35 @@ void main() {
       }
     });
 
-    test('parsingUnsubscribe puts angle-bracketed http links before bare ones', () {
+    test('parsingUnsubscribe takes bare http links only when no entry is in angle brackets', () {
       for (final MapEntry(key: header, value: httpLinks) in {
-        'See https://a.com/help or <https://a.com/unsub>': ['https://a.com/unsub', 'https://a.com/help'],
-        'Visit https://a.com to unsubscribe, <https://a.com/unsub>': ['https://a.com/unsub', 'https://a.com'],
-        'https://a.com/1 <https://a.com/2> https://a.com/3 <https://a.com/4>': [
-          'https://a.com/2',
-          'https://a.com/4',
-          'https://a.com/1',
-          'https://a.com/3',
-        ],
+        '<https://a.com/u>, see https://b.com/help': ['https://a.com/u'],
+        'See https://b.com/help or <https://a.com/u>': ['https://a.com/u'],
+        'https://b.com/1 <https://a.com/1> https://b.com/2 <https://a.com/2>': ['https://a.com/1', 'https://a.com/2'],
+        'See https://a.com/u or https://b.com/u': ['https://a.com/u', 'https://b.com/u'],
+        'https://a.com/u (not <https://b.com/help>)': ['https://a.com/u'],
       }.entries) {
         expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, httpLinks, reason: header);
       }
     });
 
-    test('parsingUnsubscribe reads zero-width characters around an http link as whitespace', () {
+    test('parsingUnsubscribe keeps only the angle-bracketed mailto link when an http link is in the text around it', () {
+      for (final header in [
+        '<mailto:unsub@example.com>, Visit https://example.com/help',
+        'https://example.com/help <mailto:unsub@example.com> here',
+        '<mailto:unsub@example.com> < https://example.com/help',
+      ]) {
+        final emailUnsubscribe = EmailUtils.parsingUnsubscribe(header);
+        expect(emailUnsubscribe!.httpLinks, isEmpty, reason: header);
+        expect(emailUnsubscribe.mailtoLinks, ['mailto:unsub@example.com'], reason: header);
+      }
+    });
+
+    test('parsingUnsubscribe reads zero-width characters around a bare http link as whitespace', () {
       for (final blank in ['\u200B', '\u200C', '\u200D', '\uFEFF']) {
-        final header = '${blank}https://a.com/u${blank}https://b.com/u, <${blank}https://c.com/u${blank}>';
         expect(
-          EmailUtils.parsingUnsubscribe(header)!.httpLinks,
-          ['https://c.com/u', 'https://a.com/u', 'https://b.com/u'],
+          EmailUtils.parsingUnsubscribe('${blank}https://a.com/u${blank}https://b.com/u$blank')!.httpLinks,
+          ['https://a.com/u', 'https://b.com/u'],
           reason: 'U+${blank.codeUnitAt(0).toRadixString(16)}',
         );
       }
@@ -275,8 +283,8 @@ void main() {
       for (final header in [
         '(unclosed <https://example.com/unsub>',
         ':( , https://example.com/unsub',
-        'https://example.com/unsub (unclosed, <mailto:a@b.com>',
-        '<mailto:a@b.com> < https://example.com/unsub',
+        'https://example.com/unsub (unclosed, mailto:a@b.com',
+        'mailto:a@b.com < https://example.com/unsub',
       ]) {
         expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, ['https://example.com/unsub'], reason: header);
       }
@@ -291,7 +299,6 @@ void main() {
         '<mailto:a@b.com> <https://example.com/unsub>',
         '<mailto:a@b.com>; <https://example.com/unsub>',
         'Unsubscribe <https://example.com/unsub> here',
-        'https://example.com/unsub <mailto:a@b.com> here',
       ]) {
         expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, ['https://example.com/unsub'], reason: header);
       }

@@ -372,19 +372,19 @@ class EmailUtils {
   }
 }
 
-/// Reads the URLs of a List-Unsubscribe header (RFC 2369) from left to right:
-/// the body of each pair of angle brackets, and each bare http(s) URL that
-/// starts a word of the text around them. Comments are skipped, whatever they
-/// hold. The bracketed URLs come first: RFC 2369 puts the links in brackets, so
-/// a URL in the text around them may be anything, such as a help page.
+/// Reads the URLs of a List-Unsubscribe header (RFC 2369) from left to right,
+/// in linear time: the body of each pair of angle brackets or, only when the
+/// header has no such pair, each bare http(s) URL that starts a word. Comments
+/// are skipped, whatever they hold. RFC 2369 puts the links in brackets, so a
+/// URL in the text around them may be anything, such as a help page.
 class _ListUnsubscribeScanner {
   _ListUnsubscribeScanner(this._header)
     : _commentEnds = _findCommentEnds(_header);
 
   /// The body may hold commas. It excludes `<` as well as `>`, so an unclosed
   /// `<` stops at the next `<` instead of scanning to the end of the header
-  /// from every `<`, which keeps the scan linear.
-  static final RegExp _bracketedUrl = RegExp(r'<([^<>]*)>');
+  /// from every `<`, which keeps the scan linear. An empty `<>` is no entry.
+  static final RegExp _bracketedUrl = RegExp(r'<([^<>]+)>');
 
   /// Whitespace, with the zero-width characters that `\s` leaves out.
   static const String _blank = r'\s\u200B-\u200D';
@@ -413,7 +413,7 @@ class _ListUnsubscribeScanner {
           _readBareText();
       }
     }
-    return [..._bracketedUrls, ..._bareUrls];
+    return _bracketedUrls.isEmpty ? _bareUrls : _bracketedUrls;
   }
 
   /// Maps the index of each `(` that has its `)` to the index after that `)`.
