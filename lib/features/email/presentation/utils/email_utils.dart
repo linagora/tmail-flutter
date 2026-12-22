@@ -375,7 +375,8 @@ class EmailUtils {
 /// Reads the URLs of a List-Unsubscribe header (RFC 2369) from left to right:
 /// the body of each pair of angle brackets, and each bare http(s) URL that
 /// starts a word of the text around them. Comments are skipped, whatever they
-/// hold.
+/// hold. The bracketed URLs come first: RFC 2369 puts the links in brackets, so
+/// a URL in the text around them may be anything, such as a help page.
 class _ListUnsubscribeScanner {
   _ListUnsubscribeScanner(this._header)
     : _commentEnds = _findCommentEnds(_header);
@@ -396,7 +397,8 @@ class _ListUnsubscribeScanner {
 
   final String _header;
   final Map<int, int> _commentEnds;
-  final List<String> _urls = [];
+  final List<String> _bracketedUrls = [];
+  final List<String> _bareUrls = [];
   int _position = 0;
 
   List<String> readUrls() {
@@ -410,7 +412,7 @@ class _ListUnsubscribeScanner {
           _readBareText();
       }
     }
-    return _urls;
+    return [..._bracketedUrls, ..._bareUrls];
   }
 
   /// Maps the index of each `(` that has its `)` to the index after that `)`.
@@ -439,7 +441,7 @@ class _ListUnsubscribeScanner {
   void _readBracketedUrl() {
     final match = _bracketedUrl.matchAsPrefix(_header, _position);
     if (match != null) {
-      _urls.add(match.group(1)!.trim().replaceFirst(_leadingBlanks, ''));
+      _bracketedUrls.add(match.group(1)!.trim().replaceFirst(_leadingBlanks, ''));
     }
     _position = match?.end ?? _position + 1;
   }
@@ -451,7 +453,7 @@ class _ListUnsubscribeScanner {
       return;
     }
     final urlEnd = _findBareUrlEnd(url.end);
-    _urls.add(_header.substring(_position, urlEnd));
+    _bareUrls.add(_header.substring(_position, urlEnd));
     _position = urlEnd;
   }
 

@@ -177,12 +177,27 @@ void main() {
       }
     });
 
+    test('parsingUnsubscribe puts angle-bracketed http links before bare ones', () {
+      for (final MapEntry(key: header, value: httpLinks) in {
+        'See https://a.com/help or <https://a.com/unsub>': ['https://a.com/unsub', 'https://a.com/help'],
+        'Visit https://a.com to unsubscribe, <https://a.com/unsub>': ['https://a.com/unsub', 'https://a.com'],
+        'https://a.com/1 <https://a.com/2> https://a.com/3 <https://a.com/4>': [
+          'https://a.com/2',
+          'https://a.com/4',
+          'https://a.com/1',
+          'https://a.com/3',
+        ],
+      }.entries) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, httpLinks, reason: header);
+      }
+    });
+
     test('parsingUnsubscribe reads zero-width characters around an http link as whitespace', () {
       for (final blank in ['\u200B', '\u200C', '\u200D', '\uFEFF']) {
         final header = '${blank}https://a.com/u${blank}https://b.com/u, <${blank}https://c.com/u>';
         expect(
           EmailUtils.parsingUnsubscribe(header)!.httpLinks,
-          ['https://a.com/u', 'https://b.com/u', 'https://c.com/u'],
+          ['https://c.com/u', 'https://a.com/u', 'https://b.com/u'],
           reason: 'U+${blank.codeUnitAt(0).toRadixString(16)}',
         );
       }
