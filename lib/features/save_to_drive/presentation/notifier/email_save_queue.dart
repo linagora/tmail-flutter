@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:equatable/equatable.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_failure_cause.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_in_run.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 
@@ -52,6 +53,9 @@ class EmailSaveQueue {
   final String emailKey;
   final Queue<QueuedSave> pending = Queue();
   final DriveIntentCancelSignal cancel = DriveIntentCancelSignal();
+
+  /// The only files this run's Organize may move.
+  final List<SavedInRun> savedFiles = [];
 
   int done = 0;
   int total = 0;

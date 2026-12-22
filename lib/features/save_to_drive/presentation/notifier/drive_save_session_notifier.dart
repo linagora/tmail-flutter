@@ -43,7 +43,6 @@ class DriveSaveSession extends _$DriveSaveSession {
   final _queues = <String, EmailSaveQueue>{};
   final _keywordRequested = <String>{};
   late final _uploader = DriveAttachmentUploader(ref);
-  final _savedThisRun = <SavedInRun>[];
   bool _pumping = false;
 
   @override
@@ -218,7 +217,7 @@ class DriveSaveSession extends _$DriveSaveSession {
         generation: item.generation,
       );
       final saved = SavedInRun.of(scope, target.attachment.blobId!.value, outcome!);
-      if (saved != null) _savedThisRun.add(saved);
+      if (saved != null) queue.savedFiles.add(saved);
     }
     if (ref.mounted) _stopOnFatalCause(queue, end.cause);
   }
@@ -273,32 +272,22 @@ class DriveSaveSession extends _$DriveSaveSession {
   }
 
   /// One toast per queue run, none when the user left or nothing started.
-  /// Organize moves what the whole run saved: only its last toast offers it.
+  /// Its Organize moves only what this run saved.
   void _announce(EmailSaveQueue queue) {
-    final lastOfRun = _queues.isEmpty;
-    try {
-      final context = ref.mounted ? currentOverlayContext : null;
-      if (context == null || !context.mounted) return;
-      final onOrganize = lastOfRun ? _organizeCallback(context, List.of(_savedThisRun)) : null;
-      final summary = queue.summary;
-      if (summary.isEmpty) {
-        // The last file ended with no toast of its own (LOOKUP hit): Organize still shows.
-        if (onOrganize != null) {
-          final shown = _savedThisRun.firstWhere((s) => s.unreferenced, orElse: () => _savedThisRun.last);
-          showSaveOneFeedback(context, outcome: shown.outcome, onOrganize: onOrganize);
-        }
-      } else if (summary.counted == 1 && !summary.userStop) {
-        showSaveOneFeedback(
-          context,
-          outcome: queue.lastOutcome,
-          cause: queue.firstCause,
-          onOrganize: onOrganize,
-        );
-      } else {
-        showSaveRunFeedback(context, summary, onOrganize: onOrganize);
-      }
-    } finally {
-      if (lastOfRun) _savedThisRun.clear();
+    final context = ref.mounted ? currentOverlayContext : null;
+    if (context == null || !context.mounted) return;
+    final summary = queue.summary;
+    if (summary.isEmpty) return;
+    final onOrganize = _organizeCallback(context, List.of(queue.savedFiles));
+    if (summary.counted == 1 && !summary.userStop) {
+      showSaveOneFeedback(
+        context,
+        outcome: queue.lastOutcome,
+        cause: queue.firstCause,
+        onOrganize: onOrganize,
+      );
+    } else {
+      showSaveRunFeedback(context, summary, onOrganize: onOrganize);
     }
   }
 

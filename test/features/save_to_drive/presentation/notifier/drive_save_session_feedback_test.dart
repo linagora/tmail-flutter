@@ -370,7 +370,7 @@ void main() {
     expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-2']?.showsSaved, isTrue);
   });
 
-  savingTest('a run whose last email ends on a LOOKUP hit keeps the unreferenced warning on the pill', (tester) async {
+  savingTest('an email found already saved leaves the unreferenced warning of the earlier pill', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     final firstUpload = Completer<DriveUploadOutcome>();
@@ -399,30 +399,29 @@ void main() {
 
     expect(client.uploadedBlobIds, ['blob-1', 'blob-2']);
     final warning = '${l.savedToTwakeDrive}. ${l.otherDevicesWillNotShowSaved(1)}';
-    expect(toast.messages, ['warning:$warning']);
-    expect(find.text(l.savedButOtherDevicesWillNotShowIt), findsOneWidget);
+    expect(toast.messages, isEmpty);
+    expect(find.text(warning), findsOneWidget);
     expect(pillOf(l), findsOneWidget);
   });
 
-  savingTest('only the last toast of a run carries the pill', (tester) async {
+  savingTest('each email of a run organizes only its own files', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
-    final firstUpload = Completer<DriveUploadOutcome>();
-    client.outcomes['blob-1'] = firstUpload.future;
-    client.outcomes['blob-2'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final secondUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    client.outcomes['blob-2'] = secondUpload.future;
     final session = container.read(sessionProvider.notifier);
 
     session.saveOne(first);
     session.saveOne(makeSaveTarget(account, 'blob-2', emailId: 'email-2'));
     await flush(tester);
-    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
-    await flush(tester);
-
-    // The first email's toast has no pill; the last one organizes both.
-    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
-    expect(pillOf(l), findsOneWidget);
     await tapPill(tester, l);
-    expect(client.moveConfigs.single.fileIds, ['f1', 'f2']);
+    expect(client.moveConfigs.last.fileIds, ['f1']);
+
+    secondUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    await flush(tester);
+    await tapPill(tester, l);
+    expect(client.moveConfigs.last.fileIds, ['f2']);
   });
 
   savingTest('a run with a failure still warns that other devices will not show the unreferenced file', (tester) async {
@@ -446,49 +445,26 @@ void main() {
     );
   });
 
-  savingTest('a run that ends on a failure still offers Organize for the saved files', (tester) async {
+  savingTest('a failed email offers no Organize for the files of another', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
-    final firstUpload = Completer<DriveUploadOutcome>();
-    client.outcomes['blob-1'] = firstUpload.future;
-    client.outcomes['blob-2'] = Future.value(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
+    final secondUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    client.outcomes['blob-2'] = secondUpload.future;
     final session = container.read(sessionProvider.notifier);
 
     session.saveOne(first);
     session.saveOne(makeSaveTarget(account, 'blob-2', emailId: 'email-2'));
     await flush(tester);
-    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    expect(pillOf(l), findsOneWidget);
+    await ToastView.dismiss();
+    await tester.pump();
+
+    secondUpload.complete(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
     await flush(tester);
 
-    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
-    expect(find.text(l.couldNotSaveTheAttachment), findsOneWidget);
-    await tapPill(tester, l);
-    expect(client.moveConfigs.single.fileIds, ['f1']);
-  });
-
-  savingTest('a run whose last email saves nothing still offers Organize', (tester) async {
-    final l = await pumpApp(tester);
-    final container = makeContainer();
-    final firstUpload = Completer<DriveUploadOutcome>();
-    client.outcomes['blob-1'] = firstUpload.future;
-    const failed = DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch);
-    client.outcomes['blob-2'] = Future.value(failed);
-    client.outcomes['blob-3'] = Future.value(failed);
-    final session = container.read(sessionProvider.notifier);
-
-    session.saveOne(first);
-    session.save([
-      makeSaveTarget(account, 'blob-2', emailId: 'email-2'),
-      makeSaveTarget(account, 'blob-3', emailId: 'email-2'),
-    ]);
-    await flush(tester);
-    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
-    await flush(tester);
-
-    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
-    expect(find.text(l.couldNotSaveTheAttachment), findsOneWidget);
-    await tapPill(tester, l);
-    expect(client.moveConfigs.single.fileIds, ['f1']);
+    expect(toast.messages, ['error:${l.couldNotSaveTheAttachment}']);
+    expect(pillOf(l), findsNothing);
   });
 
   savingTest('a run that ends on a LOOKUP hit still offers Organize', (tester) async {
@@ -548,14 +524,14 @@ void main() {
     expect(pillOf(l), findsNothing);
   });
 
-  savingTest('a run over two emails of a conversation organizes both from the first folder', (tester) async {
+  savingTest('a run over two files organizes both from the first folder', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     final firstUpload = Completer<DriveUploadOutcome>();
     client.outcomes['blob-1'] = firstUpload.future;
     client.outcomes['blob-2'] =
         Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2', dirId: 'dir-b')));
-    final otherEmail = makeSaveTarget(account, 'blob-2', emailId: 'email-2');
+    final otherEmail = makeSaveTarget(account, 'blob-2');
     final session = container.read(sessionProvider.notifier);
 
     session.saveOne(first);
