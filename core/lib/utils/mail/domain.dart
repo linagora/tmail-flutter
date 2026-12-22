@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:core/utils/app_logger.dart';
 import 'package:equatable/equatable.dart';
 
@@ -27,13 +25,17 @@ class Domain with EquatableMixin {
     return true;
   }
 
+  /// Validates with real checks rather than asserts, so release and web
+  /// builds reject the same domains as debug builds.
+  ///
+  /// Throws [ArgumentError] when [domain] is not a valid domain.
   static Domain of(String? domain) {
-    assert(domain != null, 'Domain can not be null');
-    assert(domain!.isNotEmpty, 'Domain can not be empty');
-    assert(domain!.length <= maximumDomainLength, 'Domain name length should not exceed $maximumDomainLength characters');
+    _check(domain != null, 'Domain can not be null');
+    _check(domain!.isNotEmpty, 'Domain can not be empty');
+    _check(domain.length <= maximumDomainLength, 'Domain name length should not exceed $maximumDomainLength characters');
 
-    String domainWithoutBrackets = _removeBrackets(domain!);
-    assert(_allCharactersMatchRegex(domainWithoutBrackets, _partCharMatcher), 'Domain parts ASCII chars must be a-z A-Z 0-9 - or _');
+    String domainWithoutBrackets = _removeBrackets(domain);
+    _check(_allCharactersMatchRegex(domainWithoutBrackets, _partCharMatcher), 'Domain parts ASCII chars must be a-z A-Z 0-9 - or _');
 
     int pos = 0;
     int nextDot = domainWithoutBrackets.indexOf('.');
@@ -42,34 +44,42 @@ class Domain with EquatableMixin {
       if (pos + 1 > domainWithoutBrackets.length) {
         throw ArgumentError('Last domain part should not be empty');
       }
-      _assertValidPart(domainWithoutBrackets, pos, nextDot);
+      _checkValidPart(domainWithoutBrackets, pos, nextDot);
       pos = nextDot + 1;
       nextDot = domainWithoutBrackets.indexOf('.', pos);
     }
-    _assertValidPart(domainWithoutBrackets, pos, domainWithoutBrackets.length);
-    _assertValidLastPart(domainWithoutBrackets, pos);
+    _checkValidPart(domainWithoutBrackets, pos, domainWithoutBrackets.length);
+    _checkValidLastPart(domainWithoutBrackets, pos);
 
     return Domain._(domainWithoutBrackets);
   }
 
-  static void _assertValidPart(String domainPart, int begin, int end) {
-    assert(begin != end, "Domain part should not be empty");
-    assert(!_dashMatcher.hasMatch(domainPart[begin]), "Domain part should not start with '-' or '_'");
-    assert(!_dashMatcher.hasMatch(domainPart[end - 1]), "Domain part should not end with '-' or '_'");
-    assert(end - begin <= 63, "Domain part should not not exceed 63 characters");
+  static void _check(bool condition, String message) {
+    if (!condition) {
+      throw ArgumentError(message);
+    }
   }
 
-  static void _assertValidLastPart(String domainPart, int pos) {
+  static void _checkValidPart(String domainPart, int begin, int end) {
+    _check(begin != end, "Domain part should not be empty");
+    _check(!_dashMatcher.hasMatch(domainPart[begin]), "Domain part should not start with '-' or '_'");
+    _check(!_dashMatcher.hasMatch(domainPart[end - 1]), "Domain part should not end with '-' or '_'");
+    _check(end - begin <= 63, "Domain part should not exceed 63 characters");
+  }
+
+  static void _checkValidLastPart(String domainPart, int pos) {
     bool onlyDigits = _digitMatcher.hasMatch(domainPart[pos]);
     bool invalid = onlyDigits && !_validIPAddress(domainPart);
-    assert(!invalid, "The last domain part must not start with 0-9");
+    _check(!invalid, "The last domain part must not start with 0-9");
   }
 
+  /// Uses [Uri.parseIPv4Address] because `InternetAddress` from `dart:io`
+  /// is not supported on web.
   static bool _validIPAddress(String value) {
     try {
-      InternetAddress(value);
+      Uri.parseIPv4Address(value);
       return true;
-    } catch (e) {
+    } on FormatException catch (e) {
       logWarning('Domain::validIPAddress: Exception = $e');
       return false;
     }

@@ -168,6 +168,34 @@ void main() {
         'https://johndoe.example.com',
       );
     });
+
+    test(
+      'SHOULD return null '
+      'WHEN the owner email domain is rejected by Domain',
+      () {
+        for (final ownerEmail in ['a@${'b' * 64}.com', 'a@-.aa']) {
+          expect(
+            UserUrlTemplate('https://{domainName}').resolve(
+              ownerEmail: ownerEmail,
+            ),
+            isNull,
+          );
+        }
+      },
+    );
+
+    test(
+      'SHOULD resolve the domain from the split owner email '
+      'WHEN MailAddress rejects it but Domain accepts the domain',
+      () {
+        expect(
+          UserUrlTemplate('https://{domainName}').resolve(
+            ownerEmail: 'user+@example.com',
+          ),
+          'https://example.com',
+        );
+      },
+    );
   });
 }
 
