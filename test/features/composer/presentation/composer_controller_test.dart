@@ -5172,6 +5172,98 @@ void main() {
         },
       );
 
+      group('a locked draft that names no answered email', () {
+        final draftId = EmailId(Id('draft-1'));
+        late _FakeGetEmailByIdInteractor interactor;
+        late String editorContent;
+
+        /// A reply draft of another client: it has headers, but no X-Twake-Answering.
+        Future<BuildContext> openLockedDraft(WidgetTester tester) async {
+          interactor = _FakeGetEmailByIdInteractor()
+            ..resultsById[draftId] = Right(GetEmailByIdSuccess(PresentationEmail(
+              emailHeader: [EmailHeader('In-Reply-To', '<answered@example.com>')],
+            )));
+          Get.put<GetEmailByIdInteractor>(interactor);
+          addTearDown(() => Get.delete<GetEmailByIdInteractor>(force: true));
+          final context = await pumpSendContext(tester);
+          editorContent = 'typed before Save';
+          composerController!.richTextMobileTabletController = mockRichTextMobileTabletController;
+          when(mockRichTextMobileTabletController.htmlEditorApi).thenReturn(mockHtmlEditorApi);
+          when(mockHtmlEditorApi.getText()).thenAnswer((_) async => editorContent);
+          when(mockComposerRepository.removeCollapsedExpandedSignatureEffect(
+            emailContent: anyNamed('emailContent'),
+          )).thenAnswer((call) async => call.namedArguments[#emailContent] as String);
+          composerController!
+            ..currentEmailActionType = EmailActionType.editDraft
+            ..composerArguments.value = ComposerArguments(
+              emailActionType: EmailActionType.editDraft,
+              presentationEmail: PresentationEmail(id: draftId),
+            );
+          Get.find<ComposerRestrictedDistributionSource>()
+            ..setRestricted(composerController!.composerId, true)
+            ..setRequired(composerController!.composerId, true);
+          when(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          )).thenAnswer((_) => Stream.value(Right(SaveEmailAsDraftsSuccess(draftId, null))));
+          return context;
+        }
+
+        List<CreateEmailRequest> savedRequests() => verify(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+              createEmailRequest: captureAnyNamed('createEmailRequest'),
+              cancelToken: anyNamed('cancelToken'),
+            )).captured.cast<CreateEmailRequest>();
+
+        testWidgets('SHOULD save the content and ask nothing on close WHEN nothing is typed during the save', (tester) async {
+          final context = await openLockedDraft(tester);
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          await tester.pumpAndSettle();
+
+          expect(savedRequests().single.emailContent, 'typed before Save');
+          expect(await baselineMatchesComposer(), isTrue);
+        });
+
+        testWidgets('SHOULD save or ask to save on close WHEN text is typed while the answered email is looked up', (tester) async {
+          final context = await openLockedDraft(tester);
+          final lookup = interactor.gate = Completer<void>();
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          await tester.pump();
+          editorContent = 'typed before Save, and after';
+          lookup.complete();
+          await tester.pumpAndSettle();
+
+          final isSaved = savedRequests().single.emailContent == editorContent;
+          final asksOnClose = !await baselineMatchesComposer();
+          expect(isSaved || asksOnClose, isTrue, reason: 'the text typed during the lookup is lost without a warning');
+        });
+
+        testWidgets('SHOULD still save WHEN the lookup of the answered email never ends', (tester) async {
+          final context = await openLockedDraft(tester);
+          final lookup = interactor.gate = Completer<void>();
+          addTearDown(lookup.complete);
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          await tester.pump(const Duration(minutes: 1));
+          await tester.pumpAndSettle();
+
+          expect(savedRequests(), hasLength(1));
+        });
+
+        testWidgets('SHOULD look up the answered email only once WHEN the draft is saved twice', (tester) async {
+          final context = await openLockedDraft(tester);
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          await tester.pumpAndSettle();
+          composerController!.handleClickSaveAsDraftsButton(context);
+          await tester.pumpAndSettle();
+
+          expect(savedRequests(), hasLength(2));
+          expect(interactor.requestedIds.where((id) => id == draftId), hasLength(1));
+        });
+      });
+
       testWidgets(
         'SHOULD send a team email without me as Sender '
         'WHEN Send is clicked before my anonymous default loads',
@@ -6914,6 +7006,9 @@ class _FakeGetEmailByIdInteractor extends Fake implements GetEmailByIdInteractor
   Either<Failure, Success> _result = Left(GetEmailByIdFailure(Exception('unset')));
   Object? error;
 
+  /// Holds every read until it completes.
+  Completer<void>? gate;
+
   void emit(Either<Failure, Success> result) => _result = result;
 
   @override
@@ -6928,6 +7023,7 @@ class _FakeGetEmailByIdInteractor extends Fake implements GetEmailByIdInteractor
     requestedIds.add(emailId);
     skipCacheById[emailId] = skipCache;
     propertiesById[emailId] = properties;
+    await gate?.future;
     final thrown = error;
     if (thrown != null) throw thrown;
     yield resultsById[emailId] ?? _result;
