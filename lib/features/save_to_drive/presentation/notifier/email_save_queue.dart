@@ -55,6 +55,9 @@ class EmailSaveQueue {
   final DriveIntentCancelSignal cancel = DriveIntentCancelSignal();
   bool askedDrive = false;
 
+  /// The Workplace address of this run, null until it starts.
+  Uri? platformUrl;
+
   final Queue<QueuedSave> _pending = Queue();
   final List<SavedInRun> _savedFiles = [];
   int _done = 0;

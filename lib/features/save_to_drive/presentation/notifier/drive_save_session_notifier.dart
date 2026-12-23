@@ -138,6 +138,7 @@ class DriveSaveSession extends _$DriveSaveSession {
     try {
       final platformUrl = ref.read(saveToDriveAvailabilityProvider).platformUrl;
       if (platformUrl == null) return await _runQueue(queue, null);
+      queue.platformUrl = platformUrl;
       await ref
           .read(workplaceAccessModeRunnerProvider)
           .runSession(
@@ -272,7 +273,7 @@ class DriveSaveSession extends _$DriveSaveSession {
     if (context == null || !context.mounted) return;
     final summary = queue.summary;
     if (summary.isEmpty) return;
-    final onOrganize = _organizeCallback(context, queue.savedFiles);
+    final onOrganize = _organizeCallback(context, queue);
     if (summary.counted == 1 && !summary.userStop) {
       showSaveOneFeedback(
         context,
@@ -286,9 +287,11 @@ class DriveSaveSession extends _$DriveSaveSession {
   }
 
   /// The files saved in the run, frozen now: the pill may be tapped after the run ends.
-  VoidCallback? _organizeCallback(BuildContext context, List<SavedInRun> saved) {
-    final platformUrl = ref.read(saveToDriveAvailabilityProvider).platformUrl;
-    if (saved.isEmpty || platformUrl == null) return null;
+  VoidCallback? _organizeCallback(BuildContext context, EmailSaveQueue queue) {
+    final saved = queue.savedFiles;
+    final platformUrl = queue.platformUrl;
+    final available = ref.read(saveToDriveAvailabilityProvider).platformUrl != null;
+    if (saved.isEmpty || platformUrl == null || !available) return null;
     final organizer = DriveOrganizer(
       client: ref.read(driveIntentClientProvider),
       runner: ref.read(workplaceAccessModeRunnerProvider),

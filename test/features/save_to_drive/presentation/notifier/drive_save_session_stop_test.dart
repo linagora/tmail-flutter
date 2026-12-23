@@ -215,6 +215,45 @@ void main() {
     expect(container.read(sessionProvider), isEmpty);
   });
 
+  testWidgets('Organize opens the Drive the run saved to when a new address arrives', (tester) async {
+    Get.put(AppToast());
+    Get.put(ImagePaths());
+    Get.put(ResponsiveUtils());
+    addTearDown(Get.reset);
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: Overlay(initialEntries: [
+        OverlayEntry(
+          builder: (_) => const GetMaterialApp(
+            localizationsDelegates: [AppLocalizationsDelegate()],
+            home: SizedBox(),
+          ),
+        ),
+      ]),
+    ));
+    await tester.pumpAndSettle();
+    final pending = Completer<DriveUploadOutcome>();
+    client.outcomes['a'] = pending.future;
+    session.saveOne(first);
+    await tester.pump();
+    availability = SaveToDriveAvailability(
+      account: account,
+      platformUrl: Uri.https('other-drive.example.com'),
+      unsupported: const {},
+    );
+    container.invalidate(saveToDriveAvailabilityProvider);
+    pending.complete(saved);
+    await tester.pump();
+    await tester.pump();
+    await tester.tap(find.byType(OutlinedButton));
+    await tester.pump();
+
+    expect(runner.platformUrls, everyElement(Uri.https('drive.example.com')));
+    expect(client.moveConfigs, hasLength(1));
+    container.dispose();
+    await tester.pump(const Duration(seconds: 9)); // the pill toast's own timer
+  });
+
   testWidgets('a failed Workplace session leaves all files idle and reports unreachable', (tester) async {
     Get.put(AppToast());
     Get.put(ImagePaths());
@@ -244,6 +283,7 @@ void main() {
 
 class _RecordingSessionRunner extends FakeWorkplaceAccessModeRunner {
   final sessions = <WorkplaceAccessSession>[];
+  final platformUrls = <Uri>[];
   int calls = 0;
   StateError? failure;
 
@@ -254,6 +294,7 @@ class _RecordingSessionRunner extends FakeWorkplaceAccessModeRunner {
     WorkplaceSessionBody<T> body,
   ) async {
     calls++;
+    platformUrls.add(platformUrl);
     if (failure case final error?) throw error;
     return super.runSession(platformUrl, bridgePolicy, (session) {
       sessions.add(session);
