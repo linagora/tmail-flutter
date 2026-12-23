@@ -16,6 +16,7 @@
 		84EC933C2F236E8300A0EDC7 /* SentryConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EC933B2F236E7800A0EDC7 /* SentryConfig.swift */; };
 		84EC933E2F23705E00A0EDC7 /* SentryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EC933D2F23705D00A0EDC7 /* SentryManager.swift */; };
 		A14E00012F6E000000000001 /* SentryManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14E00022F6E000000000002 /* SentryManagerTests.swift */; };
+		D14E20012F72000000000001 /* BackgroundTaskChannelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D14E20022F72000000000002 /* BackgroundTaskChannelTests.swift */; };
 		A14E00032F6E000000000003 /* SentryConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EC933B2F236E7800A0EDC7 /* SentryConfig.swift */; };
 		A14E00042F6E000000000004 /* SentryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EC933D2F23705D00A0EDC7 /* SentryManager.swift */; };
 		A14E00052F6E000000000005 /* TwakeLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EFC07C2B328B9F00829056 /* TwakeLogger.swift */; };
@@ -165,6 +166,7 @@
 		84EC933B2F236E7800A0EDC7 /* SentryConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentryConfig.swift; sourceTree = "<group>"; };
 		84EC933D2F23705D00A0EDC7 /* SentryManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentryManager.swift; sourceTree = "<group>"; };
 		A14E00022F6E000000000002 /* SentryManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentryManagerTests.swift; sourceTree = "<group>"; };
+		D14E20022F72000000000002 /* BackgroundTaskChannelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundTaskChannelTests.swift; sourceTree = "<group>"; };
 		B14E10012F70220000000001 /* ResolvedSharingSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResolvedSharingSession.swift; sourceTree = "<group>"; };
 		B14E10032F70220000000003 /* MultiAccountEmailFetchBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiAccountEmailFetchBatch.swift; sourceTree = "<group>"; };
 		B14E10052F70220000000005 /* KeychainSharingSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainSharingSessionTests.swift; sourceTree = "<group>"; };
@@ -434,6 +436,7 @@
 				F522E87E2C0EE23400DDA35B /* AuthenticationSSOTests.swift */,
 				A5E61D042BE410C000000001 /* JmapClientChangesTests.swift */,
 				A14E00022F6E000000000002 /* SentryManagerTests.swift */,
+				D14E20022F72000000000002 /* BackgroundTaskChannelTests.swift */,
 				B14E10052F70220000000005 /* KeychainSharingSessionTests.swift */,
 				B14E10072F70220000000007 /* MultiAccountEmailFetchBatchTests.swift */,
 			);
@@ -922,6 +925,7 @@
 				A5E61D082BE410C000000001 /* EmailAddress.swift in Sources */,
 				A5E61D092BE410C000000001 /* JmapConstants.swift in Sources */,
 				A14E00012F6E000000000001 /* SentryManagerTests.swift in Sources */,
+				D14E20012F72000000000001 /* BackgroundTaskChannelTests.swift in Sources */,
 				A14E00032F6E000000000003 /* SentryConfig.swift in Sources */,
 				A14E00042F6E000000000004 /* SentryManager.swift in Sources */,
 				A14E00052F6E000000000005 /* TwakeLogger.swift in Sources */,
