@@ -1,0 +1,58 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:workplace/domain/entity/drive_move_outcome.dart';
+import 'package:workplace/domain/message/workplace_intent_message.dart';
+import 'package:workplace/presentation/model/drive_intent_outcomes.dart';
+import 'package:workplace/presentation/model/drive_pick_outcome.dart';
+
+void main() {
+  group('DrivePickOutcomes', () {
+    const outcomes = DrivePickOutcomes();
+
+    WorkplaceIntentDoneMessage done(Object? document) =>
+        WorkplaceIntentDoneMessage.fromJson({'document': document});
+
+    test('maps a list of documents to the picked outcome', () {
+      final outcome = outcomes.done(done([
+        {'id': 'a', 'name': 'a.pdf', 'size': 1},
+      ])) as DrivePickOutcomePicked;
+
+      expect(outcome.documents.map((document) => document.id), ['a']);
+    });
+
+    test('maps a missing document to an empty pick', () {
+      final outcome = outcomes.done(done(null)) as DrivePickOutcomePicked;
+
+      expect(outcome.documents, isEmpty);
+    });
+
+    test('rejects a document that is not a list and accepts the next answer', () {
+      expect(outcomes.done(done({'id': 'a'})), isNull);
+      expect(outcomes.done(done(const [])), isA<DrivePickOutcomePicked>());
+    });
+
+    test('maps a failure and a cancel', () {
+      final error = StateError('boom');
+
+      expect(outcomes.failed(error), DrivePickOutcomeFailed(error));
+      expect(outcomes.cancelled, const DrivePickOutcomeCancelled());
+    });
+  });
+
+  group('DriveMoveOutcomes', () {
+    final outcomes = DriveMoveOutcomes((document) => const DriveMoveDone([]));
+
+    test('maps done through the MOVE parser', () {
+      expect(
+        outcomes.done(const WorkplaceIntentDoneMessage([])),
+        isA<DriveMoveDone>(),
+      );
+    });
+
+    test('maps a failure and a cancel', () {
+      final error = StateError('boom');
+
+      expect((outcomes.failed(error) as DriveMoveFailed).error, error);
+      expect(outcomes.cancelled, isA<DriveMoveCancelled>());
+    });
+  });
+}
