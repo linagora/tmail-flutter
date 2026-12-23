@@ -238,7 +238,6 @@ void main() {
         '<mailto:null>',
         '<mailto:{{unsub}}>',
         '<mailto:u@h.com%2Cnull>',
-        '(mailto:help@h.com), <mailto:u@h.com>',
         'mailto:help@h.com, <mailto:u@h.com>',
       ]) {
         expect(EmailUtils.parsingUnsubscribe('$mailto, https://h.com/u')!.httpLinks, ['https://h.com/u'], reason: mailto);
@@ -255,6 +254,7 @@ void main() {
         '<mailto:u@h.com%2Cv@h.com>',
         '<mailto:u@localhost>',
         '<Unsubscribe> <mailto:u@h.com> <mailto:>',
+        '(mailto:help@h.com), <mailto:u@h.com>',
       ]) {
         expect(EmailUtils.parsingUnsubscribe('$mailto, https://h.com/u')!.httpLinks, isEmpty, reason: mailto);
       }
@@ -350,6 +350,36 @@ void main() {
       ]) {
         expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, ['https://example.com/unsub'], reason: header);
       }
+    });
+
+    test('parsingUnsubscribe does not take a mailto link from inside a comment', () {
+      for (final MapEntry(key: header, value: mailtoLinks) in {
+        '(see <mailto:help@x.com>) <mailto:unsub@y.com>': ['mailto:unsub@y.com'],
+        '(see mailto:help@x.com) <mailto:unsub@y.com>': ['mailto:unsub@y.com'],
+        '(mailto:help@x.com)mailto:unsub@y.com': ['mailto:unsub@y.com'],
+        '(a) (b) (see (mailto:help@x.com) or mailto:help@y.com) <mailto:unsub@y.com> (mailto:help@z.com)': ['mailto:unsub@y.com'],
+        '<mailto:b@y.com>, (<mailto:help@x.com>), mailto:a@y.com, <mailto:c@y.com>': ['mailto:b@y.com', 'mailto:a@y.com', 'mailto:c@y.com'],
+        // Not in a comment: the parenthesis is never closed, or part of the link.
+        '(unclosed <mailto:unsub@y.com>': ['mailto:unsub@y.com'],
+        '<mailto:unsub@y.com?subject=(stop) now>': ['mailto:unsub@y.com?subject=(stop) now'],
+        'mailto:unsub@y.com?subject=(stop)': ['mailto:unsub@y.com?subject=(stop)'],
+        '<see (mailto:unsub@y.com)>': ['mailto:unsub@y.com)'],
+      }.entries) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.mailtoLinks, mailtoLinks, reason: header);
+      }
+      expect(EmailUtils.parsingUnsubscribe('(see <mailto:help@x.com>)'), isNull);
+    });
+
+    test('parsingUnsubscribe skips up to 900 KB of comments before a mailto link in linear time', () {
+      final stopwatch = Stopwatch()..start();
+      for (final comments in ['(mailto:)' * 100000, '(a)' * 100000]) {
+        expect(
+          EmailUtils.parsingUnsubscribe('$comments<mailto:unsub@y.com>')!.mailtoLinks,
+          ['mailto:unsub@y.com'],
+        );
+      }
+      // Linear parsing takes milliseconds, a scan of the header from each comment more than 10 s.
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
     });
 
     test('parsingUnsubscribe takes a bare http link after a comment that holds a comma or angle brackets', () {

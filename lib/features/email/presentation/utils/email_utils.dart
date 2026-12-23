@@ -79,18 +79,11 @@ class EmailUtils {
       return null;
     }
 
-    final regExpMailtoLinks = RegExp(r'mailto:([^>,]*)');
-    final allMatchesMailtoLinks = regExpMailtoLinks.allMatches(listUnsubscribe);
-    final listMailtoLinks = allMatchesMailtoLinks
-      .map((match) => match.group(0))
-      .nonNulls
-      .toList();
+    final urls = _ListUnsubscribeScanner(listUnsubscribe).readUrls();
+    final listMailtoLinks = urls.mailto;
     log('EmailUtils::parsingUnsubscribe: ${listMailtoLinks.length} mailto link(s)');
 
-    final listHttpLinks = _extractHttpLinksFromListUnsubscribe(
-      _ListUnsubscribeScanner(listUnsubscribe).readUrls(),
-      listMailtoLinks,
-    );
+    final listHttpLinks = _extractHttpLinksFromListUnsubscribe(urls);
     log('EmailUtils::parsingUnsubscribe: ${listHttpLinks.length} http link(s)');
 
     if (listMailtoLinks.isNotEmpty || listHttpLinks.isNotEmpty) {
@@ -108,19 +101,19 @@ class EmailUtils {
   /// another entry (`<mailto:unsub-http@host>`). The bare http(s) words of the
   /// text may be anything, such as a help page, so an `<http(s)://...>` hides
   /// them, and so does a lower-case `<mailto:...>` with a valid address when it
-  /// is the first of [mailtoLinks], the one the app opens. No other entry does.
+  /// is the first mailto link, the one the app opens. No other entry does.
   /// Links inside comments never count.
-  static List<String> _extractHttpLinksFromListUnsubscribe(_ListUnsubscribeUrls urls, List<String> mailtoLinks) {
+  static List<String> _extractHttpLinksFromListUnsubscribe(_ListUnsubscribeUrls urls) {
     final bracketedLinks = urls.bracketed.where(_isHttpUrl).toList();
     if (bracketedLinks.isNotEmpty) return bracketedLinks;
     final bareLinks = urls.bare.where(_isHttpUrl).toList();
-    return bareLinks.isEmpty || _isUsableBracketedMailto(urls, mailtoLinks) ? [] : bareLinks;
+    return bareLinks.isEmpty || _isUsableBracketedMailto(urls) ? [] : bareLinks;
   }
 
-  /// Whether the first of [mailtoLinks], which stop at the first comma, is in
-  /// angle brackets and opens the composer with valid recipients only.
-  static bool _isUsableBracketedMailto(_ListUnsubscribeUrls urls, List<String> mailtoLinks) {
-    final mailtoLink = mailtoLinks.firstOrNull;
+  /// Whether the first mailto link, which stops at the first comma, is in angle
+  /// brackets and opens the composer with valid recipients only.
+  static bool _isUsableBracketedMailto(_ListUnsubscribeUrls urls) {
+    final mailtoLink = urls.mailto.firstOrNull;
     final trimmedMailtoLink = mailtoLink?.trim();
     if (mailtoLink == null || !urls.bracketed.any((url) => url.split(',').first == trimmedMailtoLink)) {
       return false;
@@ -399,12 +392,12 @@ class EmailUtils {
   }
 }
 
-typedef _ListUnsubscribeUrls = ({List<String> bracketed, List<String> bare});
+typedef _ListUnsubscribeUrls = ({List<String> mailto, List<String> bracketed, List<String> bare});
 
 /// Reads the URLs of a List-Unsubscribe header (RFC 2369) from left to right,
-/// in linear time: the body of each pair of angle brackets, and each bare
-/// http(s) URL that starts a word of the text around them. Comments are skipped,
-/// whatever they hold.
+/// in linear time: the body of each pair of angle brackets, each bare http(s)
+/// URL that starts a word of the text around them, and each mailto link, in
+/// angle brackets or not. Comments are skipped, whatever they hold.
 class _ListUnsubscribeScanner {
   _ListUnsubscribeScanner(this._header)
     : _commentEnds = _findCommentEnds(_header);
@@ -424,8 +417,13 @@ class _ListUnsubscribeScanner {
 
   static final RegExp _bareText = RegExp('[^,<>($_blank]+');
 
+  static const String _mailtoPrefix = 'mailto:';
+
+  static final RegExp _mailtoLink = RegExp('$_mailtoPrefix[^>,]*');
+
   final String _header;
   final Map<int, int> _commentEnds;
+  final List<({int start, int end})> _skippedComments = [];
   final List<String> _bracketedUrls = [];
   final List<String> _bareUrls = [];
   int _position = 0;
@@ -441,7 +439,31 @@ class _ListUnsubscribeScanner {
           _readBareText();
       }
     }
-    return (bracketed: _bracketedUrls, bare: _bareUrls);
+    return (mailto: _readMailtoLinks(), bracketed: _bracketedUrls, bare: _bareUrls);
+  }
+
+  /// A mailto link stops at the first `>` or `,`. One that starts in a skipped
+  /// comment is not a link of the header, and does not hide the one after it.
+  List<String> _readMailtoLinks() {
+    final links = <String>[];
+    final comments = _skippedComments.iterator;
+    var hasComment = comments.moveNext();
+    var position = _header.indexOf(_mailtoPrefix);
+    while (position >= 0) {
+      while (hasComment && comments.current.end <= position) {
+        hasComment = comments.moveNext();
+      }
+      final int end;
+      if (hasComment && comments.current.start < position) {
+        end = comments.current.end;
+      } else {
+        final link = _mailtoLink.matchAsPrefix(_header, position)!;
+        links.add(link.group(0)!);
+        end = link.end;
+      }
+      position = _header.indexOf(_mailtoPrefix, end);
+    }
+    return links;
   }
 
   /// Maps the index of each `(` that has its `)` to the index after that `)`.
@@ -467,7 +489,9 @@ class _ListUnsubscribeScanner {
 
   /// A `(` that is never closed is plain text, so the links after it are kept.
   void _skipComment() {
-    _position = _commentEnds[_position] ?? _position + 1;
+    final end = _commentEnds[_position];
+    if (end != null) _skippedComments.add((start: _position, end: end));
+    _position = end ?? _position + 1;
   }
 
   void _readBracketedUrl() {
