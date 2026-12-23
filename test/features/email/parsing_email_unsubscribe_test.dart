@@ -313,6 +313,7 @@ void main() {
         '<see>(see https://help.example/) https://list.example/unsub',
         '(a <https://help.example/)> https://list.example/unsub',
         '< (see https://help.example/) https://list.example/unsub',
+        '<(see https://help.example/) https://list.example/unsub',
       ]) {
         expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, ['https://list.example/unsub'], reason: header);
       }
