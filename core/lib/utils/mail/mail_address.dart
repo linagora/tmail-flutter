@@ -117,7 +117,7 @@ class MailAddress with EquatableMixin {
       throw const AddressException('Addresses cannot start end with "." or contain two consecutive dots');
     }
 
-    domain = _createDomain(domainSB.toString());
+    domain = _createDomain(domainSB.toString(), logging);
 
     return MailAddress(localPart: localPart, domain: domain);
   }
@@ -247,9 +247,9 @@ class MailAddress with EquatableMixin {
     return localPart.contains('..');
   }
 
-  static Domain _createDomain(String domain) {
+  static Domain _createDomain(String domain, AddressLogging logging) {
     try {
-      return Domain.of(domain);
+      return Domain.of(domain, logging: logging);
     } catch (e) {
       throw AddressException(e.toString());
     }

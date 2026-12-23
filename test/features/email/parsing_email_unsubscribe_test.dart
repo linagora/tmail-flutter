@@ -452,6 +452,8 @@ void main() {
         '<mailto:token@example.com?cc=token@example.com&subject=token&body=token>, https://example.com/token',
         '<mailto:token@@example.com>, https://example.com/token',
         '<mailto:%zztoken@example.com>, https://example.com/token',
+        '<mailto:u@token.example.1x>, https://example.com/token',
+        '<mailto:u@example.com?to=u@token.example.1x>, https://example.com/token',
       ]) {
         logs.records.clear();
         expect(EmailUtils.parsingUnsubscribe(header), isNotNull, reason: header);
