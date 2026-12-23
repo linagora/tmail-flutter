@@ -321,6 +321,15 @@ void main() {
       expect(args.position, 0);
     });
 
+    test('a list shorter than a page still asks for a full page', () async {
+      final container = containerForSort(EmailSortOrderType.relevance);
+
+      await runExecute(container, const RefreshChangesIntent(currentCount: 1));
+
+      final args = capturedRefresh();
+      expect(args.limit?.value, ThreadConstants.defaultLimit.value);
+    });
+
     test('empty result refresh uses the default first-page limit', () async {
       final container = containerForSort(EmailSortOrderType.relevance);
 
