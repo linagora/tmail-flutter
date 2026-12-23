@@ -2085,7 +2085,7 @@ void main() {
       });
 
       testWidgets(
-        'Should restore the editor focus, insert the html once and return true\n'
+        'Should restore the editor focus, start a paragraph, insert the html once and return true\n'
         'When a mobile editor is attached',
       (tester) async {
         composerController?.richTextMobileTabletController =
@@ -2095,6 +2095,8 @@ void main() {
         final calls = <String>[];
         when(mockRichTextMobileTabletController.restoreMobileEditorFocus())
             .thenAnswer((_) async => calls.add('restoreFocus'));
+        when(mockRichTextMobileTabletController.startParagraphForInsertedBlock())
+            .thenAnswer((_) async => calls.add('startParagraph'));
         when(mockHtmlEditorApi.insertHtml(any))
             .thenAnswer((invocation) async => calls.add('insertHtml:${invocation.positionalArguments.single}'));
 
@@ -2106,7 +2108,7 @@ void main() {
         }
 
         expect(inserted, isTrue);
-        expect(calls, ['restoreFocus', 'insertHtml:$cardHtml']);
+        expect(calls, ['restoreFocus', 'startParagraph', 'insertHtml:$cardHtml']);
       });
     });
 
