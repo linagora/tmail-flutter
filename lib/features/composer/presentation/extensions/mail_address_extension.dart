@@ -7,7 +7,7 @@ extension MailAddressExtension on MailAddress {
     if(localPartDetails == null) {
       return null;
     } else {
-      return '${getLocalPartWithoutDetails()} [${getLocalPartDetails()}]';
+      return '${getLocalPartWithoutDetails()} [${getReadableLocalPartDetails()}]';
     }
   }
 

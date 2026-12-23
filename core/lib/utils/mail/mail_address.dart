@@ -224,9 +224,30 @@ class MailAddress with EquatableMixin {
     return result.toString();
   }
 
+  static final _percentEncodedDetails = RegExp(r'^(?:[a-zA-Z0-9._~-]|%[0-9a-fA-F]{2})+$');
+
+  /// The local part details once decoded, or null when they still need percent-encoding.
+  /// A raw name that reads as encoded (`Q%41`) cannot be told apart and counts as encoded.
+  String? get _decodedLocalPartDetails {
+    final details = getLocalPartDetails();
+    if (details == null || !_percentEncodedDetails.hasMatch(details)) {
+      return null;
+    }
+    try {
+      return Uri.decodeComponent(details);
+    } catch (_) {
+      // The bytes are not valid UTF-8, so this is a raw name.
+      return null;
+    }
+  }
+
+  /// The local part details as a person reads them, decoded when they are percent-encoded.
+  String? getReadableLocalPartDetails() => _decodedLocalPartDetails ?? getLocalPartDetails();
+
+  /// Percent-encodes the local part details, or keeps them when they already are.
   String asEncodedString() {
     String? localPartDetails = getLocalPartDetails();
-    if(localPartDetails == null) {
+    if(localPartDetails == null || _decodedLocalPartDetails != null) {
       return asString();
     } else {
       return MailAddress.fromParts(
