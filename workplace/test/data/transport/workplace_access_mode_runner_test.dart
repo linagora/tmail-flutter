@@ -21,6 +21,8 @@ import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/domain/usecase/workplace_call.dart';
 import 'package:workplace/domain/usecase/workplace_closure_call.dart';
 
+import '../../test_utils/capturing_logger.dart';
+
 // Queued items in order: a String succeeds, anything else is thrown.
 class _FakeWorkplaceRepository implements WorkplaceRepository {
   final List<dynamic> _tokenQueue;
@@ -502,6 +504,17 @@ void main() {
       expect(mode.accessToken, 'token-2');
       expect(await tokenOf(runner), 'token-2');
       expect(repository.exchangeCallCount, 2);
+    });
+
+    test('logs the new exchange, never the token', () async {
+      final runner = makeRunner(repository: _FakeWorkplaceRepository(['token-1', 'token-2']));
+      final mode = await modeOf(runner);
+      final logger = CapturingLogger.register();
+
+      await mode.lease.renew('token-1');
+
+      expect(logger.messages, contains('running a new exchange'));
+      expect(logger.messages, isNot(anyOf(contains('token-1'), contains('token-2'))));
     });
 
     test('a refusal of an older token takes the newer one', () async {

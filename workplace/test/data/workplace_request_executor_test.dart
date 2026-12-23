@@ -9,6 +9,7 @@ import 'package:workplace/domain/entity/drive_token_lease.dart';
 import 'package:workplace/domain/entity/workplace_access_mode.dart';
 
 import '../test_utils/bearer_mode.dart';
+import '../test_utils/capturing_logger.dart';
 
 typedef _Reply = ({int status, Object body});
 
@@ -207,6 +208,16 @@ void main() {
         expect(sentTokens(), ['Bearer old', 'Bearer new']);
         expect(adapter.sent.map((options) => options.data), [{'n': 1}, {'n': 2}]);
       });
+    });
+
+    test('logs the refusal and its status, never the token', () async {
+      final logger = CapturingLogger.register();
+      adapter.replies.add((status: 403, body: {}));
+
+      await send(intents);
+
+      expect(logger.messages, contains('Drive refused the token (403)'));
+      expect(logger.messages, isNot(anyOf(contains('old'), contains('new'))));
     });
 
     test('a request refused again fails after two sends', () async {
