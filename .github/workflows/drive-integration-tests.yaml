@@ -49,8 +49,9 @@ jobs:
 
       - name: Free disk space
         # The stack images, clones and the emulator need about 30 GB.
+        # The removal goes on in the background: nothing needs the space before the tests.
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
+          nohup sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL > /dev/null 2>&1 &
           docker image prune -af > /dev/null
           df -h /
 
@@ -86,49 +87,38 @@ jobs:
           mkdir -p ~/.gradle
           printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g\norg.gradle.workers.max=2\n' >> ~/.gradle/gradle.properties
 
-      - name: Cache the Gradle home
-        # Saved here too, because the patrol Android workflow that writes this key is disabled.
-        # Only the dependency jars: the whole home is ~6 GB, which the 10 GB repo quota evicts before the next run.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches/modules-2
-            ~/.gradle/wrapper
-            !~/.gradle/caches/**/*.lock
-            !~/.gradle/caches/**/gc.properties
-          key: gradle-android-it-v1-${{ hashFiles('android/**/*.gradle', 'android/**/*.gradle.kts', 'android/gradle.properties', 'android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
-          restore-keys: gradle-android-it-v1-
-
-      - name: Cache the Drive and Mail downloads
-        # The clones and builds are pinned by SHA inside stack-up.sh, so its hash keys them.
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.cache/tmail-drive-it/clone-*
-            ~/.cache/tmail-drive-it/build-*
-          key: drive-it-downloads-v1-${{ hashFiles('scripts/drive-integration-test/stack-up.sh', 'scripts/drive-integration-test/cache.sh') }}
+      - name: Start installing the emulator and the API 36 image
+        run: |
+          nohup bash -c '
+            sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+            (yes || true) | "$sdkmanager" --licenses > /dev/null &&
+              "$sdkmanager" --install emulator "system-images;android-36;google_apis;x86_64" > /dev/null
+            echo "$?" > "$RUNNER_TEMP/sdk-install.exit"
+          ' > "$RUNNER_TEMP/sdk-install.log" 2>&1 &
 
       - name: Run prebuild
         env:
           PREBUILD_SKIP_WEB: 1
         run: ./scripts/prebuild.sh
 
-      - name: Install the emulator and the API 36 image
-        run: |
-          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          (yes || true) | "$sdkmanager" --licenses > /dev/null
-          "$sdkmanager" --install emulator "system-images;android-36;google_apis;x86_64" > /dev/null
-
       - name: Activate patrol_cli
         run: |
           dart pub global activate patrol_cli 4.3.1
           echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
 
+      - name: Wait for the emulator and the API 36 image
+        timeout-minutes: 15
+        run: |
+          until [[ -f "$RUNNER_TEMP/sdk-install.exit" ]]; do sleep 5; done
+          cat "$RUNNER_TEMP/sdk-install.log"
+          [[ "$(cat "$RUNNER_TEMP/sdk-install.exit")" == 0 ]]
+
       - name: Run the Drive integration tests
         # Ends before the job cap so the teardown trap of run.sh still runs.
         timeout-minutes: 75
         env:
-          IT_CACHE_KEEP: 1
+          # The tests never open the Mail web app; Cozy only needs it installed.
+          MAIL_BUILD: ${{ github.workspace }}/scripts/drive-integration-test/mail-stub
           IT_FAIL_SCREENSHOT: ${{ runner.temp }}/drive-it-fail.png
           IT_TARGETS: >-
             integration_test/tests/drive/drive_setup_smoke_test.dart

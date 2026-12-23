@@ -112,6 +112,10 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
   # The log stays outside IT_WORK, which stack-up.sh requires to be empty.
   build_args=()
   for target in "${targets[@]}"; do build_args+=(--target "$target"); done
+  # The network and yarn work of the stack overlaps the build; set -m gives it its own group.
+  bash "$here/prefetch.sh" > "${RUNNER_TEMP:-/tmp}/drive-it-prefetch.log" 2>&1 &
+  prefetch_pid=$!
+  stage_pids=("$prefetch_pid")
   stage patrol build android "${build_args[@]}" > "${RUNNER_TEMP:-/tmp}/drive-it-patrol-build.log" 2>&1 || {
     tail -n 80 "${RUNNER_TEMP:-/tmp}/drive-it-patrol-build.log" >&2
     exit 1
@@ -120,6 +124,11 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
   # alive for the whole instrumentation next to the stack and the emulator.
   (cd android && ./gradlew --stop > /dev/null 2>&1) || true
   sed -i 's/-Xmx6g/-Xmx2g/' "$HOME/.gradle/gradle.properties"
+  wait "$prefetch_pid" || {
+    printf 'Prefetch failed; stack-up.sh fetches what is missing.\n' >&2
+    tail -n 20 "${RUNNER_TEMP:-/tmp}/drive-it-prefetch.log" >&2
+  }
+  stage_pids=()
 fi
 bring_up || exit "$?"
 stage bash "$here/emulator-up.sh" configure
