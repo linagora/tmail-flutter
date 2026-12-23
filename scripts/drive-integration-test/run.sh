@@ -158,11 +158,12 @@ for run in $(seq 1 "$runs"); do
     adb -s emulator-5554 logcat -d -s flutter 2>&1 | grep -E 'DnsLookupManager|LoginController|DiscoveredServer|driveIntent|DriveOrganizer|DriveSaveSession|savetodrive|SaveToDrive' | cut -c1-300 | tail -n 80 >&2 || true
     adb -s emulator-5554 exec-out screencap -p > "${IT_FAIL_SCREENSHOT:-$IT_WORK/drive-it-fail.png}" 2>/dev/null || true
     docker logs --tail 60 tmail-backend >&2 2>&1 || true
-    printf 'Fault gate trace:\n' >&2
-    docker logs --tail 80 drive-it-fault-gate >&2 2>&1 || true
+    printf '::group::Fault gate trace\n' >&2
+    docker logs --timestamps drive-it-fault-gate >&2 2>&1 || true
+    printf '::endgroup::\n' >&2
     printf 'Agent log:\n' >&2
     tail -n 60 "$IT_WORK/agent.log" >&2
-    printf 'Patrol failed in iteration %s. The logcat, screenshot and gate trace above come from the end of the run, not from the failing test (screenshot: set IT_FAIL_SCREENSHOT to keep it past teardown).\n' "$run" >&2
+    printf 'Patrol failed in iteration %s. The logcat and screenshot above come from the end of the run, not from the failing test; the gate trace covers the whole run (screenshot: set IT_FAIL_SCREENSHOT to keep it past teardown).\n' "$run" >&2
     exit "$status"
   }
   [[ -z "${IT_GATE_LOG:-}" ]] || docker logs drive-it-fault-gate 2>&1 | tail -n "$IT_GATE_LOG"
