@@ -1,3 +1,7 @@
+import 'package:core/utils/logging/app_logger_registry.dart';
+import 'package:core/utils/logging/log_handler.dart';
+import 'package:core/utils/logging/log_level.dart';
+import 'package:core/utils/logging/log_record.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workplace/domain/entity/drive_move_outcome.dart';
 import 'package:workplace/domain/message/workplace_intent_message.dart';
@@ -41,6 +45,18 @@ void main() {
   group('DriveMoveOutcomes', () {
     final outcomes = DriveMoveOutcomes((document) => const DriveMoveDone([]));
 
+    test('logs the reason a done result cannot be read', () {
+      final recorder = _ErrorRecorder();
+      AppLoggerRegistry.instance.registerHandler(recorder);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+      const error = FormatException('no id');
+
+      DriveMoveOutcomes((_) => const DriveMoveDoneUnreadable(error))
+          .done(const WorkplaceIntentDoneMessage([]));
+
+      expect(recorder.exceptions, [error]);
+    });
+
     test('maps done through the MOVE parser', () {
       expect(
         outcomes.done(const WorkplaceIntentDoneMessage([])),
@@ -55,4 +71,14 @@ void main() {
       expect(outcomes.cancelled, isA<DriveMoveCancelled>());
     });
   });
+}
+
+class _ErrorRecorder extends LogHandler {
+  final exceptions = <Object?>[];
+
+  @override
+  bool acceptsLevel(Level level) => level == Level.error;
+
+  @override
+  void handle(LogRecord record) => exceptions.add(record.exception);
 }

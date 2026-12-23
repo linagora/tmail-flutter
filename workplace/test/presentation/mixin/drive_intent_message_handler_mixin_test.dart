@@ -433,6 +433,16 @@ void _finishContractTests() {
 }
 
 void _disposeRaceSafetyTests() {
+  testWidgets('hideCross after dispose → no outcome', (tester) async {
+    final state = await _buildAndApply(tester);
+    await tester.pumpWidget(const SizedBox.shrink());
+
+    state.onMessage(raw: _encode({'type': 'intent-$_intentId:hideCross'}), origin: _origin);
+    await tester.pump();
+
+    expect(state.outcomes, isEmpty);
+  });
+
   testWidgets('intent resolves after dispose → no load, no outcome, no crash', (tester) async {
     final state = await _pumpHarness(tester);
     final completer = Completer<WorkplaceIntent>();
