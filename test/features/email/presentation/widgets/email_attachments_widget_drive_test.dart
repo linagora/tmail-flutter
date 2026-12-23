@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:core/core.dart';
 import 'package:dartz/dartz.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -163,6 +164,23 @@ void main() {
     final chips = find.byType(SaveToDriveAttachmentChip);
     expect(chips, findsNWidgets(2));
     expect(tester.getTopLeft(chips.at(1)).dx, tester.getTopLeft(chips.at(0)).dx);
+  });
+
+  testWidgets('narrow header keeps the Download all label whole at the default text size', (tester) async {
+    await _loadAppFont();
+    await pump(
+      tester,
+      size: const Size(360, 800),
+      email: shownEmail,
+      locale: const Locale('fr'),
+      onTapDownloadAllButton: () {},
+    );
+
+    final label = tester.renderObject<RenderParagraph>(find.descendant(
+      of: find.byKey(const ValueKey(UiKeys.downloadAllAttachmentsButton)),
+      matching: find.byType(RichText),
+    ));
+    expect(label.didExceedMaxLines, isFalse);
   });
 
   testWidgets('narrow header fits Stop saving and Download all with large text', (tester) async {
