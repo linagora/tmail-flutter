@@ -19,6 +19,7 @@ import 'package:tmail_ui_user/features/base/interactor_consumer.dart';
 import 'package:tmail_ui_user/features/search/email/domain/notifier/search_filter_notifier.dart';
 import 'package:tmail_ui_user/features/search/email/domain/state/refresh_changes_search_email_state.dart';
 import 'package:tmail_ui_user/features/search/email/domain/usecases/refresh_changes_search_email_interactor.dart';
+import 'package:tmail_ui_user/features/thread/domain/constants/thread_constants.dart';
 import 'package:tmail_ui_user/features/thread/domain/state/search_email_state.dart';
 import 'package:tmail_ui_user/features/thread/domain/state/search_more_email_state.dart';
 import 'package:tmail_ui_user/features/thread/domain/usecases/search_email_interactor.dart';
@@ -224,7 +225,9 @@ class SearchEmailNotifier extends _$SearchEmailNotifier with InteractorConsumer 
       collapseThreads: request.collapseThreads,
     );
     final spec = resolveSearchRequestSpec(SearchRequestSpec.base(context), context);
-    final limit = intent is RefreshChangesIntent && intent.currentCount > 0
+    // At least one page: a list cut short by one refresh must be able to grow back.
+    final limit = intent is RefreshChangesIntent &&
+            intent.currentCount > ThreadConstants.defaultLimit.value
         ? UnsignedInt(intent.currentCount)
         : spec.limit;
 
