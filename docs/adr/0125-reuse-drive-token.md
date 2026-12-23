@@ -53,6 +53,8 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
   such as the upload before its share link, is not sent again.
 - A connection dropped with no answer is not a refusal. The request fails and the token stays.
 - Any other error leaves the token in place.
+- The oversize upload sends `GET /settings/capabilities` before each file.
+  A large body can lose its refusal with the connection, so a stale token is refused on a small request.
 
 ### Ownership
 
@@ -105,6 +107,7 @@ Amends [ADR-0108](0108-workplace-call-transport.md) (Drive token lifetime, the c
 - A session whose Workplace FQDN changes after its first bearer call keeps the first server stored.
   Every call to the new server runs its own exchange until the session ends.
 - A refused upload is sent again whole, so its body costs twice.
+- Each oversize file costs one more small request.
 - A call still running when its session ends fails at its next request, or when the exchange it waits on ends.
 
 ## Sources

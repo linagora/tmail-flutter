@@ -23,10 +23,14 @@ class _StubUploadSource implements WorkplaceUploadSource {
   Map<String, dynamic> get dioExtra => const {};
 }
 
-/// Records the upload and share-link calls; [uploadError] makes the upload
+/// Records the token check, upload and share-link calls; [checkError] fails the check, [uploadError] makes the upload
 /// fail, [linkError] makes the share link fail, and [onUploaded] runs once the
 /// upload has succeeded, [onLinkRequested] runs once the link is requested.
 class _RecordingRepository extends Fake implements WorkplaceRepository {
+  final Object? checkError;
+  final void Function()? onChecked;
+  final calls = <String>[];
+  WorkplaceRequestContext? checkContext;
   final Object? uploadError;
   final Object? linkError;
   final void Function()? onUploaded;
@@ -37,7 +41,17 @@ class _RecordingRepository extends Fake implements WorkplaceRepository {
   WorkplaceRequestContext? linkContext;
   String? linkFileId;
 
-  _RecordingRepository({this.uploadError, this.linkError, this.onUploaded, this.onLinkRequested});
+  _RecordingRepository({this.checkError, this.onChecked, this.uploadError, this.linkError, this.onUploaded, this.onLinkRequested});
+
+  @override
+  Future<bool> hasFlatSubdomains(WorkplaceRequestContext context) async {
+    calls.add('check');
+    checkContext = context;
+    onChecked?.call();
+    await Future<void>.delayed(Duration.zero);
+    if (checkError != null) throw checkError!;
+    return false;
+  }
 
   @override
   Future<DriveUploadedFile> uploadFile({
@@ -45,6 +59,7 @@ class _RecordingRepository extends Fake implements WorkplaceRepository {
     required WorkplaceUploadFileSpec spec,
     WorkplaceUploadTransfer transfer = const WorkplaceUploadTransfer(),
   }) async {
+    calls.add('upload');
     uploadContext = context;
     uploadSpec = spec;
     uploadTransfer = transfer;
@@ -105,6 +120,34 @@ void main() {
       expect(repository.linkFileId, equals('file-1'));
       expect(shared.link.toString(), equals('https://user-drive.example.com/public?sharecode=abc123'));
       expect(shared.name, equals('report (1).pdf'));
+    });
+
+    test('checks the token with the caller context before the upload', () async {
+      final repository = _RecordingRepository();
+
+      await UploadDriveFileInteractor(repository).execute(context: context, spec: spec);
+
+      expect(repository.calls, ['check', 'upload']);
+      expect(repository.checkContext, same(context));
+    });
+
+    test('uploads nothing when the token check fails', () async {
+      final repository = _RecordingRepository(checkError: StateError('refused'));
+
+      await expectLater(
+        UploadDriveFileInteractor(repository).execute(context: context, spec: spec),
+        throwsA(isA<StateError>()),
+      );
+      expect(repository.calls, ['check']);
+    });
+
+    test('uploads nothing when cancelled during the token check', () async {
+      final cancel = Completer<void>();
+      final repository = _RecordingRepository(onChecked: cancel.complete);
+
+      await expectCancelled(repository, cancel.future);
+
+      expect(repository.calls, ['check']);
     });
 
     test('forwards upload progress to onProgress', () async {

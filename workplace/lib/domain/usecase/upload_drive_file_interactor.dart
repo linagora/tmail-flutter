@@ -28,6 +28,9 @@ class UploadDriveFileInteractor {
     var cancelled = false;
     // A failed signal cancels too, like the datasource's cancel token.
     cancelSignal?.then((_) => cancelled = true, onError: (_) => cancelled = true);
+    // A small request finds a stale token: a large upload may lose its refusal.
+    await _repository.hasFlatSubdomains(context);
+    if (cancelled) throw WorkplaceUploadCancelledException();
     final uploaded = await _repository.uploadFile(
       context: context,
       spec: spec,
