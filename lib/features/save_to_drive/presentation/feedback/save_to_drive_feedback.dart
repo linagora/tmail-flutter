@@ -5,6 +5,7 @@ import 'package:core/presentation/utils/pill_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_failure_cause.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/email_save_queue.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 
@@ -61,6 +62,58 @@ bool showSaveOneFeedback(
     _Tone.error => (AppColor.toastErrorBackgroundColor, images.icNotConnection),
   };
 }
+
+/// One toast per queue run of several files: all saved, the counts with the first
+/// cause, the cause alone on total failure, or the counts only after a user stop.
+void showSaveRunFeedback(
+  BuildContext context,
+  SaveRunSummary summary, {
+  VoidCallback? onOrganize,
+}) {
+  final l = AppLocalizations.of(context);
+  final toast = Get.find<AppToast>();
+  if (summary.saved == 0 && !summary.stopped && summary.cause != null) {
+    toast.showToastErrorMessage(context, saveToDriveCauseText(l, summary.cause!));
+    return;
+  }
+  final allSaved = !summary.hasFailure && !summary.userStop;
+  final message = allSaved ? _allSavedText(l, summary) : _countsText(l, summary);
+  final (color, icon) = allSaved && summary.savedUnreferenced == 0
+      ? (AppColor.toastSuccessBackgroundColor, Get.find<ImagePaths>().icToastSuccessMessage)
+      : (AppColor.toastWarningBackgroundColor, Get.find<ImagePaths>().icInfoCircleOutline);
+  if (onOrganize != null) {
+    _showOrganizeToast(context, message, (color, icon), onOrganize);
+  } else if (allSaved && summary.savedUnreferenced == 0) {
+    toast.showToastSuccessMessage(context, message);
+  } else {
+    toast.showToastWarningMessage(context, message);
+  }
+}
+
+String _countsText(AppLocalizations l, SaveRunSummary summary) {
+  final counts = [
+    if (summary.saved > 0) l.saveRunSaved(summary.saved),
+    if (summary.notSaved > 0) l.saveRunNotSaved(summary.notSaved),
+    if (summary.notConfirmed > 0) l.saveRunNotConfirmed(summary.notConfirmed),
+  ].join(', ');
+  final cause = summary.cause;
+  return _sentences([
+    counts,
+    if (cause != null) saveToDriveCauseText(l, cause),
+    ..._unreferencedNote(l, summary),
+  ]);
+}
+
+String _allSavedText(AppLocalizations l, SaveRunSummary summary) =>
+    _sentences([l.savedToTwakeDrive, ..._unreferencedNote(l, summary)]);
+
+/// Said by every run toast that carries an unreferenced file (ADR-0118 Errors).
+List<String> _unreferencedNote(AppLocalizations l, SaveRunSummary summary) => [
+      if (summary.savedUnreferenced > 0)
+        l.otherDevicesWillNotShowSaved(summary.savedUnreferenced),
+    ];
+
+String _sentences(List<String> parts) => parts.join('. ');
 
 void _showOrganizeToast(
   BuildContext context,
