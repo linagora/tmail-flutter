@@ -352,7 +352,7 @@ void main() {
       }
     });
 
-    test('parsingUnsubscribe does not take a mailto link from inside a comment', () {
+    test('parsingUnsubscribe does not take a mailto link from inside a comment when there is another', () {
       for (final MapEntry(key: header, value: mailtoLinks) in {
         '(see <mailto:help@x.com>) <mailto:unsub@y.com>': ['mailto:unsub@y.com'],
         '(see mailto:help@x.com) <mailto:unsub@y.com>': ['mailto:unsub@y.com'],
@@ -367,7 +367,19 @@ void main() {
       }.entries) {
         expect(EmailUtils.parsingUnsubscribe(header)!.mailtoLinks, mailtoLinks, reason: header);
       }
-      expect(EmailUtils.parsingUnsubscribe('(see <mailto:help@x.com>)'), isNull);
+    });
+
+    test('parsingUnsubscribe takes the mailto links inside comments when there is no other', () {
+      for (final MapEntry(key: header, value: mailtoLinks) in {
+        '(see <mailto:unsub@x.com>)': ['mailto:unsub@x.com'],
+        '(<mailto:a@x.com>), (<mailto:b@x.com>)': ['mailto:a@x.com', 'mailto:b@x.com'],
+      }.entries) {
+        final emailUnsubscribe = EmailUtils.parsingUnsubscribe(header);
+        expect(emailUnsubscribe!.mailtoLinks, mailtoLinks, reason: header);
+        expect(emailUnsubscribe.httpLinks, isEmpty, reason: header);
+      }
+      // Such a mailto link does not hide a bare http link.
+      expect(EmailUtils.parsingUnsubscribe('(<mailto:a@x.com>) https://h.com/u')!.httpLinks, ['https://h.com/u']);
     });
 
     test('parsingUnsubscribe skips up to 900 KB of comments before a mailto link in linear time', () {

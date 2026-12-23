@@ -102,7 +102,7 @@ class EmailUtils {
   /// text may be anything, such as a help page, so an `<http(s)://...>` hides
   /// them, and so does a lower-case `<mailto:...>` with a valid address when it
   /// is the first mailto link, the one the app opens. No other entry does.
-  /// Links inside comments never count.
+  /// Http(s) links inside comments never count.
   static List<String> _extractHttpLinksFromListUnsubscribe(_ListUnsubscribeUrls urls) {
     final bracketedLinks = urls.bracketed.where(_isHttpUrl).toList();
     if (bracketedLinks.isNotEmpty) return bracketedLinks;
@@ -397,7 +397,8 @@ typedef _ListUnsubscribeUrls = ({List<String> mailto, List<String> bracketed, Li
 /// Reads the URLs of a List-Unsubscribe header (RFC 2369) from left to right,
 /// in linear time: the body of each pair of angle brackets, each bare http(s)
 /// URL that starts a word of the text around them, and each mailto link, in
-/// angle brackets or not. Comments are skipped, whatever they hold.
+/// angle brackets or not. Comments are skipped, whatever they hold, except when
+/// they hold the only mailto links.
 class _ListUnsubscribeScanner {
   _ListUnsubscribeScanner(this._header)
     : _commentEnds = _findCommentEnds(_header);
@@ -442,9 +443,18 @@ class _ListUnsubscribeScanner {
     return (mailto: _readMailtoLinks(), bracketed: _bracketedUrls, bare: _bareUrls);
   }
 
-  /// A mailto link stops at the first `>` or `,`. One that starts in a skipped
-  /// comment is not a link of the header, and does not hide the one after it.
+  /// The mailto links outside comments. Those inside comments count only when
+  /// there is no other, so that the mail can still be unsubscribed from.
   List<String> _readMailtoLinks() {
+    final links = _readMailtoLinksOutsideComments();
+    return links.isNotEmpty
+      ? links
+      : _mailtoLink.allMatches(_header).map((match) => match.group(0)!).toList();
+  }
+
+  /// A mailto link stops at the first `>` or `,`. One that starts in a skipped
+  /// comment does not hide the one after it.
+  List<String> _readMailtoLinksOutsideComments() {
     final links = <String>[];
     final comments = _skippedComments.iterator;
     var hasComment = comments.moveNext();
