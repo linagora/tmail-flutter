@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:core/presentation/extensions/color_extension.dart';
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
@@ -15,6 +17,7 @@ class AttachmentsInfo extends StatelessWidget {
     required this.numberOfAttachments,
     required this.totalSizeInfo,
     required this.responsiveUtils,
+    required this.saveAllButton,
     this.displayShowAll = false,
     this.onTapShowAllAttachmentFile,
     this.onTapDownloadAllButton,
@@ -24,16 +27,18 @@ class AttachmentsInfo extends StatelessWidget {
   final int numberOfAttachments;
   final String totalSizeInfo;
   final ResponsiveUtils responsiveUtils;
+  final Widget saveAllButton;
   final bool displayShowAll;
   final VoidCallback? onTapShowAllAttachmentFile;
   final VoidCallback? onTapDownloadAllButton;
 
   @override
   Widget build(BuildContext context) {
+    const iconSize = 14.0;
     final iconAttachment = SvgPicture.asset(
       imagePaths.icAttachment,
-      width: 14,
-      height: 14,
+      width: iconSize,
+      height: iconSize,
       colorFilter: AppColor.gray959DAD.asFilter(),
       fit: BoxFit.fill,
     );
@@ -58,38 +63,52 @@ class AttachmentsInfo extends StatelessWidget {
       ),
     );
 
-    return Row(
-      children: [
-        iconAttachment,
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 8, end: 3),
-            child: titleHeaderAttachment,
-          ),
-        ),
-        if (onTapDownloadAllButton != null)
-          TMailButtonWidget(
-            key: const ValueKey(UiKeys.downloadAllAttachmentsButton),
-            text: AppLocalizations.of(context).downloadAll,
-            icon: !responsiveUtils.isMobile(context)
-                ? imagePaths.icDownloadAttachment
-                : imagePaths.icDownloadAll,
-            iconSize: 20,
-            iconColor: AppColor.steelGrayA540,
-            iconAlignment: TextDirection.rtl,
-            backgroundColor: Colors.transparent,
-            borderRadius: 5,
-            mainAxisSize: MainAxisSize.min,
-            flexibleText: true,
-            maxLines: 1,
-            maxWidth: 300,
-            padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 5),
-            textStyle: ThemeUtils.textStyleBodyBody1().copyWith(
-              color: AppColor.steelGray400,
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          iconAttachment,
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8, end: 3),
+              child: titleHeaderAttachment,
             ),
-            onTapActionCallback: onTapDownloadAllButton,
           ),
-      ],
+          // Download all gives way only when the title has no space left.
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: max(0, constraints.maxWidth - iconSize)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                saveAllButton,
+                if (onTapDownloadAllButton != null)
+                  Flexible(
+                    child: TMailButtonWidget(
+                      key: const ValueKey(UiKeys.downloadAllAttachmentsButton),
+                      text: AppLocalizations.of(context).downloadAll,
+                      icon: !responsiveUtils.isMobile(context)
+                          ? imagePaths.icDownloadAttachment
+                          : imagePaths.icDownloadAll,
+                      iconSize: 20,
+                      iconColor: AppColor.steelGrayA540,
+                      iconAlignment: TextDirection.rtl,
+                      backgroundColor: Colors.transparent,
+                      borderRadius: 5,
+                      mainAxisSize: MainAxisSize.min,
+                      flexibleText: true,
+                      maxLines: 1,
+                      maxWidth: 300,
+                      padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 5),
+                      textStyle: ThemeUtils.textStyleBodyBody1().copyWith(
+                        color: AppColor.steelGray400,
+                      ),
+                      onTapActionCallback: onTapDownloadAllButton,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
