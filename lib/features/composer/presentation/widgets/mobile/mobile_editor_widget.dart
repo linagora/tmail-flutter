@@ -112,9 +112,6 @@ class _MobileEditorState extends State<MobileEditorWidget> with TextSelectionMix
         isWebPlatform: PlatformInfo.isWeb,
       ).script,
     );
-    await _editorController?.evaluateJavascript(
-      source: MobileFileLinkCardScripts.lockCardsOnEdit,
-    );
   }
 
   Future<void> _handleFileLinkCardClick(List<dynamic> args) async {
@@ -145,6 +142,9 @@ class _MobileEditorState extends State<MobileEditorWidget> with TextSelectionMix
     try {
       await _setupSelectionListener(editorApi);
       await _registerDriveCardDeleteOverlay(editorApi);
+      await _editorController?.evaluateJavascript(
+        source: MobileFileLinkCardScripts.lockCardsOnEdit,
+      );
     } catch (e) {
       logWarning('Error onWebViewCreated: $e');
     }

@@ -9,9 +9,9 @@ import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart
 import '../../../../base/fake_inappwebview_platform.dart';
 
 void main() {
-  testWidgets('keeps file link cards locked once the editor has loaded', (tester) async {
-    FakeInAppWebViewPlatform.install();
-    final webView = _RecordingWebViewController();
+  late _RecordingWebViewController webView;
+
+  Future<void> loadEditor(WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(
       localizationsDelegates: const [
         AppLocalizationsDelegate(),
@@ -36,9 +36,29 @@ void main() {
         .widget<HtmlEditor>(find.byType(HtmlEditor))
         .onCompleted!(_FakeHtmlEditorApi(webView), null);
     await tester.pump();
+  }
+
+  setUp(() {
+    FakeInAppWebViewPlatform.install();
+    webView = _RecordingWebViewController();
+  });
+
+  testWidgets('keeps file link cards locked once the editor has loaded', (tester) async {
+    await loadEditor(tester);
 
     expect(
       webView.sources.where((source) => source == MobileFileLinkCardScripts.lockCardsOnEdit),
+      hasLength(1),
+    );
+  });
+
+  testWidgets('still offers the card remove control when the lock fails', (tester) async {
+    webView.failingSource = MobileFileLinkCardScripts.lockCardsOnEdit;
+
+    await loadEditor(tester);
+
+    expect(
+      webView.sources.where((source) => source.contains('__tmailDriveCardDeleteOverlayInstalled = true')),
       hasLength(1),
     );
   });
@@ -53,12 +73,16 @@ class _FakeHtmlEditorApi extends Fake implements HtmlEditorApi {
 
 class _RecordingWebViewController extends Fake implements InAppWebViewController {
   final sources = <String>[];
+  String? failingSource;
 
   @override
   Future<dynamic> evaluateJavascript({
     required String source,
     ContentWorld? contentWorld,
-  }) async => sources.add(source);
+  }) async {
+    if (source == failingSource) throw StateError('web view gone');
+    sources.add(source);
+  }
 
   @override
   void addJavaScriptHandler({
