@@ -129,11 +129,11 @@ class DriveLookupSession extends _$DriveLookupSession {
     final blobKey = '${scope.emailKey}/$blobId';
     _timers.remove(blobKey);
     try {
+      // A LOOKUP that started before the unknown outcome cannot answer for it.
+      await _running[scope.emailKey];
       // A LOOKUP cut in the background would drop the unknown outcome without an answer.
       await ref.read(foregroundGateProvider)(stop.whenCancelled);
       if (stop.isCancelled) return;
-      // A LOOKUP that started before the unknown outcome cannot answer for it.
-      await _running[scope.emailKey];
       final askedAt = DateTime.now();
       await ensure(scope.emailKey, force: true, forBlob: blobKey);
       if (ref.mounted && identical(stop, _stop)) results.dropNotConfirmed(scope, blobId, askedAt: askedAt);

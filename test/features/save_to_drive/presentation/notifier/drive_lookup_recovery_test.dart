@@ -292,6 +292,29 @@ void main() {
     });
   });
 
+  test('a recovery that waited for a running LOOKUP still waits for the foreground', () {
+    fakeAsync((async) {
+      final running = Completer<DriveLookupAnswer>();
+      client.lookupAnswers.add(running.future);
+      answerWith({'blob-1': 'file-1'});
+      scheduleAt(DateTime.now().subtract(const Duration(seconds: 14)));
+      unawaited(lookup.ensure(emailKey));
+      async.elapse(const Duration(seconds: 1));
+
+      // Hidden while the recovery waits for that LOOKUP, which the cut ends with no answer.
+      final away = background = Completer<void>();
+      running.complete(const DriveLookupAnswered({}, {'x': DriveLookupGap.timeout}));
+      async.flushMicrotasks();
+      expect(client.lookedUp, hasLength(1));
+      expect(stored(), isA<BlobNotConfirmedResult>());
+
+      away.complete();
+      async.flushMicrotasks();
+      expect(client.lookedUp, hasLength(2));
+      expect(stored(), isA<BlobFoundResult>());
+    });
+  });
+
   test('a failed recovery LOOKUP keeps no answer asked before the unknown outcome fresh', () {
     fakeAsync((async) {
       final dispatchedAt = DateTime.now().subtract(const Duration(seconds: 20));
