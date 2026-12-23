@@ -6745,6 +6745,20 @@ class AppLocalizations {
     );
   }
 
+  String get saveAllToDrive {
+    return Intl.message(
+      'Save all to Drive',
+      name: 'saveAllToDrive',
+    );
+  }
+
+  String get stopSaving {
+    return Intl.message(
+      'Stop saving',
+      name: 'stopSaving',
+    );
+  }
+
   String get savingToTwakeDrive {
     return Intl.message(
       'Saving to Twake Drive',
