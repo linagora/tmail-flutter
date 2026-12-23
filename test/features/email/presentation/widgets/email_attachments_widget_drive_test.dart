@@ -166,6 +166,31 @@ void main() {
     expect(tester.getTopLeft(chips.at(1)).dx, tester.getTopLeft(chips.at(0)).dx);
   });
 
+  testWidgets('header shows its title whole beside Save all and Download all', (tester) async {
+    await _loadAppFont();
+    await pump(
+      tester,
+      size: const Size(1200, 800),
+      email: shownEmail,
+      attachments: [
+        attachment,
+        Attachment(name: 'notes.txt', blobId: Id('blob-2'), size: UnsignedInt(5)),
+      ],
+      onTapDownloadAllButton: () {},
+    );
+
+    expect(find.byTooltip('Save all to Drive'), findsOneWidget);
+    expect(find.byKey(const ValueKey(UiKeys.downloadAllAttachmentsButton)), findsOneWidget);
+    final title = tester.renderObject<RenderParagraph>(find.textContaining('2 Attachments'));
+    expect(title.didExceedMaxLines, isFalse);
+  });
+
+  testWidgets('header offers no Download all when it is not enabled', (tester) async {
+    await pump(tester, size: const Size(400, 800), email: shownEmail);
+
+    expect(find.byKey(const ValueKey(UiKeys.downloadAllAttachmentsButton)), findsNothing);
+  });
+
   testWidgets('narrow header keeps the Download all label whole at the default text size', (tester) async {
     await _loadAppFont();
     await pump(

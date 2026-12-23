@@ -1,6 +1,7 @@
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
@@ -160,6 +161,16 @@ void _runningQueueTests() {
     expect(_stopButton, findsNothing);
   });
 
+  testWidgets('shows the save icon when idle and the stop icon during a run', (tester) async {
+    final progress = await _pump(tester);
+    expect(_shownIcons(tester), [ImagePaths().icCloudPlus]);
+
+    progress.publish({_emailKey: const SaveQueueProgress(done: 0, total: 2)});
+    await tester.pump();
+
+    expect(_shownIcons(tester), [ImagePaths().icStopSaving]);
+  });
+
   testWidgets('keeps Stop saving when UPLOAD is unsupported during a run', (tester) async {
     final session = _RecordingSaveSession();
     await _pump(
@@ -175,6 +186,11 @@ void _runningQueueTests() {
     expect(session.stops, [_emailKey]);
   });
 }
+
+List<String> _shownIcons(WidgetTester tester) => tester
+    .widgetList<SvgPicture>(find.byType(SvgPicture))
+    .map((icon) => (icon.bytesLoader as SvgAssetLoader).assetName)
+    .toList();
 
 Future<DriveSaveProgress> _pump(
   WidgetTester tester, {
