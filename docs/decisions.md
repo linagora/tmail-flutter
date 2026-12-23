@@ -383,3 +383,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu.
 - Why: WebKit merges the first inserted block into the text before the caret, which cut a card with a thumbnail in two, so the file looked attached twice. Android's Chromium inserts the card whole.
 - Scope: `mobile_file_link_card_scripts.dart`, `rich_text_mobile_tablet_controller.dart`, `composer_controller.dart`.
+
+## 2026-12-23, [Tech] The mobile composer locks file link cards again on every edit
+
+- Decision: the mobile editor sets `contenteditable="false"` back on file link cards before and after every edit, not when a draft opens. Web is unchanged.
+- Decided by: Dat Vu.
+- Why: WebKit drops the attribute from inserted HTML, so the user could type inside a card and Backspace could cut it in two. A draft changed on open would ask to be saved when the user edited nothing.
+- Scope: `mobile_file_link_card_scripts.dart`, `mobile_editor_widget.dart`.

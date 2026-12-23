@@ -4,6 +4,7 @@ library;
 import 'dart:js_interop';
 
 import 'package:core/utils/html/editor_script/mobile_file_link_card_scripts.dart';
+import 'package:core/utils/html/file_link_card_html_builder.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:web/web.dart' as web;
 
@@ -81,6 +82,58 @@ void main() {
       web.window.getSelection()!.removeAllRanges();
 
       expect(blocksAfterRun(), '<p>ab</p>');
+    });
+  });
+
+  group('lockCardsOnEdit', () {
+    final card = FileLinkCardHtmlBuilder.buildFileLinkCard(
+      const FileLinkCardContent(
+        href: 'https://drive.example.com/file',
+        title: 'one.pdf',
+        actionLabel: 'Open in drive',
+        iconZoneHtml: '',
+      ),
+    );
+    // What WebKit leaves of an inserted card.
+    final unlockedCard = card.replaceFirst(' contenteditable="false"', '');
+
+    void dispatch(String type) =>
+        editor.dispatchEvent(web.InputEvent(type, web.InputEventInit(bubbles: true)));
+
+    List<String?> locks() {
+      final cards = editor.querySelectorAll('a');
+      return [
+        for (var i = 0; i < cards.length; i++)
+          (cards.item(i)! as web.Element).getAttribute('contenteditable'),
+      ];
+    }
+
+    for (final event in ['beforeinput', 'input']) {
+      test('locks every unlocked card on $event', () {
+        editor.innerHTML = '<div>$unlockedCard$unlockedCard</div>'.toJS;
+        _runJs(MobileFileLinkCardScripts.lockCardsOnEdit);
+
+        dispatch(event);
+
+        expect(locks(), ['false', 'false']);
+      });
+    }
+
+    test('leaves the body as it was until the user edits', () {
+      editor.innerHTML = '<div>$unlockedCard</div>'.toJS;
+
+      _runJs(MobileFileLinkCardScripts.lockCardsOnEdit);
+
+      expect(locks(), [null]);
+    });
+
+    test('leaves ordinary links editable', () {
+      editor.innerHTML = '<p><a href="https://example.com">link</a></p>'.toJS;
+      _runJs(MobileFileLinkCardScripts.lockCardsOnEdit);
+
+      dispatch('input');
+
+      expect(locks(), [null]);
     });
   });
 }

@@ -18,4 +18,22 @@ abstract final class MobileFileLinkCardScripts {
 
         if (!isAtParagraphStart) document.execCommand('insertParagraph');
       })();''';
+
+  /// WebKit drops `contenteditable="false"` from inserted HTML, which lets the
+  /// user type inside a card and lets Backspace cut it in two. The lock goes back
+  /// after every edit, and before it for cards of drafts saved without the lock.
+  /// Not on load: an untouched draft must keep the body it was saved with.
+  static const lockCardsOnEdit = '''
+      (() => {
+        const root = document.querySelector('#editor');
+        if (!root || root.dataset.fileLinkCardLockAttached) return;
+        root.dataset.fileLinkCardLockAttached = 'true';
+
+        const unlockedCards = 'a.tmail-file-link-card:not([contenteditable="false"])';
+        const lockCards = () => root.querySelectorAll(unlockedCards)
+          .forEach((card) => card.setAttribute('contenteditable', 'false'));
+
+        root.addEventListener('beforeinput', lockCards, true);
+        root.addEventListener('input', lockCards, true);
+      })();''';
 }

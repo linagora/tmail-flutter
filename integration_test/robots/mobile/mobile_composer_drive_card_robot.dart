@@ -42,7 +42,7 @@ class MobileComposerDriveCardRobot extends CoreRobot {
           ),
       ]);
 
-  /// Expects the body text, where every whole card reads `[file name]`.
+  /// Expects the body text, where every whole and locked card reads `[file name]`.
   Future<void> expectBody(String expected) async {
     final body = await _evaluate('''
       (() => {
@@ -50,7 +50,8 @@ class MobileComposerDriveCardRobot extends CoreRobot {
         copy.querySelectorAll('a.tmail-file-link-card').forEach((card) => {
           const title = card.querySelector('[title]')?.title;
           const isWhole = title && card.querySelector('img') && card.textContent.includes('↗');
-          card.replaceWith(isWhole ? '[' + title + ']' : '[broken card]');
+          const isLocked = card.getAttribute('contenteditable') === 'false';
+          card.replaceWith(isWhole && isLocked ? '[' + title + ']' : '[broken card]');
         });
         return copy.textContent;
       })();''');

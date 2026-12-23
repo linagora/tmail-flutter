@@ -1,6 +1,7 @@
 import 'package:core/presentation/constants/constants_ui.dart';
 import 'package:core/utils/app_logger.dart';
 import 'package:core/utils/build_utils.dart';
+import 'package:core/utils/html/editor_script/mobile_file_link_card_scripts.dart';
 import 'package:core/utils/html/html_template.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:core/utils/html/html_utils.dart';
@@ -110,6 +111,9 @@ class _MobileEditorState extends State<MobileEditorWidget> with TextSelectionMix
       source: HtmlUtils.registerFileLinkCardClickHandler(
         isWebPlatform: PlatformInfo.isWeb,
       ).script,
+    );
+    await _editorController?.evaluateJavascript(
+      source: MobileFileLinkCardScripts.lockCardsOnEdit,
     );
   }
 
