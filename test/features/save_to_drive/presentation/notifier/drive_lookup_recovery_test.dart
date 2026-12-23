@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +21,7 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
 
+import '../../../../fixtures/capturing_log_handler.dart';
 import '../../../../fixtures/delegation_fixtures.dart';
 import 'drive_save_session_fakes.dart';
 
@@ -312,6 +314,25 @@ void main() {
       async.flushMicrotasks();
       expect(client.lookedUp, hasLength(2));
       expect(stored(), isA<BlobFoundResult>());
+    });
+  });
+
+  test('leaving the view during a running LOOKUP ends the recovery without an error', () {
+    fakeAsync((async) {
+      final logHandler = CapturingLogHandler();
+      AppLoggerRegistry.instance.registerHandler(logHandler);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+      final running = Completer<DriveLookupAnswer>();
+      client.lookupAnswers.add(running.future);
+      scheduleAt(DateTime.now().subtract(const Duration(seconds: 14)));
+      unawaited(lookup.ensure(emailKey));
+      async.elapse(const Duration(seconds: 1));
+
+      container.dispose();
+      running.complete(const DriveLookupAnswered({}, {'x': DriveLookupGap.stopped}));
+      async.flushMicrotasks();
+
+      expect(logHandler.errorRecords, isEmpty);
     });
   });
 

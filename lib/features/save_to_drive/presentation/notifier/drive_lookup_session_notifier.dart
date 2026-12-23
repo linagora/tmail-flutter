@@ -131,6 +131,8 @@ class DriveLookupSession extends _$DriveLookupSession {
     try {
       // A LOOKUP that started before the unknown outcome cannot answer for it.
       await _running[scope.emailKey];
+      // Leaving the view disposed `ref`.
+      if (stop.isCancelled) return;
       // A LOOKUP cut in the background would drop the unknown outcome without an answer.
       await ref.read(foregroundGateProvider)(stop.whenCancelled);
       if (stop.isCancelled) return;
