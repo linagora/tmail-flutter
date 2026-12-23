@@ -4,6 +4,31 @@
 # registered. The last run to leave clears them, pass or fail; IT_CACHE_KEEP=1 keeps them for a dev loop.
 IT_CACHE="${IT_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/tmail-drive-it}"
 
+# The pins and the shape of the stack, shared by stack-up.sh and prefetch.sh.
+WORKPLACE_DOCKER_REPO=https://github.com/linagora/twake-workplace-docker
+WORKPLACE_DOCKER_SHA=17fdde3e549e9bcdf291d1d4bc3ad65978e26ef4
+DRIVE_REPO=https://github.com/linagora/twake-drive.git
+DRIVE_SHA=7b3b0c9883d86a3f755fa8f5f0d5bc2f8950ce98
+STACK_MODULES=(twake_db twake_auth cozy_stack tmail_app)
+# Services of those modules that no Drive test calls: they are not started.
+# valkey stays: tmail-backend does not boot without it (event bus).
+UNUSED_SERVICES="phpldapadmin tmail-web mongodb postgres db-ensure common-settings"
+
+# Writes the compose env file of the stack: the template plus throwaway secrets, which stay in the subshell.
+write_stack_env() (
+  local template="$1" env_file="$2" secret bytes value vars=
+  for secret in MEET_APPLICATION_JWT_SECRET_KEY CALENDAR_MEET_CLIENT_SECRET ONLYOFFICE_SECRET \
+      LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
+    bytes=32
+    [[ "$secret" != LIVEKIT_API_KEY ]] || bytes=16
+    # Assigned first: `export x="$(cmd)"` would hide a failed cmd from set -e.
+    value="$(openssl rand -hex "$bytes")"
+    export "$secret=$value"
+    vars+="\$$secret "
+  done
+  envsubst "$vars" < "$template" > "$env_file"
+)
+
 cache_lock() {
   mkdir -p -- "$IT_CACHE"
   until mkdir "$IT_CACHE/.lock" 2>/dev/null; do
