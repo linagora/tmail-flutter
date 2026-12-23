@@ -254,6 +254,7 @@ class ImagePaths {
   String get icPremium => _getImagePath('ic_premium.svg');
   String get icCloud => _getImagePath('ic_cloud.svg');
   String get icCloudPlus => _getImagePath('ic_cloud_plus.svg');
+  String get icStopSaving => _getImagePath('ic_stop_saving.svg');
   String get icNoRules => _getImagePath('ic_no_rules.svg');
   String get icStorage => _getImagePath('ic_storage.svg');
   String get icDelegation => _getImagePath('ic_delegation.svg');
