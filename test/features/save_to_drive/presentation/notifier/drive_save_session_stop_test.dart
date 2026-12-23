@@ -77,6 +77,19 @@ void main() {
 
   Future<void> flushSaveQueue() => Future<void>.delayed(Duration.zero);
 
+  Future<void> pumpToastApp(WidgetTester tester) async {
+    Get.put(AppToast());
+    Get.put(ImagePaths());
+    Get.put(ResponsiveUtils());
+    addTearDown(Get.reset);
+    await tester.pumpWidget(GetMaterialApp(
+      localizationsDelegates: const [AppLocalizationsDelegate()],
+      builder: FlutterSmartDialog.init(),
+      home: const SizedBox.shrink(),
+    ));
+    await tester.pumpAndSettle();
+  }
+
   test('a save during Stop stays idle and can be retried after the run', () async {
     final pending = Completer<DriveUploadOutcome>();
     client.outcomes['a'] = pending.future;
@@ -254,17 +267,25 @@ void main() {
     await tester.pump(const Duration(seconds: 9)); // the pill toast's own timer
   });
 
-  testWidgets('a failed Workplace session leaves all files idle and reports unreachable', (tester) async {
-    Get.put(AppToast());
-    Get.put(ImagePaths());
-    Get.put(ResponsiveUtils());
-    addTearDown(Get.reset);
-    await tester.pumpWidget(GetMaterialApp(
-      localizationsDelegates: const [AppLocalizationsDelegate()],
-      builder: FlutterSmartDialog.init(),
-      home: const SizedBox.shrink(),
-    ));
+  testWidgets('Organize is not offered once Save to Drive is turned off', (tester) async {
+    await pumpToastApp(tester);
+    final pending = Completer<DriveUploadOutcome>();
+    client.outcomes['a'] = pending.future;
+    session.saveOne(first);
+    await tester.pump();
+    availability = SaveToDriveAvailability.empty;
+    container.invalidate(saveToDriveAvailabilityProvider);
+    pending.complete(saved);
     await tester.pumpAndSettle();
+
+    expect(find.text(AppLocalizations().savedToTwakeDrive), findsOneWidget);
+    expect(find.byType(OutlinedButton), findsNothing);
+    container.dispose();
+    await tester.pump(const Duration(seconds: 3)); // the toast's own timer
+  });
+
+  testWidgets('a failed Workplace session leaves all files idle and reports unreachable', (tester) async {
+    await pumpToastApp(tester);
 
     runner.failure = StateError('Could not open a Workplace session');
     session.save(batch);
