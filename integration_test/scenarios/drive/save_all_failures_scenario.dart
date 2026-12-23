@@ -110,10 +110,14 @@ class SaveAllFailuresScenario extends SaveToDriveE2eScenario {
     final held = await _gate.add(DriveGateRules.fileCreate(b.name, {'action': 'hold', 'status': 500}));
     await driveRobot.saveAll();
     await waitForCondition(() => _gate.isHeld(held), reason: 'Expected the file create to be held');
+    final nextUpload = await _gate.add(DriveGateRules.uploadIntent({}));
     await driveRobot.sendAppToBackground();
     await _gate.release(held);
+    await Future<void>.delayed(const Duration(seconds: 5));
+    expect(await _gate.hits(nextUpload), 0, reason: 'The next file started in the background');
     await driveRobot.bringAppBack();
     await driveRobot.waitForRunToast(runToast(saved: 2, notConfirmed: 1, cause: _labels.couldNotConfirmTheSave));
+    expect(await _gate.hits(nextUpload), 1, reason: 'Expected the next file to start once the app is back');
     await driveRobot.waitForSaved(a);
     // The recovery LOOKUP for the cut file runs 15 s or more after the dispatch.
     await driveRobot.waitForSaveAction(b, timeout: TestTimeouts.long);
