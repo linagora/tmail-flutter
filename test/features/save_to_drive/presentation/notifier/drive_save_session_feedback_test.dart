@@ -11,6 +11,9 @@ import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
+import 'package:tmail_ui_user/features/email/domain/repository/email_repository.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/exceptions/blob_access_exceptions.dart';
@@ -37,24 +40,8 @@ import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
+import '../recording_toast.dart';
 import 'drive_save_session_fakes.dart';
-
-class _RecordingToast extends Fake implements AppToast {
-  static const _kinds = {
-    #showToastSuccessMessage: 'success',
-    #showToastWarningMessage: 'warning',
-    #showToastErrorMessage: 'error',
-  };
-
-  final messages = <String>[];
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    final kind = _kinds[invocation.memberName];
-    if (kind == null) return super.noSuchMethod(invocation);
-    messages.add('$kind:${invocation.positionalArguments[1]}');
-  }
-}
 
 class _GatedBlobAccessApi extends FakeUnauthenticatedBlobAccessApi {
   _GatedBlobAccessApi(this._gate);
@@ -82,20 +69,31 @@ class _FailingExchangeRunner extends Fake implements WorkplaceAccessModeRunner {
       throw WorkplaceTokenUnavailableException('token exchange failed');
 }
 
+class _ThrowingKeywordRepository extends Fake implements EmailRepository {
+  @override
+  Future<void> addLabelToEmail(
+    Session session,
+    AccountId accountId,
+    EmailId emailId,
+    KeyWordIdentifier labelKeyword,
+  ) =>
+      throw StateError('keyword repository');
+}
+
 void main() {
   final account = ActiveAccount.personal(DelegationFixtures.session());
   final scopeKey = DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1');
   final sessionProvider = driveSaveSessionProvider(scopeKey);
   final first = makeSaveTarget(account, 'blob-1');
 
-  late _RecordingToast toast;
+  late RecordingToast toast;
   late FakeDriveIntentClient client;
   late FakeUnauthenticatedBlobAccessApi blobAccess;
   late ProviderSubscription<Object?> view;
   ProviderContainer? openContainer;
 
   setUp(() {
-    toast = _RecordingToast();
+    toast = RecordingToast();
     Get.put<AppToast>(toast);
     Get.put(ImagePaths());
     Get.put(ResponsiveUtils());
@@ -129,11 +127,15 @@ void main() {
     return AppLocalizations.of(context);
   }
 
-  ProviderContainer makeContainer({WorkplaceAccessModeRunner? runner, bool hasDrive = true}) {
+  ProviderContainer makeContainer({
+    WorkplaceAccessModeRunner? runner,
+    bool hasDrive = true,
+    EmailRepository? keywords,
+  }) {
     final container = ProviderContainer.test(
       overrides: [
         driveIntentClientProvider.overrideWithValue(client),
-        savedToDriveKeywordRepositoryProvider.overrideWithValue(FakeKeywordEmailRepository()),
+        savedToDriveKeywordRepositoryProvider.overrideWithValue(keywords ?? FakeKeywordEmailRepository()),
         workplaceAccessModeRunnerProvider.overrideWithValue(
           runner ?? FakeWorkplaceAccessModeRunner(),
         ),
@@ -191,6 +193,19 @@ void main() {
     expect(toast.messages, isEmpty);
     expect(pillOf(l), findsOneWidget);
     expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-1']?.showsSaved, isTrue);
+  });
+
+  savingTest('a keyword write that throws at once does not count the saved file twice', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer(keywords: _ThrowingKeywordRepository());
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f')));
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(find.text(l.savedToTwakeDrive), findsOneWidget);
+    expect(pillOf(l), findsOneWidget);
   });
 
   savingTest('a size mismatch ends with the upload failure toast', (tester) async {
@@ -345,7 +360,7 @@ void main() {
     expect(toast.messages, ['error:${l.driveAccessDenied}']);
   });
 
-  savingTest('two saves end with one toast each, in tap order', (tester) async {
+  savingTest('two saves of one email end with one run toast', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     final firstUpload = Completer<DriveUploadOutcome>();
@@ -361,29 +376,34 @@ void main() {
     firstUpload.complete(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
     await flush(tester);
 
-    expect(toast.messages, ['error:${l.couldNotSaveTheAttachment}']);
+    expect(toast.messages, isEmpty);
+    expect(
+      find.text('${l.saveRunSaved(1)}, ${l.saveRunNotSaved(1)}. ${l.couldNotSaveTheAttachment}'),
+      findsOneWidget,
+    );
     expect(pillOf(l), findsOneWidget);
     expect(container.read(saveToDriveResultsProvider).values.single.blobs['blob-2']?.showsSaved, isTrue);
   });
 
-  savingTest('a run that ends on a LOOKUP hit keeps the unreferenced warning on the pill', (tester) async {
+  savingTest('an email found already saved leaves the unreferenced warning of the earlier pill', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     final firstUpload = Completer<DriveUploadOutcome>();
     client.outcomes['blob-1'] = firstUpload.future;
     client.outcomes['blob-2'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final otherEmail = makeSaveTarget(account, 'blob-3', emailId: 'email-2');
     final session = container.read(sessionProvider.notifier);
 
     session.saveOne(first);
     session.saveOne(makeSaveTarget(account, 'blob-2'));
-    session.saveOne(makeSaveTarget(account, 'blob-3'));
+    session.saveOne(otherEmail);
     await flush(tester);
-    // Drive already holds blob-3: the run ends with no toast of its own.
+    // Drive already holds blob-3: the last email's run ends with no toast of its own.
     final results = container.read(saveToDriveResultsProvider.notifier);
     results.writeSaveOutcome(
       EmailResultsScope(
         accountId: account.accountId,
-        emailKey: first.emailKey,
+        emailKey: otherEmail.emailKey,
         generation: results.generation,
       ),
       'blob-3',
@@ -393,52 +413,91 @@ void main() {
     await flush(tester);
 
     expect(client.uploadedBlobIds, ['blob-1', 'blob-2']);
-    expect(toast.messages, [
-      'warning:${l.savedButOtherDevicesWillNotShowIt}',
-      'success:${l.savedToTwakeDrive}',
-    ]);
-    expect(find.text(l.savedButOtherDevicesWillNotShowIt), findsOneWidget);
+    final warning = '${l.savedToTwakeDrive}. ${l.otherDevicesWillNotShowSaved(1)}';
+    expect(toast.messages, isEmpty);
+    expect(find.text(warning), findsOneWidget);
     expect(pillOf(l), findsOneWidget);
   });
 
-  savingTest('only the last toast of a run carries the pill', (tester) async {
+  savingTest('each email of a run organizes only its own files', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
-    final firstUpload = Completer<DriveUploadOutcome>();
-    client.outcomes['blob-1'] = firstUpload.future;
-    client.outcomes['blob-2'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final secondUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    client.outcomes['blob-2'] = secondUpload.future;
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2', emailId: 'email-2'));
+    await flush(tester);
+    await tapPill(tester, l);
+    expect(client.moveConfigs.last.fileIds, ['f1']);
+
+    secondUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    await flush(tester);
+    await tapPill(tester, l);
+    expect(client.moveConfigs.last.fileIds, ['f2']);
+  });
+
+  savingTest('a run with a failure still warns that other devices will not show the unreferenced file', (tester) async {
+    final l = await pumpApp(tester);
+    final container = makeContainer();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadSavedUnreferenced(DriveStoredFile(fileId: 'f1')));
+    client.outcomes['blob-2'] =
+        Future.value(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
     final session = container.read(sessionProvider.notifier);
 
     session.saveOne(first);
     session.saveOne(makeSaveTarget(account, 'blob-2'));
     await flush(tester);
-    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
-    await flush(tester);
 
-    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
-    expect(pillOf(l), findsOneWidget);
-    await tapPill(tester, l);
-    expect(client.moveConfigs.single.fileIds, ['f1', 'f2']);
+    expect(find.textContaining(l.saveRunNotSaved(1)), findsOneWidget);
+    // ADR-0118 Errors: a run with any unreferenced file says other devices will not show it.
+    expect(
+      find.textContaining(RegExp('other devices will not show it', caseSensitive: false)),
+      findsOneWidget,
+    );
   });
 
-  savingTest('a run that ends on a failure still offers Organize for the saved files', (tester) async {
+  savingTest('a failed email offers no Organize for the files of another', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
-    final firstUpload = Completer<DriveUploadOutcome>();
-    client.outcomes['blob-1'] = firstUpload.future;
-    client.outcomes['blob-2'] = Future.value(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
+    final secondUpload = Completer<DriveUploadOutcome>();
+    client.outcomes['blob-1'] = Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    client.outcomes['blob-2'] = secondUpload.future;
     final session = container.read(sessionProvider.notifier);
 
     session.saveOne(first);
-    session.saveOne(makeSaveTarget(account, 'blob-2'));
+    session.saveOne(makeSaveTarget(account, 'blob-2', emailId: 'email-2'));
     await flush(tester);
-    firstUpload.complete(const DriveUploadSaved(DriveStoredFile(fileId: 'f1')));
+    expect(pillOf(l), findsOneWidget);
+    await ToastView.dismiss();
+    await tester.pump();
+
+    secondUpload.complete(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
     await flush(tester);
 
-    expect(toast.messages, ['success:${l.savedToTwakeDrive}']);
-    expect(find.text(l.couldNotSaveTheAttachment), findsOneWidget);
-    await tapPill(tester, l);
-    expect(client.moveConfigs.single.fileIds, ['f1']);
+    expect(toast.messages, ['error:${l.couldNotSaveTheAttachment}']);
+    expect(pillOf(l), findsNothing);
+  });
+
+  savingTest('a toast that throws does not block the next email', (tester) async {
+    await pumpApp(tester);
+    final container = makeContainer();
+    await Get.delete<AppToast>();
+    client.outcomes['blob-1'] =
+        Future.value(const DriveUploadNotSaved(DriveNotSavedReason.sizeMismatch));
+    client.outcomes['blob-2'] =
+        Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2')));
+    final session = container.read(sessionProvider.notifier);
+
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'blob-2', emailId: 'email-2'));
+    await flush(tester);
+
+    expect(client.uploadedBlobIds, ['blob-1', 'blob-2']);
+    expect(container.read(sessionProvider), isEmpty);
   });
 
   savingTest('a run that ends on a LOOKUP hit still offers Organize', (tester) async {
@@ -498,14 +557,14 @@ void main() {
     expect(pillOf(l), findsNothing);
   });
 
-  savingTest('a run over two emails of a conversation organizes both from the first folder', (tester) async {
+  savingTest('a run over two files organizes both from the first folder', (tester) async {
     final l = await pumpApp(tester);
     final container = makeContainer();
     final firstUpload = Completer<DriveUploadOutcome>();
     client.outcomes['blob-1'] = firstUpload.future;
     client.outcomes['blob-2'] =
         Future.value(const DriveUploadSaved(DriveStoredFile(fileId: 'f2', dirId: 'dir-b')));
-    final otherEmail = makeSaveTarget(account, 'blob-2', emailId: 'email-2');
+    final otherEmail = makeSaveTarget(account, 'blob-2');
     final session = container.read(sessionProvider.notifier);
 
     session.saveOne(first);

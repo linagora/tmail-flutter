@@ -91,6 +91,7 @@ Proposed
   - Stopped by the user: the counts only. Files the stop returned to idle count as not saved.
   - Nothing started (every file skipped, or a waiting queue ended): no toast.
 - Files added to a running queue join that run's toast.
+- The toast of a later queue run replaces the one on screen, and its Organize with it.
 - Organize gets the files saved in that run, with or without a reference. Files that LOOKUP found are not included.
 
 ## Limitations

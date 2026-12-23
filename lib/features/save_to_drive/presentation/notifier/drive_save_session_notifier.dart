@@ -1,29 +1,27 @@
 import 'dart:async';
 
 import 'package:core/utils/app_logger.dart';
-import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:flutter/widgets.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:tmail_ui_user/features/base/handle_urgent_exception.dart';
-import 'package:tmail_ui_user/features/base/interactor_consumer.dart';
 import 'package:tmail_ui_user/features/email/domain/repository/email_repository.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_activity.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_drive_result.dart';
-import 'package:tmail_ui_user/features/save_to_drive/domain/model/blob_url_mint.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_save_scope_key.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/drive_unreachable_error.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_one_end.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/email_results_scope.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_failure_cause.dart';
+import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_in_run.dart';
 import 'package:tmail_ui_user/features/save_to_drive/domain/model/saved_to_drive_keyword.dart';
-import 'package:tmail_ui_user/features/save_to_drive/domain/model/save_to_drive_target.dart';
-import 'package:tmail_ui_user/features/save_to_drive/domain/state/mint_blob_url_state.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/actions/drive_organizer.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/feedback/save_to_drive_feedback.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_lookup_session_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_progress_notifier.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive_save_upload.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/email_save_queue.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
-import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
@@ -32,131 +30,274 @@ import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_run
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
-import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
-import 'package:workplace/domain/entity/drive_upload_request.dart';
-import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 
 part 'drive_save_session_notifier.g.dart';
 
-/// Saves started from one conversation view, one after another in tap order.
+/// Save queues of one conversation view, one per email, run one after another
+/// in start order with one UPLOAD at a time. State: blob key -> what it is doing.
 /// Leaving the view disposes it: the running upload is cut and nothing shows.
 @riverpod
-class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
-  final _stop = DriveIntentCancelSignal();
-  Future<void> _tail = Future.value();
+class DriveSaveSession extends _$DriveSaveSession {
+  final _queues = <String, EmailSaveQueue>{};
   final _keywordRequested = <String>{};
-  final _emailsAskedThisRun = <String>{};
-  final _savedThisRun = <SavedInRun>[];
+  late final _uploader = DriveAttachmentUploader(ref);
+  bool _pumping = false;
 
   @override
   Map<String, BlobActivity> build(DriveSaveScopeKey key) {
-    ref.onDispose(_stop.cancel);
+    // Keeps the progress alive with the session, without rebuilding it.
+    ref.listen(driveSaveProgressProvider(key), (_, __) {});
+    ref.onDispose(() {
+      for (final queue in _queues.values) {
+        queue.cancel.cancel();
+      }
+    });
     return const {};
   }
 
-  void saveOne(SaveToDriveTarget target) {
-    final blobId = target.attachment.blobId;
-    if (blobId == null || state.containsKey(target.blobKey)) return;
+  void saveOne(SaveToDriveTarget target) => save([target]);
+
+  /// Adds the files to their email's queue, a running queue takes only the new ones.
+  void save(List<SaveToDriveTarget> targets) {
+    if (!ref.mounted) return;
     final results = ref.read(saveToDriveResultsProvider.notifier);
-    if (results.resultOf(target.emailKey, blobId.value)?.showsSaved == true) return;
     final generation = results.generation;
-    final EmailRepository emailRepository;
     try {
-      emailRepository = ref.read(savedToDriveKeywordRepositoryProvider);
+      ref.read(savedToDriveKeywordRepositoryProvider);
     } catch (error, stack) {
-      // Read before queueing: a chip left queued would never leave that state.
-      logError('DriveSaveSession::saveOne: no email repository', exception: error, stackTrace: stack);
+      // Checked before queueing: a chip left queued would never leave that state.
+      logError('DriveSaveSession::save: no email repository', exception: error, stackTrace: stack);
       return;
     }
-    state = {...state, target.blobKey: BlobActivity.queued};
-    final support = ref.read(saveToDriveSupportProvider.notifier);
-    _tail = _tail.then((_) => _run(target, results, support, emailRepository, generation));
+    var added = false;
+    for (final target in targets) {
+      if (!_isQueueable(target, results)) continue;
+      _queues
+          .putIfAbsent(target.emailKey, () => EmailSaveQueue(target.emailKey))
+          .add((target: target, generation: generation));
+      state = {...state, target.blobKey: BlobActivity.queued};
+      added = true;
+    }
+    if (!added) return;
+    _publishProgress();
+    if (!_pumping) unawaited(_pump());
   }
 
-  /// Never throws, so one failed save cannot stop the saves queued behind it.
-  Future<void> _run(
-    SaveToDriveTarget target,
-    SaveToDriveResultsNotifier results,
-    SaveToDriveSupportNotifier support,
-    EmailRepository emailRepository,
-    int generation,
-  ) async {
-    if (!ref.mounted || _stop.isCancelled) return;
-    var feedbackShown = false;
+  bool _isQueueable(SaveToDriveTarget target, SaveToDriveResultsNotifier results) {
+    final blobId = target.attachment.blobId;
+    if (blobId == null || state.containsKey(target.blobKey)) return false;
+    // A queue being stopped takes no new file: it would stay queued for good.
+    if (_queues[target.emailKey]?.cancel.isCancelled == true) return false;
+    return results.resultOf(target.emailKey, blobId.value)?.showsSaved != true;
+  }
+
+  /// A running queue is cut where it is and reports its counts. A waiting one just leaves.
+  void stop(String emailKey) {
+    if (!ref.mounted) return;
+    final queue = _queues[emailKey];
+    if (queue == null) return;
+    if (_pumping && identical(queue, _queues.values.first)) {
+      _setIdle(queue.stopByUser());
+      queue.cancel.cancel();
+    } else {
+      _discard(queue);
+    }
+    _publishProgress();
+  }
+
+  Future<void> _pump() async {
+    _pumping = true;
     try {
-      // Still queued while Drive is asked: a hit must be able to mark it saved.
-      if (await _isSavedAlready(target, results)) return;
-      if (!ref.mounted) return;
-      state = {...state, target.blobKey: BlobActivity.saving};
-      final end = await _save(target);
-      final outcome = end.outcome;
-      // Results outlive the view: a save that finished while leaving is kept.
-      if (end.marksUnsupported) support.markUnsupported(WorkplaceAction.upload);
-      if (end.marksDriveMissing) support.markUnsupported(WorkplaceAction.lookup);
-      if (outcome != null) _writeOutcome(results, target, outcome, generation);
-      if (outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced) {
-        _markEmailSaved(emailRepository, target);
-        final scope = EmailResultsScope(
-          accountId: target.accountId,
-          emailKey: target.emailKey,
-          generation: generation,
-        );
-        final saved = SavedInRun.of(scope, target.attachment.blobId!.value, outcome!);
-        if (saved != null) _savedThisRun.add(saved);
-      }
-      if (!ref.mounted) return;
-      final context = currentOverlayContext;
-      if (context != null && context.mounted) {
-        // Organize moves what is saved so far: only the run's last toast offers it.
-        feedbackShown = showSaveOneFeedback(
-          context,
-          outcome: outcome,
-          cause: end.cause,
-          onOrganize: state.length == 1 ? _organizeCallback(context, results) : null,
-        );
-      }
-    } catch (error, stack) {
-      logError('DriveSaveSession::run: failed', exception: error, stackTrace: stack);
-    } finally {
-      if (ref.mounted) {
-        state = {...state}..remove(target.blobKey);
-        if (state.isEmpty) {
-          if (!feedbackShown) _offerOrganizeAtRunEnd(results);
-          _emailsAskedThisRun.clear();
-          _savedThisRun.clear();
+      while (ref.mounted && _queues.isNotEmpty) {
+        final queue = _queues.values.first;
+        try {
+          await _runInSession(queue);
+        } finally {
+          _finishQueue(queue);
         }
       }
+    } catch (error, stack) {
+      logError('DriveSaveSession::pump: failed', exception: error, stackTrace: stack);
+    } finally {
+      _pumping = false;
     }
   }
 
-  /// The last file ended with no toast of its own (LOOKUP hit, silent end): Organize still shows.
-  void _offerOrganizeAtRunEnd(SaveToDriveResultsNotifier results) {
+  /// Always removes the queue, so a failure cannot leave its files queued for good.
+  void _finishQueue(EmailSaveQueue queue) {
+    _queues.remove(queue.emailKey);
+    if (!ref.mounted) return;
+    _setIdle(queue.dropPending());
+    _announceSafely(queue);
+    _publishProgress();
+  }
+
+  /// One Workplace session for the whole run. A failed exchange ends the run as unreachable.
+  Future<void> _runInSession(EmailSaveQueue queue) async {
     try {
-      final context = currentOverlayContext;
-      if (_savedThisRun.isEmpty || context == null || !context.mounted) return;
-      final shown = _savedThisRun.firstWhere((s) => s.unreferenced, orElse: () => _savedThisRun.last);
+      final platformUrl = ref.read(saveToDriveAvailabilityProvider).platformUrl;
+      if (platformUrl == null) return await _runQueue(queue, null);
+      queue.platformUrl = platformUrl;
+      await ref
+          .read(workplaceAccessModeRunnerProvider)
+          .runSession(
+            platformUrl,
+            BridgePolicy.noBearerReplay,
+            (session) => _runQueue(queue, (platformUrl: platformUrl, session: session)),
+          );
+    } catch (error, stack) {
+      if (isDriveUnreachableError(error)) {
+        logWarning('DriveSaveSession::session: Drive could not be reached: ${error.runtimeType}');
+      } else {
+        logError('DriveSaveSession::session: failed', exception: error, stackTrace: stack);
+      }
+      queue.failSession();
+    }
+  }
+
+  Future<void> _runQueue(EmailSaveQueue queue, DriveRunSession? run) async {
+    while (_canRun(queue)) {
+      final item = queue.take();
+      await _runOne(queue, item, run);
+      if (!ref.mounted) return;
+      _setIdle([item]);
+      _publishProgress();
+    }
+  }
+
+  bool _canRun(EmailSaveQueue queue) =>
+      ref.mounted && queue.hasPending && !queue.cancel.isCancelled;
+
+  /// Never throws, so one failed save cannot stop the saves queued behind it.
+  Future<void> _runOne(
+    EmailSaveQueue queue,
+    QueuedSave item,
+    DriveRunSession? run,
+  ) async {
+    final target = item.target;
+    try {
+      final results = ref.read(saveToDriveResultsProvider.notifier);
+      final support = ref.read(saveToDriveSupportProvider.notifier);
+      final repository = ref.read(savedToDriveKeywordRepositoryProvider);
+      // Still queued while Drive is asked: a hit must be able to mark it saved.
+      if (await _isSavedAlready(queue, target, results)) {
+        queue.cancel.isCancelled ? queue.cut() : queue.foundSaved();
+        return;
+      }
+      if (!ref.mounted) return;
+      state = {...state, target.blobKey: BlobActivity.saving};
+      final end = await _uploader.upload(target, queue.cancel, run);
+      _record(queue, item, end, results, support, repository);
+    } catch (error, stack) {
+      logError('DriveSaveSession::run: failed', exception: error, stackTrace: stack);
+      queue.cut();
+    }
+  }
+
+  /// Results outlive the view: a file that ended while leaving is kept.
+  void _record(
+    EmailSaveQueue queue,
+    QueuedSave item,
+    SaveOneEnd end,
+    SaveToDriveResultsNotifier results,
+    SaveToDriveSupportNotifier support,
+    EmailRepository repository,
+  ) {
+    final target = item.target;
+    final outcome = end.outcome;
+    if (end.marksUnsupported) support.markUnsupported(WorkplaceAction.upload);
+    if (end.marksDriveMissing) support.markUnsupported(WorkplaceAction.lookup);
+    if (outcome != null) _writeOutcome(results, target, outcome, item.generation);
+    SavedInRun? saved;
+    if (outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced) {
+      final scope = EmailResultsScope(
+        accountId: target.accountId,
+        emailKey: target.emailKey,
+        generation: item.generation,
+      );
+      saved = SavedInRun.of(scope, target.attachment.blobId!.value, outcome!);
+    }
+    // Ended before the keyword write, so a throw there cannot change the count.
+    queue.ended(end, saved);
+    if (saved != null) _markEmailSaved(repository, target);
+    if (ref.mounted) _stopOnFatalCause(queue, end.cause);
+  }
+
+  /// Full Drive, forbidden or unsupported UPLOAD end this run and every waiting one.
+  void _stopOnFatalCause(EmailSaveQueue queue, SaveToDriveFailureCause? cause) {
+    const fatal = {
+      SaveToDriveFailureCause.driveFull,
+      SaveToDriveFailureCause.denied,
+      SaveToDriveFailureCause.unavailable,
+    };
+    if (!fatal.contains(cause)) return;
+    _setIdle(queue.stopOn(cause!));
+    for (final waiting in _queues.values.where((other) => !identical(other, queue)).toList()) {
+      _discard(waiting);
+    }
+  }
+
+  void _setIdle(List<QueuedSave> items) {
+    for (final item in items) {
+      state = {...state}..remove(item.target.blobKey);
+    }
+  }
+
+  void _discard(EmailSaveQueue queue) {
+    _setIdle(queue.discard());
+    queue.cancel.cancel();
+    _queues.remove(queue.emailKey);
+  }
+
+  void _publishProgress() {
+    if (!ref.mounted) return;
+    ref.read(driveSaveProgressProvider(key).notifier).publish({
+      for (final queue in _queues.values)
+        queue.emailKey: SaveQueueProgress(done: queue.done, total: queue.total),
+    });
+  }
+
+  void _announceSafely(EmailSaveQueue queue) {
+    try {
+      _announce(queue);
+    } catch (error, stack) {
+      logError('DriveSaveSession::announce: failed', exception: error, stackTrace: stack);
+    }
+  }
+
+  /// One toast per queue run, none when the user left or nothing started.
+  /// Its Organize moves only what this run saved.
+  void _announce(EmailSaveQueue queue) {
+    final context = ref.mounted ? currentOverlayContext : null;
+    if (context == null || !context.mounted) return;
+    final summary = queue.summary;
+    if (summary.isEmpty) return;
+    final onOrganize = _organizeCallback(context, queue);
+    if (summary.counted == 1 && !summary.userStop) {
       showSaveOneFeedback(
         context,
-        outcome: shown.outcome,
-        onOrganize: _organizeCallback(context, results),
+        outcome: queue.lastOutcome,
+        cause: summary.cause,
+        onOrganize: onOrganize,
       );
-    } catch (error, stack) {
-      logError('DriveSaveSession::offerOrganize: failed', exception: error, stackTrace: stack);
+    } else {
+      showSaveRunFeedback(context, summary, onOrganize: onOrganize);
     }
   }
 
-  /// The files saved so far in this run, frozen now: the pill may be tapped after the run ends.
-  VoidCallback? _organizeCallback(BuildContext context, SaveToDriveResultsNotifier results) {
-    final platformUrl = ref.read(saveToDriveAvailabilityProvider).platformUrl;
-    if (_savedThisRun.isEmpty || platformUrl == null) return null;
+  /// The files saved in the run, frozen now: the pill may be tapped after the run ends.
+  VoidCallback? _organizeCallback(BuildContext context, EmailSaveQueue queue) {
+    final saved = queue.savedFiles;
+    final platformUrl = queue.platformUrl;
+    final available = ref.read(saveToDriveAvailabilityProvider).platformUrl != null;
+    if (saved.isEmpty || platformUrl == null || !available) return null;
     final organizer = DriveOrganizer(
       client: ref.read(driveIntentClientProvider),
       runner: ref.read(workplaceAccessModeRunnerProvider),
-      results: results,
+      results: ref.read(saveToDriveResultsProvider.notifier),
       platformUrl: platformUrl,
     );
-    final saved = List.of(_savedThisRun);
     return () => unawaited(organizer.organize(context, saved));
   }
 
@@ -198,8 +339,7 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     DriveUploadOutcome outcome,
     int generation,
   ) {
-    final now = DateTime.now();
-    final result = blobResultOf(outcome, now);
+    final result = blobResultOf(outcome, DateTime.now());
     if (result == null) return;
     final blobId = target.attachment.blobId!.value;
     results.writeSaveOutcome(
@@ -218,109 +358,26 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
     }
   }
 
-  /// Waits for the file's recovery LOOKUP, then, once per email in a run, for its LOOKUP
+  /// Waits for the file's recovery LOOKUP, then, once per queue run, for its email's LOOKUP
   /// (the stored answer when fresh, the running one, or a new one). No answer permits saving.
   Future<bool> _isSavedAlready(
+    EmailSaveQueue queue,
     SaveToDriveTarget target,
     SaveToDriveResultsNotifier results,
   ) async {
     final lookup = ref.read(driveLookupSessionProvider(key).notifier);
-    await lookup.recoveryOf(target.blobKey);
-    if (_emailsAskedThisRun.add(target.emailKey)) {
-      await lookup.ensure(target.emailKey, forBlob: target.blobKey);
+    await _untilCancelled(queue, lookup.recoveryOf(target.blobKey));
+    // A Stop during that wait starts no LOOKUP.
+    if (!ref.mounted || queue.cancel.isCancelled) return true;
+    if (!queue.askedDrive) {
+      queue.askedDrive = true;
+      await _untilCancelled(queue, lookup.ensure(target.emailKey, forBlob: target.blobKey));
     }
-    if (!ref.mounted || _stop.isCancelled) return true;
+    if (!ref.mounted || queue.cancel.isCancelled) return true;
     return results.resultOf(target.emailKey, target.attachment.blobId!.value)?.showsSaved == true;
   }
 
-  Future<SaveOneEnd> _save(SaveToDriveTarget target) async {
-    try {
-      final platformUrl = ref.read(saveToDriveAvailabilityProvider).platformUrl;
-      final blobId = target.attachment.blobId;
-      if (platformUrl == null || blobId == null) {
-        return const SaveOneNotStarted(SaveToDriveFailureCause.unavailable);
-      }
-      final minted = await _mint(target, blobId);
-      final url = minted.url;
-      if (url == null) return minted.end!;
-
-      final request = DriveUploadRequest(
-        url: url,
-        name: target.attachment.generateFileName(),
-        reference: DriveAttachmentReference(
-          accountId: target.accountId.id.value,
-          emailId: target.emailId.id.value,
-          blobId: blobId.value,
-        ),
-        expectedSize: target.attachment.size?.value.toInt(),
-      );
-      final client = ref.read(driveIntentClientProvider);
-      final outcome = await ref
-          .read(workplaceAccessModeRunnerProvider)
-          .runSession(
-            platformUrl,
-            BridgePolicy.noBearerReplay,
-            (session) => client.upload(session, platformUrl, request, cancel: _stop),
-          );
-      final end = SaveOneUploaded(outcome);
-      final cause = end.cause;
-      if (cause != null) logWarning('DriveSaveSession::save: not saved (${cause.name})');
-      return end;
-    } catch (error, stack) {
-      if (isDriveUnreachableError(error)) {
-        logWarning('DriveSaveSession::save: Drive could not be reached: ${error.runtimeType}');
-      } else {
-        logError('DriveSaveSession::save: failed', exception: error, stackTrace: stack);
-      }
-      return const SaveOneNotStarted(SaveToDriveFailureCause.unreachable);
-    }
-  }
-
-  /// The URL, or the end of the save when none could be minted.
-  Future<({Uri? url, SaveOneEnd? end})> _mint(SaveToDriveTarget target, Id blobId) async {
-    BlobUrlMint? mint;
-    Object? failure;
-    await consumeInteractor(InteractorConsumeRequest(
-      run: () => ref
-          .read(mintBlobUrlInteractorProvider)
-          .execute(target.session, target.accountId, blobId)
-          .last,
-      isStale: () => !ref.mounted,
-      onSuccess: (success) {
-        if (success is MintBlobUrlSuccess) mint = success.mint;
-      },
-      onFailure: (error, _) => failure = error,
-    ));
-    if (!ref.mounted) return (url: null, end: const SaveOneSilent());
-    if (failure != null) {
-      // consumeInteractor logged it, and an urgent error (re-login) already took over.
-      return (
-        url: null,
-        end: isUrgentException(failure)
-            ? const SaveOneSilent()
-            : const SaveOneNotStarted(SaveToDriveFailureCause.blobAccess),
-      );
-    }
-    return switch (mint) {
-      BlobUrlMinted(:final url) => (url: url, end: null),
-      BlobUrlRefused(:final reason) => _notMinted(
-          'refused (${reason.type})',
-          const SaveOneNotStarted(SaveToDriveFailureCause.blobAccess),
-        ),
-      BlobUrlNotSupported() => _notMinted(
-          'not supported',
-          const SaveOneNotStarted(SaveToDriveFailureCause.unavailable, unsupported: true),
-        ),
-      BlobUrlTimedOut() => _notMinted(
-          'timed out',
-          const SaveOneNotStarted(SaveToDriveFailureCause.blobAccess),
-        ),
-      null => (url: null, end: const SaveOneSilent()),
-    };
-  }
-
-  ({Uri? url, SaveOneEnd? end}) _notMinted(String why, SaveOneEnd end) {
-    logWarning('DriveSaveSession::mint: $why');
-    return (url: null, end: end);
-  }
+  /// A Stop must not wait for a LOOKUP that the whole view shares.
+  Future<void> _untilCancelled(EmailSaveQueue queue, Future<void>? work) =>
+      work == null ? Future.value() : Future.any([work, queue.cancel.whenCancelled]);
 }

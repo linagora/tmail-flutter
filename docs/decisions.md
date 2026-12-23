@@ -355,3 +355,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5342.
 - Why: Drive's MOVE page draws its own cross and Cancel, and its move-intent docs ask hosts not to add a close that bypasses its `hideCross` guard while a move runs. A host Close would duplicate the cross and could cancel a move Drive has not finished.
 - Scope: `drive_intent_web_view_modal_mobile.dart`, ADR-0118, #5261.
+
+## 2026-12-22, [UX] A later save toast replaces the one on screen
+
+- Decision: the toast of a later save queue run replaces the one on screen, and its Organize with it. Details in ADR-0120.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5358.
+- Why: delaying a result, or moving another email's files, is worse than losing a shortcut to files that stay saved.
+- Scope: `docs/adr/0120-save-all-to-drive.md`.

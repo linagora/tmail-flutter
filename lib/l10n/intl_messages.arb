@@ -6311,6 +6311,46 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "saveRunSaved": "{count,plural, =1{{count} saved}other{{count} saved}}",
+  "@saveRunSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotSaved": "{count,plural, =1{{count} not saved}other{{count} not saved}}",
+  "@saveRunNotSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotConfirmed": "{count,plural, =1{{count} not confirmed}other{{count} not confirmed}}",
+  "@saveRunNotConfirmed": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "otherDevicesWillNotShowSaved": "{count,plural, =1{Other devices will not show it as saved}other{Other devices will not show them as saved}}",
+  "@otherDevicesWillNotShowSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
   "savingToTwakeDrive": "Saving to Twake Drive",
   "@savingToTwakeDrive": {
     "type": "text",

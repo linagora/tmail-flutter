@@ -9,23 +9,7 @@ import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 
-class _RecordingToast extends Fake implements AppToast {
-  static const _kinds = {
-    #showToastSuccessMessage: 'success',
-    #showToastWarningMessage: 'warning',
-    #showToastErrorMessage: 'error',
-  };
-
-  final messages = <String>[];
-
-  // Records calls by name so the fake skips the wide AppToast signatures.
-  @override
-  dynamic noSuchMethod(Invocation invocation) {
-    final kind = _kinds[invocation.memberName];
-    if (kind == null) return super.noSuchMethod(invocation);
-    messages.add('$kind:${invocation.positionalArguments[1]}');
-  }
-}
+import '../recording_toast.dart';
 
 Future<BuildContext> _pump(WidgetTester tester) async {
   late BuildContext context;
@@ -42,11 +26,11 @@ Future<BuildContext> _pump(WidgetTester tester) async {
 }
 
 void main() {
-  late _RecordingToast toast;
+  late RecordingToast toast;
   const file = DriveStoredFile(fileId: 'f');
 
   setUp(() {
-    toast = _RecordingToast();
+    toast = RecordingToast();
     Get.put<AppToast>(toast);
   });
 

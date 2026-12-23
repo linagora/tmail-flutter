@@ -6705,6 +6705,46 @@ class AppLocalizations {
     );
   }
 
+  String saveRunSaved(int count) {
+    return Intl.plural(
+      count,
+      one: '$count saved',
+      other: '$count saved',
+      name: 'saveRunSaved',
+      args: [count],
+    );
+  }
+
+  String saveRunNotSaved(int count) {
+    return Intl.plural(
+      count,
+      one: '$count not saved',
+      other: '$count not saved',
+      name: 'saveRunNotSaved',
+      args: [count],
+    );
+  }
+
+  String saveRunNotConfirmed(int count) {
+    return Intl.plural(
+      count,
+      one: '$count not confirmed',
+      other: '$count not confirmed',
+      name: 'saveRunNotConfirmed',
+      args: [count],
+    );
+  }
+
+  String otherDevicesWillNotShowSaved(int count) {
+    return Intl.plural(
+      count,
+      one: 'Other devices will not show it as saved',
+      other: 'Other devices will not show them as saved',
+      name: 'otherDevicesWillNotShowSaved',
+      args: [count],
+    );
+  }
+
   String get savingToTwakeDrive {
     return Intl.message(
       'Saving to Twake Drive',
