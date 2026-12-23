@@ -199,6 +199,22 @@ void main() {
     expect(client.platformUrls, everyElement(Uri.https('drive.example.com')));
   });
 
+  test('turning Save to Drive off during a run starts no other upload', () async {
+    final pending = Completer<DriveUploadOutcome>();
+    client.outcomes['a'] = pending.future;
+    client.outcomes['b'] = Future.value(saved);
+    session.save(batch.take(2).toList());
+    await flushSaveQueue();
+
+    availability = SaveToDriveAvailability.empty;
+    container.invalidate(saveToDriveAvailabilityProvider);
+    pending.complete(saved);
+    await flushSaveQueue();
+
+    expect(client.uploadedBlobIds, ['a']);
+    expect(container.read(sessionProvider), isEmpty);
+  });
+
   testWidgets('a failed Workplace session leaves all files idle and reports unreachable', (tester) async {
     Get.put(AppToast());
     Get.put(ImagePaths());
