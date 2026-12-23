@@ -41,7 +41,7 @@ class IosBackgroundTask {
         _handlerInstalled = true;
       }
       final id = await _channel.invokeMethod<int>('begin', {'name': 'Drive upload'});
-      if (id == null) logError('iOS did not grant background time');
+      if (id == null) logWarning('iOS did not grant background time');
       return id;
     } catch (error, stackTrace) {
       logError('Could not begin the iOS background task',
