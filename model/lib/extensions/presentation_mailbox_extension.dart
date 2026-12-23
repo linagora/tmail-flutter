@@ -158,20 +158,18 @@ extension PresentationMailboxExtension on PresentationMailbox {
         .any((folder) => isFirstLevelTeamSystemFolder(mailboxMap, folder));
   }
 
-  /// James rejects or misroutes (to INBOX for `+`) a detail with any other character, has no SMTPUTF8,
-  /// and URL-decodes the detail, so `%` is left out too.
-  static final _subaddressUnsafeCharacter = RegExp(r"[^A-Za-z0-9!#$&'*/=?^_`{|}~-]");
+  /// James URL-decodes the detail, then splits it into folder names on `.`, so a name
+  /// holding `.` would point to another folder. Any other character is percent-encoded.
+  static bool isSubaddressableName(String? name) =>
+      name != null && name.isNotEmpty && !name.contains('.');
 
-  static bool isSubaddressSafeName(String? name) =>
-      name != null && name.isNotEmpty && !_subaddressUnsafeCharacter.hasMatch(name);
-
-  /// False when a folder up to the team root or the top is unknown, loops or has an unsafe name.
+  /// False when a folder up to the team root or the top is unknown, loops or has no subaddressable name.
   /// The team root's name is not part of the detail, so it is not checked.
-  bool hasSubaddressSafePath(Map<MailboxId, PresentationMailbox> mailboxMap) {
+  bool hasSubaddressablePath(Map<MailboxId, PresentationMailbox> mailboxMap) {
     final visitedIds = <MailboxId>{};
     PresentationMailbox? mailbox = this;
     while (mailbox != null && !mailbox.isTeamMailboxRoot) {
-      if (!visitedIds.add(mailbox.id) || !isSubaddressSafeName(mailbox.name?.name)) return false;
+      if (!visitedIds.add(mailbox.id) || !isSubaddressableName(mailbox.name?.name)) return false;
       final parentId = mailbox.parentId;
       if (parentId == null) return true;
       mailbox = mailboxMap[parentId];

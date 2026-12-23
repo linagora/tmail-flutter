@@ -282,7 +282,7 @@ void main() {
     });
   });
 
-  group('PresentationMailboxExtension - hasSubaddressSafePath', () {
+  group('PresentationMailboxExtension - hasSubaddressablePath', () {
     final teamNamespace = Namespace('TeamMailbox[team@example.com]');
     final teamRoot = PresentationMailbox(
       MailboxId(Id('root')),
@@ -293,38 +293,52 @@ void main() {
     PresentationMailbox folder(String id, String name, {MailboxId? parentId, Namespace? namespace}) =>
         PresentationMailbox(MailboxId(Id(id)), name: MailboxName(name), parentId: parentId, namespace: namespace);
 
-    test('should accept ASCII letters, digits and the atext symbols James delivers, ignoring the team root name', () {
+    test('should accept plain names, ignoring the team root name', () {
       final project = folder('project', 'Sub#Hash!Bang_Under-Dash9', parentId: teamRoot.id, namespace: teamNamespace);
       final mailboxMap = {for (final mailbox in [teamRoot, project]) mailbox.id: mailbox};
 
-      expect(project.hasSubaddressSafePath(mailboxMap), isTrue);
+      expect(project.hasSubaddressablePath(mailboxMap), isTrue);
     });
 
-    test('should reject a name James refuses, misroutes or cannot carry without SMTPUTF8', () {
-      for (final name in ['Sub Space', 'Sub+Plus', 'Sub@At', 'Báo', 'Clients-été', 'a.b', '"q"', 'a,b', '(c)', '50%', 'Q%41', '']) {
-        final mailbox = folder('unsafe', name);
-        expect(mailbox.hasSubaddressSafePath({mailbox.id: mailbox}), isFalse, reason: name);
+    test('should accept any name that percent-encoding can carry', () {
+      for (final name in ['Sub Space', 'Sub+Plus', 'Sub@At', 'Báo', 'Clients-été', '"q"', 'a,b', '(c)', '50%', 'Q%41']) {
+        final mailbox = folder('encodable', name);
+        expect(mailbox.hasSubaddressablePath({mailbox.id: mailbox}), isTrue, reason: name);
       }
     });
 
-    test('should reject a safe folder under an unsafe ancestor', () {
+    test('should reject an empty name and a name holding the "." James splits folders on', () {
+      for (final name in ['a.b', '.', '']) {
+        final mailbox = folder('unaddressable', name);
+        expect(mailbox.hasSubaddressablePath({mailbox.id: mailbox}), isFalse, reason: name);
+      }
+    });
+
+    test('should accept a folder under an ancestor whose name needs encoding', () {
       final parent = folder('parent', 'My Projects');
       final child = folder('child', 'Alpha', parentId: parent.id);
 
-      expect(child.hasSubaddressSafePath({parent.id: parent, child.id: child}), isFalse);
+      expect(child.hasSubaddressablePath({parent.id: parent, child.id: child}), isTrue);
+    });
+
+    test('should reject a folder under an ancestor holding "."', () {
+      final parent = folder('parent', 'v1.0');
+      final child = folder('child', 'Alpha', parentId: parent.id);
+
+      expect(child.hasSubaddressablePath({parent.id: parent, child.id: child}), isFalse);
     });
 
     test('should reject a parent chain that loops, as no address can be built for it', () {
       final a = folder('a', 'A', parentId: MailboxId(Id('b')));
       final b = folder('b', 'B', parentId: a.id);
 
-      expect(a.hasSubaddressSafePath({a.id: a, b.id: b}), isFalse);
+      expect(a.hasSubaddressablePath({a.id: a, b.id: b}), isFalse);
     });
 
     test('should reject a folder whose parent is unknown, as no address can be built for it', () {
       final orphan = folder('orphan', 'Alpha', parentId: MailboxId(Id('missing')));
 
-      expect(orphan.hasSubaddressSafePath({orphan.id: orphan}), isFalse);
+      expect(orphan.hasSubaddressablePath({orphan.id: orphan}), isFalse);
     });
   });
 }

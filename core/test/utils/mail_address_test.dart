@@ -215,6 +215,58 @@ void main() {
       expect(mailAddress.asEncodedString(), equals('user+a%22b%22@domain.com'));
     });
 
+    test('asEncodedString() should keep details that are already percent-encoded', () {
+      for (final address in [
+        'user+My%20Folder@domain.com',
+        'user+C%C3%B4ng%20vi%E1%BB%87c@domain.com',
+        'user+a%2Bb@domain.com',
+        'user+x%40y@domain.com',
+        'user+My%20Folder.a%2bb@domain.com',
+        'user+Q%2541@domain.com',
+      ]) {
+        expect(MailAddress.validateAddress(address).asEncodedString(), equals(address));
+      }
+    });
+
+    test('asEncodedString() should encode details that are raw or not validly percent-encoded', () {
+      const encodedByRaw = {
+        'user+Reports@domain.com': 'user+Reports@domain.com',
+        'user+My Folder@domain.com': 'user+My%20Folder@domain.com',
+        'user+a+b@domain.com': 'user+a%2Bb@domain.com',
+        'user+50%@domain.com': 'user+50%25@domain.com',
+        'user+Q%4@domain.com': 'user+Q%254@domain.com',
+        'user+Q%4G@domain.com': 'user+Q%254G@domain.com',
+        'user+My%20Other Folder@domain.com': 'user+My%2520Other%20Folder@domain.com',
+        'user+a%20b+c@domain.com': 'user+a%2520b%2Bc@domain.com',
+        'user+%FF@domain.com': 'user+%25FF@domain.com',
+      };
+      encodedByRaw.forEach((raw, encoded) {
+        expect(MailAddress.validateAddress(raw).asEncodedString(), equals(encoded));
+      });
+    });
+
+    test('asEncodedString() should give the same address when applied twice', () {
+      for (final raw in ['My Folder', 'Công việc', 'a+b', '50%', 'Q%4', '%FF', 'My%20Folder']) {
+        final once = MailAddress.validateAddress('user+$raw@domain.com').asEncodedString();
+        expect(MailAddress.validateAddress(once).asEncodedString(), equals(once), reason: raw);
+      }
+    });
+
+    test('customUriEncode() should always encode "%", so a folder named as an escape keeps its name', () {
+      expect(MailAddress.customUriEncode('Q%41'), equals('Q%2541'));
+    });
+
+    test('getReadableLocalPartDetails() should decode only details that are validly percent-encoded', () {
+      String? readable(String address) =>
+          MailAddress.validateAddress(address).getReadableLocalPartDetails();
+
+      expect(readable('user+C%C3%B4ng%20vi%E1%BB%87c@domain.com'), equals('Công việc'));
+      expect(readable('user+My Folder@domain.com'), equals('My Folder'));
+      expect(readable('user+50%@domain.com'), equals('50%'));
+      expect(readable('user+%FF@domain.com'), equals('%FF'));
+      expect(readable('user@domain.com'), isNull);
+    });
+
     test('getLocalPartDetails() should work', () {
       final mailAddress = MailAddress.validateAddress("user+details@domain.com");
       expect(mailAddress.getLocalPartDetails(), equals("details"));
