@@ -181,6 +181,23 @@ void main() {
 
     expect(firstResult(), isNull);
     expect(lookup.recoveryOf(first.blobKey), isNull);
+    expect(gateCalls, 1);
+    expect(client.uploadedBlobIds, ['a']);
+
+    foreground.complete();
+    await tester.pumpAndSettle();
+    expect(client.uploadedBlobIds, ['a', 'b']);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  savingTest('a file saved while backgrounded does not hold the queue', (tester) async {
+    await host(tester);
+    backgrounded = true;
+    client.outcomes['a'] = Future.value(saved);
+    client.outcomes['b'] = Future.value(saved);
+    session.save([first, second]);
+    await tester.pumpAndSettle();
+
     expect(gateCalls, 0);
     expect(client.uploadedBlobIds, ['a', 'b']);
     await tester.pump(const Duration(seconds: 10));

@@ -369,3 +369,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5360.
 - Why: a LOOKUP cut in the background gets no answer, which returns the chip to idle although Drive may hold the file.
 - Scope: `drive_lookup_session_notifier.dart`, ADR-0121.
+
+## 2026-12-23, [UX] After a failed save in the background, the queue waits for the foreground
+
+- Decision: when a file fails while the app is in the background, the save queue starts the next file only once the app is in the foreground. A file saved in the background lets the queue continue. Details in ADR-0120.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5360.
+- Why: the next file would fail in the background the same way.
+- Scope: `drive_save_session_notifier.dart`, ADR-0120.

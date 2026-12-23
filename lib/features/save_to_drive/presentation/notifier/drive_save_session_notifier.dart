@@ -175,7 +175,8 @@ class DriveSaveSession extends _$DriveSaveSession {
       ref.mounted && queue.hasPending && !queue.cancel.isCancelled;
 
   /// Never throws, so one failed save cannot stop the saves queued behind it.
-  /// True when the file was cut and the queue should wait for the app to be back.
+  /// True when the queue should wait for the app to be back: the file was cut, or it
+  /// failed in the background and more files are queued.
   Future<bool> _runOne(
     EmailSaveQueue queue,
     QueuedSave item,
@@ -195,7 +196,11 @@ class DriveSaveSession extends _$DriveSaveSession {
       state = {...state, target.blobKey: BlobActivity.saving};
       final end = await _uploadWithBackgroundTime(queue, target, run);
       _record(queue, item, end.result, results, support, repository);
-      return end.expired || end.result.outcome is DriveUploadUnconfirmed;
+      final outcome = end.result.outcome;
+      if (end.expired || outcome is DriveUploadUnconfirmed) return true;
+      final saved = outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced;
+      // The next file would fail in the background the same way.
+      return end.backgrounded && !saved && queue.hasPending;
     } catch (error, stack) {
       logError('DriveSaveSession::run: failed', exception: error, stackTrace: stack);
       queue.cut();
@@ -205,7 +210,7 @@ class DriveSaveSession extends _$DriveSaveSession {
 
   /// iOS holds background time for the file in flight. When it runs out the file is
   /// cut: not confirmed after dispatch, not saved before. A stop cuts it as well.
-  Future<({SaveOneEnd result, bool expired})> _uploadWithBackgroundTime(
+  Future<({SaveOneEnd result, bool expired, bool backgrounded})> _uploadWithBackgroundTime(
     EmailSaveQueue queue,
     SaveToDriveTarget target,
     DriveRunSession? run,
@@ -215,19 +220,21 @@ class DriveSaveSession extends _$DriveSaveSession {
     final unlink = queue.cancel.onCancel(fileCancel.cancel);
     final watch = ref.read(backgroundWatcherProvider)();
     var expired = false;
+    var backgrounded = false;
     try {
       final result = await background.run(
         // Read as the upload ends: ending the background task takes a round trip.
         () async {
           final end = await _uploader.upload(target, fileCancel, run);
-          return _unconfirmedIfBackgrounded(end, watch.wasBackgrounded());
+          backgrounded = watch.wasBackgrounded();
+          return _unconfirmedIfBackgrounded(end, backgrounded);
         },
         onExpire: () {
           expired = true;
           fileCancel.cancel();
         },
       );
-      return (result: result, expired: expired);
+      return (result: result, expired: expired, backgrounded: backgrounded);
     } finally {
       watch.stop();
       unlink();
