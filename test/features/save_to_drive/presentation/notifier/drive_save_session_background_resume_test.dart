@@ -227,7 +227,9 @@ void main() {
     expect(client.uploadedBlobIds, ['a']);
 
     backgrounded = true;
-    firstUpload.complete(const DriveUploadNotSaved(DriveNotSavedReason.quotaExceeded));
+    firstUpload.complete(
+      DriveUploadNotSaved(DriveNotSavedReason.quotaExceeded, dispatchedAt: DateTime.now()),
+    );
     await tester.pumpAndSettle();
 
     expect(firstResult(), isNull);
