@@ -72,7 +72,7 @@ Proposed
   A cut file shows checking until its fresh LOOKUP (ADR-0121).
 - LOOKUPs for other emails of the thread can run beside the UPLOAD in flight.
 - iOS holds background time for the UPLOAD in flight (ADR-0118). A cut ends that file as not confirmed. The remaining files continue on resume.
-- After a file fails while the app is in the background, the remaining files continue on resume.
+- After a file fails while the app is in the background, the remaining files continue once the app is visible, focused or not.
 - Android requests no background time (ADR-0118). The queue continues while the WebView runs,
   proven for 60 s. A cut shows as a timeout or renderer loss: the file in flight ends as not
   confirmed and gets the fresh LOOKUP of ADR-0121. The remaining files continue on resume.

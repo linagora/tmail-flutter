@@ -376,3 +376,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5360.
 - Why: the next file would fail in the background the same way.
 - Scope: `drive_save_session_notifier.dart`, ADR-0120.
+
+## 2026-12-23, [UX] A visible app without focus counts as in the foreground for Drive saves
+
+- Decision: the save queue and the recovery LOOKUP wait only while the app is not visible. A visible app without focus, as in Android split screen, does not hold them. Details in ADR-0120 and ADR-0121.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5360.
+- Why: a visible app keeps running, so waiting for focus would stall the queue until the user taps the app.
+- Scope: `foreground_gate_provider.dart`, ADR-0120, ADR-0121.

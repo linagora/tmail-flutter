@@ -10,11 +10,12 @@ final _changeState = _binding.handleAppLifecycleStateChanged;
 
 void main() {
   _foregroundGateTests();
+  _foregroundGateCancelTests();
   _backgroundWatchTests();
 }
 
 void _foregroundGateTests() {
-  testWidgets('waitForForeground completes on resume and immediately when resumed', (tester) async {
+  testWidgets('waitForForeground completes once visible and immediately when resumed', (tester) async {
     _changeState(AppLifecycleState.resumed);
     _changeState(AppLifecycleState.inactive);
     _changeState(AppLifecycleState.hidden);
@@ -25,13 +26,13 @@ void _foregroundGateTests() {
     expect(completed, isFalse);
 
     _changeState(AppLifecycleState.hidden);
-    _changeState(AppLifecycleState.inactive);
     await tester.pump();
     expect(completed, isFalse);
 
-    _changeState(AppLifecycleState.resumed);
+    _changeState(AppLifecycleState.inactive);
     await tester.pump();
     expect(completed, isTrue);
+    _changeState(AppLifecycleState.resumed);
 
     var alreadyResumed = false;
     unawaited(waitForForeground(Completer<void>().future).then((_) => alreadyResumed = true));
@@ -39,6 +40,36 @@ void _foregroundGateTests() {
     expect(alreadyResumed, isTrue);
   });
 
+  testWidgets('waitForForeground completes at once when visible without focus', (tester) async {
+    _changeState(AppLifecycleState.resumed);
+    _changeState(AppLifecycleState.inactive);
+    var completed = false;
+    unawaited(waitForForeground(Completer<void>().future).then((_) => completed = true));
+    await tester.pump();
+    expect(completed, isTrue);
+    _changeState(AppLifecycleState.resumed);
+  });
+
+  testWidgets('waitForForeground keeps waiting while detached', (tester) async {
+    _changeState(AppLifecycleState.resumed);
+    _changeState(AppLifecycleState.inactive);
+    _changeState(AppLifecycleState.hidden);
+    _changeState(AppLifecycleState.paused);
+    var completed = false;
+    unawaited(waitForForeground(Completer<void>().future).then((_) => completed = true));
+    _changeState(AppLifecycleState.detached);
+    await tester.pump();
+    expect(completed, isFalse);
+
+    // Detached goes straight to resumed.
+    _changeState(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(completed, isTrue);
+  });
+
+}
+
+void _foregroundGateCancelTests() {
   testWidgets('waitForForeground completes and stops listening when cancelled', (tester) async {
     final disposed = _recordDisposals();
     _changeState(AppLifecycleState.resumed);

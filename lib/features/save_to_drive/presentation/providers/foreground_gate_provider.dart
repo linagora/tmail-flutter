@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Completes once the app is in the foreground (at once when it already is) or [cancelled] completes.
+/// Completes once the app is visible, focused or not (at once when it already is), or [cancelled] completes.
 typedef ForegroundGate = Future<void> Function(Future<void> cancelled);
 
 final foregroundGateProvider = Provider<ForegroundGate>((ref) => waitForForeground);
 
+/// Null is an unknown state, treated as visible.
+const _visibleStates = {null, AppLifecycleState.resumed, AppLifecycleState.inactive};
+
 Future<void> waitForForeground(Future<void> cancelled) {
-  final state = _lifecycleState();
-  if (state == null || state == AppLifecycleState.resumed) return Future.value();
+  if (_visibleStates.contains(_lifecycleState())) return Future.value();
   final done = Completer<void>();
   late final AppLifecycleListener listener;
   void finish() {
@@ -18,7 +20,8 @@ Future<void> waitForForeground(Future<void> cancelled) {
     listener.dispose();
     done.complete();
   }
-  listener = AppLifecycleListener(onResume: finish);
+  // A detached app goes straight to resumed, without onShow.
+  listener = AppLifecycleListener(onShow: finish, onResume: finish);
   unawaited(cancelled.then((_) => finish()));
   return done.future;
 }
