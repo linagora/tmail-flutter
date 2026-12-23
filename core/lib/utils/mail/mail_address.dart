@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:core/domain/exceptions/address_exception.dart';
-import 'package:core/utils/app_logger.dart';
+import 'package:core/utils/mail/address_logging.dart';
 import 'package:core/utils/mail/domain.dart';
 import 'package:equatable/equatable.dart';
 
@@ -33,8 +33,9 @@ class MailAddress with EquatableMixin {
         ? localPartWithoutDetails
         : '$localPartWithoutDetails$subaddressingLocalPartDelimiter$localPartDetails';
 
-  factory MailAddress.validateAddress(String address) {
-    log('MailAddress::validate: Address = $address');
+  /// [logging] is disabled where [address] must not reach the logs.
+  factory MailAddress.validateAddress(String address, {AddressLogging logging = AddressLogging.enabled}) {
+    logging.info('MailAddress::validate: Address = $address');
     String localPart;
     Domain domain;
 
@@ -100,7 +101,7 @@ class MailAddress with EquatableMixin {
         throw AddressException('No domain found at position ${pos + 1} in "$address"');
       }
     } catch (e) {
-      logWarning('MailAddress::validate: Exception = $e');
+      logging.warning('MailAddress::validate: Exception = $e');
       if (e is AddressException) {
         rethrow;
       } else {

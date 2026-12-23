@@ -231,6 +231,7 @@ void main() {
         '<mailto:u@h.com\u200B>',
         '<mailto:désabo@h.fr>',
         '<mailto:%zz@h.com>',
+        '<mailto://u@h.com:x>',
         '<mai\u200Blto:u@h.com>',
         '<mailto:>',
         '<mailto:?subject=unsub>',
@@ -399,13 +400,16 @@ void main() {
       expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
     });
 
-    test('parsingUnsubscribe does not log the mailto link', () {
+    test('parsingUnsubscribe does not log the links', () {
       final logs = CapturingLogHandler();
       AppLoggerRegistry.instance.registerHandler(logs);
       addTearDown(AppLoggerRegistry.instance.resetForTesting);
 
       for (final header in [
         '<mailto:token@example.com?subject=token>',
+        '<mailto:token@example.com?cc=token@example.com&subject=token&body=token>, https://example.com/token',
+        '<mailto:token@@example.com>, https://example.com/token',
+        '<mailto:%zztoken@example.com>, https://example.com/token',
       ]) {
         logs.records.clear();
         expect(EmailUtils.parsingUnsubscribe(header), isNotNull, reason: header);

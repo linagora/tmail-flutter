@@ -1,6 +1,7 @@
 import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/state/success.dart';
 import 'package:core/utils/app_logger.dart';
+import 'package:core/utils/mail/address_logging.dart';
 import 'package:core/utils/mail/mail_address.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get_utils/src/get_utils/get_utils.dart';
@@ -124,8 +125,15 @@ class EmailUtils {
     if (mailtoLink == null || !urls.bracketed.any((url) => url.split(',').first == trimmedMailtoLink)) {
       return false;
     }
-    final recipients = extractRecipientsFromMailtoLink(mailtoLink).toMailAddresses;
-    return recipients.isNotEmpty && recipients.every((recipient) => isValidEmail(recipient.email ?? ''));
+    // Logs neither the link nor its addresses: this runs when a mail is
+    // opened, before the user asks to unsubscribe.
+    try {
+      final recipients = mailtoLink.mailtoToAddresses;
+      return recipients.isNotEmpty
+        && recipients.every((recipient) => isValidEmail(recipient, logging: AddressLogging.disabled));
+    } catch (_) {
+      return false;
+    }
   }
 
   static bool _isHttpUrl(String link) {
@@ -157,19 +165,19 @@ class EmailUtils {
       emailAddress.split('@').last.toLowerCase() == internalDomain.toLowerCase();
   }
 
-  static bool isEmailAddressValid(String address) {
+  static bool isEmailAddressValid(String address, {AddressLogging logging = AddressLogging.enabled}) {
     try {
-      MailAddress mailAddress = MailAddress.validateAddress(address);
+      MailAddress mailAddress = MailAddress.validateAddress(address, logging: logging);
       return GetUtils.isEmail(mailAddress.stripDetails().asString()) && mailAddress.asString().isNotEmpty;
     } catch(e) {
-      logWarning('EmailUtils::isEmailAddressValid: Exception = $e');
+      logging.warning('EmailUtils::isEmailAddressValid: Exception = $e');
       return false;
     }
   }
 
-  static bool isValidEmail(String address) {
+  static bool isValidEmail(String address, {AddressLogging logging = AddressLogging.enabled}) {
     try {
-      return isEmailAddressValid(address) ||
+      return isEmailAddressValid(address, logging: logging) ||
           AppUtils.isEmailLocalhost(address);
     } catch (_) {
       return false;
