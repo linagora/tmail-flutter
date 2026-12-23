@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/foreground_gate_provider.dart';
@@ -39,6 +40,7 @@ void _foregroundGateTests() {
   });
 
   testWidgets('waitForForeground completes and stops listening when cancelled', (tester) async {
+    final disposed = _recordDisposals();
     _changeState(AppLifecycleState.resumed);
     _changeState(AppLifecycleState.inactive);
     _changeState(AppLifecycleState.hidden);
@@ -50,9 +52,7 @@ void _foregroundGateTests() {
     cancel.complete();
     await tester.pump();
     expect(completed, isTrue);
-    _changeState(AppLifecycleState.inactive);
-    _changeState(AppLifecycleState.resumed);
-    expect(tester.takeException(), isNull);
+    expect(disposed.whereType<AppLifecycleListener>(), hasLength(1));
   });
 
   testWidgets('waitForForeground ignores a cancel that comes after the resume', (tester) async {
@@ -74,6 +74,17 @@ void _foregroundGateTests() {
     expect(tester.takeException(), isNull);
   });
 
+}
+
+/// The objects disposed from now until the test ends.
+List<Object> _recordDisposals() {
+  final disposed = <Object>[];
+  void record(ObjectEvent event) {
+    if (event is ObjectDisposed) disposed.add(event.object);
+  }
+  FlutterMemoryAllocations.instance.addListener(record);
+  addTearDown(() => FlutterMemoryAllocations.instance.removeListener(record));
+  return disposed;
 }
 
 void _backgroundWatchTests() {
