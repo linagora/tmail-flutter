@@ -80,6 +80,9 @@ class MobileOidcLoginRobot extends LoginRobot {
     await mobile.tap(_submitButton, timeout: TestTimeouts.native);
   }
 
+  Future<void> waitForWelcomePage() =>
+      $(appLocalizations.useCompanyServer).waitUntilVisible(timeout: TestTimeouts.long);
+
   /// The portal never redirects after the sign-out (#5037): close the tab like a user.
   Future<void> closeSignOutTab() async {
     await $.platform.mobile.waitUntilVisible(_logoutPrompt, timeout: TestTimeouts.native);
