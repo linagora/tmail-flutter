@@ -413,6 +413,16 @@ void main() {
       }
     });
 
+    test('parsingUnsubscribe compares a mailto link with 300 KB of trailing spaces to 300000 entries in linear time', () {
+      final stopwatch = Stopwatch()..start();
+      expect(
+        EmailUtils.parsingUnsubscribe('mailto:a@b.com${' ' * 300000},${'<x>' * 300000} https://example.com/unsub')!.httpLinks,
+        ['https://example.com/unsub'],
+      );
+      // Trimming the mailto link once takes milliseconds, once per entry more than a minute.
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
     test('parsingUnsubscribe returns null for input with invalid links', () {
       expect(EmailUtils.parsingUnsubscribe('Invalid link: invalid'), isNull);
     });

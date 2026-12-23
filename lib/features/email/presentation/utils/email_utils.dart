@@ -120,7 +120,8 @@ class EmailUtils {
   /// angle brackets and opens the composer with valid recipients only.
   static bool _isUsableBracketedMailto(_ListUnsubscribeUrls urls, List<String> mailtoLinks) {
     final mailtoLink = mailtoLinks.firstOrNull;
-    if (mailtoLink == null || !urls.bracketed.any((url) => url.split(',').first == mailtoLink.trim())) {
+    final trimmedMailtoLink = mailtoLink?.trim();
+    if (mailtoLink == null || !urls.bracketed.any((url) => url.split(',').first == trimmedMailtoLink)) {
       return false;
     }
     final recipients = extractRecipientsFromMailtoLink(mailtoLink).toMailAddresses;
