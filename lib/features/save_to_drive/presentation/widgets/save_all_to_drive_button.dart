@@ -1,4 +1,6 @@
+import 'package:core/presentation/extensions/color_extension.dart';
 import 'package:core/presentation/resources/image_paths.dart';
+import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -69,7 +71,15 @@ class SaveAllToDriveButton extends ConsumerWidget {
       child: LinagoraSaveAllDriveButton(
         saveIcon: SvgPicture.asset(imagePaths.icCloudPlus, width: 24, height: 24),
         label: l.saveAllToDrive,
-        stopIcon: SvgPicture.asset(imagePaths.icStopSaving, width: 24, height: 24),
+        // The button centers the icon in its tap area, which leaves a wide gap before the progress.
+        stopIcon: Align(
+          alignment: AlignmentDirectional.centerEnd,
+          child: SvgPicture.asset(imagePaths.icStopSaving, width: 24, height: 24),
+        ),
+        // Same text style as Download all, so both share one baseline.
+        style: LinagoraAttachmentChipStyle.of(context).copyWith(
+          textStyle: ThemeUtils.textStyleBodyBody1().copyWith(color: AppColor.steelGray400),
+        ),
         stopLabel: l.stopSaving,
         progress: progress == null ? null : '${progress.done}/${progress.total}',
         onStop: () => session.stop(emailKey),

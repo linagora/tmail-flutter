@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
@@ -114,6 +115,32 @@ void main() {
 
   final shownEmail = PresentationEmail(id: EmailId(Id('email-1')));
 
+  Future<void> publishProgress(WidgetTester tester, {required int done, required int total}) async {
+    ProviderScope.containerOf(tester.element(find.byType(EmailAttachmentsWidget)))
+        .read(driveSaveProgressProvider(
+          DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1'),
+        ).notifier)
+        .publish({
+      '${account.accountId.id.value}:email-1': SaveQueueProgress(done: done, total: total),
+    });
+    await tester.pump();
+  }
+
+  Future<void> pumpRunningQueue(WidgetTester tester) async {
+    await _loadAppFont();
+    await pump(
+      tester,
+      size: const Size(400, 800),
+      email: shownEmail,
+      attachments: [
+        for (var i = 0; i < 3; i++)
+          Attachment(name: 'file-$i.pdf', blobId: Id('blob-$i'), size: UnsignedInt(10)),
+      ],
+      onTapDownloadAllButton: () {},
+    );
+    await publishProgress(tester, done: 1, total: 3);
+  }
+
   for (final (name, size) in [('narrow', const Size(400, 800)), ('wide', const Size(1200, 800))]) {
     group('$name layout', () {
       testWidgets('an email with Drive available shows the Save chip', (tester) async {
@@ -208,6 +235,26 @@ void main() {
     expect(label.didExceedMaxLines, isFalse);
   });
 
+  testWidgets('progress shares the baseline of Download all', (tester) async {
+    await pumpRunningQueue(tester);
+
+    final downloadAll = find.descendant(
+      of: find.byKey(const ValueKey(UiKeys.downloadAllAttachmentsButton)),
+      matching: find.byType(RichText),
+    );
+    expect(
+      _baselineOf(tester, find.text('1/3')),
+      moreOrLessEquals(_baselineOf(tester, downloadAll), epsilon: 0.1),
+    );
+  });
+
+  testWidgets('progress sits next to the stop icon', (tester) async {
+    await pumpRunningQueue(tester);
+
+    final stopIcon = find.descendant(of: find.byTooltip('Stop saving'), matching: find.byType(SvgPicture));
+    expect(tester.getRect(find.text('1/3')).left - tester.getRect(stopIcon).right, 4);
+  });
+
   testWidgets('narrow header fits Stop saving and Download all with large text', (tester) async {
     await _loadAppFont();
     tester.platformDispatcher.textScaleFactorTestValue = 1.5;
@@ -225,14 +272,7 @@ void main() {
       locale: const Locale('fr'),
       onTapDownloadAllButton: () {},
     );
-    ProviderScope.containerOf(tester.element(find.byType(EmailAttachmentsWidget)))
-        .read(driveSaveProgressProvider(
-          DriveSaveScopeKey(accountId: account.accountId, anchorId: 'email-1'),
-        ).notifier)
-        .publish({
-      '${account.accountId.id.value}:email-1': const SaveQueueProgress(done: 10, total: 12),
-    });
-    await tester.pump();
+    await publishProgress(tester, done: 10, total: 12);
 
     expect(find.text('10/12'), findsOneWidget);
     expect(
@@ -240,6 +280,14 @@ void main() {
       lessThanOrEqualTo(screenWidth - horizontalPadding),
     );
   });
+}
+
+double _baselineOf(WidgetTester tester, Finder text) {
+  final paragraph = tester.renderObject<RenderParagraph>(
+    find.descendant(of: text, matching: find.byType(RichText), matchRoot: true),
+  );
+  return paragraph.localToGlobal(Offset.zero).dy +
+      paragraph.getDryBaseline(paragraph.constraints, TextBaseline.alphabetic)!;
 }
 
 /// The default test font is wider than the app font and would overflow too early.
