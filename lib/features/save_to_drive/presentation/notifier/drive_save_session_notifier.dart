@@ -176,7 +176,7 @@ class DriveSaveSession extends _$DriveSaveSession {
 
   /// Never throws, so one failed save cannot stop the saves queued behind it.
   /// True when the queue should wait for the app to be back: the file was cut, or it
-  /// failed in the background and more files are queued.
+  /// failed in the background and more files are queued in the view.
   Future<bool> _runOne(
     EmailSaveQueue queue,
     QueuedSave item,
@@ -200,7 +200,7 @@ class DriveSaveSession extends _$DriveSaveSession {
       if (end.expired || outcome is DriveUploadUnconfirmed) return true;
       final saved = outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced;
       // The next file would fail in the background the same way.
-      return end.backgrounded && !saved && queue.hasPending;
+      return end.backgrounded && !saved && (queue.hasPending || _queues.length > 1);
     } catch (error, stack) {
       logError('DriveSaveSession::run: failed', exception: error, stackTrace: stack);
       queue.cut();

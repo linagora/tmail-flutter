@@ -190,6 +190,37 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  savingTest('a file failed in the background holds the next email until the app is back', (tester) async {
+    await host(tester);
+    backgrounded = true;
+    final other = makeSaveTarget(account, 'b', emailId: 'email-2');
+    client.outcomes['a'] = Future.value(const DriveUploadNotSaved(DriveNotSavedReason.uploadError));
+    client.outcomes['b'] = Future.value(saved);
+    session.saveOne(first);
+    session.saveOne(other);
+    await tester.pumpAndSettle();
+
+    expect(gateCalls, 1);
+    expect(client.uploadedBlobIds, ['a']);
+
+    foreground.complete();
+    await tester.pumpAndSettle();
+    expect(client.uploadedBlobIds, ['a', 'b']);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  savingTest('a last file failed in the background with no other email does not wait', (tester) async {
+    await host(tester);
+    backgrounded = true;
+    client.outcomes['a'] = Future.value(const DriveUploadNotSaved(DriveNotSavedReason.uploadError));
+    session.saveOne(first);
+    await tester.pumpAndSettle();
+
+    expect(gateCalls, 0);
+    expect(container.read(sessionProvider), isEmpty);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
   for (final outcome in const [saved, DriveUploadSavedUnreferenced(DriveStoredFile(fileId: 'file'))]) {
     savingTest('a file saved while backgrounded (${outcome.runtimeType}) does not hold the queue', (tester) async {
       await host(tester);
