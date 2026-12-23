@@ -190,18 +190,20 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
-  savingTest('a file saved while backgrounded does not hold the queue', (tester) async {
-    await host(tester);
-    backgrounded = true;
-    client.outcomes['a'] = Future.value(saved);
-    client.outcomes['b'] = Future.value(saved);
-    session.save([first, second]);
-    await tester.pumpAndSettle();
+  for (final outcome in const [saved, DriveUploadSavedUnreferenced(DriveStoredFile(fileId: 'file'))]) {
+    savingTest('a file saved while backgrounded (${outcome.runtimeType}) does not hold the queue', (tester) async {
+      await host(tester);
+      backgrounded = true;
+      client.outcomes['a'] = Future.value(outcome);
+      client.outcomes['b'] = Future.value(saved);
+      session.save([first, second]);
+      await tester.pumpAndSettle();
 
-    expect(gateCalls, 0);
-    expect(client.uploadedBlobIds, ['a', 'b']);
-    await tester.pump(const Duration(seconds: 10));
-  });
+      expect(gateCalls, 0);
+      expect(client.uploadedBlobIds, ['a', 'b']);
+      await tester.pump(const Duration(seconds: 10));
+    });
+  }
 
   savingTest('hiding the app after Drive answered keeps the file not saved', (tester) async {
     await host(tester);
