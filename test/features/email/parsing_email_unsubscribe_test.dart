@@ -1,6 +1,9 @@
 
+import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
+
+import '../../fixtures/capturing_log_handler.dart';
 
 void main() {
   group('parsing email unsubscribe test', () {
@@ -393,6 +396,21 @@ void main() {
       }
       // Linear parsing takes milliseconds, a quadratic scan of 100 KB takes minutes.
       expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
+    test('parsingUnsubscribe does not log the mailto link', () {
+      final logs = CapturingLogHandler();
+      AppLoggerRegistry.instance.registerHandler(logs);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+
+      for (final header in [
+        '<mailto:token@example.com?subject=token>',
+      ]) {
+        logs.records.clear();
+        expect(EmailUtils.parsingUnsubscribe(header), isNotNull, reason: header);
+        expect(logs.records, isNotEmpty, reason: header);
+        expect(logs.records.map((record) => record.rawMessage).join(), isNot(contains('token')), reason: header);
+      }
     });
 
     test('parsingUnsubscribe returns null for input with invalid links', () {

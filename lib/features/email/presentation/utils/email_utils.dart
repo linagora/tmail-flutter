@@ -111,9 +111,9 @@ class EmailUtils {
   /// Links inside comments never count.
   static List<String> _extractHttpLinksFromListUnsubscribe(_ListUnsubscribeUrls urls, List<String> mailtoLinks) {
     final bracketedLinks = urls.bracketed.where(_isHttpUrl).toList();
-    return bracketedLinks.isNotEmpty || _isUsableBracketedMailto(urls, mailtoLinks)
-      ? bracketedLinks
-      : urls.bare.where(_isHttpUrl).toList();
+    if (bracketedLinks.isNotEmpty) return bracketedLinks;
+    final bareLinks = urls.bare.where(_isHttpUrl).toList();
+    return bareLinks.isEmpty || _isUsableBracketedMailto(urls, mailtoLinks) ? [] : bareLinks;
   }
 
   /// Whether the first of [mailtoLinks], which stop at the first comma, is in
