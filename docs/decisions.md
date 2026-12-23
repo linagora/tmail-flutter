@@ -370,16 +370,16 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: each action runs its own exchange. With reuse a session costs one exchange until Drive refuses its token, and the exchange response gives no lifetime to cache by.
 - Scope: `workplace_access_mode_runner.dart`, `workplace_request_executor.dart`, `session_end_bindings.dart`, `drive_token_session_teardown.dart`, ADR-0125, amends ADR-0108, ADR-0118, ADR-0120.
 
-## 2026-12-23, [Architecture] Each oversize upload checks the Drive token first
-
-- Decision: before each file, the oversize upload sends `GET /settings/capabilities`, so a stale Drive token is refused and renewed on a small request.
-- Decided by: Dang Dat, in linagora/tmail-flutter#5372.
-- Why: the stack refuses a token before it reads the body, and a large upload can then end as a connection error with no response, which keeps the stale token. Raised by dab246 in review.
-- Scope: `upload_drive_file_interactor.dart`, ADR-0125.
-
 ## 2026-12-22, [UI] Japanese dates are written year first, with a 24-hour time
 
 - Decision: when the app language is Japanese, the date of an opened email, the printed email, the calendar event card and the vacation banner read `2026年12月7日 15:04`, without the year in an opened email of the current year, and with the weekday as `2026年12月7日(月)` on the event card. Other languages keep their formats.
 - Decided by: Dat H. Pham, in linagora/tmail-flutter#5275.
 - Why: these places use fixed day-first or month-first patterns, which gave `07 12月, 03:04 午後` in Japanese.
 - Scope: `japanese_date_pattern.dart`, `japanese_date_locale.dart`, `datetime_extension.dart`, `calendar_event_extension.dart`, `vacation_response_extension.dart`, `received_time_builder.dart`.
+
+## 2026-12-23, [Architecture] Each oversize upload checks the Drive token first
+
+- Decision: before each file, the oversize upload sends `GET /settings/capabilities`, so a stale Drive token is refused and renewed on a small request.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5372.
+- Why: the stack refuses a token before it reads the body, and a large upload can then end as a connection error with no response, which keeps the stale token. Raised by dab246 in review.
+- Scope: `upload_drive_file_interactor.dart`, ADR-0125.
