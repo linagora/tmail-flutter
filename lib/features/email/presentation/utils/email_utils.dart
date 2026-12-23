@@ -406,8 +406,9 @@ class _ListUnsubscribeScanner {
   /// from every `<`, which keeps the scan linear.
   static final RegExp _bracketedUrl = RegExp(r'<([^<>]*)>');
 
-  /// Whitespace, with the zero-width characters that `\s` leaves out.
-  static const String _blank = r'\s\u200B-\u200D';
+  /// Whitespace, with the characters that `\s` leaves out: U+0085, which
+  /// [String.trim] removes, and the zero-width ones.
+  static const String _blank = r'\s\u0085\u200B-\u200D';
 
   static final RegExp _notBlank = RegExp('[^$_blank]');
 
