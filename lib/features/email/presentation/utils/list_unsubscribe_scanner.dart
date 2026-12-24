@@ -1,10 +1,18 @@
-typedef ListUnsubscribeUrls = ({List<String> mailto, List<String> bracketed, List<String> bare});
+typedef ListUnsubscribeUrls = ({
+  List<String> mailto,
+  bool hasMailtoOutsideComments,
+  List<String> bracketed,
+  List<String> bare,
+  CommentUrls inComments,
+});
+
+typedef CommentUrls = ({List<String> bracketed, List<String> bare});
 
 /// Reads the URLs of a List-Unsubscribe header (RFC 2369) from left to right,
 /// in linear time: the body of each pair of angle brackets, each bare http(s)
 /// URL that starts a word of the text around them, and each mailto link, in
-/// angle brackets or not. Comments are skipped, whatever they hold, except when
-/// they hold the only mailto links.
+/// angle brackets or not. The URLs inside comments are kept apart, except when
+/// comments hold the only mailto links.
 class ListUnsubscribeScanner {
   ListUnsubscribeScanner(this._header)
     : _commentEnds = _findCommentEnds(_header);
@@ -23,6 +31,13 @@ class ListUnsubscribeScanner {
   static final RegExp _bareUrl = RegExp('https?://[^,<>$_blank]+', caseSensitive: false);
 
   static final RegExp _bareText = RegExp('[^,<>($_blank]+');
+
+  /// Reads the inside of a comment: an entry in angle brackets, a bare http(s)
+  /// URL that starts a word, or any other word, so that no URL starts in it.
+  static final RegExp _commentToken = RegExp(
+    '${_bracketedUrl.pattern}|(${_bareUrl.pattern})|[^,<>()$_blank]+',
+    caseSensitive: false,
+  );
 
   static const String _mailtoPrefix = 'mailto:';
 
@@ -46,16 +61,45 @@ class ListUnsubscribeScanner {
           _readBareText();
       }
     }
-    return (mailto: _readMailtoLinks(), bracketed: _bracketedUrls, bare: _bareUrls);
+    // The mailto links inside comments count only when there is no other, so
+    // that the mail can still be unsubscribed from.
+    final mailtoLinks = _readMailtoLinksOutsideComments();
+    return (
+      mailto: mailtoLinks.isNotEmpty ? mailtoLinks : _readAllMailtoLinks(),
+      hasMailtoOutsideComments: mailtoLinks.isNotEmpty,
+      bracketed: _bracketedUrls,
+      bare: _bareUrls,
+      inComments: _readUrlsInsideComments(),
+    );
   }
 
-  /// The mailto links outside comments. Those inside comments count only when
-  /// there is no other, so that the mail can still be unsubscribed from.
-  List<String> _readMailtoLinks() {
-    final links = _readMailtoLinksOutsideComments();
-    return links.isNotEmpty
-      ? links
-      : _mailtoLink.allMatches(_header).map((match) => match.group(0)!).toList();
+  List<String> _readAllMailtoLinks() =>
+    _mailtoLink.allMatches(_header).map((match) => match.group(0)!).toList();
+
+  CommentUrls _readUrlsInsideComments() {
+    final CommentUrls urls = (bracketed: [], bare: []);
+    for (final comment in _skippedComments) {
+      final text = _header.substring(comment.start + 1, comment.end - 1);
+      for (final token in _commentToken.allMatches(text)) {
+        final bracketedUrl = token.group(1);
+        final bareUrl = token.group(2);
+        if (bracketedUrl != null) urls.bracketed.add(_trimBlanks(bracketedUrl));
+        if (bareUrl != null) urls.bare.add(_cutAtUnpairedParenthesis(bareUrl));
+      }
+    }
+    return urls;
+  }
+
+  /// An unpaired parenthesis next to a bare URL opens or closes a comment.
+  static String _cutAtUnpairedParenthesis(String url) {
+    final openings = <int>[];
+    for (var index = 0; index < url.length; index++) {
+      if (url[index] == '(') openings.add(index);
+      if (url[index] != ')') continue;
+      if (openings.isEmpty) return url.substring(0, index);
+      openings.removeLast();
+    }
+    return openings.isEmpty ? url : url.substring(0, openings.first);
   }
 
   /// A mailto link stops at the first `>` or `,`. One that starts in a skipped

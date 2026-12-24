@@ -409,6 +409,54 @@ void main() {
       expect(EmailUtils.parsingUnsubscribe('(<mailto:a@x.com>) https://h.com/u')!.httpLinks, ['https://h.com/u']);
     });
 
+    test('parsingUnsubscribe takes the http links inside comments when nothing outside is usable', () {
+      for (final MapEntry(key: header, value: httpLinks) in {
+        '(<https://a.com/u>)': ['https://a.com/u'],
+        '(<https://a.com/u>), (or (<https://b.com/u>))': ['https://a.com/u', 'https://b.com/u'],
+        '(<https://a.com/u?t=ab\r\n cd>)': ['https://a.com/u?t=abcd'],
+        '(see https://b.com/help or <https://a.com/u>)': ['https://a.com/u'],
+        '(<https://a.com/u>), (<mailto:u@h.com>)': ['https://a.com/u'],
+        '(<https://a.com/u>) <Unsubscribe>': ['https://a.com/u'],
+        '(<https://a.com/u>) <https:///u>': ['https://a.com/u'],
+        '(<https://a.com/u>) <mailto:>': ['https://a.com/u'],
+        '(Unsubscribe: https://a.com/u)': ['https://a.com/u'],
+        '(https://a.com/Foo_(bar))': ['https://a.com/Foo_(bar)'],
+        '(https://a.com/u(one click))': ['https://a.com/u'],
+        '(a (b https://a.com/u), https://b.com/u)': ['https://a.com/u', 'https://b.com/u'],
+      }.entries) {
+        expect(EmailUtils.parsingUnsubscribe(header)?.httpLinks, httpLinks, reason: header);
+      }
+      for (final header in ['(see x-https://a.com/u)', '(<see https://a.com/u>)', '(<https:///u>)']) {
+        expect(EmailUtils.parsingUnsubscribe(header), isNull, reason: header);
+      }
+    });
+
+    test('parsingUnsubscribe does not take an http link from inside a comment when a link outside is usable', () {
+      for (final MapEntry(key: header, value: httpLinks) in {
+        '(see <https://b.com/help>) <https://a.com/u>': ['https://a.com/u'],
+        '(see <https://b.com/help>) https://a.com/u': ['https://a.com/u'],
+        '(see <https://b.com/help>) <mailto:u@h.com>': <String>[],
+        '<mailto:u@h.com> (see https://b.com/help)': <String>[],
+        '(see <https://b.com/help>) mailto:u@h.com': <String>[],
+      }.entries) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, httpLinks, reason: header);
+      }
+    });
+
+    test('parsingUnsubscribe reads 1 MB of http links inside comments in linear time', () {
+      final stopwatch = Stopwatch()..start();
+      for (final header in [
+        '(https://a.com/u)' * 60000,
+        '(${'https://a.com/u(' * 60000} ${')' * 60001}',
+        '(${'<' * 1000000})<mailto:> (https://a.com/u)',
+      ]) {
+        final httpLink = EmailUtils.parsingUnsubscribe(header)!.httpLinks.first;
+        expect(httpLink == 'https://a.com/u', isTrue, reason: header.substring(0, 20));
+      }
+      // Linear parsing takes milliseconds, a scan of the header from each link more than 10 s.
+      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 10)));
+    });
+
     test('parsingUnsubscribe skips up to 900 KB of comments before a mailto link in linear time', () {
       final stopwatch = Stopwatch()..start();
       for (final comments in ['(mailto:)' * 100000, '(a)' * 100000]) {

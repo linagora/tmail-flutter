@@ -106,30 +106,46 @@ class EmailUtils {
   /// text may be anything, such as a help page, so an `<http(s)://...>` hides
   /// them, and so does a lower-case `<mailto:...>` with a valid address when it
   /// is the first mailto link, the one the app opens. No other entry does.
-  /// Http(s) links inside comments never count. RFC 2369 ignores the whitespace
-  /// inside angle brackets, such as a line fold in a long URL.
+  /// Http(s) links inside comments count only when there is none outside and the
+  /// app cannot use the first mailto link outside either.
   static List<String> _extractHttpLinksFromListUnsubscribe(ListUnsubscribeUrls urls) {
-    final bracketedLinks = urls.bracketed
-      .map((url) => url.replaceAll(_whitespace, ''))
-      .where(_isHttpUrl)
-      .toList();
+    final bracketedLinks = _readBracketedHttpLinks(urls.bracketed);
     if (bracketedLinks.isNotEmpty) return bracketedLinks;
     final bareLinks = urls.bare.where(_isHttpUrl).toList();
-    return bareLinks.isEmpty || _isUsableBracketedMailto(urls) ? [] : bareLinks;
+    if (bareLinks.isNotEmpty) return _isUsableBracketedMailto(urls) ? [] : bareLinks;
+    return urls.hasMailtoOutsideComments && _isFirstMailtoUsable(urls)
+      ? []
+      : _extractHttpLinksInComments(urls.inComments);
+  }
+
+  /// RFC 2369 ignores the whitespace inside angle brackets, such as a line fold
+  /// in a long URL.
+  static List<String> _readBracketedHttpLinks(List<String> bracketedUrls) => bracketedUrls
+    .map((url) => url.replaceAll(_whitespace, ''))
+    .where(_isHttpUrl)
+    .toList();
+
+  static List<String> _extractHttpLinksInComments(CommentUrls urls) {
+    final bracketedLinks = _readBracketedHttpLinks(urls.bracketed);
+    return bracketedLinks.isNotEmpty ? bracketedLinks : urls.bare.where(_isHttpUrl).toList();
   }
 
   /// Whether the first mailto link, which stops at the first comma, is in angle
-  /// brackets and opens the composer with valid recipients only.
+  /// brackets and usable.
   static bool _isUsableBracketedMailto(ListUnsubscribeUrls urls) {
     final mailtoLink = urls.mailto.firstOrNull;
     final trimmedMailtoLink = mailtoLink?.trim();
-    if (mailtoLink == null || !urls.bracketed.any((url) => url.split(',').first == trimmedMailtoLink)) {
-      return false;
-    }
+    return mailtoLink != null
+      && urls.bracketed.any((url) => url.split(',').first == trimmedMailtoLink)
+      && _isFirstMailtoUsable(urls);
+  }
+
+  /// Whether the first mailto link opens the composer with valid recipients only.
+  static bool _isFirstMailtoUsable(ListUnsubscribeUrls urls) {
     // Logs neither the link nor its addresses: this runs when a mail is
     // opened, before the user asks to unsubscribe.
     try {
-      final recipients = mailtoLink.mailtoToAddresses;
+      final recipients = urls.mailto.first.mailtoToAddresses;
       return recipients.isNotEmpty
         && recipients.every((recipient) => isValidEmail(recipient, logging: AddressLogging.disabled));
     } catch (_) {
