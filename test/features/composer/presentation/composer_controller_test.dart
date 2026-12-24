@@ -79,6 +79,7 @@ import 'package:tmail_ui_user/features/composer/presentation/model/composer_acti
 import 'package:tmail_ui_user/features/composer/presentation/model/popup_menu_item_composer_type_action.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_menu/popup_menu_item_action_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_open_context_menu_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/draft_answering_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 import 'package:tmail_ui_user/features/email/domain/exceptions/email_exceptions.dart';
 import 'package:tmail_ui_user/features/email/domain/state/transform_html_email_content_state.dart';
@@ -5262,6 +5263,38 @@ void main() {
           expect(savedRequests(), hasLength(2));
           expect(interactor.requestedIds.where((id) => id == draftId), hasLength(1));
         });
+
+        testWidgets('SHOULD save the text typed during the lookup WHEN the composer is closed with Save', (tester) async {
+          final context = await openLockedDraft(tester);
+          composerController!.isEmailBodyLoaded = true;
+          final lookup = interactor.gate = Completer<void>();
+
+          composerController!.handleClickCloseComposer(context);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(AppLocalizations().save));
+          await tester.pumpAndSettle();
+          editorContent = 'typed before Save, and after';
+          lookup.complete();
+          await tester.pumpAndSettle();
+
+          expect(savedRequests().single.emailContent, editorContent);
+        });
+
+        testWidgets('SHOULD save nothing WHEN the composer is closed during the lookup', (tester) async {
+          final context = await openLockedDraft(tester);
+          final lookup = interactor.gate = Completer<void>();
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          await tester.pump();
+          composerController!.onDelete.call();
+          lookup.complete();
+          await tester.pumpAndSettle();
+
+          verifyNever(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          ));
+        });
       });
 
       testWidgets(
@@ -6434,6 +6467,38 @@ void main() {
           expect(controller.answering, forwarding);
         });
 
+        test('should read the last saved copy WHEN the opened draft was replaced by a save', () async {
+          final savedId = EmailId(Id('saved-copy'));
+          interactor.resultsById[savedId] = headersAnswering;
+          final controller = await lockedDraft();
+          controller.emailIdEditing = savedId;
+
+          await controller.resolveAnsweringOfDraft();
+
+          expect(interactor.requestedIds.first, savedId);
+          expect(controller.answering, answeredByHeader);
+        });
+
+        test('should not name an unknown email WHEN an ordinary draft only has an In-Reply-To', () async {
+          final controller = await lockedDraft();
+          source().setRequired(controller.composerId, false);
+
+          controller.setupAnsweringOfDraft(Email(headers: {EmailHeader('In-Reply-To', '<answered@example.com>')}));
+
+          expect(controller.answering, isNull);
+        });
+
+        test('should settle a locked draft as unknown without reading that email WHEN it only has an In-Reply-To', () async {
+          final controller = await lockedDraft();
+
+          controller.setupAnsweringOfDraft(Email(headers: {EmailHeader('In-Reply-To', '<answered@example.com>')}));
+          await pumpEventQueue();
+
+          expect(controller.answering, EmailAnswering.unknown);
+          expect(isRequired(controller), isTrue);
+          expect(interactor.requestedIds, isEmpty);
+        });
+
         test('should leave a closed composer alone WHEN the draft headers arrive late', () async {
           interactor.resultsById[draftId] = headersAnswering;
           final controller = await lockedDraft();
@@ -6699,7 +6764,7 @@ void main() {
         expect(controller.composerMoreActionTypes, contains(ComposerActionType.restrictedDistribution));
       });
 
-      testWidgets('should only explain WHILE the restriction is required', (tester) async {
+      testWidgets('should do nothing WHILE the restriction is required', (tester) async {
         late BuildContext context;
         await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
           child: Builder(builder: (ctx) {

@@ -2,6 +2,7 @@
 
 Date: 2026-12-18
 Updated: 2026-12-18
+Updated: 2026-12-24
 
 ## Status
 
@@ -26,7 +27,7 @@ Accepted
 - A restricted composer email is sent and saved as a draft with the `dr` keyword and the header `X-Twake-Restricted-Distribution: true`. A draft, an email edited as new, a composer reopened after a reload and an email of the sending queue start with the restriction of their own keywords. Every other composer starts without it.
 - The composer flag lives in `composerRestrictedDistributionProvider`, a keep-alive Riverpod family keyed by composer id and reset to off when the composer closes. A restricted template keeps the keyword, so a composer opened from it is restricted. Widgets watch it. `ComposerController` has no context when it sets the flag up or builds the email, so it reaches the flag through `ComposerRestrictedDistributionSource`, which `ComposerRestrictedDistributionBindings` hands the container once (an exception of ADR-0092).
 - A reply to a restricted email is forced restricted: the option is on and locked, recipients can be removed but not added or edited, the identity adds no Bcc or Reply-To, and Print and Save as template are gone. A forward is never locked.
-- A draft of a reply records what it answers in the header `X-Twake-Answering: $answered <emailId>`, the format of the React client. A reopened draft, or a restored composer, starts locked and is released only once it is known not to answer a restricted email: the answered email is read with `GetEmailByIdInteractor` and has no `dr`, or the draft has neither that header nor In-Reply-To. An answered email that is gone or cannot be read keeps the lock. A draft loaded from the cache without its headers has them read again from the server, past the cache, and keeps the lock until they arrive. A save waits for that read, so it keeps what the draft answers. The interactor is resolved with `Get.find`, as the composer extension that needs it has no constructor to inject into.
+- A draft of a reply records what it answers in the header `X-Twake-Answering: $answered <emailId>`, the format of the React client. A reopened draft, or a restored composer, starts locked and is released only once it is known not to answer a restricted email: the answered email is read with `GetEmailByIdInteractor` and has no `dr`, or the draft has neither that header nor In-Reply-To. An answered email that is gone or cannot be read keeps the lock. A draft loaded from the cache without its headers has them read again from the server, past the cache, and keeps the lock until they arrive. A save waits for that read before it reads the editor, so it keeps what the draft answers and the text typed meanwhile. The wait ends after 10 seconds, and the draft is then saved locked with an unknown answered email. The interactor is resolved with `Get.find`, as the composer extension that needs it has no constructor to inject into.
 - Widgets read the status with `ref.watch`. The controllers read it with `ProviderScope.containerOf` on the context they already have, not with the frozen `appProviderContainer` (ADR-0092). Without a context the status is `unknown`, so the guard stays closed.
 
 ## Consequences
