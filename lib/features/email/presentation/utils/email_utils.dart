@@ -97,15 +97,22 @@ class EmailUtils {
     }
   }
 
+  /// Raw JMAP headers keep the CRLF of a folded line, unfolded ones its space.
+  static final RegExp _whitespace = RegExp(r'[ \t\r\n]+');
+
   /// The http(s) links of the header, in order: the entries in angle brackets
   /// that are themselves an http(s) URL with a host, not any `http` text inside
   /// another entry (`<mailto:unsub-http@host>`). The bare http(s) words of the
   /// text may be anything, such as a help page, so an `<http(s)://...>` hides
   /// them, and so does a lower-case `<mailto:...>` with a valid address when it
   /// is the first mailto link, the one the app opens. No other entry does.
-  /// Http(s) links inside comments never count.
+  /// Http(s) links inside comments never count. RFC 2369 ignores the whitespace
+  /// inside angle brackets, such as a line fold in a long URL.
   static List<String> _extractHttpLinksFromListUnsubscribe(ListUnsubscribeUrls urls) {
-    final bracketedLinks = urls.bracketed.where(_isHttpUrl).toList();
+    final bracketedLinks = urls.bracketed
+      .map((url) => url.replaceAll(_whitespace, ''))
+      .where(_isHttpUrl)
+      .toList();
     if (bracketedLinks.isNotEmpty) return bracketedLinks;
     final bareLinks = urls.bare.where(_isHttpUrl).toList();
     return bareLinks.isEmpty || _isUsableBracketedMailto(urls) ? [] : bareLinks;

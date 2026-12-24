@@ -1,6 +1,8 @@
 
 import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:model/extensions/email_extension.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
 
 import '../../fixtures/capturing_log_handler.dart';
@@ -110,6 +112,31 @@ void main() {
     test('parsingUnsubscribe trims whitespace inside an angle-bracketed http link', () {
       final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<mailto:a@b.com>,\r\n < https://example.com/unsub >');
       expect(emailUnsubscribe!.httpLinks, ['https://example.com/unsub']);
+    });
+
+    test('parsingUnsubscribe drops a line fold inside an angle-bracketed http link', () {
+      for (final fold in ['\r\n ', '\r\n\t', '\n  ']) {
+        final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<https://example.com/u?t=ab${fold}cd>, <mailto:a@b.com>');
+        expect(emailUnsubscribe!.httpLinks, ['https://example.com/u?t=abcd'], reason: fold.codeUnits.toString());
+      }
+    });
+
+    test('parsingUnsubscribe drops the folds of a raw List-Unsubscribe header as JMAP returns it', () {
+      final email = Email.fromJson({
+        'id': 'email-1',
+        'header:List-Unsubscribe':
+          ' <mailto:a@b.com?subject=stop please>,\r\n <https://example.com/u?t=ab\r\n cd\r\n\t&id=1>',
+      });
+      final emailUnsubscribe = EmailUtils.parsingUnsubscribe(email.listUnsubscribe);
+      expect(emailUnsubscribe!.httpLinks, ['https://example.com/u?t=abcd&id=1']);
+      expect(emailUnsubscribe.mailtoLinks, ['mailto:a@b.com?subject=stop please']);
+    });
+
+    test('parsingUnsubscribe drops the space that an unfolded header leaves inside an angle-bracketed http link', () {
+      for (final space in [' ', '\t', '  ']) {
+        final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<https://example.com/u?t=ab${space}cd>');
+        expect(emailUnsubscribe!.httpLinks, ['https://example.com/u?t=abcd'], reason: space.codeUnits.toString());
+      }
     });
 
     test('parsingUnsubscribe reads the http scheme case-insensitively', () {
