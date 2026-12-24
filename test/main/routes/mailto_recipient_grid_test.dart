@@ -1,5 +1,6 @@
 import 'package:core/utils/mail/mail_address.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tmail_ui_user/main/routes/mailto_address_parser.dart';
 import 'package:tmail_ui_user/main/routes/route_utils.dart';
 
 /// Every way a recipient enters the app from a `mailto:` link, crossed with every kind of address.
@@ -174,6 +175,28 @@ void main() {
         'https://mail.example.com/mailto/?uri=&to=alice@example.com');
 
       expect(router.listEmailAddress?.map((recipient) => recipient.email), ['alice@example.com']);
+    });
+
+    test('SHOULD keep a repeated cc or bcc once', () {
+      final router = open('mailto:alice@example.com?cc=x@example.com,x@example.com&bcc=y@example.com,y@example.com');
+
+      expect(router.cc, ['x@example.com']);
+      expect(router.bcc, ['y@example.com']);
+    });
+
+    test('SHOULD decode once an address without scheme in the uri of the browser handler', () {
+      const address = 'bob+a%2Bb@example.com';
+
+      expect(recipientOf('https://mail.example.com/mailto/?uri=${Uri.encodeComponent(address)}'), address);
+    });
+
+    test('SHOULD keep a list header address as written behind the browser handler', () {
+      final router = RouteUtils.generateNavigationRouterFromMailtoLink(
+        'https://mail.example.com/mailto?uri=mailto:leave+token%25@list.com?subject=x',
+        source: MailtoLinkSource.listHeader,
+      );
+
+      expect(router.listEmailAddress?.single.email, 'leave+token%@list.com');
     });
 
     test('SHOULD keep cc and bcc given beside the uri of the browser handler', () {
