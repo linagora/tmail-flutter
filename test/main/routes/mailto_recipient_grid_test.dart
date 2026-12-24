@@ -152,6 +152,28 @@ void main() {
       });
     }
 
+    for (final (link, expected) in [
+      ('mailto:a@b.com?cc=x@y.com,+z@y.com', ['x@y.com', 'z@y.com']),
+      ('mailto:a@b.com?cc=x%40y.com%2C+z%40y.com', ['x@y.com', 'z@y.com']),
+      ('mailto:a@b.com?cc=x%40y.com%2c+z%40y.com', ['x@y.com', 'z@y.com']),
+      ('mailto:a@b.com?cc=+z@y.com', ['z@y.com']),
+      ('https://mail.example.com/mailto?uri=mailto:a@b.com?cc=x@y.com,+z@y.com', ['x@y.com', 'z@y.com']),
+      ('mailto:a@b.com?cc=x@y.com,%2Bz@y.com', ['x@y.com', '+z@y.com']),
+      ('mailto:a@b.com?cc=bob+a%2C+b@y.com', ['bob+a%2C%20b@y.com']),
+    ]) {
+      test('SHOULD read as a space the plus before an address of $link', () {
+        expect(open(link).cc.map((email) => email.trim()), expected);
+        expect(open(link.replaceFirst('cc=', 'bcc=')).bcc.map((email) => email.trim()), expected);
+        final to = RouteUtils.generateNavigationRouterFromMailtoLink(
+          link.replaceFirst('a@b.com?cc=', '?to='));
+        expect(to.listEmailAddress?.map((recipient) => recipient.email?.trim()), expected);
+      });
+    }
+
+    test('SHOULD keep the plus that starts the address of the path', () {
+      expect(recipientOf('mailto:+x@example.com'), '+x@example.com');
+    });
+
     test('SHOULD use the last of a repeated parameter', () {
       expect(open('mailto:alice@example.com?cc=x@example.com&cc=y@example.com').cc, ['y@example.com']);
     });

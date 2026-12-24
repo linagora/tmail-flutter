@@ -52,6 +52,8 @@ abstract class RouteUtils {
   /// The folder names of a sub-address, which hold only escapes and characters that need none.
   static final RegExp _folderDetails = RegExp(r'\+[\w.~%-]+@');
 
+  static final RegExp _plusBeforeAddress = RegExp(r'(^|,|%2c)\++', caseSensitive: false);
+
   static String get baseOriginUrl => Uri.base.origin;
 
   static Uri get baseUri => Uri.base;
@@ -339,13 +341,13 @@ abstract class RouteUtils {
 
     final to = {
       ...addressesOf(encodedPath),
-      ...addressesOf(_rawQueryParameter(uri, paramTo)),
+      ...addressesOf(_rawAddressParameter(uri, paramTo)),
     };
     // `mailto:?to=a@b.com` has no address in its path. Alone, the blank one still opens the composer.
     if (to.length > 1) to.remove('');
     mapMailto[paramMailtoAddress] = to.toList();
-    mapMailto[paramCc] = addressesOf(_rawQueryParameter(uri, paramCc)).toSet().toList();
-    mapMailto[paramBcc] = addressesOf(_rawQueryParameter(uri, paramBcc)).toSet().toList();
+    mapMailto[paramCc] = addressesOf(_rawAddressParameter(uri, paramCc)).toSet().toList();
+    mapMailto[paramBcc] = addressesOf(_rawAddressParameter(uri, paramBcc)).toSet().toList();
     mapMailto[paramSubject] = uri.queryParameters[paramSubject];
     mapMailto[paramBody] = uri.queryParameters[paramBody];
   }
@@ -379,6 +381,10 @@ abstract class RouteUtils {
       .lastOrNull
       ?.substring(prefix.length);
   }
+
+  /// A `+` before an address is the space of `a@b.com, c@d.com`, which would read as a part of `+c@d.com`.
+  static String? _rawAddressParameter(Uri uri, String name) =>
+      _rawQueryParameter(uri, name)?.replaceAllMapped(_plusBeforeAddress, (match) => '${match[1]}%20');
 
   // Only a fully encoded URI (`mailto:a%40b.com%3Fsubject=x`) is decoded here;
   // otherwise queryParameters decodes each value once (RFC 6068).
