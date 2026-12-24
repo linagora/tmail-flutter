@@ -182,5 +182,11 @@ void main() {
       expect(result.ccMailAddresses, [EmailAddress(null, 'cc@example.com')]);
       expect(result.bccMailAddresses, [EmailAddress(null, 'bcc@example.com')]);
     });
+
+    test('should not read the token of the list address as a folder name', () {
+      final result = EmailUtils.extractRecipientsFromListPost('<mailto:list+token%2525@test.com>');
+
+      expect(result.toMailAddresses, [EmailAddress(null, 'list+token%@test.com')]);
+    });
   });
 }

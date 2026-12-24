@@ -158,8 +158,8 @@ extension PresentationMailboxExtension on PresentationMailbox {
         .any((folder) => isFirstLevelTeamSystemFolder(mailboxMap, folder));
   }
 
-  /// James URL-decodes the detail, then splits it into folder names on `.`, so a name
-  /// holding `.` would point to another folder. Any other character is percent-encoded.
+  /// James URL-decodes the detail, then splits it into folder names on `.` and `/`, so a name
+  /// holding either would point to another folder. Any other character is percent-encoded.
   static bool isSubaddressableName(String? name) =>
       name != null && name.isNotEmpty && !name.contains(RegExp('[./]'));
 

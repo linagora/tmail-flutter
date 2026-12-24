@@ -19,6 +19,7 @@ import 'package:tmail_ui_user/features/download/domain/state/download_and_get_ht
 import 'package:tmail_ui_user/features/email/presentation/model/email_unsubscribe.dart';
 import 'package:tmail_ui_user/features/thread/domain/constants/thread_constants.dart';
 import 'package:tmail_ui_user/main/error/capability_validator.dart';
+import 'package:tmail_ui_user/main/routes/mailto_address_parser.dart';
 import 'package:tmail_ui_user/main/routes/route_utils.dart';
 import 'package:tmail_ui_user/main/utils/app_utils.dart';
 
@@ -223,8 +224,10 @@ class EmailUtils {
         );
       }
 
-      final navigationRouter =
-          RouteUtils.generateNavigationRouterFromMailtoLink(mailtoLink);
+      final navigationRouter = RouteUtils.generateNavigationRouterFromMailtoLink(
+        mailtoLink,
+        source: MailtoLinkSource.listHeader,
+      );
       log('EmailUtils::extractRecipientsFromMailtoLink:navigationRouter = $navigationRouter');
       return (
         toMailAddresses: navigationRouter.listEmailAddress ?? [],
