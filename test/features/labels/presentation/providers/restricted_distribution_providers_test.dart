@@ -165,6 +165,58 @@ void main() {
     });
   });
 
+  test('loads again when the server first refuses the labels', () {
+    fakeAsync((async) {
+      final container = ProviderContainer.test(overrides: [
+        restrictedDistributionLabelInteractorProvider.overrideWithValue(interactor),
+      ]);
+      container.listen(restrictedDistributionStatusProvider, (_, _) {});
+      interactor.failingOnce.add(aliceAccountId);
+      interactor.answerLabels(aliceAccountId, [drLabel]);
+
+      container.read(activeAccountProvider.notifier).applySession(labelsSession);
+      async.elapse(const Duration(seconds: 1));
+
+      expect(interactor.calls, [aliceAccountId, aliceAccountId]);
+      expect(container.read(restrictedDistributionStatusProvider), RestrictedDistributionStatus.on);
+      container.dispose();
+    });
+  });
+
+  test('is unknown, not the previous off, once every reload of the labels failed', () {
+    fakeAsync((async) {
+      final container = ProviderContainer.test(overrides: [
+        restrictedDistributionLabelInteractorProvider.overrideWithValue(interactor),
+      ]);
+      container.listen(restrictedDistributionStatusProvider, (_, _) {});
+      interactor.answerLabels(aliceAccountId, [workLabel]);
+      container.read(activeAccountProvider.notifier).applySession(labelsSession);
+      async.elapse(Duration.zero);
+      expect(container.read(restrictedDistributionStatusProvider), RestrictedDistributionStatus.off);
+
+      interactor.throwing.add(aliceAccountId);
+      LabelChangeListener.instance.dispatchActions([
+        SynchronizeLabelOnForegroundAction(TypeName.labelType, State('state-2'), aliceAccountId),
+      ]);
+      async.elapse(const Duration(minutes: 2));
+
+      expect(interactor.calls.length, maxRestrictedDistributionLoadRetries + 2);
+      expect(container.read(restrictedDistributionStatusProvider), RestrictedDistributionStatus.unknown);
+      container.dispose();
+    });
+  });
+
+  test('does not carry on over to another account while its labels load', () async {
+    container.read(activeAccountProvider.notifier).applySession(labelsSession);
+    interactor.answerLabels(aliceAccountId, [drLabel]);
+    await settle();
+    expect(status(), RestrictedDistributionStatus.on);
+
+    container.read(activeAccountProvider.notifier).select(bobAccountId);
+
+    expect(status(), RestrictedDistributionStatus.unknown);
+  });
+
   test('is off without asking the labels when the delegated account has no labels capability', () async {
     container.read(activeAccountProvider.notifier).applySession(
       DelegationFixtures.sessionWithBobCapabilities(
