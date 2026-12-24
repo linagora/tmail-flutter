@@ -44,9 +44,9 @@ class MobileComposerDriveCardRobot extends CoreRobot {
     ]);
   }
 
-  /// Expects the text of each block that is not empty, where every whole and locked
-  /// card reads `[file name]`. Android may keep a card in the line of the text, so
-  /// only iOS compares the blocks one by one.
+  /// Expects the text of each block, where every whole and locked card reads
+  /// `[file name]` and a blank line reads as an empty text. Android may keep a card
+  /// in the line of the text, so only iOS compares the blocks one by one.
   Future<void> expectBody(List<String> expectedBlocks) async {
     final blocks = await _evaluate('''
       (() => {
@@ -57,7 +57,7 @@ class MobileComposerDriveCardRobot extends CoreRobot {
           const isLocked = card.getAttribute('contenteditable') === 'false';
           card.replaceWith(isWhole && isLocked ? '[' + title + ']' : '[broken card]');
         });
-        return [...copy.childNodes].map((block) => block.textContent).filter(Boolean);
+        return [...copy.childNodes].map((block) => block.textContent);
       })();''');
     if (PlatformInfo.isIOS) {
       expect(blocks, expectedBlocks);

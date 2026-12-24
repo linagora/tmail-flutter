@@ -18,10 +18,11 @@ class InsertDriveLinkCardAtCaretScenario extends BaseTestScenario {
     await composerRobot.addContent('ready');
     await composerRobot.waitForBodyContaining('ready');
 
+    // The one blank line below the cards is where the user goes on typing.
     const pickedByCaret = {
-      0: ['[a.pdf]', 'hello'],
-      2: ['he', '[a.pdf]', 'llo'],
-      5: ['hello', '[a.pdf]'],
+      0: ['[a.pdf]', '', 'hello'],
+      2: ['he', '[a.pdf]', '', 'llo'],
+      5: ['hello', '[a.pdf]', ''],
     };
     for (final MapEntry(key: offset, value: blocks) in pickedByCaret.entries) {
       await driveCards.setBodyWithCaret('hello', offset);
@@ -31,10 +32,10 @@ class InsertDriveLinkCardAtCaretScenario extends BaseTestScenario {
 
     await driveCards.setBodyWithCaret('hello', 2);
     await driveCards.pickFromDrive(['a.pdf', 'b.pdf']);
-    await driveCards.expectBody(['he', '[a.pdf][b.pdf]', 'llo']);
+    await driveCards.expectBody(['he', '[a.pdf][b.pdf]', '', 'llo']);
 
     // The caret stays after the cards, so this pick lands beside locked ones.
     await driveCards.pickFromDrive(['c.pdf']);
-    await driveCards.expectBody(['he', '[a.pdf][b.pdf]', '[c.pdf]', 'llo']);
+    await driveCards.expectBody(['he', '[a.pdf][b.pdf]', '[c.pdf]', '', 'llo']);
   }
 }
