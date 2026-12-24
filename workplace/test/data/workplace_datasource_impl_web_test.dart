@@ -16,6 +16,8 @@ import 'package:workplace/domain/entity/workplace_theme.dart';
 
 import '../test_utils/cozy_bridge_test_helper.dart';
 
+import '../test_utils/bearer_mode.dart';
+
 const _pickConfig = WorkplacePickIntentConfig(
   addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
   theme: WorkplaceTheme.light,
@@ -119,7 +121,7 @@ void main() {
 
       final result = await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
         config: _pickConfig,
       );
 

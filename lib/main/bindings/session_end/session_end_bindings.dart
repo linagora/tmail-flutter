@@ -13,6 +13,7 @@ import 'package:tmail_ui_user/features/login/presentation/session_end/credential
 import 'package:tmail_ui_user/features/login/presentation/session_end/oidc_user_info_session_teardown.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/linagora_ecosystem/ecosystem_session_teardown.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/session_end/language_session_teardown.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/session_end/drive_token_session_teardown.dart';
 import 'package:tmail_ui_user/main/providers/app_provider_container.dart';
 
 /// The one list of what a logout clears. A feature with session state adds its
@@ -44,6 +45,8 @@ class SessionEndBindings extends Bindings {
       ..registerTeardown(const SentrySessionTeardown())
       // Before the caches: it drops the interceptors as the storage stage starts.
       ..registerTeardown(const CredentialsSessionTeardown())
+      // After the credentials: no OIDC token is left to exchange again.
+      ..registerTeardown(DriveTokenSessionTeardown(_container))
       ..registerTeardown(const CacheSessionTeardown())
       ..registerTeardown(const LanguageSessionTeardown())
       ..registerTeardown(const WebViewSessionTeardown())

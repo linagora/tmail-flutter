@@ -67,7 +67,7 @@ class WorkplaceDriveDataSourceImpl implements WorkplaceDriveDataSource {
         },
       ),
       body: WorkplaceRequestBody(
-        data: spec.source.requestData,
+        dataFactory: () => spec.source.requestData,
         headers: {'Content-Type': spec.mimeType, 'Content-Length': '${spec.fileSize}'},
         extra: spec.source.dioExtra,
       ),
@@ -129,7 +129,7 @@ class WorkplaceDriveDataSourceImpl implements WorkplaceDriveDataSource {
       ),
       body: WorkplaceRequestBody(
         headers: const {'Content-Type': 'application/json'},
-        data: _buildPermissionRequest(fileId),
+        dataFactory: () => _buildPermissionRequest(fileId),
       ),
     );
     final shareCode = _parseShareCode(data);

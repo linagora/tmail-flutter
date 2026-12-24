@@ -50,11 +50,18 @@ void main() {
       'linagoraEcosystem': SessionTeardownStage.session,
       'sentry': SessionTeardownStage.observability,
       'credentials': SessionTeardownStage.storage,
+      'driveToken': SessionTeardownStage.storage,
       'cache': SessionTeardownStage.storage,
       'language': SessionTeardownStage.storage,
       'webView': SessionTeardownStage.storage,
       'closeHive': SessionTeardownStage.close,
       'attachmentKeyword': SessionTeardownStage.close,
     });
+  });
+
+  test('the Drive token is cleared after the OIDC token is dropped', () {
+    final names = registry.teardownHandlers.map((handler) => handler.name).toList();
+
+    expect(names.indexOf('driveToken'), greaterThan(names.indexOf('credentials')));
   });
 }

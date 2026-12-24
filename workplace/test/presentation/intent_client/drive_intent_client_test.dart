@@ -8,7 +8,6 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
-import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
@@ -53,7 +52,7 @@ void main() {
 
   group('upload', () {
     test('posts the UPLOAD data and returns the classified file', () async {
-      final outcome = await client.upload(fakeSession(), url, fakeUploadRequest());
+      final outcome = await client.upload(fakeMode(), url, fakeUploadRequest());
 
       expect((outcome as DriveUploadSavedUnreferenced).file.fileId, 'f');
       expect(hosts.single.posted.single, containsPair('name', 'a.pdf'));
@@ -71,7 +70,7 @@ void main() {
     test('uses the post timestamp when Drive returns a malformed document', () async {
       answer = (id, _) => message('done', id: id);
 
-      final outcome = await client.upload(fakeSession(), url, fakeUploadRequest()) as DriveUploadUnconfirmed;
+      final outcome = await client.upload(fakeMode(), url, fakeUploadRequest()) as DriveUploadUnconfirmed;
 
       expect(outcome.reason, DriveUnconfirmedReason.malformed);
       expect(outcome.dispatchedAt, sentAt);
@@ -85,7 +84,7 @@ void main() {
       };
       for (final entry in cases.entries) {
         repository.createErrors.add(entry.key);
-        final outcome = await client.upload(fakeSession(), url, fakeUploadRequest());
+        final outcome = await client.upload(fakeMode(), url, fakeUploadRequest());
         expect((outcome as DriveUploadNotSaved).reason, entry.value);
       }
       expect(hosts, isEmpty);
@@ -94,7 +93,7 @@ void main() {
     test('an already cancelled signal creates no intent', () async {
       final cancel = DriveIntentCancelSignal()..cancel();
 
-      final outcome = await client.upload(fakeSession(), url, fakeUploadRequest(), cancel: cancel);
+      final outcome = await client.upload(fakeMode(), url, fakeUploadRequest(), cancel: cancel);
 
       expect((outcome as DriveUploadNotSaved).reason, DriveNotSavedReason.stopped);
       expect(repository.configs, isEmpty);
@@ -106,7 +105,7 @@ void main() {
         (500, DriveNotSavedReason.uploadError),
       ]) {
         answer = (id, _) => message('error', id: id, extra: {'error': {'status': status}});
-        final outcome = await client.upload(fakeSession(), url, fakeUploadRequest());
+        final outcome = await client.upload(fakeMode(), url, fakeUploadRequest());
         final notSaved = outcome as DriveUploadNotSaved;
         expect(notSaved.reason, reason);
         expect((notSaved.error as DriveIntentErrorException).status, status);
@@ -121,13 +120,13 @@ void main() {
         hostFactory: FakeHost.new,
       );
 
-      await client.upload(fakeSession(), url, fakeUploadRequest());
+      await client.upload(fakeMode(), url, fakeUploadRequest());
 
       expect(protocol.requests.single.resultTimeout, const Duration(seconds: 60));
     });
 
     test('an invalid reference is not saved and creates no intent', () async {
-      final outcome = await client.upload(fakeSession(), url, fakeUploadRequest(blob: 'x:y'));
+      final outcome = await client.upload(fakeMode(), url, fakeUploadRequest(blob: 'x:y'));
 
       expect((outcome as DriveUploadNotSaved).reason, DriveNotSavedReason.uploadError);
       expect(hosts, isEmpty);
@@ -137,7 +136,7 @@ void main() {
     test('a cancel from Drive is cancelled', () async {
       answer = (id, _) => message('cancel', id: id);
 
-      final outcome = await client.upload(fakeSession(), url, fakeUploadRequest());
+      final outcome = await client.upload(fakeMode(), url, fakeUploadRequest());
 
       expect((outcome as DriveUploadNotSaved).reason, DriveNotSavedReason.cancelled);
     });
@@ -181,7 +180,7 @@ void main() {
           protocol: _FixedResultProtocol(result: result),
           hostFactory: FakeHost.new,
         );
-        expect(await client.upload(fakeSession(), url, fakeUploadRequest()), expected);
+        expect(await client.upload(fakeMode(), url, fakeUploadRequest()), expected);
       });
     }
 
@@ -190,9 +189,9 @@ void main() {
         Timer.run(hosts.last.onRendererGone!);
         return '{}';
       };
-      final lost = await client.upload(fakeSession(), url, fakeUploadRequest());
+      final lost = await client.upload(fakeMode(), url, fakeUploadRequest());
       answer = (id, _) => message('done', id: id, extra: {'document': {'_id': 'f', 'size': 10}});
-      final retry = await client.upload(fakeSession(), url, fakeUploadRequest());
+      final retry = await client.upload(fakeMode(), url, fakeUploadRequest());
 
       final unconfirmed = lost as DriveUploadUnconfirmed;
       expect(unconfirmed.reason, DriveUnconfirmedReason.rendererGone);
@@ -216,7 +215,7 @@ void main() {
             },
           });
 
-      final outcome = await client.upload(fakeSession(), url, fakeUploadRequest());
+      final outcome = await client.upload(fakeMode(), url, fakeUploadRequest());
 
       expect((outcome as DriveUploadSaved).file.fileId, 'f');
       await pumpEventQueue();
@@ -227,7 +226,7 @@ void main() {
       driveSendsReady = false;
       final cancel = DriveIntentCancelSignal();
 
-      final pending = client.upload(fakeSession(), url, fakeUploadRequest(), cancel: cancel);
+      final pending = client.upload(fakeMode(), url, fakeUploadRequest(), cancel: cancel);
       await pumpEventQueue();
       cancel.cancel();
       final outcome = await pending;
@@ -242,7 +241,7 @@ void main() {
       answer = noReply;
       final cancel = DriveIntentCancelSignal();
 
-      final pending = client.upload(fakeSession(), url, fakeUploadRequest(), cancel: cancel);
+      final pending = client.upload(fakeMode(), url, fakeUploadRequest(), cancel: cancel);
       await pumpEventQueue();
       expect(hosts.single.posted, hasLength(1));
       cancel.cancel();
@@ -257,7 +256,7 @@ void main() {
     testWidgets('no answer within 60 s of the post is unconfirmed, not earlier', (tester) async {
       answer = noReply;
       DriveUploadOutcome? outcome;
-      unawaited(client.upload(fakeSession(), url, fakeUploadRequest()).then((value) => outcome = value));
+      unawaited(client.upload(fakeMode(), url, fakeUploadRequest()).then((value) => outcome = value));
 
       await tester.pump(const Duration(seconds: 59));
       expect(hosts.single.posted, hasLength(1));
@@ -271,7 +270,7 @@ void main() {
     testWidgets('Drive never ready within 20 s is not saved and nothing is posted', (tester) async {
       driveSendsReady = false;
       DriveUploadOutcome? outcome;
-      unawaited(client.upload(fakeSession(), url, fakeUploadRequest()).then((value) => outcome = value));
+      unawaited(client.upload(fakeMode(), url, fakeUploadRequest()).then((value) => outcome = value));
 
       await tester.pump(const Duration(seconds: 20));
 
@@ -282,7 +281,7 @@ void main() {
     test('a Drive error after the post is not saved even though data was sent', () async {
       answer = (id, _) => message('error', id: id, extra: {'error': {'status': 502, 'message': 'could not download SourceURL'}});
 
-      final outcome = await client.upload(fakeSession(), url, fakeUploadRequest()) as DriveUploadNotSaved;
+      final outcome = await client.upload(fakeMode(), url, fakeUploadRequest()) as DriveUploadNotSaved;
 
       expect(outcome.reason, DriveNotSavedReason.uploadError);
       expect((outcome.error as DriveIntentErrorException).message, 'could not download SourceURL');
@@ -307,7 +306,7 @@ void main() {
       final stop = DriveIntentCancelSignal();
 
       for (var i = 0; i < 3; i++) {
-        await client.upload(fakeSession(), url, fakeUploadRequest(), cancel: stop);
+        await client.upload(fakeMode(), url, fakeUploadRequest(), cancel: stop);
       }
       await pumpEventQueue();
 
@@ -330,7 +329,7 @@ void main() {
     }
 
     test('empty input creates no intent', () async {
-      final result = await client.lookup(fakeSession(), url, []) as DriveLookupAnswered;
+      final result = await client.lookup(fakeMode(), url, []) as DriveLookupAnswered;
 
       expect(result.fileIdByRefId, isEmpty);
       expect(result.unanswered, isEmpty);
@@ -341,7 +340,7 @@ void main() {
       answer = found;
       final refs = List.generate(100, (index) => fakeReference('b$index'));
 
-      final result = await client.lookup(fakeSession(), url, refs) as DriveLookupAnswered;
+      final result = await client.lookup(fakeMode(), url, refs) as DriveLookupAnswered;
 
       expect(repository.configs, hasLength(1));
       expect(hosts.single.posted.single['references'], hasLength(100));
@@ -353,7 +352,7 @@ void main() {
       answer = found;
       final refs = List.generate(101, (index) => fakeReference('b$index'));
 
-      final result = await client.lookup(fakeSession(), url, refs) as DriveLookupAnswered;
+      final result = await client.lookup(fakeMode(), url, refs) as DriveLookupAnswered;
 
       expect(repository.configs, hasLength(2));
       expect(hosts.map((host) => (host.posted.single['references'] as List).length), [100, 1]);
@@ -363,27 +362,11 @@ void main() {
       expect(result.unanswered, isEmpty);
     });
 
-    test('later chunks use the same session with its renewed token', () async {
-      answer = found;
-      repository.createErrors.add(DioException(
-        requestOptions: RequestOptions(path: ''),
-        response: Response(statusCode: 403, requestOptions: RequestOptions(path: '')),
-      ));
-      final session = fakeSession();
-      final refs = List.generate(101, (index) => fakeReference('b$index'));
-
-      await client.lookup(session, url, refs);
-
-      expect(repository.tokens, ['t0', 't1', 't1']);
-      expect((session.mode as BearerTokenAccessMode).accessToken, 't1');
-      expect(hosts, hasLength(2));
-    });
-
     test('dedupes references before chunking', () async {
       answer = found;
       final refs = List.generate(100, (index) => fakeReference('b$index'));
 
-      await client.lookup(fakeSession(), url, [...refs, fakeReference('b0')]);
+      await client.lookup(fakeMode(), url, [...refs, fakeReference('b0')]);
 
       expect(hosts.single.posted.single['references'], hasLength(100));
     });
@@ -392,7 +375,7 @@ void main() {
       repository.createErrors.add(WorkplaceIntentUnsupportedException());
       final refs = List.generate(150, (index) => fakeReference('b$index'));
 
-      final result = await client.lookup(fakeSession(), url, refs);
+      final result = await client.lookup(fakeMode(), url, refs);
 
       expect(result, isA<DriveLookupUnsupported>());
       expect(repository.configs, hasLength(1));
@@ -404,7 +387,7 @@ void main() {
       repository.createErrors.add(DioException(requestOptions: RequestOptions(path: '')));
       final refs = List.generate(101, (index) => fakeReference('b$index'));
 
-      final result = await client.lookup(fakeSession(), url, refs) as DriveLookupAnswered;
+      final result = await client.lookup(fakeMode(), url, refs) as DriveLookupAnswered;
 
       expect(result.unanswered, {
         for (final ref in refs.take(100)) ref.id: DriveLookupGap.failed,
@@ -416,7 +399,7 @@ void main() {
       answer = (_, _) => '{}';
       final reference = fakeReference();
       DriveLookupAnswered? result;
-      unawaited(client.lookup(fakeSession(), url, [reference]).then((value) {
+      unawaited(client.lookup(fakeMode(), url, [reference]).then((value) {
         result = value as DriveLookupAnswered;
       }));
 
@@ -437,7 +420,7 @@ void main() {
       };
       final refs = List.generate(101, (index) => fakeReference('b$index'));
 
-      final result = await client.lookup(fakeSession(), url, refs, cancel: cancel) as DriveLookupAnswered;
+      final result = await client.lookup(fakeMode(), url, refs, cancel: cancel) as DriveLookupAnswered;
 
       expect(result.fileIdByRefId, hasLength(100));
       expect(result.unanswered, {refs.last.id: DriveLookupGap.stopped});
@@ -449,7 +432,7 @@ void main() {
       final cancel = DriveIntentCancelSignal();
       final reference = fakeReference();
 
-      final pending = client.lookup(fakeSession(), url, [reference], cancel: cancel);
+      final pending = client.lookup(fakeMode(), url, [reference], cancel: cancel);
       await pumpEventQueue();
       expect(hosts.single.posted, hasLength(1));
       cancel.cancel();
@@ -477,7 +460,7 @@ void main() {
         );
         final reference = fakeReference();
 
-        final result = await client.lookup(fakeSession(), url, [reference]) as DriveLookupAnswered;
+        final result = await client.lookup(fakeMode(), url, [reference]) as DriveLookupAnswered;
 
         expect(result.fileIdByRefId, isEmpty);
         expect(result.unanswered, {reference.id: gap});
@@ -489,7 +472,7 @@ void main() {
       final invalid = fakeReference('invalid/blob');
 
       final result = await client.lookup(
-        fakeSession(), url, [valid, invalid, valid],
+        fakeMode(), url, [valid, invalid, valid],
       ) as DriveLookupAnswered;
 
       expect(result.fileIdByRefId, isEmpty);
@@ -506,7 +489,7 @@ void main() {
       final missing = fakeReference('b2');
       answer = (id, _) => message('done', id: id, extra: {'document': {'files': {present.id: null}}});
 
-      final result = await client.lookup(fakeSession(), url, [present, missing]) as DriveLookupAnswered;
+      final result = await client.lookup(fakeMode(), url, [present, missing]) as DriveLookupAnswered;
 
       expect(result.fileIdByRefId, {present.id: null});
       expect(result.unanswered, {missing.id: DriveLookupGap.failed});
@@ -519,7 +502,7 @@ void main() {
         'document': {'files': {valid.id: null, malformed.id: {'fileId': ''}}},
       });
 
-      final result = await client.lookup(fakeSession(), url, [valid, malformed]) as DriveLookupAnswered;
+      final result = await client.lookup(fakeMode(), url, [valid, malformed]) as DriveLookupAnswered;
 
       expect(result.fileIdByRefId, isEmpty);
       expect(result.unanswered, {
@@ -537,7 +520,7 @@ void main() {
         'document': {'files': {reference.id: {'fileId': ''}}},
       });
 
-      await client.lookup(fakeSession(), url, [reference]);
+      await client.lookup(fakeMode(), url, [reference]);
 
       expect(logger.records.where((record) => record.level == Level.warning), hasLength(1));
     });
@@ -548,7 +531,7 @@ void main() {
       addTearDown(AppLoggerRegistry.instance.resetForTesting);
       repository.createErrors.add(DioException(requestOptions: RequestOptions(path: '')));
 
-      final result = await client.lookup(fakeSession(), url, [fakeReference('b1')]) as DriveLookupAnswered;
+      final result = await client.lookup(fakeMode(), url, [fakeReference('b1')]) as DriveLookupAnswered;
 
       expect(result.unanswered.values, [DriveLookupGap.failed]);
       expect(logger.records.where((record) => record.level == Level.warning), hasLength(1));
@@ -564,7 +547,7 @@ void main() {
         addTearDown(AppLoggerRegistry.instance.resetForTesting);
         repository.createErrors.add(error);
 
-        final result = await client.lookup(fakeSession(), url, [fakeReference('b1')]) as DriveLookupAnswered;
+        final result = await client.lookup(fakeMode(), url, [fakeReference('b1')]) as DriveLookupAnswered;
 
         expect(result.unanswered.values, [DriveLookupGap.failed]);
         expect(logger.records.where((record) => record.level == Level.warning), hasLength(1));
@@ -579,7 +562,7 @@ void main() {
       final bug = StateError('bug while creating the intent');
       repository.createErrors.add(bug);
 
-      final result = await client.lookup(fakeSession(), url, [fakeReference('b1')]) as DriveLookupAnswered;
+      final result = await client.lookup(fakeMode(), url, [fakeReference('b1')]) as DriveLookupAnswered;
 
       expect(result.unanswered.values, [DriveLookupGap.failed]);
       final errors = logger.records.where((record) => record.level == Level.error).toList();

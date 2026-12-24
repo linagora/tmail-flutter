@@ -1,7 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:workplace/data/transport/workplace_access_session.dart';
-import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/entity/workplace_action_config.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/entity/workplace_theme.dart';
@@ -27,52 +25,30 @@ void main() {
     creator = DriveIntentCreator(repository);
   });
 
-  test('renews the token once after a 403 and retries', () async {
-    repository.createErrors.add(_status(403));
-
-    final intent = await creator.create(fakeSession(), url, config);
+  test('creates the intent under the given token', () async {
+    final intent = await creator.create(fakeMode(), url, config);
 
     expect(intent.intentId, 'i1');
-    expect(repository.tokens, ['t0', 't1']);
+    expect(repository.tokens, ['t0']);
   });
 
-  test('a second 403 is forbidden', () async {
-    repository.createErrors.addAll([_status(403), _status(403)]);
-
-    await expectLater(
-      creator.create(fakeSession(), url, config),
-      throwsA(isA<WorkplaceIntentForbiddenException>()),
-    );
-    expect(repository.tokens, hasLength(2));
-  });
-
-  test('a renewal that throws forbidden is rethrown', () async {
+  test('a 403 is forbidden', () async {
     repository.createErrors.add(_status(403));
-    final session = WorkplaceAccessSession(
-      const BearerTokenAccessMode('t0'),
-      (_) async => throw WorkplaceIntentForbiddenException(),
-    );
 
     await expectLater(
-      creator.create(session, url, config),
+      creator.create(fakeMode(), url, config),
       throwsA(isA<WorkplaceIntentForbiddenException>()),
     );
+    expect(repository.tokens, hasLength(1));
   });
 
-  test('rethrows other errors without renewing', () async {
+  test('rethrows other errors', () async {
     repository.createErrors.add(_status(500));
-    var renewed = false;
-    final session = fakeSession(renewer: (mode) async {
-      renewed = true;
-      return mode;
-    });
-
-    await expectLater(creator.create(session, url, config), throwsA(isA<DioException>()));
-    expect(renewed, isFalse);
+    await expectLater(creator.create(fakeMode(), url, config), throwsA(isA<DioException>()));
 
     repository.createErrors.add(WorkplaceIntentUnsupportedException());
     await expectLater(
-      creator.create(session, url, config),
+      creator.create(fakeMode(), url, config),
       throwsA(isA<WorkplaceIntentUnsupportedException>()),
     );
   });

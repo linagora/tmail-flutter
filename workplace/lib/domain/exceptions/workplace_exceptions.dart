@@ -17,11 +17,11 @@ class DriveIntentErrorException implements Exception {
 /// `POST /intents` named no Drive service: this stack cannot serve the intent.
 class WorkplaceIntentUnsupportedException implements Exception {}
 
-/// Drive refused the intent request twice (403), or the session cannot be
-/// renewed because it runs under the bridge. A failed token exchange throws `WorkplaceTokenUnavailableException`.
+/// Drive refused the intent request (403), also after a new token. A failed
+/// token exchange throws `WorkplaceTokenUnavailableException`.
 class WorkplaceIntentForbiddenException implements Exception {}
 
-/// No OIDC token, or Drive did not exchange it for an access token.
+/// No OIDC token, Drive did not exchange it, or the session ended.
 class WorkplaceTokenUnavailableException implements Exception {
   final String reason;
 

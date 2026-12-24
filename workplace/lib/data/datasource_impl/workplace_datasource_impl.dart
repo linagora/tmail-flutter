@@ -46,8 +46,9 @@ class WorkplaceDataSourceImpl implements WorkplaceDataSource {
       route: const WorkplaceRequestRoute(
         method: 'POST',
         pathSegments: ['intents'],
+        forbiddenMeansStaleToken: true,
       ),
-      body: WorkplaceRequestBody(data: _buildIntentRequest(config)),
+      body: WorkplaceRequestBody(dataFactory: () => _buildIntentRequest(config)),
     );
     return parseIntentResponse(data);
   }

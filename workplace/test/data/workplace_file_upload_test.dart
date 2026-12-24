@@ -8,11 +8,12 @@ import 'package:workplace/data/datasource_impl/workplace_drive_datasource_impl.d
 import 'package:workplace/data/datasource_impl/workplace_request_executor.dart';
 import 'package:workplace/data/model/workplace_file_response.dart';
 import 'package:workplace/data/workplace_dio.dart';
-import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/entity/workplace_upload_file_spec.dart';
 import 'package:workplace/domain/entity/workplace_upload_source.dart';
 import 'package:workplace/domain/entity/workplace_upload_transfer.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
+
+import '../test_utils/bearer_mode.dart';
 
 /// Queue item for a failure that carries no HTTP response.
 const _connectionError = Object();
@@ -48,10 +49,16 @@ class _FakeUploadSource implements WorkplaceUploadSource {
   }
 }
 
+/// Queue item for cozy-stack's refusal of a stale token.
+class _ExpiredToken {
+  const _ExpiredToken();
+}
+
 /// Captures the last request, returns a queued response per call.
 class _QueueAdapter implements HttpClientAdapter {
   final List<dynamic> queue;
   final List<RequestOptions> capturedOptions = [];
+  final List<String> bodies = [];
 
   _QueueAdapter(this.queue);
 
@@ -62,7 +69,19 @@ class _QueueAdapter implements HttpClientAdapter {
     Future? cancelFuture,
   ) async {
     capturedOptions.add(options);
+    if (requestStream != null) {
+      bodies.add(utf8.decode(await requestStream.expand((chunk) => chunk).toList()));
+    }
     final item = queue[capturedOptions.length - 1];
+    if (item is _ExpiredToken) {
+      return ResponseBody.fromString(
+        jsonEncode({'error': 'Expired token'}),
+        400,
+        headers: {
+          Headers.contentTypeHeader: ['application/json; charset=utf-8'],
+        },
+      );
+    }
     if (identical(item, _connectionError)) {
       throw DioException.connectionError(
         requestOptions: options,
@@ -151,7 +170,7 @@ void main() {
   late Dio originalDio;
   final context = WorkplaceRequestContext(
     platformUrl: Uri.parse('https://platform.example.com'),
-    accessMode: const BearerTokenAccessMode('test-token'),
+    accessMode: bearerMode('test-token'),
   );
   final spec = WorkplaceUploadFileSpec(
     fileName: 'report.pdf',
@@ -173,6 +192,32 @@ void main() {
   });
 
   tearDown(() => WorkplaceDio.setInstance(originalDio));
+
+  test('re-sends a refused stream upload whole, from a fresh stream', () async {
+    final adapter = _QueueAdapter([const _ExpiredToken(), fileResponse]);
+    WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
+    final source = _FakeUploadSource(open: () => Stream.value(utf8.encode('bytes')));
+
+    await datasource.uploadFile(
+      context: WorkplaceRequestContext(
+        platformUrl: context.platformUrl,
+        accessMode: bearerMode('old', renewer: (_) async => 'new'),
+      ),
+      spec: WorkplaceUploadFileSpec(
+        fileName: 'report.pdf',
+        mimeType: 'application/pdf',
+        fileSize: 5,
+        source: source,
+      ),
+    );
+
+    expect(source.reads, 2);
+    expect(adapter.bodies, ['bytes', 'bytes']);
+    expect(
+      adapter.capturedOptions.map((options) => options.headers['Authorization']),
+      ['Bearer old', 'Bearer new'],
+    );
+  });
 
   group('WorkplaceDriveDataSourceImpl::uploadFile::', () {
     test('sends Type/Name query params, the magic-folder dir-id in the path, and the mimeType/size headers', () async {

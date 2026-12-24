@@ -377,6 +377,13 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: these places use fixed day-first or month-first patterns, which gave `07 12月, 03:04 午後` in Japanese.
 - Scope: `japanese_date_pattern.dart`, `japanese_date_locale.dart`, `datetime_extension.dart`, `calendar_event_extension.dart`, `vacation_response_extension.dart`, `received_time_builder.dart`.
 
+## 2026-12-23, [Architecture] Each oversize upload checks the Drive token first
+
+- Decision: before each file, the oversize upload sends `GET /settings/capabilities`, so a stale Drive token is refused and renewed on a small request.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5372.
+- Why: the stack refuses a token before it reads the body, and a large upload can then end as a connection error with no response, which keeps the stale token. Raised by dab246 in review.
+- Scope: `upload_drive_file_interactor.dart`, ADR-0125.
+
 ## 2026-12-24, [Infra] Drive integration tests start signed in, on a trimmed test stack
 
 - Decision: every Drive integration test except the smoke test starts from an OIDC session and the Save to Drive preference seeded before the app mounts. The smoke test signs in, out and in again through the browser. The test stack starts only the services a test calls, Cozy installs a Mail stub that carries the manifest permissions of the pinned Mail app, and the CI job caches the Drive clones and builds but not the Gradle home.
