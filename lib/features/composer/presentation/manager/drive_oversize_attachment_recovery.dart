@@ -233,6 +233,8 @@ class DriveOversizeAttachmentRecovery implements AttachmentUploadRecovery {
       // A dead session: the batch stops and takes the urgent path.
       rethrow;
     } catch (error, stackTrace) {
+      // The row already says cancelled: a failure after that is not one to report.
+      if (item.cancelToken.isCancelled) return;
       logError(
         'DriveOversizeAttachmentRecovery::_uploadOne',
         exception: error,

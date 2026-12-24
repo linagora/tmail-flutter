@@ -123,8 +123,22 @@ class _FakeWorkplaceRepository implements WorkplaceRepository {
   /// While set, an upload stays in flight until it completes.
   Completer<void>? holdUpload;
 
+  /// While set, the token check stays in flight until it completes.
+  Completer<void>? holdCheck;
+
+  /// While set, the token check fails with it.
+  Object? checkError;
+
+  /// Token checks started.
+  int checkCallCount = 0;
+
   @override
-  Future<bool> hasFlatSubdomains(WorkplaceRequestContext context) async => false;
+  Future<bool> hasFlatSubdomains(WorkplaceRequestContext context) async {
+    checkCallCount++;
+    await holdCheck?.future;
+    if (checkError != null) throw checkError!;
+    return false;
+  }
 
   /// While set, the token exchange stays in flight until it completes.
   Completer<void>? holdExchange;
@@ -699,6 +713,30 @@ void main() {
 
       expect(lastStatuses(), {'c.zip': DriveOversizeTransferStatus.cancelled});
       expect(setup.toast.failureMessages, isEmpty);
+      expect(logHandler.errorRecords, isEmpty);
+      setup.container.dispose();
+    });
+
+    testWidgets('a cancel during the token check logs no error when the check then fails', (tester) async {
+      Get.put<MailboxDashBoardController>(_FakeDashboardController());
+      final setup = await _setUpRecovery(tester);
+      final lastStatuses = _recordLastStatuses(setup.container);
+      final hold = Completer<void>();
+      setup.repository
+        ..holdCheck = hold
+        ..checkError = _httpError(500);
+
+      await setup.recovery.recover(_failure, _makeRequest([_makeFile('c.zip')]));
+      await tester.pump();
+      expect(setup.repository.checkCallCount, 1);
+      setup.container.read(driveOversizeTransferProvider.notifier).cancel(
+          setup.container.read(driveOversizeTransferProvider).single.taskId);
+      hold.complete();
+      await tester.pumpAndSettle();
+
+      expect(lastStatuses(), {'c.zip': DriveOversizeTransferStatus.cancelled});
+      expect(setup.repository.capturedSpecs, isEmpty);
+      expect(logHandler.errorRecords, isEmpty);
       setup.container.dispose();
     });
 
