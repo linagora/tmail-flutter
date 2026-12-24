@@ -49,9 +49,8 @@ jobs:
 
       - name: Free disk space
         # The stack images, clones and the emulator need about 30 GB.
-        # The removal goes on in the background: nothing needs the space before the tests.
         run: |
-          nohup sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL > /dev/null 2>&1 &
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL
           docker image prune -af > /dev/null
           df -h /
 
