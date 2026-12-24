@@ -131,6 +131,8 @@ void suggestedContactTests() {
   for (final contact in [
     EmailAddress('Bob', 'bob+a=b@example.com'),
     EmailAddress('Bob', 'bob+My Folder@example.com'),
+    // Named like the typed text.
+    EmailAddress('bob', 'bob+My Folder@example.com'),
   ]) {
     testWidgets('WHEN the contact ${contact.name} ${contact.email} is suggested\n'
         'the recipient SHOULD keep that name and address', (tester) async {

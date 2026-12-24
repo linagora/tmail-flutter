@@ -447,6 +447,12 @@ void main() {
       expect(router.listEmailAddress?.single.name, 'bob [My Folder]');
     });
 
+    test('SHOULD not label the recipient of an address that needs no encoding', () {
+      final router = RouteUtils.generateNavigationRouterFromMailtoLink('mailto:leave+t=abc@list.com');
+
+      expect(router.listEmailAddress?.single.name, isNull);
+    });
+
     test('SHOULD encode a folder sub-address in cc and bcc', () {
       final router = RouteUtils.generateNavigationRouterFromMailtoLink(
         'mailto:alice@example.com?cc=bob%2BMy%20Folder@example.com&bcc=bob%2BMy%2520Folder@example.com');
