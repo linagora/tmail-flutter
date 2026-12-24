@@ -2,8 +2,8 @@ import '../../base/base_test_scenario.dart';
 import '../../mixin/provisioning_label_scenario_mixin.dart';
 import '../../robots/abstract/abstract_search_robot.dart';
 
-/// A second match arrives while a one-result search is open. The websocket
-/// refresh must list it next to the first one.
+/// A second match arrives while a one-result search is open. It must be listed
+/// next to the first one.
 class SearchListsNewMatchAfterRefreshScenario extends BaseTestScenario
     with ProvisioningLabelScenarioMixin {
   const SearchListsNewMatchAfterRefreshScenario(super.$, super.robots);
@@ -32,7 +32,7 @@ class SearchListsNewMatchAfterRefreshScenario extends BaseTestScenario
     await searchRobot.searchByLabel(_searchLabel);
     await searchRobot.expectEmailWithSubjectVisible(emails.first.subject);
 
-    // Only the websocket refresh may bring the second match.
+    // No manual refresh. On web, auto load-more can also bring it, so only mobile guards the limit.
     await commonRobot.provisionEmail(
       [emails.last],
       refreshEmailView: false,
