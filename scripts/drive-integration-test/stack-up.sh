@@ -24,7 +24,7 @@ cache_register "$owner"
 (( BASH_VERSINFO[0] >= 4 )) || die "The stack wrapper requires Bash 4 or newer."
 stack="$IT_WORK/stack"
 ssl="$stack/twake_auth/traefik/ssl"
-cp -R -- "$(cache_clone workplace-docker https://github.com/linagora/twake-workplace-docker 17fdde3e549e9bcdf291d1d4bc3ad65978e26ef4)" "$stack"
+cp -R -- "$(cache_clone workplace-docker "$WORKPLACE_DOCKER_REPO" "$WORKPLACE_DOCKER_SHA")" "$stack"
 git -C "$stack" apply "$here/stack.patch"
 # One runner also hosts the emulator and Gradle: trim the two biggest JVM heaps of the stack.
 sed -i.bak 's/-Xmx2000m/-Xmx1280m/; s/-Xmx768m/-Xmx512m/' "$stack/tmail_app/docker-compose.yml" && rm -f "$stack/tmail_app/docker-compose.yml.bak"
@@ -58,17 +58,7 @@ leaf() {
   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$IT_WORK/oidc.key"
   openssl req -new -x509 -sha256 -days 30 -key "$IT_WORK/oidc.key" -subj '/CN=Drive IT OIDC' -out "$IT_WORK/oidc.crt"
 } >> "$IT_WORK/openssl.log" 2>&1
-for secret in MEET_APPLICATION_JWT_SECRET_KEY CALENDAR_MEET_CLIENT_SECRET ONLYOFFICE_SECRET \
-    LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
-  bytes=32
-  [[ "$secret" != LIVEKIT_API_KEY ]] || bytes=16
-  value="$(openssl rand -hex "$bytes")"
-  export "$secret=$value"
-done
-envsubst "\$MEET_APPLICATION_JWT_SECRET_KEY \$CALENDAR_MEET_CLIENT_SECRET \$ONLYOFFICE_SECRET \$LIVEKIT_API_KEY \$LIVEKIT_API_SECRET" \
-  < "$here/stack.env.template" > "$stack/.env"
-unset value MEET_APPLICATION_JWT_SECRET_KEY CALENDAR_MEET_CLIENT_SECRET ONLYOFFICE_SECRET \
-  LIVEKIT_API_KEY LIVEKIT_API_SECRET
+write_stack_env "$here/stack.env.template" "$stack/.env"
 cp "$here/traefik-dynamic.toml" "$stack/twake_auth/traefik/config/dynamic.toml"
 
 mkdir "$IT_WORK/shim"
@@ -81,7 +71,13 @@ existing="$(docker ps -a --format '{{.Names}}')"
 volumes="$(docker volume ls --format '{{.Name}}')"
 networks="$(docker network ls --format '{{.Name}}')"
 if grep -Fxq twake-network <<< "$networks"; then die "Docker network twake-network already exists."; fi
-for module in twake_db twake_auth cozy_stack tmail_app; do
+# cozy_stack names its compose file, so Compose would not load the override by itself.
+cozy_wrapper="$stack/cozy_stack/compose-wrapper.sh"
+sed -i.bak 's/^COMPOSE_FILES="-f docker-compose.yml"$/COMPOSE_FILES="-f docker-compose.yml -f docker-compose.override.yml"/' "$cozy_wrapper" &&
+  rm -f "$cozy_wrapper.bak"
+grep -q -- '-f docker-compose.override.yml' "$cozy_wrapper" ||
+  die "The cozy_stack wrapper changed upstream; update its sed in stack-up.sh."
+for module in "${STACK_MODULES[@]}"; do
   file="$stack/$module/docker-compose.yml"
   awk -v name="tmail_drive_${owner}_$module" 'BEGIN {print "name: " name} !/^name:/' "$file" > "$file.it"
   mv "$file.it" "$file"
@@ -90,6 +86,13 @@ for module in twake_db twake_auth cozy_stack tmail_app; do
   if grep -Fxqf <(printf '%s\n' "$names") <<< "$existing" && [[ -n "$names" ]]; then die "A container required by $module already exists."; fi
   names="$(jq -r '.volumes // {} | .[] | select(.external != true) | .name' <<< "$model")"
   if grep -Fxqf <(printf '%s\n' "$names") <<< "$volumes" && [[ -n "$names" ]]; then die "A volume required by $module already exists."; fi
+  # JSON is YAML. Checks every 3 s while a service starts, instead of after a full interval;
+  # the start period outlasts the wrapper's own 120 s wait, so it decides when to give up.
+  jq --arg unused "$UNUSED_SERVICES" '{services: (.services | with_entries(
+      if (.key | IN($unused | split(" ")[])) then .value = {profiles: ["unused"]}
+      elif .value.healthcheck then .value = {healthcheck: {start_period: "300s", start_interval: "3s"}}
+      else empty end))}' <<< "$model" > "$stack/$module/docker-compose.override.yml"
+  chmod 644 "$stack/$module/docker-compose.override.yml"
 done
 # The stack expects its external network to exist (its README creates it by hand).
 docker network create twake-network --subnet=172.27.0.0/16 \
@@ -100,19 +103,12 @@ wrapper() (
 )
 printf 'docker_daemon=%s\n' "$daemon" >> "$state"
 wrapper_failed() {
-  local log
-  for log in "$IT_WORK/wrapper.log" "$IT_WORK/wrapper-retry.log"; do
-    [[ ! -f "$log" ]] || { printf '== %s\n' "${log##*/}"; tail -n 60 "$log"; }
-  done
+  tail -n 60 "$IT_WORK/wrapper.log"
   (cd "$stack/twake_db" && docker compose --env-file ../.env ps -a &&
     docker compose --env-file ../.env logs --no-color --tail 40) || true
   die "Stack wrapper failed."
 }
-if ! wrapper > "$IT_WORK/wrapper.log" 2>&1; then
-  if ! grep -qi 'db-ensure' "$IT_WORK/wrapper.log" || ! wrapper > "$IT_WORK/wrapper-retry.log" 2>&1; then
-    wrapper_failed >&2
-  fi
-fi
+wrapper > "$IT_WORK/wrapper.log" 2>&1 || wrapper_failed >&2
 owned_container() {
   local name="$1" module="$2" project
   project="$(docker inspect --type container --format '{{index .Config.Labels "com.docker.compose.project"}}' "$name")"
@@ -193,7 +189,7 @@ provision > "$IT_WORK/cozy.log" 2>&1 || die "Unable to provision the Drive insta
 
 drive_build="${DRIVE_BUILD:-}"
 if [[ -z "$drive_build" ]]; then
-  drive_build="$(cache_app_build drive https://github.com/linagora/twake-drive.git 7b3b0c9883d86a3f755fa8f5f0d5bc2f8950ce98 "$owner")"
+  drive_build="$(cache_app_build drive "$DRIVE_REPO" "$DRIVE_SHA" "$owner")"
 fi
 [[ -f "$drive_build/manifest.webapp" ]] || die "DRIVE_BUILD must contain manifest.webapp."
 # The Cozy service user must read the build: widen a scratch copy, never the caller's directory.

@@ -3,6 +3,7 @@
 POST /reset  puts the stack back in a known state (gate rules, Drive files, the gate's Drive token, Chrome).
 POST /verify checks the DRIVE_IT_EXPECT lines in the body against Drive.
 POST /verify-nothing-saved is the same for a test that saves nothing (the smoke test).
+POST /session answers with OIDC tokens of user1, so a test can start signed in.
 Single-threaded: one test talks to it at a time. Nothing from a body reaches a command line
 except the path of a temp file this script names.
 """
@@ -68,6 +69,19 @@ def verify_nothing_saved(body):
     return verify(body, require=False)
 
 
+def session():
+    """(tokens, None) or (None, error). Unlike run(), the output never reaches the agent log."""
+    try:
+        done = subprocess.run(['bash', str(HERE / 'oidc-session.sh')], capture_output=True, timeout=TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return None, f'oidc-session.sh timed out after {TIMEOUT}s'
+    if done.returncode != 0:
+        error = done.stderr.decode('utf-8', 'replace').strip()
+        print(f'oidc-session.sh: {error}', file=sys.stderr, flush=True)
+        return None, error or f'oidc-session.sh exited with status {done.returncode}'
+    return done.stdout, None
+
+
 ROUTES = {'/reset': reset, '/verify': verify, '/verify-nothing-saved': verify_nothing_saved}
 
 
@@ -76,7 +90,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(204 if self.path == '/health' else 404)
         self.end_headers()
 
+    def _session(self):
+        tokens, error = session()
+        body = tokens if error is None else error.encode()
+        self.send_response(200 if error is None else 500)
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_POST(self):
+        if self.path == '/session':
+            self._session()
+            return
         handler = ROUTES.get(self.path)
         body = self.rfile.read(min(int(self.headers.get('Content-Length') or 0), 1 << 20))
         error = handler(body) if handler else 'Unknown route'

@@ -383,3 +383,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5372.
 - Why: the stack refuses a token before it reads the body, and a large upload can then end as a connection error with no response, which keeps the stale token. Raised by dab246 in review.
 - Scope: `upload_drive_file_interactor.dart`, ADR-0125.
+
+## 2026-12-24, [Infra] Drive integration tests start signed in, on a trimmed test stack
+
+- Decision: every Drive integration test except the smoke test starts from an OIDC session and the Save to Drive preference seeded before the app mounts. The smoke test signs in, out and in again through the browser. The test stack starts only the services a test calls, Cozy installs a Mail stub that carries the manifest permissions of the pinned Mail app, and the CI job caches the Drive clones and builds but not the Gradle home.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5376.
+- Why: the browser login and the unused services add to the job runtime without covering more. Cozy scopes the Drive token to the Mail manifest permissions, so the stub keeps them. The Gradle cache takes 2.8 GB of the 10 GB repository quota, the Drive downloads about 18 MB.
+- Scope: `.github/workflows/drive-integration-tests.yaml`, `scripts/drive-integration-test/`, `integration_test/**/drive/**`, `integration_test/utils/drive_session_seed.dart`.

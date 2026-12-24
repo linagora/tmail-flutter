@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:core/presentation/views/button/multi_click_widget.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart' show addTearDown;
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:patrol/patrol.dart';
+import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller/mailbox_dashboard_controller.dart';
 import 'package:tmail_ui_user/features/manage_account/presentation/model/account_menu_item.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -19,7 +21,9 @@ import '../../robots/drive/mobile_oidc_login_robot.dart';
 import '../../robots/email_robot.dart';
 import '../../robots/drive/save_to_drive_robot.dart';
 import '../../utils/drive_it_agent.dart';
+import '../../utils/drive_session_seed.dart';
 import '../../utils/jmap/jmap_saved_keyword.dart';
+import '../../utils/test_timeouts.dart';
 
 abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMixin {
   SaveToDriveE2eScenario(super.$, this.robots) {
@@ -37,6 +41,9 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
   /// False only for a scenario that never saves, so teardown accepts zero expectations.
   bool get savesToDrive => true;
 
+  /// False to sign in through the browser and turn the preference on in Settings.
+  bool get seedsSession => true;
+
   // Android Test Orchestrator starts each case in a separate process.
   final int runId = int.tryParse(const String.fromEnvironment('DRIVE_IT_RUN_ID')) ??
       DateTime.now().millisecondsSinceEpoch;
@@ -51,9 +58,23 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
     plan,
   );
 
-  Future<void> setUpAccount() async {
+  @override
+  Future<void> prepare() async {
     await DriveItAgent().reset();
+    if (!seedsSession) return;
+    await seedDriveSession();
+    // The test binding clears the lifecycle state and no browser login brings it back.
+    // While it is null, WidgetsApp does not register for Android Back, which then leaves the app.
+    $.tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  }
+
+  Future<void> setUpAccount() async {
     debugPrint('DRIVE_IT_RUN_ID=$runId');
+    if (seedsSession) {
+      await $(const ValueKey(UiKeys.mobileMailboxMenuButton))
+          .waitUntilVisible(timeout: TestTimeouts.long);
+      return;
+    }
     await loginWithOidc(const OidcLoginPlan.first());
     await openDrivePreference();
     await setDrivePreference(on: true);
@@ -128,14 +149,20 @@ abstract class SaveToDriveE2eScenario extends BaseScenario with ScenarioUtilsMix
     return attachment;
   }
 
-  /// The OIDC sign-out lands on the email form, not the welcome page.
+  /// A browser sign-out lands on the email form, a seeded one on the welcome page.
   Future<void> signOutAndIn() async {
     final menu = robots.mailboxMenuRobot();
     await menu.openSetting();
     await menu.tapSignOut();
     await menu.confirmSignOut();
-    await MobileOidcLoginRobot($).closeSignOutTab();
-    await loginWithOidc(const OidcLoginPlan.afterSignOut());
+    if (seedsSession) {
+      // No SSO session: the sign-out tab closes by itself and the app shows the welcome page.
+      await MobileOidcLoginRobot($).waitForWelcomePage();
+      await loginWithOidc(const OidcLoginPlan.first());
+    } else {
+      await MobileOidcLoginRobot($).closeSignOutTab();
+      await loginWithOidc(const OidcLoginPlan.afterSignOut());
+    }
   }
 
   Future<void> backToInbox() => EmailRobot($).onTapBackButton();

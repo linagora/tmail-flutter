@@ -13,6 +13,10 @@ class DriveItAgent {
 
   Future<void> reset() => itHttpCall(_base, 'POST', '/reset', expect: 204, timeout: _timeout);
 
+  /// OIDC tokens of `user1`, as a login would get them.
+  Future<Map<String, Object?>> session() async =>
+      (await itHttpCall(_base, 'POST', '/session', timeout: _timeout)).json! as Map<String, Object?>;
+
   Future<void> verify(Iterable<String> lines, {required bool savesToDrive}) => itHttpCall(
     _base,
     'POST',
