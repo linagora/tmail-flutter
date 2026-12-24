@@ -87,6 +87,15 @@ jobs:
           mkdir -p ~/.gradle
           printf 'org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g\norg.gradle.workers.max=2\n' >> ~/.gradle/gradle.properties
 
+      - name: Cache the Drive and Mail downloads
+        # The clones and builds are pinned by SHA in cache.sh and stack-up.sh, so their hash keys them.
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/tmail-drive-it/clone-*
+            ~/.cache/tmail-drive-it/build-*
+          key: drive-it-downloads-v1-${{ hashFiles('scripts/drive-integration-test/stack-up.sh', 'scripts/drive-integration-test/cache.sh') }}
+
       - name: Start installing the emulator and the API 36 image
         run: |
           nohup bash -c '
@@ -117,6 +126,7 @@ jobs:
         # Ends before the job cap so the teardown trap of run.sh still runs.
         timeout-minutes: 75
         env:
+          IT_CACHE_KEEP: 1
           # The tests never open the Mail web app; Cozy only needs it installed.
           MAIL_BUILD: ${{ github.workspace }}/scripts/drive-integration-test/mail-stub
           IT_FAIL_SCREENSHOT: ${{ runner.temp }}/drive-it-fail.png
