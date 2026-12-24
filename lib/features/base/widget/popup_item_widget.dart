@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:tmail_ui_user/features/base/styles/popup_item_widget_style.dart';
+import 'package:tmail_ui_user/features/base/widget/popup_item_label.dart';
 
 class PopupItemWidget extends StatelessWidget {
 
@@ -58,7 +59,12 @@ class PopupItemWidget extends StatelessWidget {
                   colorFilter: colorIcon?.asFilter()
                 ),
                 SizedBox(width: iconSpace ?? PopupItemWidgetStyle.space),
-                Expanded(child: _buildLabel()),
+                Expanded(
+                  child: PopupItemLabel(
+                    name: Text(nameAction, style: styleName ?? PopupItemWidgetStyle.labelTextStyle),
+                    secondaryName: secondaryName,
+                  ),
+                ),
                 if (isSelected == true && selectedIcon != null)
                   Padding(
                     padding: PopupItemWidgetStyle.iconSelectedPadding,
@@ -74,25 +80,6 @@ class PopupItemWidget extends StatelessWidget {
           )
         ),
       ),
-    );
-  }
-
-  Widget _buildLabel() {
-    final label = Text(nameAction, style: styleName ?? PopupItemWidgetStyle.labelTextStyle);
-    final secondary = secondaryName;
-    if (secondary == null) return label;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        label,
-        Text(
-          secondary,
-          style: PopupItemWidgetStyle.secondaryTextStyle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
     );
   }
 }
