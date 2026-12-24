@@ -17,10 +17,12 @@ import '../abstract/abstract_composer_editor_keyboard_robot.dart';
 import '../abstract/abstract_composer_editor_link_assertion_robot.dart';
 import '../abstract/abstract_composer_recipient_robot.dart';
 import '../abstract/abstract_composer_reload_robot.dart';
+import '../abstract/abstract_composer_restricted_distribution_robot.dart';
 import '../abstract/abstract_composer_robot.dart';
 import '../abstract/abstract_composer_signature_robot.dart';
 import '../abstract/abstract_composer_team_sender_robot.dart';
 import '../composer_recipient_robot.dart';
+import '../composer_restricted_distribution_robot.dart';
 import '../composer_robot.dart';
 import '../composer_team_sender_robot.dart';
 import '../../utils/wait_for_condition.dart';
@@ -28,6 +30,9 @@ import '../../utils/wait_for_condition.dart';
 class MobileComposerRobot extends ComposerRobot implements AbstractComposerRobot {
   @override
   final AbstractComposerRecipientRobot recipient;
+
+  @override
+  final AbstractComposerRestrictedDistributionRobot restrictedDistribution;
 
   @override
   final AbstractComposerReloadRobot? reload;
@@ -53,6 +58,7 @@ class MobileComposerRobot extends ComposerRobot implements AbstractComposerRobot
     this.signature,
     this.editorLinks,
   })  : recipient = recipientRobot ?? ComposerRecipientRobot($),
+        restrictedDistribution = ComposerRestrictedDistributionRobot($),
         super($);
 
   @override

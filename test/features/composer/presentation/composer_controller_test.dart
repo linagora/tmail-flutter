@@ -66,10 +66,14 @@ import 'package:tmail_ui_user/features/composer/domain/state/save_email_as_draft
 import 'package:tmail_ui_user/features/composer/domain/state/send_email_state.dart';
 import 'package:tmail_ui_user/features/composer/domain/state/update_email_drafts_state.dart';
 import 'package:tmail_ui_user/features/composer/domain/usecases/get_autocomplete_interactor.dart';
+import 'package:tmail_ui_user/features/composer/presentation/bridge/composer_restricted_distribution_source.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/ai_scribe/handle_ai_scribe_in_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/composer_action_type.dart';
+import 'package:tmail_ui_user/features/composer/presentation/model/popup_menu_item_composer_type_action.dart';
+import 'package:tmail_ui_user/features/base/widget/popup_menu/popup_menu_item_action_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_open_context_menu_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 import 'package:tmail_ui_user/features/email/domain/exceptions/email_exceptions.dart';
 import 'package:tmail_ui_user/features/email/domain/state/transform_html_email_content_state.dart';
 import 'package:tmail_ui_user/features/email/domain/state/get_email_content_state.dart';
@@ -87,6 +91,8 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/sanitize
 import 'package:tmail_ui_user/features/composer/presentation/model/create_email_request.dart';
 import 'package:tmail_ui_user/features/sending_queue/domain/model/sending_email.dart';
 import 'package:tmail_ui_user/features/server_settings/presentation/bridge/server_settings_cache.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
+import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
 import 'package:tmail_ui_user/features/upload/presentation/validator/attachment_upload_validation_service.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_view_web.dart';
@@ -164,6 +170,7 @@ import 'package:workplace/presentation/model/drive_pick_state.dart';
 
 import '../../../fixtures/account_fixtures.dart';
 import '../../../fixtures/capturing_log_handler.dart';
+import '../../../fixtures/composer_restricted_distribution_fixtures.dart';
 import '../../../fixtures/delegation_fixtures.dart';
 import '../../../fixtures/recording_paywall_launcher.dart';
 import '../../../fixtures/session_fixtures.dart';
@@ -718,6 +725,7 @@ void main() {
     mockGetAllIdentitiesInteractor = MockGetAllIdentitiesInteractor();
     Get.put<GetAllIdentitiesInteractor>(mockGetAllIdentitiesInteractor);
     putAccountIdentitiesSource();
+    putComposerRestrictedDistributionSource();
     mockUploadController = MockUploadController();
     mockSaveComposerCacheInteractor = MockSaveComposerCacheInteractor();
     mockDownloadImageAsBase64Interactor = MockDownloadImageAsBase64Interactor();
@@ -5082,6 +5090,40 @@ void main() {
         );
       }
 
+      for (final saved in <(String, Success)>[
+        ('creates', SaveEmailAsDraftsSuccess(EmailId(Id('draft')), null)),
+        ('updates', UpdateEmailDraftsSuccess(emailId: EmailId(Id('draft')), attachments: const [], htmlBodyAttachments: const [])),
+      ]) {
+        testWidgets(
+          'SHOULD ask to save on close '
+          'WHEN the account gains the dr label while an unrestricted save of a restricted draft ${saved.$1} it',
+          (tester) async {
+            final statusContainer = containerWithChangingStatus();
+            addTearDown(statusContainer.dispose);
+            final restrictedSource = putComposerRestrictedDistributionSource(statusContainer);
+            changeRestrictedDistributionStatus(statusContainer, RestrictedDistributionStatus.off);
+            restrictedSource.setRestricted(composerController!.composerId, true);
+            final context = await pumpSendContext(tester);
+            final save = StreamController<Either<Failure, Success>>();
+            addTearDown(save.close);
+            when(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+              createEmailRequest: anyNamed('createEmailRequest'),
+              cancelToken: anyNamed('cancelToken'),
+            )).thenAnswer((_) => save.stream);
+
+            composerController!.handleClickSaveAsDraftsButton(context);
+            await tester.pump();
+            changeRestrictedDistributionStatus(statusContainer, RestrictedDistributionStatus.on);
+            await tester.pump();
+            expect(composerController!.isRestrictedDistribution, isTrue);
+            save.add(Right(saved.$2));
+            await tester.pumpAndSettle();
+
+            expect(await baselineMatchesComposer(), isFalse);
+          },
+        );
+      }
+
       testWidgets(
         'SHOULD send a team email without me as Sender '
         'WHEN Send is clicked before my anonymous default loads',
@@ -5620,10 +5662,13 @@ void main() {
         expect(composerController!.teamMailboxSender, isNull);
       });
 
-      test('SHOULD offer every composer action WHEN a team identity is selected', () {
+      test('SHOULD offer sending anonymously WHEN a team identity is selected', () {
         composerController!.identitySelected.value = teamIdentity;
 
-        expect(composerController!.contextMenuActionTypes, ComposerActionType.values);
+        expect(
+          composerController!.contextMenuActionTypes,
+          ComposerActionType.values.where((actionType) => actionType != ComposerActionType.restrictedDistribution),
+        );
       });
 
       test('SHOULD NOT offer sending anonymously WHEN an own identity is selected', () {
@@ -5631,7 +5676,9 @@ void main() {
 
         expect(
           composerController!.contextMenuActionTypes,
-          ComposerActionType.values.where((actionType) => actionType != ComposerActionType.sendAnonymously),
+          ComposerActionType.values.where((actionType) =>
+              actionType != ComposerActionType.sendAnonymously &&
+              actionType != ComposerActionType.restrictedDistribution),
         );
       });
 
@@ -5798,6 +5845,334 @@ void main() {
           );
         },
       );
+    });
+  });
+
+  group('restricted distribution:', () {
+    final restrictedKeywords = {RestrictedDistribution.keywordIdentifier: true};
+
+    ComposerRestrictedDistributionSource source() => Get.find<ComposerRestrictedDistributionSource>();
+
+    bool flagOf(ComposerController controller) => source().isRestrictedOf(controller.composerId);
+
+    ComposerController setupWith(EmailActionType actionType, ComposerArguments arguments) {
+      final controller = composerController!..currentEmailActionType = actionType;
+      controller.setupRestrictedDistribution(arguments);
+      return controller;
+    }
+
+    for (final actionType in [
+      EmailActionType.editDraft,
+      EmailActionType.editAsNewEmail,
+      EmailActionType.reopenComposerBrowser,
+      EmailActionType.restoreComposerFromPersistentCache,
+    ]) {
+      test('should reopen a restricted email restricted for $actionType', () {
+        final controller = setupWith(
+          actionType,
+          ComposerArguments(
+            emailActionType: actionType,
+            presentationEmail: PresentationEmail(keywords: restrictedKeywords),
+          ),
+        );
+
+        expect(flagOf(controller), isTrue);
+      });
+
+      test('should reopen an email without the dr keyword unrestricted for $actionType', () {
+        final controller = setupWith(
+          actionType,
+          ComposerArguments(emailActionType: actionType, presentationEmail: PresentationEmail()),
+        );
+
+        expect(flagOf(controller), isFalse);
+      });
+    }
+
+    test('should reopen a restricted email of the sending queue restricted', () {
+      final controller = setupWith(
+        EmailActionType.editSendingEmail,
+        ComposerArguments(
+          emailActionType: EmailActionType.editSendingEmail,
+          sendingEmail: SendingEmail(
+            sendingId: 'sending-1',
+            email: Email(keywords: restrictedKeywords),
+            emailActionType: EmailActionType.compose,
+            createTime: DateTime(2026),
+          ),
+        ),
+      );
+
+      expect(flagOf(controller), isTrue);
+    });
+
+    for (final actionType in [
+      EmailActionType.compose,
+      EmailActionType.reply,
+      EmailActionType.forward,
+      EmailActionType.composeFromContentShared,
+    ]) {
+      test('should start unrestricted for $actionType whatever the source email holds', () {
+        source().setRestricted(null, true);
+
+        final controller = setupWith(
+          actionType,
+          ComposerArguments(
+            emailActionType: actionType,
+            presentationEmail: PresentationEmail(keywords: restrictedKeywords),
+          ),
+        );
+
+        expect(flagOf(controller), isFalse);
+      });
+    }
+
+    test('should offer the option only to an account with the feature or while on', () {
+      final controller = composerController!;
+      source().setRestricted(null, false);
+      expect(controller.restrictedDistributionOption, isNull);
+
+      source().setRestricted(null, true);
+      expect(controller.restrictedDistributionOption, isTrue);
+    });
+
+    test('should offer the option unchecked to an account with the feature', () {
+      putComposerRestrictedDistributionSource(ProviderContainer(overrides: [
+        restrictedDistributionStatusProvider.overrideWithValue(RestrictedDistributionStatus.on),
+      ]));
+
+      expect(composerController!.restrictedDistributionOption, isFalse);
+    });
+
+    test('should list the option in the phone More menu only while it is offered', () {
+      final controller = composerController!;
+      expect(controller.composerMoreActionTypes, isNot(contains(ComposerActionType.restrictedDistribution)));
+      expect(controller.composerMoreActionTypes.length, ComposerActionType.values.length - 1);
+
+      source().setRestricted(null, true);
+      expect(controller.composerMoreActionTypes, ComposerActionType.values);
+    });
+
+    testWidgets('should toggle the flag and toast its new state', (tester) async {
+      late BuildContext context;
+      await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
+        child: Builder(builder: (ctx) {
+          context = ctx;
+          return const SizedBox.shrink();
+        }),
+      ));
+      await tester.pump();
+      final controller = composerController!;
+
+      controller.toggleRestrictedDistribution(context);
+      expect(controller.isRestrictedDistribution, isTrue);
+      verify(mockAppToast.showToastSuccessMessage(any, 'Restricted distribution is enabled')).called(1);
+
+      controller.toggleRestrictedDistribution(context);
+      expect(controller.isRestrictedDistribution, isFalse);
+      verify(mockAppToast.showToastSuccessMessage(any, 'Restricted distribution is disabled')).called(1);
+    });
+
+    // iOS skips the Android selection handles guard, which needs a live editor.
+    testWidgets('should show the option checked in the phone context menu and turn it off on tap', (tester) async {
+      late BuildContext context;
+      await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
+        child: Builder(builder: (ctx) {
+          context = ctx;
+          return const SizedBox.shrink();
+        }),
+      ));
+      await tester.pump();
+      final controller = composerController!;
+      source().setRestricted(controller.composerId, true);
+      final itemKey = ComposerActionType.restrictedDistribution.getContextMenuItemKey();
+
+      unawaited(controller.handleOpenContextMenu(context, RelativeRect.fill));
+      await tester.pumpAndSettle();
+      final item = tester.widget<PopupMenuItemActionWidget>(find.byKey(itemKey));
+      expect(
+        (item.menuAction as PopupMenuItemComposerTypeAction).selectedActions,
+        contains(ComposerActionType.restrictedDistribution),
+      );
+      await tester.tap(find.byKey(itemKey));
+      await tester.pumpAndSettle();
+
+      expect(controller.isRestrictedDistribution, isFalse);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+    test('should forget the flag WHEN the controller closes', () {
+      final controller = composerController!;
+      source().setRestricted(controller.composerId, true);
+
+      controller.onClose();
+
+      expect(flagOf(controller), isFalse);
+    });
+
+    test('should forget the flag when the composer closes', () {
+      final controller = composerController!;
+      source().setRestricted(null, true);
+
+      controller.disposeRestrictedDistribution();
+
+      expect(flagOf(controller), isFalse);
+    });
+
+    test('should list the option in the phone More menu WHEN the status loads after the composer opened', () async {
+      final status = Completer<RestrictedDistributionStatus>();
+      final container = ProviderContainer(overrides: [
+        restrictedDistributionLoadProvider.overrideWith((ref) => status.future),
+      ]);
+      addTearDown(container.dispose);
+      putComposerRestrictedDistributionSource(container);
+      setupWith(EmailActionType.compose, ComposerArguments());
+
+      status.complete(RestrictedDistributionStatus.on);
+      await pumpEventQueue();
+
+      expect(composerController!.composerMoreActionTypes, contains(ComposerActionType.restrictedDistribution));
+    });
+
+    group('built email:', () {
+      const emailContent = '<p>board figures</p>';
+
+      setUp(() {
+        PlatformInfo.isTestingForWeb = true;
+        composerController?.richTextWebController = mockRichTextWebController;
+        composerController?.setTextEditorWeb(emailContent);
+        composerController?.composerArguments.value = ComposerArguments();
+        composerController?.currentEmailActionType = EmailActionType.compose;
+        when(mockUploadController.attachmentsUploaded).thenReturn([]);
+        when(mockComposerRepository.removeCollapsedExpandedSignatureEffect(
+          emailContent: anyNamed('emailContent'),
+        )).thenAnswer((_) async => emailContent);
+        when(mockSaveComposerCacheInteractor.execute(
+          createEmailRequest: anyNamed('createEmailRequest'),
+          isPersistent: anyNamed('isPersistent'),
+        )).thenAnswer((_) async => Right(UIState.idle));
+      });
+
+      tearDown(() => PlatformInfo.isTestingForWeb = false);
+
+      Future<bool> cachedRestriction() async {
+        await composerController?.onBeforeReconnect();
+        final request = verify(mockSaveComposerCacheInteractor.execute(
+          createEmailRequest: captureAnyNamed('createEmailRequest'),
+          isPersistent: anyNamed('isPersistent'),
+        )).captured.single as CreateEmailRequest;
+        return request.isRestrictedDistribution;
+      }
+
+      test('should cache a restricted composer as restricted', () async {
+        source().setRestricted(composerController!.composerId, true);
+
+        expect(await cachedRestriction(), isTrue);
+      });
+
+      test('should cache an unrestricted composer as unrestricted', () async {
+        expect(await cachedRestriction(), isFalse);
+      });
+
+      test('should mark the composer changed WHEN only the restriction is toggled', () async {
+        await composerController!.initEmailDraftHash();
+        final unrestrictedHash = composerController!.savedEmailDraftHash;
+
+        source().toggle(composerController!.composerId);
+        await composerController!.initEmailDraftHash();
+
+        expect(composerController!.savedEmailDraftHash, isNot(unrestrictedHash));
+      });
+
+      group('WHEN the account turns out to lack the dr label after a restricted draft reopened:', () {
+        late ProviderContainer statusContainer;
+
+        setUp(() {
+          statusContainer = containerWithChangingStatus();
+          putComposerRestrictedDistributionSource(statusContainer);
+          setupWith(
+            EmailActionType.editDraft,
+            ComposerArguments(presentationEmail: PresentationEmail(keywords: restrictedKeywords)),
+          );
+        });
+
+        tearDown(() => statusContainer.dispose());
+
+        Future<bool> baselineMatchesComposer() async {
+          final baseline = composerController!.savedEmailDraftHash;
+          await composerController!.updateSavedEmailDraftHash();
+          return composerController!.savedEmailDraftHash == baseline;
+        }
+
+        test('should keep an unedited composer unchanged', () async {
+          await composerController!.initEmailDraftHash();
+
+          changeRestrictedDistributionStatus(statusContainer, RestrictedDistributionStatus.off);
+          await pumpEventQueue();
+
+          expect(composerController!.isRestrictedDistribution, isFalse);
+          expect(await baselineMatchesComposer(), isTrue);
+        });
+
+        test('should still ask to save an edited composer', () async {
+          await composerController!.initEmailDraftHash();
+          composerController!.subjectEmail.value = 'edited subject';
+
+          changeRestrictedDistributionStatus(statusContainer, RestrictedDistributionStatus.off);
+          await pumpEventQueue();
+
+          expect(await baselineMatchesComposer(), isFalse);
+        });
+
+        test('should leave the baseline alone once the composer closed', () async {
+          await composerController!.initEmailDraftHash();
+          final baseline = composerController!.savedEmailDraftHash;
+          composerController!.disposeRestrictedDistribution();
+          source().setRestricted(composerController!.composerId, true);
+
+          changeRestrictedDistributionStatus(statusContainer, RestrictedDistributionStatus.off);
+          await pumpEventQueue();
+
+          expect(composerController!.savedEmailDraftHash, baseline);
+        });
+      });
+
+      Future<bool> templateRestriction(WidgetTester tester) async {
+        late BuildContext context;
+        await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
+          child: Builder(builder: (ctx) {
+            context = ctx;
+            return const SizedBox.shrink();
+          }),
+        ));
+        await tester.pump();
+        when(mockSaveTemplateEmailInteractor.execute(
+          createEmailRequest: anyNamed('createEmailRequest'),
+          createNewMailboxRequest: anyNamed('createNewMailboxRequest'),
+          cancelToken: anyNamed('cancelToken'),
+        )).thenAnswer((_) => const Stream.empty());
+
+        unawaited(composerController!.handleClickSaveAsTemplateButton(context));
+        await tester.pump();
+
+        final request = verify(mockSaveTemplateEmailInteractor.execute(
+          createEmailRequest: captureAnyNamed('createEmailRequest'),
+          createNewMailboxRequest: anyNamed('createNewMailboxRequest'),
+          cancelToken: anyNamed('cancelToken'),
+        )).captured.single as CreateEmailRequest;
+        Get.back();
+        await tester.pump();
+        return request.isRestrictedDistribution;
+      }
+
+      testWidgets('should save a restricted composer as a restricted template', (tester) async {
+        source().setRestricted(composerController!.composerId, true);
+
+        expect(await templateRestriction(tester), isTrue);
+      });
+
+      testWidgets('should save an unrestricted composer as an unrestricted template', (tester) async {
+        expect(await templateRestriction(tester), isFalse);
+      });
     });
   });
 }

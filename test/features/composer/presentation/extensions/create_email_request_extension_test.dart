@@ -6,6 +6,7 @@ import 'package:jmap_dart_client/jmap/identities/identity.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_body_part.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email_header_value.dart';
 import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:model/model.dart';
@@ -13,6 +14,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/create_e
 import 'package:tmail_ui_user/features/composer/presentation/model/create_email_request.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/screen_display_mode.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/composer_arguments.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/data/model/composer_cache.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/data/model/composer_persistent_cache.dart';
 
@@ -689,6 +691,81 @@ void main() {
       final result = request.createReplyToRecipients();
 
       expect(result, manualReplyTo);
+    });
+  });
+
+  group('restricted distribution:', () {
+    CreateEmailRequest buildRequest({
+      required bool isRestrictedDistribution,
+      MailboxId? draftsMailboxId,
+    }) => CreateEmailRequest(
+      session: SessionFixtures.aliceSession,
+      accountId: AccountFixtures.aliceAccountId,
+      emailActionType: EmailActionType.compose,
+      ownEmailAddress: 'user@example.com',
+      subject: 'subject',
+      emailContent: 'content',
+      draftsMailboxId: draftsMailboxId,
+      isRestrictedDistribution: isRestrictedDistribution,
+    );
+
+    Email generate(CreateEmailRequest request) => request.generateEmail(
+      newEmailContent: request.emailContent,
+      newEmailAttachments: {},
+      userAgent: 'userAgent',
+      partId: PartId('value'),
+    );
+
+    test('should send a restricted message with the dr keyword and the header', () {
+      final email = generate(buildRequest(isRestrictedDistribution: true));
+
+      expect(email.keywords, {RestrictedDistribution.keywordIdentifier: true});
+      expect(
+        email.individualHeaders[RestrictedDistribution.header],
+        const TextHeaderValue('true'),
+      );
+    });
+
+    test('should save the draft of a restricted message with the dr keyword and the header', () {
+      final email = generate(buildRequest(
+        isRestrictedDistribution: true,
+        draftsMailboxId: MailboxId(Id('drafts')),
+      ));
+
+      expect(email.keywords, {
+        KeyWordIdentifier.emailDraft: true,
+        KeyWordIdentifier.emailSeen: true,
+        RestrictedDistribution.keywordIdentifier: true,
+      });
+      expect(email.individualHeaders.containsKey(RestrictedDistribution.header), isTrue);
+    });
+
+    test('should send a message without the option untouched', () {
+      final email = generate(buildRequest(isRestrictedDistribution: false));
+
+      expect(email.keywords, isNull);
+      expect(email.individualHeaders.containsKey(RestrictedDistribution.header), isFalse);
+    });
+
+    test('should save a draft without the option without the dr keyword', () {
+      final email = generate(buildRequest(
+        isRestrictedDistribution: false,
+        draftsMailboxId: MailboxId(Id('drafts')),
+      ));
+
+      expect(email.keywords?.containsKey(RestrictedDistribution.keywordIdentifier), isFalse);
+      expect(email.individualHeaders.containsKey(RestrictedDistribution.header), isFalse);
+    });
+
+    test('should tell a restricted request apart from the same request without the option', () {
+      expect(
+        buildRequest(isRestrictedDistribution: true),
+        isNot(buildRequest(isRestrictedDistribution: false)),
+      );
+      expect(
+        buildRequest(isRestrictedDistribution: true),
+        buildRequest(isRestrictedDistribution: true),
+      );
     });
   });
 }

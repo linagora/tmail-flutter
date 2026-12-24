@@ -7,6 +7,7 @@ import 'package:tmail_ui_user/features/base/mixin/popup_context_menu_action_mixi
 import 'package:tmail_ui_user/features/base/widget/popup_menu/popup_menu_item_action_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/mark_as_important_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/composer_action_type.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/popup_menu_item_composer_type_action.dart';
@@ -70,8 +71,8 @@ extension HandleOpenContextMenuExtension on ComposerController {
 
   // Anonymity only hides a team member, so a personal identity has nothing to hide.
   Iterable<ComposerActionType> get contextMenuActionTypes => isTeamIdentitySelected
-      ? ComposerActionType.values
-      : ComposerActionType.values.where((actionType) => actionType != ComposerActionType.sendAnonymously);
+      ? composerMoreActionTypes
+      : composerMoreActionTypes.where((actionType) => actionType != ComposerActionType.sendAnonymously);
 
   Future<ComposerActionType?> _showComposerContextMenu(
     BuildContext context,
@@ -85,6 +86,8 @@ extension HandleOpenContextMenuExtension on ComposerController {
         ComposerActionType.requestReadReceipt,
       if (isSendingAnonymously.isTrue)
         ComposerActionType.sendAnonymously,
+      if (isRestrictedDistribution)
+        ComposerActionType.restrictedDistribution,
     ];
 
     ComposerActionType? selectedActionType;
@@ -139,6 +142,8 @@ extension HandleOpenContextMenuExtension on ComposerController {
         break;
       case ComposerActionType.sendAnonymously:
         toggleSendAnonymously();
+      case ComposerActionType.restrictedDistribution:
+        toggleRestrictedDistribution(context);
         break;
       case ComposerActionType.saveAsDraft:
         handleClickSaveAsDraftsButton(context);

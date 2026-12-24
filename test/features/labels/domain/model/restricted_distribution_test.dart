@@ -160,4 +160,36 @@ void main() {
       }
     });
   });
+
+  group('RestrictedDistribution.composerOption', () {
+    test('should not offer the option to an account without the feature', () {
+      for (final status in [RestrictedDistributionStatus.off, RestrictedDistributionStatus.unknown]) {
+        expect(
+          RestrictedDistribution.composerOption(status: status, isRestricted: false),
+          isNull,
+          reason: '$status',
+        );
+      }
+    });
+
+    test('should offer the option, off, to an account with the feature', () {
+      expect(
+        RestrictedDistribution.composerOption(
+          status: RestrictedDistributionStatus.on,
+          isRestricted: false,
+        ),
+        isFalse,
+      );
+    });
+
+    test('should keep offering the option while it is on, so it can be turned off', () {
+      for (final status in RestrictedDistributionStatus.values) {
+        expect(
+          RestrictedDistribution.composerOption(status: status, isRestricted: true),
+          isTrue,
+          reason: '$status',
+        );
+      }
+    });
+  });
 }

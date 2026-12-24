@@ -6370,5 +6370,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionIsEnabled": "Restricted distribution is enabled",
+  "@restrictedDistributionIsEnabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionIsDisabled": "Restricted distribution is disabled",
+  "@restrictedDistributionIsDisabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

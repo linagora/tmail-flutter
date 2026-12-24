@@ -31,6 +31,8 @@ void main() {
             toggleMarkAsImportantAction: () {},
             isSendingAnonymously: isSendingAnonymously,
             toggleSendAnonymouslyAction: toggleSendAnonymouslyAction,
+            composerId: null,
+            toggleRestrictedDistributionAction: () {},
           ),
         ),
       ),

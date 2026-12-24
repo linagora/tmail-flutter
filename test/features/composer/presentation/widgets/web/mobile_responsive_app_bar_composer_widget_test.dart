@@ -7,9 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/base/widget/popup_item_widget.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_menu_overlay_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/composer_attachment_extension_registry_provider.dart';
+import 'package:tmail_ui_user/features/composer/presentation/providers/composer_restricted_distribution_notifier.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/mobile_responsive_app_bar_composer_widget.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
+import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
 
 import '../../../../../fixtures/widget_fixtures.dart';
 
@@ -55,18 +59,21 @@ void main() {
   late CustomPopupMenuController menuController;
   late ValueNotifier<bool> secondPluginAvailable;
 
+  ProviderContainer createContainer(RestrictedDistributionStatus status) => ProviderContainer(
+        overrides: [
+          restrictedDistributionStatusProvider.overrideWithValue(status),
+          composerAttachmentExtensionRegistryProvider.overrideWith(
+            (ref) => ComposerAttachmentExtensionRegistry([
+              _FakePlugin(1, ValueNotifier(true)),
+              _FakePlugin(2, secondPluginAvailable),
+            ]),
+          ),
+        ],
+      );
+
   setUp(() {
     secondPluginAvailable = ValueNotifier(true);
-    container = ProviderContainer(
-      overrides: [
-        composerAttachmentExtensionRegistryProvider.overrideWith(
-          (ref) => ComposerAttachmentExtensionRegistry([
-            _FakePlugin(1, ValueNotifier(true)),
-            _FakePlugin(2, secondPluginAvailable),
-          ]),
-        ),
-      ],
-    );
+    container = createContainer(RestrictedDistributionStatus.off);
     menuController = CustomPopupMenuController();
   });
 
@@ -82,6 +89,7 @@ void main() {
     bool isCodeViewEnabled = false,
     bool isSendingAnonymously = false,
     VoidCallback? toggleSendAnonymouslyAction,
+    VoidCallback? onToggleRestrictedDistribution,
   }) {
     return WidgetFixtures.pumpResponsiveWidget(
       tester,
@@ -108,6 +116,7 @@ void main() {
           saveToTemplateAction: () {},
           deleteComposerAction: () {},
           toggleMarkAsImportantAction: () {},
+          toggleRestrictedDistributionAction: onToggleRestrictedDistribution ?? () {},
           composerId: 'composer-1',
           isSendingAnonymously: isSendingAnonymously,
           toggleSendAnonymouslyAction: toggleSendAnonymouslyAction,
@@ -270,6 +279,39 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(toggles, 1);
+    });
+  });
+
+  group('restricted distribution option:', () {
+    const optionKey = Key(UiKeys.composerRestrictedDistributionItem);
+
+    Future<void> openMoreMenu(WidgetTester tester, {VoidCallback? onToggle}) async {
+      addTearDown(() => WidgetFixtures.resetResponsive(tester));
+      await pumpBar(tester, 1024, onToggleRestrictedDistribution: onToggle);
+      await tester.tap(find.byType(PopupMenuOverlayWidget));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('Should not offer the option without the feature', (tester) async {
+      await openMoreMenu(tester);
+
+      expect(find.byKey(const Key(UiKeys.saveDraftPopupItem)), findsOneWidget);
+      expect(find.byKey(optionKey), findsNothing);
+    });
+
+    testWidgets('Should offer the option checked while on and toggle it on tap', (tester) async {
+      var toggleCount = 0;
+      container.dispose();
+      container = createContainer(RestrictedDistributionStatus.on);
+      container.read(composerRestrictedDistributionProvider('composer-1').notifier).set(true);
+      await openMoreMenu(tester, onToggle: () => toggleCount++);
+
+      expect(tester.widget<PopupItemWidget>(find.byKey(optionKey)).isSelected, isTrue);
+
+      await tester.tap(find.byKey(optionKey));
+      await tester.pumpAndSettle();
+
+      expect(toggleCount, 1);
     });
   });
 }

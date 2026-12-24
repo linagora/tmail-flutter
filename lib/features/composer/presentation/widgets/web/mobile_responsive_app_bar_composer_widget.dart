@@ -37,6 +37,7 @@ class MobileResponsiveAppBarComposerWidget extends ConsumerWidget {
   final VoidCallback saveToTemplateAction;
   final VoidCallback deleteComposerAction;
   final VoidCallback toggleMarkAsImportantAction;
+  final VoidCallback toggleRestrictedDistributionAction;
   final OnOpenAiAssistantModal? onOpenAiAssistantModal;
   final String? composerId;
   final bool isSendingAnonymously;
@@ -65,6 +66,7 @@ class MobileResponsiveAppBarComposerWidget extends ConsumerWidget {
     required this.saveToTemplateAction,
     required this.deleteComposerAction,
     required this.toggleMarkAsImportantAction,
+    required this.toggleRestrictedDistributionAction,
     this.onOpenAiAssistantModal,
     this.composerId,
     this.isSendingAnonymously = false,
@@ -134,6 +136,8 @@ class MobileResponsiveAppBarComposerWidget extends ConsumerWidget {
                         toggleMarkAsImportantAction: toggleMarkAsImportantAction,
                         isSendingAnonymously: isSendingAnonymously,
                         toggleSendAnonymouslyAction: toggleSendAnonymouslyAction,
+                        composerId: composerId,
+                        toggleRestrictedDistributionAction: toggleRestrictedDistributionAction,
                       ),
                     ],
                   ),
