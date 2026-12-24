@@ -180,15 +180,15 @@ void _invalidMessageTests() {
   });
 
   for (final document in <Object>[{'id': 'doc1'}, 1, 'doc1']) {
-    testWidgets('done with a non-list document ($document) → nothing dispatched', (tester) async {
+    testWidgets('done with a non-list document ($document) → Failed outcome', (tester) async {
       final state = await _buildAndApply(tester);
       state.onMessage(
         raw: _encode({'type': 'intent-$_intentId:done', 'document': document}),
         origin: _origin,
       );
       await tester.pump();
-      expect(state.outcomes, isEmpty);
-      state.cancelReadyTimeoutForTesting();
+      final outcome = state.outcomes.single as DrivePickOutcomeFailed;
+      expect(outcome.error, isA<FormatException>());
     });
   }
 

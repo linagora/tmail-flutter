@@ -193,7 +193,7 @@ void _messageFilterTests() {
     AppLoggerRegistry.instance.registerHandler(logger);
     addTearDown(AppLoggerRegistry.instance.resetForTesting);
     final picker = await _openPicker(tester);
-    picker.sendRaw('{"type":"intent-$_intentId:done","document":1}');
+    picker.sendRaw('{not json');
     await tester.pump();
 
     expect(logger.records.single.rawMessage, startsWith('driveIntent: failed to parse message:'));
@@ -203,6 +203,15 @@ void _messageFilterTests() {
     await tester.pump();
     expect(picker.controller.scripts, hasLength(1));
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a done with a document that is not a list fails the picker', (tester) async {
+    final picker = await _openPicker(tester);
+    picker.sendRaw('{"type":"intent-$_intentId:done","document":1}');
+    await tester.pumpAndSettle();
+
+    expect(picker.outcomes, [_failure(isA<FormatException>())]);
+    expect(find.byType(DriveIntentWebViewModal), findsNothing);
   });
 
   testWidgets('drops a message from another origin or without an origin', (tester) async {

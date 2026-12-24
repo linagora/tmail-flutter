@@ -219,7 +219,7 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
         _setCrossHidden(hidden);
         break;
       case WorkplaceIntentDoneMessage():
-        _handleDone(msg);
+        _finish(_outcomes.done(msg));
         break;
       case WorkplaceIntentErrorMessage(:final message, :final status):
         _failWith(
@@ -235,15 +235,6 @@ mixin DriveIntentMessageHandlerMixin<T extends StatefulWidget> on State<T> {
         log('driveIntent: unknown message type ${msg.type}, discarded');
         break;
     }
-  }
-
-  void _handleDone(WorkplaceIntentDoneMessage msg) {
-    final outcome = _outcomes.done(msg);
-    if (outcome == null) {
-      log('driveIntent: failed to parse message: invalid done payload');
-      return;
-    }
-    _finish(outcome);
   }
 
   bool get _isOpen => mounted && _phase != _Phase.closed;

@@ -7,8 +7,7 @@ typedef DriveMoveResultParser = DriveMoveOutcome Function(Object? document);
 
 /// How one intent reports its ways of ending.
 abstract interface class DriveIntentOutcomes {
-  /// Null when the payload is malformed: the page stays open so Drive can still answer.
-  Object? done(WorkplaceIntentDoneMessage message);
+  Object done(WorkplaceIntentDoneMessage message);
   Object failed(Object error);
   Object get cancelled;
 }
@@ -17,9 +16,13 @@ final class DrivePickOutcomes implements DriveIntentOutcomes {
   const DrivePickOutcomes();
 
   @override
-  DrivePickOutcome? done(WorkplaceIntentDoneMessage message) {
+  DrivePickOutcome done(WorkplaceIntentDoneMessage message) {
     final document = message.document;
-    if (document != null && document is! List) return null;
+    if (document != null && document is! List) {
+      const error = FormatException('PICK result is not a list');
+      logError('driveIntent: drive page sent a malformed PICK result', exception: error);
+      return const DrivePickOutcomeFailed(error);
+    }
     log('driveIntent: done received, docs: ${message.documents.map((d) => '{id:${d.id}, name:${d.name}, size:${d.size}, mimeType:${d.mimeType}').join(', ')}');
     return DrivePickOutcomePicked(message.documents);
   }

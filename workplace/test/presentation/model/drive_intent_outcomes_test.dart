@@ -29,9 +29,15 @@ void main() {
       expect(outcome.documents, isEmpty);
     });
 
-    test('rejects a document that is not a list and accepts the next answer', () {
-      expect(outcomes.done(done({'id': 'a'})), isNull);
-      expect(outcomes.done(done(const [])), isA<DrivePickOutcomePicked>());
+    test('fails a document that is not a list and logs the reason', () {
+      final recorder = _ErrorRecorder();
+      AppLoggerRegistry.instance.registerHandler(recorder);
+      addTearDown(AppLoggerRegistry.instance.resetForTesting);
+
+      final outcome = outcomes.done(done({'id': 'a'})) as DrivePickOutcomeFailed;
+
+      expect(outcome.error, isA<FormatException>());
+      expect(recorder.exceptions, [outcome.error]);
     });
 
     test('maps a failure and a cancel', () {
