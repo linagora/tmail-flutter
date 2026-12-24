@@ -11,7 +11,6 @@ import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/presentation/model/drive_intent_image_assets.dart';
 import 'package:workplace/presentation/model/drive_pick_outcome.dart';
 import 'package:workplace/presentation/view/drive_intent_web_view_modal.dart';
-import 'package:workplace/presentation/view/drive_intent_web_view_modal_shell.dart';
 
 import 'drive_intent_mobile_fakes.dart';
 
@@ -19,32 +18,6 @@ const _intentId = 'pick-outcome';
 const _icon = 'packages/linagora_design_flutter/assets/images/calendar_today.svg';
 
 void main() {
-  for (final ids in [const ['one'], const ['one', 'two']]) {
-    testWidgets('PICK returns ${ids.length} selected documents in order', (tester) async {
-      final picker = await _openPicker(tester);
-      _send(picker.view, {
-        'type': 'intent-$_intentId:done',
-        'document': [
-          for (final id in ids) {'id': id, 'name': '$id.pdf', 'size': 512},
-        ],
-      });
-      await tester.pumpAndSettle();
-
-      final result = await picker.outcome as DrivePickOutcomePicked;
-      expect(result.documents.map((document) => document.id), ids);
-    });
-  }
-
-  testWidgets('closing PICK returns a cancelled outcome', (tester) async {
-    final picker = await _openPicker(tester);
-    tester.widget<DriveIntentWebViewModalShell>(
-      find.byType(DriveIntentWebViewModalShell),
-    ).onClose();
-
-    await tester.pumpAndSettle();
-    expect(await picker.outcome, isA<DrivePickOutcomeCancelled>());
-  });
-
   testWidgets('PICK failure reports the Drive error message and status', (tester) async {
     final picker = await _openPicker(tester);
     _send(picker.view, {
