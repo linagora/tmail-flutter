@@ -43,6 +43,11 @@ class ListUnsubscribeScanner {
 
   static final RegExp _mailtoLink = RegExp('$_mailtoPrefix[^>,]*');
 
+  /// A mailto link may be percent-encoded as a whole, its `?` included.
+  static final RegExp _queryStart = RegExp(r'\?|%3F', caseSensitive: false);
+
+  static final RegExp _webLinkStart = RegExp('https?://');
+
   final String _header;
   final Map<int, int> _commentEnds;
   final List<({int start, int end})> _skippedComments = [];
@@ -102,9 +107,9 @@ class ListUnsubscribeScanner {
     return openings.isEmpty ? url : url.substring(0, openings.first);
   }
 
-  /// A mailto link stops at the first `>` or `,`. One that starts in a skipped
-  /// comment does not hide the one after it, and one followed by a blank and a
-  /// comment, as in `mailto:u@host (Unsubscribe)`, ends there.
+  /// A mailto link stops at the first `>` or `,`, or at a comment that is not
+  /// part of its query. One that starts in a skipped comment does not hide the
+  /// one after it.
   List<String> _readMailtoLinksOutsideComments() {
     final links = <String>[];
     final comments = _skippedComments.iterator;
@@ -119,18 +124,26 @@ class ListUnsubscribeScanner {
         end = comments.current.end;
       } else {
         final link = _mailtoLink.matchAsPrefix(_header, position)!;
-        final commentStart = hasComment ? comments.current.start : link.end;
-        links.add(commentStart < link.end && _isBlankAt(commentStart - 1)
-          ? _trimBlanks(_header.substring(position, commentStart))
-          : link.group(0)!);
         end = link.end;
+        links.add(hasComment && comments.current.start < end
+          ? _cutAtComment(link.group(0)!, position, comments.current)
+          : link.group(0)!);
       }
       position = _header.indexOf(_mailtoPrefix, end);
     }
     return links;
   }
 
-  bool _isBlankAt(int index) => _notBlank.matchAsPrefix(_header, index) == null;
+  /// Ends `mailto:u@host (Unsubscribe)` at the blank before the comment. In a
+  /// query, the parentheses may be part of a value, as in
+  /// `?subject=Unsubscribe (list 5)`, unless they hold a web link.
+  String _cutAtComment(String link, int linkStart, ({int start, int end}) comment) {
+    final beforeComment = link.substring(0, comment.start - linkStart);
+    if (_notBlank.matchAsPrefix(_header, comment.start - 1) != null) return link;
+    final mayBeQueryValue = beforeComment.contains(_queryStart)
+      && !_header.substring(comment.start, comment.end).contains(_webLinkStart);
+    return mayBeQueryValue ? link : _trimBlanks(beforeComment);
+  }
 
   /// Maps the index of each `(` that has its `)` to the index after that `)`.
   /// Comments may nest, and escape a character with `\`. A parenthesis inside

@@ -401,13 +401,19 @@ void main() {
       }
     });
 
-    test('parsingUnsubscribe ends a bare mailto link at a comment that follows a blank', () {
+    test('parsingUnsubscribe ends a bare mailto link at a comment that follows a blank and is not part of its query', () {
       for (final MapEntry(key: header, value: mailtoLinks) in {
         'mailto:u@h.com (Unsubscribe)': ['mailto:u@h.com'],
         'mailto:u@h.com\r\n (a, b), <mailto:v@h.com>': ['mailto:u@h.com', 'mailto:v@h.com'],
-        '(a) mailto:u@h.com?subject=stop please (b) (c)': ['mailto:u@h.com?subject=stop please'],
+        '(a) mailto:u@h.com (b) (c)': ['mailto:u@h.com'],
+        'mailto:u@h.com (questions?)': ['mailto:u@h.com'],
         'mailto:u@h.com, (a) mailto:v@h.com': ['mailto:u@h.com', 'mailto:v@h.com'],
-        // Not a comment after a blank: part of the link.
+        'mailto:u@h.com?subject=stop (see https://b.com/help?a=1&to=x)': ['mailto:u@h.com?subject=stop'],
+        'mailto:u@h.com?subject=stop (100% free, <https://b.com/help>)': ['mailto:u@h.com?subject=stop'],
+        // Not after a blank, or maybe part of the query: part of the link.
+        'mailto:u@h.com(Unsubscribe)': ['mailto:u@h.com(Unsubscribe)'],
+        'mailto:u@h.com?subject=Unsubscribe (list 5)': ['mailto:u@h.com?subject=Unsubscribe (list 5)'],
+        'mailto:u%40h.com%3fsubject=stop (list 5)': ['mailto:u%40h.com%3fsubject=stop (list 5)'],
         'mailto:u@h.com?subject=(stop) now': ['mailto:u@h.com?subject=(stop) now'],
         '<mailto:u@h.com?subject=stop (now)>': ['mailto:u@h.com?subject=stop (now)'],
         'mailto:u@h.com?subject=stop (now': ['mailto:u@h.com?subject=stop (now'],
@@ -460,6 +466,9 @@ void main() {
         '(see <https://b.com/help>) mailto:u@h.com': <String>[],
         'mailto:u@h.com (see <https://b.com/help>)': <String>[],
         'mailto:u@h.com?subject=stop (see https://b.com/help)': <String>[],
+        'mailto:u@h.com?subject=stop (see <https://b.com/help>)': <String>[],
+        'mailto:u@h.com?subject=stop (see https://b.com/help?a=1&to=x)': <String>[],
+        'mailto:u@h.com?subject=stop (100% free, https://b.com/help)': <String>[],
       }.entries) {
         expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, httpLinks, reason: header);
       }
