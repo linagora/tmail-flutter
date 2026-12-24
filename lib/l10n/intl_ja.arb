@@ -6504,5 +6504,57 @@
     "placeholders": {
       "path": {}
     }
+  },
+  "saveRunSaved": "{count,plural, =1{{count}件保存しました}other{{count}件保存しました}}",
+  "@saveRunSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotSaved": "{count,plural, =1{{count}件保存できませんでした}other{{count}件保存できませんでした}}",
+  "@saveRunNotSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotConfirmed": "{count,plural, =1{{count}件の保存を確認できませんでした}other{{count}件の保存を確認できませんでした}}",
+  "@saveRunNotConfirmed": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "otherDevicesWillNotShowSaved": "{count,plural, =1{他の端末では保存済みとして表示されません}other{他の端末では保存済みとして表示されません}}",
+  "@otherDevicesWillNotShowSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveAllToDrive": "すべて Drive に保存",
+  "@saveAllToDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "stopSaving": "保存を中止",
+  "@stopSaving": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }
