@@ -8,6 +8,7 @@ import flutter_local_notifications
 
     var notificationInteractionChannel: FlutterMethodChannel?
     var fcmMethodChannel: FlutterMethodChannel?
+    private var backgroundTaskChannel: BackgroundTaskChannel?
     var currentNotificationTap: [String: String]?
     // Dart reads a cold-start tap through currentNotificationTap, so its didReceive is not forwarded again.
     private var launchTap: [String: String]?
@@ -46,6 +47,7 @@ import flutter_local_notifications
         
         createNotificationInteractionChannel(engineBridge.applicationRegistrar.messenger())
         createFcmMethodChannel(engineBridge.applicationRegistrar.messenger())
+        backgroundTaskChannel = BackgroundTaskChannel(binaryMessenger: engineBridge.applicationRegistrar.messenger())
     }
     
     override func applicationWillTerminate(_ application: UIApplication) {

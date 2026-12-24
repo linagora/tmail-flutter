@@ -90,11 +90,13 @@ class DriveIntentClient {
     DriveUploadRequest request,
   ) => switch (result) {
       DriveIntentDone(:final document, :final sentAt) => classifyUploadDone(document, request, sentAt),
-      DriveIntentErrored(:final message, :final status) => DriveUploadNotSaved(
+      DriveIntentErrored(:final message, :final status, :final sentAt) => DriveUploadNotSaved(
           status == 413 ? DriveNotSavedReason.quotaExceeded : DriveNotSavedReason.uploadError,
           error: DriveIntentErrorException(message: message, status: status),
+          dispatchedAt: sentAt,
         ),
-      DriveIntentCancelledByDrive() => const DriveUploadNotSaved(DriveNotSavedReason.cancelled),
+      DriveIntentCancelledByDrive(:final sentAt) =>
+        DriveUploadNotSaved(DriveNotSavedReason.cancelled, dispatchedAt: sentAt),
       DriveIntentPageFailed(:final error) => DriveUploadNotSaved(DriveNotSavedReason.unreachable, error: error),
       DriveIntentUnsent(cut: DriveIntentCut.stopped) => const DriveUploadNotSaved(DriveNotSavedReason.stopped),
       DriveIntentUnsent() => const DriveUploadNotSaved(DriveNotSavedReason.unreachable),
