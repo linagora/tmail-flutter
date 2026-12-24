@@ -23,6 +23,8 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/email_save_queue.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/save_to_drive_results_notifier.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/foreground_gate_provider.dart';
+import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/ios_background_task_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_support_notifier.dart';
@@ -31,6 +33,7 @@ import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 
 part 'drive_save_session_notifier.g.dart';
 
@@ -153,16 +156,22 @@ class DriveSaveSession extends _$DriveSaveSession {
         logError('DriveSaveSession::session: failed', exception: error, stackTrace: stack);
       }
       queue.failSession();
+      // The next email would fail in the background the same way.
+      if (ref.mounted && _queues.length > 1) {
+        await ref.read(foregroundGateProvider)(queue.cancel.whenCancelled);
+      }
     }
   }
 
   Future<void> _runQueue(EmailSaveQueue queue, DriveRunSession? run) async {
     while (_canRun(queue)) {
       final item = queue.take();
-      await _runOne(queue, item, run);
+      final needsForeground = await _runOne(queue, item, run);
       if (!ref.mounted) return;
       _setIdle([item]);
       _publishProgress();
+      // After the blob left `saving`, so a recovery LOOKUP hit can still be merged.
+      if (needsForeground) await ref.read(foregroundGateProvider)(queue.cancel.whenCancelled);
     }
   }
 
@@ -170,7 +179,9 @@ class DriveSaveSession extends _$DriveSaveSession {
       ref.mounted && queue.hasPending && !queue.cancel.isCancelled;
 
   /// Never throws, so one failed save cannot stop the saves queued behind it.
-  Future<void> _runOne(
+  /// True when the queue should wait for the app to be back: the file was cut, or it
+  /// failed in the background and more files are queued in the view.
+  Future<bool> _runOne(
     EmailSaveQueue queue,
     QueuedSave item,
     DriveRunSession? run,
@@ -183,16 +194,81 @@ class DriveSaveSession extends _$DriveSaveSession {
       // Still queued while Drive is asked: a hit must be able to mark it saved.
       if (await _isSavedAlready(queue, target, results)) {
         queue.cancel.isCancelled ? queue.cut() : queue.foundSaved();
-        return;
+        return false;
       }
-      if (!ref.mounted) return;
+      if (!ref.mounted) return false;
       state = {...state, target.blobKey: BlobActivity.saving};
-      final end = await _uploader.upload(target, queue.cancel, run);
-      _record(queue, item, end, results, support, repository);
+      final end = await _uploadWithBackgroundTime(queue, target, run);
+      _record(queue, item, end.result, results, support, repository);
+      final outcome = end.result.outcome;
+      if (end.expired || outcome is DriveUploadUnconfirmed) return true;
+      final saved = outcome is DriveUploadSaved || outcome is DriveUploadSavedUnreferenced;
+      // The next file would fail in the background the same way.
+      return end.backgrounded && !saved && (queue.hasPending || _queues.length > 1);
     } catch (error, stack) {
       logError('DriveSaveSession::run: failed', exception: error, stackTrace: stack);
       queue.cut();
     }
+    return false;
+  }
+
+  /// iOS holds background time for the file in flight. When it runs out the file is
+  /// cut: not confirmed after dispatch, not saved before. A stop cuts it as well.
+  Future<({SaveOneEnd result, bool expired, bool backgrounded})> _uploadWithBackgroundTime(
+    EmailSaveQueue queue,
+    SaveToDriveTarget target,
+    DriveRunSession? run,
+  ) async {
+    final background = ref.read(iosBackgroundTaskProvider);
+    final fileCancel = DriveIntentCancelSignal();
+    final unlink = queue.cancel.onCancel(fileCancel.cancel);
+    final watch = ref.read(backgroundWatcherProvider)();
+    var expired = false;
+    var backgrounded = false;
+    try {
+      final result = await background.run(
+        // Read as the upload ends: ending the background task takes a round trip.
+        () async {
+          // The view may be left while iOS grants the time.
+          if (!ref.mounted) return const SaveOneSilent();
+          final end = await _uploader.upload(target, fileCancel, run);
+          backgrounded = watch.wasBackgrounded();
+          if (expired && _isStoppedUnsent(end)) {
+            return const SaveOneNotStarted(SaveToDriveFailureCause.unreachable);
+          }
+          return _unconfirmedIfBackgrounded(end, backgrounded);
+        },
+        onExpire: () {
+          expired = true;
+          fileCancel.cancel();
+        },
+      );
+      return (result: result, expired: expired, backgrounded: backgrounded);
+    } finally {
+      watch.stop();
+      unlink();
+    }
+  }
+
+  /// Cut before anything was sent. When iOS did it, the user needs a cause.
+  bool _isStoppedUnsent(SaveOneEnd end) {
+    final outcome = end.outcome;
+    return outcome is DriveUploadNotSaved && outcome.reason == DriveNotSavedReason.stopped;
+  }
+
+  /// An error Drive reports after the app left the foreground may come from the cut:
+  /// the file may be stored, so it is not confirmed. A full Drive stays definitive.
+  SaveOneEnd _unconfirmedIfBackgrounded(SaveOneEnd end, bool backgrounded) {
+    final outcome = end.outcome;
+    if (!backgrounded || outcome is! DriveUploadNotSaved) return end;
+    final dispatchedAt = outcome.dispatchedAt;
+    final mayBeCut = outcome.reason == DriveNotSavedReason.uploadError ||
+        outcome.reason == DriveNotSavedReason.cancelled;
+    // Never sent: nothing can be stored in Drive.
+    if (dispatchedAt == null || !mayBeCut) return end;
+    return SaveOneUploaded(
+      DriveUploadUnconfirmed(DriveUnconfirmedReason.backgrounded, dispatchedAt: dispatchedAt),
+    );
   }
 
   /// Results outlive the view: a file that ended while leaving is kept.

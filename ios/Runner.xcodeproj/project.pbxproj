@@ -11,10 +11,12 @@
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
+		A91F7B232F84000000D52521 /* BackgroundTaskChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A91F7B222F84000000D52521 /* BackgroundTaskChannel.swift */; };
 		756BBC4C51FCB44047AB39E4 /* Pods_TeamMailShareExtension.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 143BD7B2CF181BA69CDE351A /* Pods_TeamMailShareExtension.framework */; };
 		84EC933C2F236E8300A0EDC7 /* SentryConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EC933B2F236E7800A0EDC7 /* SentryConfig.swift */; };
 		84EC933E2F23705E00A0EDC7 /* SentryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EC933D2F23705D00A0EDC7 /* SentryManager.swift */; };
 		A14E00012F6E000000000001 /* SentryManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14E00022F6E000000000002 /* SentryManagerTests.swift */; };
+		D14E20012F72000000000001 /* BackgroundTaskChannelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D14E20022F72000000000002 /* BackgroundTaskChannelTests.swift */; };
 		A14E00032F6E000000000003 /* SentryConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EC933B2F236E7800A0EDC7 /* SentryConfig.swift */; };
 		A14E00042F6E000000000004 /* SentryManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EC933D2F23705D00A0EDC7 /* SentryManager.swift */; };
 		A14E00052F6E000000000005 /* TwakeLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5EFC07C2B328B9F00829056 /* TwakeLogger.swift */; };
@@ -159,10 +161,12 @@
 		6B7C6E49525344DE515F7373 /* Pods-TwakeMailNSE.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-TwakeMailNSE.release.xcconfig"; path = "Target Support Files/Pods-TwakeMailNSE/Pods-TwakeMailNSE.release.xcconfig"; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		A91F7B222F84000000D52521 /* BackgroundTaskChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundTaskChannel.swift; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		84EC933B2F236E7800A0EDC7 /* SentryConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentryConfig.swift; sourceTree = "<group>"; };
 		84EC933D2F23705D00A0EDC7 /* SentryManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentryManager.swift; sourceTree = "<group>"; };
 		A14E00022F6E000000000002 /* SentryManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SentryManagerTests.swift; sourceTree = "<group>"; };
+		D14E20022F72000000000002 /* BackgroundTaskChannelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundTaskChannelTests.swift; sourceTree = "<group>"; };
 		B14E10012F70220000000001 /* ResolvedSharingSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResolvedSharingSession.swift; sourceTree = "<group>"; };
 		B14E10032F70220000000003 /* MultiAccountEmailFetchBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MultiAccountEmailFetchBatch.swift; sourceTree = "<group>"; };
 		B14E10052F70220000000005 /* KeychainSharingSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainSharingSessionTests.swift; sourceTree = "<group>"; };
@@ -332,6 +336,7 @@
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
+				A91F7B222F84000000D52521 /* BackgroundTaskChannel.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				F5550D2C2B4E90A7003DD2AE /* Localizable.strings */,
 			);
@@ -431,6 +436,7 @@
 				F522E87E2C0EE23400DDA35B /* AuthenticationSSOTests.swift */,
 				A5E61D042BE410C000000001 /* JmapClientChangesTests.swift */,
 				A14E00022F6E000000000002 /* SentryManagerTests.swift */,
+				D14E20022F72000000000002 /* BackgroundTaskChannelTests.swift */,
 				B14E10052F70220000000005 /* KeychainSharingSessionTests.swift */,
 				B14E10072F70220000000007 /* MultiAccountEmailFetchBatchTests.swift */,
 			);
@@ -884,6 +890,7 @@
 			files = (
 				F5E7D87C2B38764F0009BB8A /* StringExtensions.swift in Sources */,
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
+				A91F7B232F84000000D52521 /* BackgroundTaskChannel.swift in Sources */,
 				F5E7D8792B38763B0009BB8A /* DateExtensions.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				F522E8862C0EE8B600DDA35B /* CoreUtils.swift in Sources */,
@@ -918,6 +925,7 @@
 				A5E61D082BE410C000000001 /* EmailAddress.swift in Sources */,
 				A5E61D092BE410C000000001 /* JmapConstants.swift in Sources */,
 				A14E00012F6E000000000001 /* SentryManagerTests.swift in Sources */,
+				D14E20012F72000000000001 /* BackgroundTaskChannelTests.swift in Sources */,
 				A14E00032F6E000000000003 /* SentryConfig.swift in Sources */,
 				A14E00042F6E000000000004 /* SentryManager.swift in Sources */,
 				A14E00052F6E000000000005 /* TwakeLogger.swift in Sources */,

@@ -43,7 +43,8 @@ Proposed
   a Save press finds the file through the pre-save LOOKUP and saves no copy.
 - Before the first save of a queue run, unless the email's answer is fresh (State model).
 - After an unknown save outcome: a fresh LOOKUP for that file, skipping the stored result.
-  It starts 15 s after the UPLOAD dispatch (the stack's 10 s download deadline plus a margin).
+  It starts 15 s after the UPLOAD dispatch (the stack's 10 s download deadline plus a margin),
+  once the app is visible, focused or not.
   The chip shows checking until then.
   A save cut by leaving the view gets it when its email shows again, no earlier than 15 s after dispatch.
 - Each chunk is its own intent with its own headless page load. All chunks of one run share one linked-token exchange.

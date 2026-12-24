@@ -384,6 +384,13 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: delaying a result, or moving another email's files, is worse than losing a shortcut to files that stay saved.
 - Scope: `docs/adr/0120-save-all-to-drive.md`.
 
+## 2026-12-22, [Tech] The recovery LOOKUP waits for the app to be in the foreground
+
+- Decision: the recovery LOOKUP of an unknown save outcome starts no earlier than 15 s after the UPLOAD dispatch, and only once the app is in the foreground. Details in ADR-0121.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5360.
+- Why: a LOOKUP cut in the background gets no answer, which returns the chip to idle although Drive may hold the file.
+- Scope: `drive_lookup_session_notifier.dart`, ADR-0121.
+
 ## 2026-12-23, [Tech] A failed Drive picker carries the message and status Drive sent
 
 - Decision: the PICK and MOVE intents build the same error from Drive's `error` answer, with its `message` and `status`. Each intent maps done, failure and cancel to its own result through `DriveIntentOutcomes`. A PICK `done` whose `document` is not a list fails the picker, which used to stay open. The text of the picker's failure toast does not change.
@@ -398,9 +405,37 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: the stack refuses a token before it reads the body, and a large upload can then end as a connection error with no response, which keeps the stale token. Raised by dab246 in review.
 - Scope: `upload_drive_file_interactor.dart`, ADR-0125.
 
+## 2026-12-23, [UX] After a failed save in the background, the queue waits for the foreground
+
+- Decision: when a file fails while the app is in the background, the save queue starts the next file only once the app is in the foreground. A file saved in the background lets the queue continue. Details in ADR-0120.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5360.
+- Why: the next file would fail in the background the same way.
+- Scope: `drive_save_session_notifier.dart`, ADR-0120.
+
+## 2026-12-23, [UX] A visible app without focus counts as in the foreground for Drive saves
+
+- Decision: the save queue and the recovery LOOKUP wait only while the app is not visible. A visible app without focus, as in Android split screen, does not hold them. Details in ADR-0120 and ADR-0121.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5360.
+- Why: a visible app keeps running, so waiting for focus would stall the queue until the user taps the app.
+- Scope: `foreground_gate_provider.dart`, ADR-0120, ADR-0121.
+
 ## 2026-12-24, [Infra] Drive integration tests start signed in, on a trimmed test stack
 
 - Decision: every Drive integration test except the smoke test starts from an OIDC session and the Save to Drive preference seeded before the app mounts. The smoke test signs in, out and in again through the browser. The test stack starts only the services a test calls, Cozy installs a Mail stub that carries the manifest permissions of the pinned Mail app, and the CI job caches the Drive clones and builds but not the Gradle home.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5376.
 - Why: the browser login and the unused services add to the job runtime without covering more. Cozy scopes the Drive token to the Mail manifest permissions, so the stub keeps them. The Gradle cache takes 2.8 GB of the 10 GB repository quota, the Drive downloads about 18 MB.
 - Scope: `.github/workflows/drive-integration-tests.yaml`, `scripts/drive-integration-test/`, `integration_test/**/drive/**`, `integration_test/utils/drive_session_seed.dart`.
+
+## 2026-12-24, [UX] A Drive save iOS cuts before sending says Drive could not be reached
+
+- Decision: when iOS background time runs out before the data is sent, the file ends as not saved with "Could not reach Drive". A cut after the data was sent ends it as not confirmed. Details in ADR-0120.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5360.
+- Why: the user stopped nothing, so the failure needs a message.
+- Scope: `drive_save_session_notifier.dart`, ADR-0120.
+
+## 2026-12-24, [UX] A failed Drive session in the background holds the next email
+
+- Decision: when a Workplace session fails while the app is in the background, the next email's save queue starts only once the app is visible. Details in ADR-0120.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5360.
+- Why: the next email would fail in the background the same way.
+- Scope: `drive_save_session_notifier.dart`, ADR-0120.

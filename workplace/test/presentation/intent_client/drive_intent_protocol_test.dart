@@ -77,6 +77,7 @@ void main() {
     send(host, message('error', extra: {'error': {'message': 'm', 'status': 413}}));
     final errored = await future as DriveIntentErrored;
     expect((errored.message, errored.status), ('m', 413));
+    expect(errored.sentAt, isNull);
     await pumpEventQueue();
     expectClean();
 
@@ -84,9 +85,26 @@ void main() {
     future = run();
     await pumpEventQueue();
     send(host, message('cancel'));
-    expect(await future, isA<DriveIntentCancelledByDrive>());
+    expect((await future as DriveIntentCancelledByDrive).sentAt, isNull);
     await pumpEventQueue();
     expectClean();
+  });
+
+  test('an error or cancel after the post carries its time', () async {
+    var future = run();
+    await pumpEventQueue();
+    send(host, message('ready'));
+    await pumpEventQueue();
+    send(host, message('error'));
+    expect((await future as DriveIntentErrored).sentAt, sentAt);
+
+    host = FakeHost();
+    future = run();
+    await pumpEventQueue();
+    send(host, message('ready'));
+    await pumpEventQueue();
+    send(host, message('cancel'));
+    expect((await future as DriveIntentCancelledByDrive).sentAt, sentAt);
   });
 
   test('drops messages from a foreign origin and late messages', () async {
