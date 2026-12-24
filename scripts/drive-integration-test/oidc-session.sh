@@ -40,6 +40,7 @@ code="$(sed -n 's/.*[?&]code=\([^&#]*\).*/\1/p' <<< "$location")"
 printf 'grant_type=authorization_code&client_id=%s&redirect_uri=%s&code=%s&code_verifier=%s' \
   "$client" "$redirect" "$code" "$verifier" |
   auth_curl --data-binary @- "$issuer/oauth2/token" |
-  jq -ce 'select(.id_token and .access_token and .refresh_token and .expires_in)
-    | {id_token, access_token, refresh_token, expires_in: (.expires_in | tonumber)}' ||
+  jq -ce 'if .id_token and .access_token and .refresh_token and .expires_in
+    then {id_token, access_token, refresh_token, expires_in: (.expires_in | tonumber)}
+    else error("token endpoint error: \(.error // "missing token")") end' ||
   die "The token endpoint returned no tokens."
