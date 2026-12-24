@@ -10,6 +10,7 @@ import 'package:tmail_ui_user/features/mailbox/presentation/extensions/presentat
 import 'package:tmail_ui_user/features/mailbox/presentation/model/presentation_label_mailbox.dart';
 import 'package:tmail_ui_user/features/thread/domain/model/search_query.dart';
 import 'package:tmail_ui_user/main/routes/app_routes.dart';
+import 'package:tmail_ui_user/main/routes/mailto_address_parser.dart';
 import 'package:tmail_ui_user/main/routes/navigation_router.dart';
 import 'package:tmail_ui_user/main/routes/route_utils.dart';
 
@@ -405,6 +406,68 @@ void main() {
 
       expect(router.bcc ?? [], isEmpty);
       expect(router.body, 'hi&bcc=eve@example.com');
+    });
+  });
+
+  group('generateNavigationRouterFromMailtoLink folder sub-addresses', () {
+    List<String?>? recipientsOf(String link, {MailtoLinkSource source = MailtoLinkSource.recipient}) =>
+        RouteUtils.generateNavigationRouterFromMailtoLink(link, source: source)
+            .listEmailAddress?.map((recipient) => recipient.email).toList();
+
+    for (final address in [
+      'bob+My%20Folder@example.com',
+      'bob+C%C3%B4ng%20vi%E1%BB%87c@example.com',
+      'bob+a%2Bb@example.com',
+      'bob+a%2Cb@example.com',
+      'bob+x%40y@example.com',
+      'bob+50%25@example.com',
+    ]) {
+      for (final link in [
+        'mailto:$address',
+        'mailto:$address?subject=Hello',
+        'mailto:${Uri.encodeComponent(address)}',
+        'https://mail.example.com/mailto/?uri=${Uri.encodeComponent('mailto:$address')}',
+        'https://mail.example.com/mailto/?uri=${Uri.encodeComponent('mailto:$address?subject=Hello')}',
+      ]) {
+        test('SHOULD keep $address encoded WHEN opening $link', () {
+          expect(recipientsOf(link), [address]);
+        });
+      }
+    }
+
+    test('SHOULD label the recipient with the decoded folder name', () {
+      final router = RouteUtils.generateNavigationRouterFromMailtoLink('mailto:bob+My%20Folder@example.com');
+
+      expect(router.listEmailAddress?.single.name, 'bob [My Folder]');
+    });
+
+    test('SHOULD encode a folder sub-address in cc and bcc', () {
+      final router = RouteUtils.generateNavigationRouterFromMailtoLink(
+        'mailto:alice@example.com?cc=bob%2BMy%20Folder@example.com&bcc=bob%2BMy%2520Folder@example.com');
+
+      expect(router.cc?.single.email, 'bob+My%20Folder@example.com');
+      expect(router.bcc?.single.email, 'bob+My%20Folder@example.com');
+    });
+
+    test('SHOULD keep each address of a list that holds a folder sub-address', () {
+      expect(
+        recipientsOf('mailto:alice@example.com,bob+a%2Cb@example.com,carol@example.com'),
+        ['alice@example.com', 'bob+a%2Cb@example.com', 'carol@example.com'],
+      );
+    });
+
+    test('SHOULD keep a question mark that belongs to a folder name', () {
+      expect(recipientsOf('mailto:bob+Why%3F@example.com'), ['bob+Why?@example.com']);
+    });
+
+    test('SHOULD keep details that are not a folder name as the link wrote them', () {
+      expect(recipientsOf('mailto:leave+t=abc@list.com'), ['leave+t=abc@list.com']);
+      expect(recipientsOf('mailto:leave+t%3Dabc%3D%3D@list.com'), ['leave+t=abc==@list.com']);
+      expect(recipientsOf('mailto:bounce+bob+example@list.com'), ['bounce+bob+example@list.com']);
+    });
+
+    test('SHOULD decode an encoded plus WHEN the link is an unsubscribe one', () {
+      expect(recipientsOf('mailto:leave+a%2Bb%3D@list.com', source: MailtoLinkSource.unsubscribe), ['leave+a+b=@list.com']);
     });
   });
 

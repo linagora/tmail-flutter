@@ -619,6 +619,7 @@ void main() {
       ['Công việc']: 'C%C3%B4ng%20vi%E1%BB%87c',
       ['a+b']: 'a%2Bb',
       ['x@y']: 'x%40y',
+      ["d'été (2026)"]: 'd%27%C3%A9t%C3%A9%20%282026%29',
       ['Dự án', 'Công việc']: 'D%E1%BB%B1%20%C3%A1n.C%C3%B4ng%20vi%E1%BB%87c',
     };
 
