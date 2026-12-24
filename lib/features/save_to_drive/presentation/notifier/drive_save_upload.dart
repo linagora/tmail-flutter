@@ -1,3 +1,4 @@
+import 'package:core/presentation/state/failure.dart';
 import 'package:core/utils/app_logger.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -12,6 +13,7 @@ import 'package:tmail_ui_user/features/save_to_drive/domain/state/mint_blob_url_
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/blob_access_providers.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
 import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/domain/entity/workplace_access_mode.dart';
@@ -89,7 +91,7 @@ class DriveAttachmentUploader with InteractorConsumer {
       // consumeInteractor logged it, and an urgent error (re-login) already took over.
       return (
         url: null,
-        end: isUrgentException(failure)
+        end: isUrgentException(failure) && !_isOffline(failure)
             ? const SaveOneSilent()
             : const SaveOneNotStarted(SaveToDriveFailureCause.blobAccess),
       );
@@ -111,6 +113,10 @@ class DriveAttachmentUploader with InteractorConsumer {
       null => (url: null, end: const SaveOneSilent()),
     };
   }
+
+  /// The shared handling shows nothing for a lost network on mobile.
+  bool _isOffline(Object? failure) =>
+      failure is FeatureFailure && failure.exception is NoNetworkError;
 
   ({Uri? url, SaveOneEnd? end}) _notMinted(String why, SaveOneEnd end) {
     logWarning('DriveSaveSession::mint: $why');
