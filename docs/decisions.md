@@ -376,3 +376,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat H. Pham, in linagora/tmail-flutter#5275.
 - Why: these places use fixed day-first or month-first patterns, which gave `07 12月, 03:04 午後` in Japanese.
 - Scope: `japanese_date_pattern.dart`, `japanese_date_locale.dart`, `datetime_extension.dart`, `calendar_event_extension.dart`, `vacation_response_extension.dart`, `received_time_builder.dart`.
+
+## 2026-12-24, [Infra] Drive integration tests start signed in, on a trimmed test stack
+
+- Decision: every Drive integration test except the smoke test starts from an OIDC session and the Save to Drive preference seeded before the app mounts. The smoke test signs in, out and in again through the browser. The test stack starts only the services a test calls, Cozy installs a Mail stub that carries the manifest permissions of the pinned Mail app, and the CI job caches the Drive clones and builds but not the Gradle home.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5376.
+- Why: the browser login and the unused services add to the job runtime without covering more. Cozy scopes the Drive token to the Mail manifest permissions, so the stub keeps them. The Gradle cache takes 2.8 GB of the 10 GB repository quota, the Drive downloads about 18 MB.
+- Scope: `.github/workflows/drive-integration-tests.yaml`, `scripts/drive-integration-test/`, `integration_test/**/drive/**`, `integration_test/utils/drive_session_seed.dart`.
