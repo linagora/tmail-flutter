@@ -6744,5 +6744,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionRequired": "Imposée par le message d'origine",
+  "@restrictedDistributionRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionChipRequired": "Diffusion restreinte, imposée par le message d'origine",
+  "@restrictedDistributionChipRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

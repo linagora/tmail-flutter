@@ -9,6 +9,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:model/email/prefix_email_address.dart';
+import 'package:tmail_ui_user/features/composer/presentation/providers/composer_restricted_distribution_notifier.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/ai_scribe/handle_ai_scribe_in_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/handle_content_height_exceeded_extension.dart';
@@ -536,42 +537,46 @@ class ComposerView extends GetWidget<ComposerController> {
     required FocusNode? nextFocusNode,
     bool isMobile = false,
   }) {
-    return Obx(() => RecipientComposerWidget(
-      prefix: prefix,
-      prefixRootState: controller.prefixRootState.value,
-      fromState: controller.fromRowState,
-      toState: controller.toRecipientState.value,
-      ccState: controller.ccRecipientState.value,
-      bccState: controller.bccRecipientState.value,
-      replyToState: controller.replyToRecipientState.value,
-      listEmailAddress: listEmailAddress,
-      invalidRecipients: controller.invalidRecipients.value,
-      imagePaths: controller.imagePaths,
-      maxWidth: maxWidth,
-      minInputLengthAutocomplete: controller.minInputLengthAutocomplete,
-      controller: textController,
-      focusNode: focusNode,
-      focusNodeKeyboard: focusNodeKeyboard,
-      keyTagEditor: keyTagEditor,
-      isInitial: controller.isInitialRecipient.value,
-      nextFocusNode: nextFocusNode,
-      padding: isMobile
-          ? ComposerStyle.mobileRecipientPadding
-          : ComposerStyle.desktopRecipientPadding,
-      margin: isMobile
-          ? ComposerStyle.mobileRecipientMargin
-          : ComposerStyle.desktopRecipientMargin,
-      onFocusEmailAddressChangeAction: controller.onEmailAddressFocusChange,
-      onUpdateListEmailAddressAction: controller.updateListEmailAddress,
-      onSuggestionEmailAddress: controller.getAutoCompleteSuggestion,
-      onFocusNextAddressAction: controller.handleFocusNextAddressAction,
-      onRemoveDraggableEmailAddressAction: controller.removeDraggableEmailAddress,
-      onEditRecipientAction: controller.onEditRecipient,
-      onClearFocusAction: controller.onClearFocusAction,
-      onAddEmailAddressTypeAction: controller.addEmailAddressType,
-      onDeleteEmailAddressTypeAction: controller.deleteEmailAddressType,
-      onEnableAllRecipientsInputAction: controller.handleEnableRecipientsInputOnMobileAction,
-    ));
+    return Consumer(builder: (_, ref, __) {
+      final canAddRecipients = !ref.watch(composerRestrictedDistributionLockedProvider(controller.composerId));
+      return Obx(() => RecipientComposerWidget(
+        canAddRecipients: canAddRecipients,
+        prefix: prefix,
+        prefixRootState: controller.prefixRootState.value,
+        fromState: controller.fromRowState,
+        toState: controller.toRecipientState.value,
+        ccState: controller.ccRecipientState.value,
+        bccState: controller.bccRecipientState.value,
+        replyToState: controller.replyToRecipientState.value,
+        listEmailAddress: listEmailAddress,
+        invalidRecipients: controller.invalidRecipients.value,
+        imagePaths: controller.imagePaths,
+        maxWidth: maxWidth,
+        minInputLengthAutocomplete: controller.minInputLengthAutocomplete,
+        controller: textController,
+        focusNode: focusNode,
+        focusNodeKeyboard: focusNodeKeyboard,
+        keyTagEditor: keyTagEditor,
+        isInitial: controller.isInitialRecipient.value,
+        nextFocusNode: nextFocusNode,
+        padding: isMobile
+            ? ComposerStyle.mobileRecipientPadding
+            : ComposerStyle.desktopRecipientPadding,
+        margin: isMobile
+            ? ComposerStyle.mobileRecipientMargin
+            : ComposerStyle.desktopRecipientMargin,
+        onFocusEmailAddressChangeAction: controller.onEmailAddressFocusChange,
+        onUpdateListEmailAddressAction: controller.updateListEmailAddress,
+        onSuggestionEmailAddress: controller.getAutoCompleteSuggestion,
+        onFocusNextAddressAction: controller.handleFocusNextAddressAction,
+        onRemoveDraggableEmailAddressAction: controller.removeDraggableEmailAddress,
+        onEditRecipientAction: controller.onEditRecipient,
+        onClearFocusAction: controller.onClearFocusAction,
+        onAddEmailAddressTypeAction: controller.addEmailAddressType,
+        onDeleteEmailAddressTypeAction: controller.deleteEmailAddressType,
+        onEnableAllRecipientsInputAction: controller.handleEnableRecipientsInputOnMobileAction,
+      ));
+    });
   }
 
   Widget _buildMobileFromRow(BuildContext context) {

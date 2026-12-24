@@ -1,3 +1,4 @@
+import 'dart:async';
 
 import 'package:core/presentation/utils/html_transformer/transform_configuration.dart';
 import 'package:core/utils/platform_info.dart';
@@ -12,8 +13,10 @@ import 'package:model/email/email_action_type.dart';
 import 'package:model/extensions/email_extension.dart';
 import 'package:model/extensions/list_attachment_extension.dart';
 import 'package:model/extensions/list_email_content_extension.dart';
+import 'package:tmail_ui_user/features/composer/domain/model/email_answering.dart';
 import 'package:tmail_ui_user/features/composer/domain/state/restore_email_inline_images_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/draft_answering_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_request_read_receipt_flag_for_edit_draft_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_selected_identity_extension.dart';
@@ -36,7 +39,10 @@ extension SetupEmailContentExtension on ComposerController {
         transformConfiguration: _loadsSenderContent(arguments)
             ? TransformConfiguration.forEditAsNewEmail()
             : TransformConfiguration.forEditDraftsEmail(),
-        additionalProperties: Properties({IndividualHeaderIdentifier.identityHeader.value}),
+        additionalProperties: Properties({
+          IndividualHeaderIdentifier.identityHeader.value,
+          EmailAnswering.header.value,
+        }),
       );
     } else if (currentEmailActionType == EmailActionType.editSendingEmail) {
       _loadSendingEmailContent(arguments);
@@ -280,6 +286,7 @@ extension SetupEmailContentExtension on ComposerController {
         identityIdFromHeader: uiState.emailCurrent?.identityIdFromHeader,
       );
       emailContentsViewState.value = Right(uiState);
+      setupAnsweringOfDraft(uiState.emailCurrent);
     } else if (uiState is GetEmailContentFromCacheSuccess) {
       _setupEmailContentState(
         attachments: uiState.attachments,
@@ -289,6 +296,7 @@ extension SetupEmailContentExtension on ComposerController {
         identityIdFromHeader: uiState.emailCurrent.identityIdFromHeader,
       );
       emailContentsViewState.value = Right(uiState);
+      setupAnsweringOfDraft(uiState.emailCurrent);
     } else if (uiState is GetEmailContentFailure) {
       _setEmailContentFailure(uiState);
     } else {

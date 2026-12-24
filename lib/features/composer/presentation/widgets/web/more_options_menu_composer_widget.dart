@@ -98,19 +98,23 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
           ),
         RestrictedDistributionOptionBuilder(
           composerId: composerId,
-          builder: (isRestricted) => _item(
+          builder: (isRestricted, lockReason) => _item(
             key: const Key(UiKeys.composerRestrictedDistributionItem),
             icon: imagePaths.icLock,
             label: appLocalizations.restrictedDistribution,
+            secondaryLabel: lockReason,
             isSelected: isRestricted,
             onTap: toggleRestrictedDistributionAction,
           ),
         ),
         if (_isPrintEnabled)
-          _item(
-            icon: imagePaths.icPrinter,
-            label: appLocalizations.print,
-            onTap: printDraftAction,
+          HiddenWhenRestrictedDistributionRequired(
+            composerId: composerId,
+            child: _item(
+              icon: imagePaths.icPrinter,
+              label: appLocalizations.print,
+              onTap: printDraftAction,
+            ),
           ),
         _item(
           key: const Key(UiKeys.saveDraftPopupItem),
@@ -118,11 +122,14 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
           label: appLocalizations.saveAsDraft,
           onTap: saveToDraftsAction,
         ),
-        _item(
-          key: const Key(UiKeys.saveTemplatePopupItem),
-          icon: imagePaths.icSaveToDraft,
-          label: appLocalizations.saveAsTemplate,
-          onTap: saveToTemplateAction,
+        HiddenWhenRestrictedDistributionRequired(
+          composerId: composerId,
+          child: _item(
+            key: const Key(UiKeys.saveTemplatePopupItem),
+            icon: imagePaths.icSaveToDraft,
+            label: appLocalizations.saveAsTemplate,
+            onTap: saveToTemplateAction,
+          ),
         ),
         _item(
           icon: imagePaths.icDeleteMailbox,
@@ -140,6 +147,7 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
     Key? key,
     required String icon,
     required String label,
+    String? secondaryLabel,
     required VoidCallback onTap,
     bool? isSelected,
     Color color = MobileAppBarComposerWidgetStyle.popupItemIconColor,
@@ -148,6 +156,7 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
       key: key,
       iconAction: icon,
       nameAction: label,
+      secondaryName: secondaryLabel,
       colorIcon: color,
       styleName: color == AppColor.redFF3347
           ? MobileAppBarComposerWidgetStyle.popupItemTextStyle.copyWith(color: color)

@@ -2726,5 +2726,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionRequired": "Richiesta dal messaggio originale",
+  "@restrictedDistributionRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionChipRequired": "Diffusione limitata, richiesta dal messaggio originale",
+  "@restrictedDistributionChipRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

@@ -6471,5 +6471,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionRequired": "Эх захидлаар шаардсан",
+  "@restrictedDistributionRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionChipRequired": "Хязгаарлагдмал түгээлт, эх захидлаар шаардсан",
+  "@restrictedDistributionChipRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

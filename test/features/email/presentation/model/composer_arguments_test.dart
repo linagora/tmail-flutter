@@ -1,5 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email_header.dart';
+import 'package:tmail_ui_user/features/composer/domain/model/email_answering.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/composer_arguments.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/data/model/composer_cache.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/data/model/composer_persistent_cache.dart';
@@ -47,6 +50,26 @@ void main() {
       final arguments = restoredFrom(ComposerPersistentCache(email: noSender, isSendingAnonymously: false));
 
       expect(arguments.isSendingAnonymously, isFalse);
+    });
+  });
+
+  group('answering:', () {
+    final answering = EmailAnswering(EmailAnswering.answeredKeyword, EmailId(Id('answered-1')));
+    final answer = Email(headers: {EmailHeader(EmailAnswering.headerName, answering.headerValue)});
+
+    test('SHOULD restore what a browser composer answers', () {
+      expect(ComposerArguments.fromSessionStorageBrowser(ComposerCache(email: answer)).answering, answering);
+    });
+
+    test('SHOULD restore what a persisted composer answers', () {
+      expect(ComposerArguments.fromComposerPersistentCache(ComposerPersistentCache(email: answer)).answering, answering);
+    });
+
+    test('SHOULD keep or replace what it answers WHEN copied', () {
+      final arguments = ComposerArguments(answering: answering);
+
+      expect(arguments.copyWith(subject: 'subject').answering, answering);
+      expect(arguments.copyWith(answering: EmailAnswering.unknown).answering, EmailAnswering.unknown);
     });
   });
 }

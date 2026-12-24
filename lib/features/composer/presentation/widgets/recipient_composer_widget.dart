@@ -88,6 +88,9 @@ class RecipientComposerWidget extends StatefulWidget {
   /// belong to.
   final Set<String> invalidRecipients;
 
+  /// False when answering a restricted email: recipients can only be removed.
+  final bool canAddRecipients;
+
   const RecipientComposerWidget({
     super.key,
     required this.prefix,
@@ -95,6 +98,7 @@ class RecipientComposerWidget extends StatefulWidget {
     required this.imagePaths,
     required this.maxWidth,
     this.invalidRecipients = const {},
+    this.canAddRecipients = true,
     this.minInputLengthAutocomplete = AppConfig.defaultMinInputLengthAutocomplete,
     @visibleForTesting this.isTestingForWeb = false,
     this.toState = PrefixRecipientState.disabled,
@@ -206,13 +210,14 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
                     length: _currentListEmailAddress.length,
                     controller: widget.controller,
                     focusNode: widget.focusNode,
+                    enabled: widget.canAddRecipients,
                     enableBorder: _isDragging,
                     borderRadius: RecipientComposerWidgetStyle.enableBorderRadius,
                     enableBorderColor: RecipientComposerWidgetStyle.enableBorderColor,
                     focusedBorderColor: _isDragging
                         ? RecipientComposerWidgetStyle.enableBorderColor
                         : null,
-                    autofocus: PlatformInfo.isWeb
+                    autofocus: PlatformInfo.isWeb && widget.canAddRecipients
                         ? widget.prefix != PrefixEmailAddress.to &&
                         _currentListEmailAddress.isEmpty
                         : false,
@@ -269,6 +274,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
                         isMobile: isMobileResponsive,
                         onDeleteTagAction: (emailAddress) => _handleDeleteTagAction.call(emailAddress, stateSetter),
                         onEditRecipientAction: widget.onEditRecipientAction,
+                        canEditRecipient: widget.canAddRecipients,
                         onClearFocusAction: widget.onClearFocusAction,
                       );
                     },
@@ -299,7 +305,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
                         suggestionValid: suggestionValid,
                         highlight: highlight,
                         onSelectedAction: (emailAddress) {
-                          if (!_isDuplicatedRecipient(emailAddress.emailAddress)) {
+                          if (widget.canAddRecipients && !_isDuplicatedRecipient(emailAddress.emailAddress)) {
                             stateSetter(() => _currentListEmailAddress.add(emailAddress));
                           }
                           _updateListEmailAddressAction();
@@ -309,6 +315,8 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
                       );
                     },
                   );
+
+                  if (!widget.canAddRecipients) return tagEditor;
 
                   return DragTarget<DraggableEmailAddress>(
                     builder: (context, candidateData, rejectedData) {
@@ -373,7 +381,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
           margin: RecipientComposerWidgetStyle.recipientMargin,
           onTapActionCallback: () => widget.onAddEmailAddressTypeAction?.call(PrefixEmailAddress.from),
         ),
-      if (widget.toState == PrefixRecipientState.disabled)
+      if (_offersField(widget.toState))
         TMailButtonWidget.fromText(
           key: Key('prefix_${widget.prefix.name}_recipient_to_button'),
           text: AppLocalizations.of(context).to_email_address_prefix,
@@ -383,7 +391,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
           margin: RecipientComposerWidgetStyle.recipientMargin,
           onTapActionCallback: () => widget.onAddEmailAddressTypeAction?.call(PrefixEmailAddress.to),
         ),
-      if (widget.ccState == PrefixRecipientState.disabled)
+      if (_offersField(widget.ccState))
         TMailButtonWidget.fromText(
           key: Key('prefix_${widget.prefix.name}${UiKeys.recipientCcButtonSuffix}'),
           text: AppLocalizations.of(context).cc_email_address_prefix,
@@ -393,7 +401,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
           margin: RecipientComposerWidgetStyle.recipientMargin,
           onTapActionCallback: () => widget.onAddEmailAddressTypeAction?.call(PrefixEmailAddress.cc),
         ),
-      if (widget.bccState == PrefixRecipientState.disabled)
+      if (_offersField(widget.bccState))
         TMailButtonWidget.fromText(
           key: Key('prefix_${widget.prefix.name}_recipient_bcc_button'),
           text: AppLocalizations.of(context).bcc_email_address_prefix,
@@ -403,7 +411,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
           margin: RecipientComposerWidgetStyle.recipientMargin,
           onTapActionCallback: () => widget.onAddEmailAddressTypeAction?.call(PrefixEmailAddress.bcc),
         ),
-      if (widget.replyToState == PrefixRecipientState.disabled)
+      if (_offersField(widget.replyToState))
         TMailButtonWidget.fromText(
           key: Key('prefix_${widget.prefix.name}_recipient_reply_to_button'),
           text: AppLocalizations.of(context).reply_to_email_address_prefix,
@@ -415,6 +423,10 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
         ),
     ];
   }
+
+  // From stays offered while recipients cannot be added: it is not a recipient.
+  bool _offersField(PrefixRecipientState state) =>
+      widget.canAddRecipients && state == PrefixRecipientState.disabled;
 
   bool _isShowExpandButton(bool isMobileResponsive) {
     final onlyCcEnabled = widget.toState == PrefixRecipientState.disabled &&
@@ -553,7 +565,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
     SuggestionEmailAddress suggestionEmailAddress,
     StateSetter stateSetter
   ) {
-    if (!_isDuplicatedRecipient(suggestionEmailAddress.emailAddress.emailAddress)) {
+    if (widget.canAddRecipients && !_isDuplicatedRecipient(suggestionEmailAddress.emailAddress.emailAddress)) {
       stateSetter(() => _currentListEmailAddress.add(suggestionEmailAddress.emailAddress));
       _updateListEmailAddressAction();
     }
@@ -565,6 +577,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
   ) => _createMailTag(value, stateSetter);
 
   void _createMailTag(String value, StateSetter stateSetter) {
+    if (!widget.canAddRecipients) return;
     final valueTrimmed = value.trim();
     final namedAddresses = StringConvert.extractNamedAddresses(valueTrimmed);
     if (namedAddresses.isNotEmpty) {
@@ -656,6 +669,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
   }
 
   void _onEmailAddressReceived(String input, StateSetter stateSetter) {
+    if (!widget.canAddRecipients) return;
     final emailAddressRecord = _generateEmailAddressFromString(input);
     if (!_isDuplicatedRecipient(emailAddressRecord.$1)) {
       stateSetter(() => _currentListEmailAddress.add(emailAddressRecord.$2));

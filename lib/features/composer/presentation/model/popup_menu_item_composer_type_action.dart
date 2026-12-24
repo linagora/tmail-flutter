@@ -9,13 +9,19 @@ class PopupMenuItemComposerTypeAction
         ComposerActionType> {
   final AppLocalizations appLocalizations;
   final ImagePaths imagePaths;
+  final String? restrictedDistributionLockReason;
 
   PopupMenuItemComposerTypeAction(
     super.action,
     super.selectedActions,
     this.appLocalizations,
-    this.imagePaths,
-  );
+    this.imagePaths, {
+    this.restrictedDistributionLockReason,
+  });
+
+  @override
+  String? get actionSecondaryName =>
+      action == ComposerActionType.restrictedDistribution ? restrictedDistributionLockReason : null;
 
   @override
   String get actionIcon => action.getContextMenuIcon(imagePaths);

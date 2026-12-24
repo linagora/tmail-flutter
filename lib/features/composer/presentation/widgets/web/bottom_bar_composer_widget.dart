@@ -238,10 +238,11 @@ class BottomBarComposerWidget extends StatelessWidget {
                 ),
               RestrictedDistributionOptionBuilder(
                 composerId: composerId,
-                builder: (isRestricted) => PopupItemWidget(
+                builder: (isRestricted, lockReason) => PopupItemWidget(
                   key: const Key(UiKeys.composerRestrictedDistributionItem),
                   iconAction: imagePaths.icLock,
                   nameAction: AppLocalizations.of(context).restrictedDistribution,
+                  secondaryName: lockReason,
                   styleName: BottomBarComposerWidgetStyle.popupItemTextStyle,
                   padding: BottomBarComposerWidgetStyle.popupItemPadding,
                   colorIcon: BottomBarComposerWidgetStyle.iconColor,
@@ -254,28 +255,34 @@ class BottomBarComposerWidget extends StatelessWidget {
                 ),
               ),
               if (_isPrintEnabled)
-                PopupItemWidget(
-                  iconAction: imagePaths.icPrinter,
-                  nameAction: AppLocalizations.of(context).print,
+                HiddenWhenRestrictedDistributionRequired(
+                  composerId: composerId,
+                  child: PopupItemWidget(
+                    iconAction: imagePaths.icPrinter,
+                    nameAction: AppLocalizations.of(context).print,
+                    colorIcon: BottomBarComposerWidgetStyle.iconColor,
+                    styleName: BottomBarComposerWidgetStyle.popupItemTextStyle,
+                    padding: BottomBarComposerWidgetStyle.popupItemPadding,
+                    onCallbackAction: () {
+                      menuMoreOptionController.hideMenu();
+                      printDraftAction();
+                    },
+                  ),
+                ),
+              HiddenWhenRestrictedDistributionRequired(
+                composerId: composerId,
+                child: PopupItemWidget(
+                  key: const Key(UiKeys.saveTemplatePopupItem),
+                  iconAction: imagePaths.icSaveToDraft,
+                  nameAction: AppLocalizations.of(context).saveAsTemplate,
                   colorIcon: BottomBarComposerWidgetStyle.iconColor,
                   styleName: BottomBarComposerWidgetStyle.popupItemTextStyle,
                   padding: BottomBarComposerWidgetStyle.popupItemPadding,
                   onCallbackAction: () {
                     menuMoreOptionController.hideMenu();
-                    printDraftAction();
+                    saveAsTemplateAction();
                   },
                 ),
-              PopupItemWidget(
-                key: const Key(UiKeys.saveTemplatePopupItem),
-                iconAction: imagePaths.icSaveToDraft,
-                nameAction: AppLocalizations.of(context).saveAsTemplate,
-                colorIcon: BottomBarComposerWidgetStyle.iconColor,
-                styleName: BottomBarComposerWidgetStyle.popupItemTextStyle,
-                padding: BottomBarComposerWidgetStyle.popupItemPadding,
-                onCallbackAction: () {
-                  menuMoreOptionController.hideMenu();
-                  saveAsTemplateAction();
-                },
               ),
             ],
             arrangeAsList: true,

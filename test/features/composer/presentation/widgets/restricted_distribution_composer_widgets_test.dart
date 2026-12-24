@@ -1,18 +1,27 @@
 import 'package:core/presentation/extensions/composer_attachment_extension_registry.dart';
 import 'package:core/presentation/resources/image_paths.dart';
+import 'package:core/presentation/utils/responsive_utils.dart';
+import 'package:core/utils/platform_info.dart';
 import 'package:custom_pop_up_menu/custom_pop_up_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
+import 'package:model/email/prefix_email_address.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_menu_overlay_widget.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_item_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/composer_attachment_extension_registry_provider.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/composer_restricted_distribution_notifier.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tablet_bottom_bar_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_tag_item_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_composer_chip.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_option_builder.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/bottom_bar_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/web/more_options_menu_composer_widget.dart';
 import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
 
@@ -25,10 +34,12 @@ void main() {
   late ProviderContainer container;
   late CustomPopupMenuController menuController;
   late int toggleCount;
+  late List<String> actions;
 
   ProviderContainer createContainer({
     required RestrictedDistributionStatus status,
     bool isRestricted = false,
+    bool isRequired = false,
   }) {
     final created = ProviderContainer(
       overrides: [
@@ -39,11 +50,13 @@ void main() {
       ],
     );
     created.read(composerRestrictedDistributionProvider(_composerId).notifier).set(isRestricted);
+    created.read(composerRestrictedDistributionRequiredProvider(_composerId).notifier).set(isRequired);
     return created;
   }
 
   setUp(() {
     toggleCount = 0;
+    actions = [];
     menuController = CustomPopupMenuController();
     container = createContainer(status: RestrictedDistributionStatus.off);
   });
@@ -53,9 +66,13 @@ void main() {
     menuController.dispose();
   });
 
-  void useContainer({required RestrictedDistributionStatus status, bool isRestricted = false}) {
+  void useContainer({
+    required RestrictedDistributionStatus status,
+    bool isRestricted = false,
+    bool isRequired = false,
+  }) {
     container.dispose();
-    container = createContainer(status: status, isRestricted: isRestricted);
+    container = createContainer(status: status, isRestricted: isRestricted, isRequired: isRequired);
   }
 
   Future<void> pump(WidgetTester tester, Widget child) async {
@@ -65,6 +82,38 @@ void main() {
     ));
     await tester.pumpAndSettle();
   }
+
+  void enablePrint() {
+    PlatformInfo.isTestingForWeb = true;
+    PlatformInfo.isTestingForCanvasKit = true;
+    addTearDown(() {
+      PlatformInfo.isTestingForWeb = false;
+      PlatformInfo.isTestingForCanvasKit = false;
+    });
+  }
+
+  testWidgets('should offer the hidden actions again WHEN the account lacks the dr label', (tester) async {
+    useContainer(status: RestrictedDistributionStatus.off, isRestricted: true, isRequired: true);
+
+    await pump(tester, const HiddenWhenRestrictedDistributionRequired(composerId: _composerId, child: Text('Print')));
+
+    expect(find.text('Print'), findsOneWidget);
+  });
+
+  testWidgets('should not let a recipient be edited WHEN recipients cannot be added', (tester) async {
+    Get.put(ResponsiveUtils());
+    addTearDown(Get.reset);
+
+    await pump(tester, RecipientComposerWidget(
+      prefix: PrefixEmailAddress.to,
+      listEmailAddress: [EmailAddress('test1', 'test1@example.com')],
+      imagePaths: ImagePaths(),
+      maxWidth: 360,
+      canAddRecipients: false,
+    ));
+
+    expect(tester.widget<RecipientTagItemWidget>(find.byType(RecipientTagItemWidget)).canEditRecipient, isFalse);
+  });
 
   group('RestrictedDistributionComposerChip', () {
     testWidgets('should not show the chip while the option is off', (tester) async {
@@ -105,6 +154,15 @@ void main() {
       await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
 
       expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsNothing);
+    });
+
+    testWidgets('should tell the restriction is required WHEN answering a restricted email', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+
+      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+
+      expect(find.text('Restricted distribution, required by the original message'), findsOneWidget);
+      expect(find.text('Restricted distribution'), findsNothing);
     });
 
     testWidgets('should follow the flag of its own composer only', (tester) async {
@@ -171,11 +229,11 @@ void main() {
   });
 
   group('BottomBarComposerWidget', () {
-    Widget bar() => BottomBarComposerWidget(
+    Widget bar({bool isEmailChanged = false}) => BottomBarComposerWidget(
       composerId: _composerId,
       imagePaths: ImagePaths(),
       isCodeViewEnabled: false,
-      isEmailChanged: false,
+      isEmailChanged: isEmailChanged,
       isFormattingOptionsEnabled: false,
       hasReadReceipt: false,
       isMarkAsImportant: false,
@@ -188,15 +246,15 @@ void main() {
       sendMessageAction: () {},
       toggleCodeViewAction: () {},
       toggleRequestReadReceiptAction: () {},
-      printDraftAction: () {},
+      printDraftAction: () => actions.add('print'),
       toggleMarkAsImportantAction: () {},
       toggleRestrictedDistributionAction: () => toggleCount++,
-      saveAsTemplateAction: () {},
+      saveAsTemplateAction: () => actions.add('template'),
       onOpenInsertLink: () {},
     );
 
-    Future<void> openMoreMenu(WidgetTester tester) async {
-      await pump(tester, bar());
+    Future<void> openMoreMenu(WidgetTester tester, {bool isEmailChanged = false}) async {
+      await pump(tester, bar(isEmailChanged: isEmailChanged));
       await tester.tap(find.byType(PopupMenuOverlayWidget));
       await tester.pumpAndSettle();
     }
@@ -233,6 +291,100 @@ void main() {
       await openMoreMenu(tester);
 
       expect(find.byKey(_optionKey), findsNothing);
+    });
+
+    testWidgets('should show the option checked with its reason and no template WHEN it is required', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+      await openMoreMenu(tester);
+
+      final option = tester.widget<PopupItemWidget>(find.byKey(_optionKey));
+      expect(option.isSelected, isTrue);
+      expect(option.nameAction, 'Restricted distribution');
+      expect(option.secondaryName, 'Required by the original message');
+      expect(find.text('Required by the original message'), findsOneWidget);
+      expect(find.byKey(const Key(UiKeys.saveTemplatePopupItem)), findsNothing);
+    });
+
+    testWidgets('should not toggle the option WHEN it is required', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+      await openMoreMenu(tester);
+
+      await tester.tap(find.byKey(_optionKey), warnIfMissed: false);
+      await tester.pump();
+
+      expect(toggleCount, 0);
+      expect(tester.getSemantics(find.byKey(_optionKey)), isSemantics(isEnabled: false, hasEnabledState: true));
+    });
+
+    testWidgets('should print and save as template WHEN the restriction is not required', (tester) async {
+      enablePrint();
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true);
+      await openMoreMenu(tester, isEmailChanged: true);
+      await tester.tap(find.text('Print'));
+      await tester.pumpAndSettle();
+      await openMoreMenu(tester, isEmailChanged: true);
+      await tester.tap(find.byKey(const Key(UiKeys.saveTemplatePopupItem)));
+      await tester.pumpAndSettle();
+
+      expect(actions, ['print', 'template']);
+    });
+
+    testWidgets('should offer neither print nor template WHEN the restriction is required', (tester) async {
+      enablePrint();
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+      await openMoreMenu(tester, isEmailChanged: true);
+
+      expect(find.byKey(_optionKey), findsOneWidget);
+      expect(find.text('Print'), findsNothing);
+      expect(find.byKey(const Key(UiKeys.saveTemplatePopupItem)), findsNothing);
+    });
+  });
+
+  group('MoreOptionsMenuComposerWidget', () {
+    Future<void> openMenu(WidgetTester tester) async {
+      await pump(tester, MoreOptionsMenuComposerWidget(
+        imagePaths: ImagePaths(),
+        menuController: menuController,
+        overflowMenuItems: const [],
+        isCodeViewEnabled: false,
+        hasRequestReadReceipt: false,
+        isMarkAsImportant: false,
+        isEmailChanged: true,
+        toggleCodeViewAction: () {},
+        toggleRequestReadReceiptAction: () {},
+        printDraftAction: () => actions.add('print'),
+        saveToDraftsAction: () {},
+        saveToTemplateAction: () => actions.add('template'),
+        deleteComposerAction: () {},
+        toggleMarkAsImportantAction: () {},
+        composerId: _composerId,
+        toggleRestrictedDistributionAction: () => toggleCount++,
+      ));
+      await tester.tap(find.byKey(const Key(UiKeys.composerMoreButton)));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('should print and save as template WHEN the restriction is not required', (tester) async {
+      enablePrint();
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true);
+      await openMenu(tester);
+      await tester.tap(find.text('Print'));
+      await tester.pumpAndSettle();
+      await openMenu(tester);
+      await tester.tap(find.byKey(const Key(UiKeys.saveTemplatePopupItem)));
+      await tester.pumpAndSettle();
+
+      expect(actions, ['print', 'template']);
+    });
+
+    testWidgets('should tell why the option stays on and offer neither print nor template WHEN the restriction is required', (tester) async {
+      enablePrint();
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+      await openMenu(tester);
+
+      expect(tester.widget<PopupItemWidget>(find.byKey(_optionKey)).secondaryName, 'Required by the original message');
+      expect(find.text('Print'), findsNothing);
+      expect(find.byKey(const Key(UiKeys.saveTemplatePopupItem)), findsNothing);
     });
   });
 
@@ -271,6 +423,13 @@ void main() {
       await pump(tester, bar());
 
       expect(find.byKey(_optionKey), findsOneWidget);
+    });
+
+    testWidgets('should tell why the option stays on WHEN it is required', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
+      await pump(tester, bar());
+
+      expect(find.byTooltip('Restricted distribution, required by the original message'), findsOneWidget);
     });
   });
 }

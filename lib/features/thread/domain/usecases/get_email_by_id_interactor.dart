@@ -26,11 +26,12 @@ class GetEmailByIdInteractor {
     {
       Properties? properties,
       PresentationMailbox? mailboxContain,
+      bool skipCache = false,
     }
   ) async* {
     try {
       yield Right<Failure, Success>(GetEmailByIdLoading());
-      if (PlatformInfo.isMobile) {
+      if (PlatformInfo.isMobile && !skipCache) {
         yield* _getStoredEmail(session, accountId, emailId, properties: properties);
       } else {
         yield* _getEmailByIdFromServer(

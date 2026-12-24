@@ -138,6 +138,8 @@ class WebComposerReloadSnapshotBuilder {
       isMarkAsImportant: _controller.isMarkAsImportant.value,
       isSendingAnonymously: _controller.sendAnonymouslyToCache,
       isRestrictedDistribution: _controller.isRestrictedDistribution,
+      isRestrictedDistributionRequired: _controller.isRestrictedDistributionRequired,
+      answering: _controller.answering,
       identity: identity,
       attachments: _controller.uploadController.attachmentsUploaded,
       draftsMailboxId: _controller.getDraftMailboxIdForComposer(),
