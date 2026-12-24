@@ -13,10 +13,12 @@ void main() {
   const taskId = 42;
 
   late List<String> events;
+  Object? endArguments;
 
   setUp(() {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     events = [];
+    endArguments = null;
     messenger.setMockMethodCallHandler(channel, (call) async {
       events.add(call.method);
       switch (call.method) {
@@ -24,7 +26,7 @@ void main() {
           expect(call.arguments, containsPair('name', 'Drive upload'));
           return taskId;
         case 'end':
-          expect(call.arguments, {'id': taskId});
+          endArguments = call.arguments;
           return null;
         default:
           fail('Unexpected channel method ${call.method}');
@@ -56,6 +58,7 @@ void main() {
 
     expect(value, 'saved');
     expect(events, ['begin', 'body', 'end']);
+    expect(endArguments, {'id': taskId});
   });
 
   test('ends the native task when the body throws', () async {

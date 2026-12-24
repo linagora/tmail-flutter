@@ -155,10 +155,11 @@ void _backgroundWatchTests() {
     _changeState(AppLifecycleState.hidden);
     expect(watch.wasBackgrounded(), isTrue);
     expect(stoppedWatch.wasBackgrounded(), isFalse);
-    watch.stop();
 
     _changeState(AppLifecycleState.inactive);
     _changeState(AppLifecycleState.resumed);
+    expect(watch.wasBackgrounded(), isTrue);
+    watch.stop();
     expect(tester.takeException(), isNull);
   });
 }
