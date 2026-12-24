@@ -1,9 +1,11 @@
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:labels/model/label.dart';
+import 'package:tmail_ui_user/features/labels/presentation/widgets/add_label_to_email_modal.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/choose_label_modal.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_item_context_menu.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_list_context_menu.dart';
@@ -32,6 +34,7 @@ Future<void> _pump(WidgetTester tester, Widget child) async {
 void main() {
   _testLabelListContextMenu();
   _testChooseLabelModal();
+  _testAddLabelToEmailModal();
 }
 
 void _testLabelListContextMenu() {
@@ -98,5 +101,23 @@ void _testChooseLabelModal() {
         expect(find.text('Restricted'), findsNothing);
       },
     );
+  });
+}
+
+void _testAddLabelToEmailModal() {
+  testWidgets('AddLabelToEmailModal should not offer the restricted label', (tester) async {
+    Get.put<ImagePaths>(_imagePaths);
+    addTearDown(Get.reset);
+
+    await _pump(tester, AddLabelToEmailModal(
+      labels: [_workLabel, _restrictedLabel('dr')],
+      emailLabels: const [],
+      emailIds: const [],
+      onAddLabelToEmailsCallback: (_, __, ___) {},
+      onCreateANewLabelAction: () {},
+    ));
+
+    expect(find.text('Work'), findsOneWidget);
+    expect(find.text('Restricted'), findsNothing);
   });
 }
