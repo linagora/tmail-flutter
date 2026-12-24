@@ -571,6 +571,24 @@ void main() {
       );
     });
 
+    test('a renewal with no answer names the connection failure', () async {
+      final repository = _FakeWorkplaceRepository([
+        'token-1',
+        DioException(
+          requestOptions: RequestOptions(path: ''),
+          type: DioExceptionType.connectionTimeout,
+        ),
+      ]);
+      final mode = await modeOf(makeRunner(repository: repository));
+
+      await expectLater(
+        mode.lease.renew('token-1'),
+        throwsA(isA<WorkplaceTokenUnavailableException>().having(
+          (e) => e.reason, 'reason', contains('connectionTimeout'),
+        )),
+      );
+    });
+
     test('a blank exchanged token is not stored', () async {
       final repository = _FakeWorkplaceRepository([' ', 'token-2']);
       final runner = makeRunner(repository: repository);

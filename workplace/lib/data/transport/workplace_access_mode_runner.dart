@@ -125,7 +125,7 @@ class WorkplaceAccessModeRunner {
       // must not read as Drive's answer to that request.
       Error.throwWithStackTrace(
         WorkplaceTokenUnavailableException(
-          'Drive access token exchange failed (${error.response?.statusCode})',
+          'Drive access token exchange failed (${error.response?.statusCode ?? error.type.name})',
         ),
         stackTrace,
       );
