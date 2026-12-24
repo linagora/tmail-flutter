@@ -227,6 +227,9 @@ class DriveSaveSession extends _$DriveSaveSession {
         () async {
           final end = await _uploader.upload(target, fileCancel, run);
           backgrounded = watch.wasBackgrounded();
+          if (expired && _isStoppedUnsent(end)) {
+            return const SaveOneNotStarted(SaveToDriveFailureCause.unreachable);
+          }
           return _unconfirmedIfBackgrounded(end, backgrounded);
         },
         onExpire: () {
@@ -239,6 +242,12 @@ class DriveSaveSession extends _$DriveSaveSession {
       watch.stop();
       unlink();
     }
+  }
+
+  /// Cut before anything was sent. When iOS did it, the user needs a cause.
+  bool _isStoppedUnsent(SaveOneEnd end) {
+    final outcome = end.outcome;
+    return outcome is DriveUploadNotSaved && outcome.reason == DriveNotSavedReason.stopped;
   }
 
   /// An error Drive reports after the app left the foreground may come from the cut:

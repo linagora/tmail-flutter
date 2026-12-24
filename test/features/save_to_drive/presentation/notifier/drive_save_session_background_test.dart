@@ -174,12 +174,26 @@ void main() {
       final l = AppLocalizations();
       final counts = dispatched
           ? '${l.saveRunNotConfirmed(1)}. ${l.couldNotConfirmTheSave}'
-          : l.saveRunNotSaved(1);
+          : '${l.saveRunNotSaved(1)}. ${l.couldNotReachDrive}';
       expect(find.text('${l.saveRunSaved(1)}, $counts'), findsOneWidget);
       container.dispose();
       await tester.pump(const Duration(seconds: 10));
     });
   }
+
+  savingTest('a single file that expires before dispatch says Drive could not be reached', (tester) async {
+    await host(tester);
+    client.firstCancellationOutcome = stopped;
+    session.saveOne(first);
+    await tester.pump(Duration.zero);
+
+    background.expire();
+    await tester.pump(Duration.zero);
+    foreground.complete();
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppLocalizations().couldNotReachDrive), findsOneWidget);
+  });
 
   test('an upload timeout waits for foreground without background expiry', () async {
     client.outcomes['a'] = Future.value(

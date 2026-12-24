@@ -383,3 +383,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5360.
 - Why: a visible app keeps running, so waiting for focus would stall the queue until the user taps the app.
 - Scope: `foreground_gate_provider.dart`, ADR-0120, ADR-0121.
+
+## 2026-12-24, [UX] A Drive save iOS cuts before sending says Drive could not be reached
+
+- Decision: when iOS background time runs out before the data is sent, the file ends as not saved with "Could not reach Drive". A cut after the data was sent ends it as not confirmed. Details in ADR-0120.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5360.
+- Why: the user stopped nothing, so the failure needs a message.
+- Scope: `drive_save_session_notifier.dart`, ADR-0120.
