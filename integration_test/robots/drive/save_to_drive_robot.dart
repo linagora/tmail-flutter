@@ -123,6 +123,12 @@ class SaveToDriveRobot extends CoreRobot {
   /// The toast that ends a Save all run: each file takes several seconds, so it comes after all of them.
   Future<void> waitForRunToast(String text) => $(text).waitUntilVisible(timeout: TestTimeouts.long);
 
+  /// A toast left by an earlier case would pass for the one the next run shows.
+  Future<void> waitForToastGone(String text) => waitForCondition(() async {
+    await $.pump();
+    return !$(text).exists;
+  }, reason: 'Expected the toast to go: $text');
+
   /// The Organize pill rides the toast that ends a save run.
   Future<void> tapOrganize() => _tap($(_labels.organize));
 

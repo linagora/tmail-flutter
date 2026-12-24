@@ -61,6 +61,7 @@ class SaveAllScenario extends SaveToDriveE2eScenario {
     await _gate.reset();
     final move = await _gate.add(DriveGateRules.moveIntent({}));
     final files = await openCaseEmailWith('m4-h2', _parts);
+    await driveRobot.waitForToastGone(_labels.savedToTwakeDrive);
     await driveRobot.saveAll();
     await driveRobot.waitForRunToast(_labels.savedToTwakeDrive);
     await driveRobot.tapOrganize();
