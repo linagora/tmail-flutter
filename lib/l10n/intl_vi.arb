@@ -6685,6 +6685,58 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "saveRunSaved": "{count,plural, =1{Đã lưu {count}}other{Đã lưu {count}}}",
+  "@saveRunSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotSaved": "{count,plural, =1{Chưa lưu được {count}}other{Chưa lưu được {count}}}",
+  "@saveRunNotSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotConfirmed": "{count,plural, =1{Chưa xác nhận {count}}other{Chưa xác nhận {count}}}",
+  "@saveRunNotConfirmed": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "otherDevicesWillNotShowSaved": "{count,plural, =1{Các thiết bị khác sẽ không hiển thị tệp này là đã lưu}other{Các thiết bị khác sẽ không hiển thị các tệp này là đã lưu}}",
+  "@otherDevicesWillNotShowSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveAllToDrive": "Lưu tất cả vào Drive",
+  "@saveAllToDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "stopSaving": "Dừng lưu",
+  "@stopSaving": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "savingToTwakeDrive": "Đang lưu vào Twake Drive",
   "@savingToTwakeDrive": {
     "type": "text",

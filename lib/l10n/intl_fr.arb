@@ -6679,6 +6679,58 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "saveRunSaved": "{count,plural, =1{{count} enregistré}other{{count} enregistrés}}",
+  "@saveRunSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotSaved": "{count,plural, =1{{count} non enregistré}other{{count} non enregistrés}}",
+  "@saveRunNotSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotConfirmed": "{count,plural, =1{{count} non confirmé}other{{count} non confirmés}}",
+  "@saveRunNotConfirmed": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "otherDevicesWillNotShowSaved": "{count,plural, =1{Les autres appareils ne l'afficheront pas comme enregistré}other{Les autres appareils ne les afficheront pas comme enregistrés}}",
+  "@otherDevicesWillNotShowSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveAllToDrive": "Tout enregistrer dans Drive",
+  "@saveAllToDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "stopSaving": "Arrêter l'enregistrement",
+  "@stopSaving": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "savingToTwakeDrive": "Enregistrement dans Twake Drive",
   "@savingToTwakeDrive": {
     "type": "text",

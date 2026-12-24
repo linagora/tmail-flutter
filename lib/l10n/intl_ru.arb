@@ -6697,6 +6697,58 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "saveRunSaved": "{count,plural, =1{Сохранено: {count}}other{Сохранено: {count}}}",
+  "@saveRunSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotSaved": "{count,plural, =1{Не сохранено: {count}}other{Не сохранено: {count}}}",
+  "@saveRunNotSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotConfirmed": "{count,plural, =1{Не подтверждено: {count}}other{Не подтверждено: {count}}}",
+  "@saveRunNotConfirmed": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "otherDevicesWillNotShowSaved": "{count,plural, =1{На других устройствах этот файл не будет отображаться как сохранённый}other{На других устройствах эти файлы не будут отображаться как сохранённые}}",
+  "@otherDevicesWillNotShowSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveAllToDrive": "Сохранить всё в Drive",
+  "@saveAllToDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "stopSaving": "Остановить сохранение",
+  "@stopSaving": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "savingToTwakeDrive": "Сохранение в Twake Drive",
   "@savingToTwakeDrive": {
     "type": "text",

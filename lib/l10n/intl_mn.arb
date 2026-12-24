@@ -6324,6 +6324,58 @@
     "placeholders_order": [],
     "placeholders": {}
   },
+  "saveRunSaved": "{count,plural, =1{{count} хадгалагдсан}other{{count} хадгалагдсан}}",
+  "@saveRunSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotSaved": "{count,plural, =1{{count} хадгалагдаагүй}other{{count} хадгалагдаагүй}}",
+  "@saveRunNotSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveRunNotConfirmed": "{count,plural, =1{{count} баталгаажаагүй}other{{count} баталгаажаагүй}}",
+  "@saveRunNotConfirmed": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "otherDevicesWillNotShowSaved": "{count,plural, =1{Бусад төхөөрөмж үүнийг хадгалагдсан гэж харуулахгүй}other{Бусад төхөөрөмж тэдгээрийг хадгалагдсан гэж харуулахгүй}}",
+  "@otherDevicesWillNotShowSaved": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
+  },
+  "saveAllToDrive": "Drive-д бүгдийг хадгалах",
+  "@saveAllToDrive": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "stopSaving": "Хадгалахыг зогсоох",
+  "@stopSaving": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
   "savingToTwakeDrive": "Twake Drive-д хадгалж байна",
   "@savingToTwakeDrive": {
     "type": "text",
