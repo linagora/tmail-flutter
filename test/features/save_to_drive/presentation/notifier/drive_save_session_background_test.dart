@@ -26,7 +26,7 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
-import 'package:workplace/data/transport/workplace_access_session.dart';
+import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
@@ -287,7 +287,7 @@ class _CancellableUploadClient extends FakeDriveIntentClient {
 
   @override
   Future<DriveUploadOutcome> upload(
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     DriveUploadRequest request, {
     DriveIntentCancelSignal? cancel,
@@ -298,6 +298,6 @@ class _CancellableUploadClient extends FakeDriveIntentClient {
     if (fileSignals.length == 1 && outcome != null) {
       outcomes[request.reference.blobId] = signal.whenCancelled.then((_) => outcome);
     }
-    return super.upload(session, platformUrl, request, cancel: cancel);
+    return super.upload(accessMode, platformUrl, request, cancel: cancel);
   }
 }

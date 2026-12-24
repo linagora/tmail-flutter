@@ -23,13 +23,13 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
-import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
-import 'package:workplace/data/transport/workplace_access_session.dart';
-import 'package:workplace/domain/entity/bridge_policy.dart';
+import 'package:workplace/domain/entity/drive_token_lease.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
+import 'package:workplace/domain/entity/workplace_access_mode.dart';
+import 'package:workplace/domain/usecase/workplace_call.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
@@ -168,7 +168,7 @@ void main() {
     expect(container.read(sessionProvider), isEmpty);
   });
 
-  test('each email run shares one Workplace session across its uploads', () async {
+  test('each email run shares one Workplace access mode across its uploads', () async {
     final lastUpload = Completer<DriveUploadOutcome>();
     client.outcomes.addAll({
       'a': Future.value(saved),
@@ -181,15 +181,15 @@ void main() {
 
     expect(client.uploadedBlobIds, ['a', 'b', 'c']);
     expect(runner.calls, 1);
-    final firstSession = runner.sessions.single;
-    expect(client.sessions, everyElement(same(firstSession)));
+    final firstMode = runner.accessModes.single;
+    expect(client.accessModes, everyElement(same(firstMode)));
 
     lastUpload.complete(saved);
     await flushSaveQueue();
     expect(client.uploadedBlobIds, ['a', 'b', 'c', 'other']);
     expect(runner.calls, 2);
-    expect(client.sessions.last, same(runner.sessions.last));
-    expect(client.sessions.last, isNot(same(firstSession)));
+    expect(client.accessModes.last, same(runner.accessModes.last));
+    expect(client.accessModes.last, isNot(same(firstMode)));
   });
 
   test('a run keeps its Workplace address when a new one arrives', () async {
@@ -303,40 +303,41 @@ void main() {
 }
 
 class _RecordingSessionRunner extends FakeWorkplaceAccessModeRunner {
-  final sessions = <WorkplaceAccessSession>[];
+  final accessModes = <WorkplaceAccessMode>[];
   final platformUrls = <Uri>[];
   int calls = 0;
   StateError? failure;
 
+  /// A new bearer mode per call, so a test can tell one call's mode from the next.
   @override
-  Future<T> runSession<T>(
-    Uri platformUrl,
-    BridgePolicy bridgePolicy,
-    WorkplaceSessionBody<T> body,
-  ) async {
+  Future<T> run<T>(Uri platformUrl, WorkplaceCall<T> workplaceCall) async {
     calls++;
     platformUrls.add(platformUrl);
     if (failure case final error?) throw error;
-    return super.runSession(platformUrl, bridgePolicy, (session) {
-      sessions.add(session);
-      return body(session);
-    });
+    final accessMode = BearerTokenAccessMode(DriveTokenLease(
+      'token-$calls',
+      generation: 0,
+      ensureCurrent: (_) {},
+      renewer: (refusedToken) async => refusedToken,
+    ));
+    accessModes.add(accessMode);
+    return workplaceCall(accessMode);
   }
 }
 
 class _RecordingDriveClient extends FakeDriveIntentClient {
-  final sessions = <WorkplaceAccessSession>[];
+  final accessModes = <WorkplaceAccessMode>[];
   final platformUrls = <Uri>[];
 
   @override
   Future<DriveUploadOutcome> upload(
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     DriveUploadRequest request, {
     DriveIntentCancelSignal? cancel,
   }) {
-    sessions.add(session);
+    accessModes.add(accessMode);
     platformUrls.add(platformUrl);
-    return super.upload(session, platformUrl, request, cancel: cancel);
+    return super.upload(accessMode, platformUrl, request, cancel: cancel);
   }
 }

@@ -439,3 +439,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5360.
 - Why: the next email would fail in the background the same way.
 - Scope: `drive_save_session_notifier.dart`, ADR-0120.
+
+## 2026-12-24, [UX] A mobile save that fails while offline says the attachment could not be got
+
+- Decision: a Save to Drive blob URL mint that ends in `NoNetworkError` ends the file as not saved with "Could not get the attachment, try again". Other urgent errors stay silent.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5381.
+- Why: the shared handling shows nothing for a lost network on mobile, and a failed save needs a message. Save to Drive is off on web.
+- Scope: `drive_save_upload.dart`.
