@@ -31,3 +31,4 @@ printf '%s\n' "${pulls[@]}" | sort -u | xargs -L 1 -P 4 docker pull -q &
 pull_pid=$!
 cache_app_build drive "$DRIVE_REPO" "$DRIVE_SHA" "${IT_RUN_OWNER:-prefetch}" > /dev/null
 wait "$pull_pid"
+printf 'Prefetch took %ss.\n' "$SECONDS"

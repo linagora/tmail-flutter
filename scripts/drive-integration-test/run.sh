@@ -116,10 +116,12 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
   bash "$here/prefetch.sh" > "${RUNNER_TEMP:-/tmp}/drive-it-prefetch.log" 2>&1 &
   prefetch_pid=$!
   stage_pids=("$prefetch_pid")
+  phase_start=$SECONDS
   stage patrol build android "${build_args[@]}" > "${RUNNER_TEMP:-/tmp}/drive-it-patrol-build.log" 2>&1 || {
     tail -n 80 "${RUNNER_TEMP:-/tmp}/drive-it-patrol-build.log" >&2
     exit 1
   }
+  printf 'Phase build: %ss\n' "$(( SECONDS - phase_start ))"
   # The caches are warm: free the 6 GiB daemon and give the test run a 2 GiB one, since it stays
   # alive for the whole instrumentation next to the stack and the emulator.
   (cd android && ./gradlew --stop > /dev/null 2>&1) || true
@@ -128,8 +130,10 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     printf 'Prefetch failed; stack-up.sh fetches what is missing.\n' >&2
     tail -n 20 "${RUNNER_TEMP:-/tmp}/drive-it-prefetch.log" >&2
   }
+  grep '^Prefetch took' "${RUNNER_TEMP:-/tmp}/drive-it-prefetch.log" || true
   stage_pids=()
 fi
+phase_start=$SECONDS
 bring_up || exit "$?"
 stage bash "$here/emulator-up.sh" configure
 # Helper the tests call to reset the stack before each test and verify Drive after it.
@@ -145,6 +149,8 @@ until curl -q -s -f --noproxy '*' http://127.0.0.1:8098/health > /dev/null; do
   fi
   sleep 1
 done
+printf 'Phase stack: %ss\n' "$(( SECONDS - phase_start ))"
+phase_start=$SECONDS
 target_args=()
 for target in "${targets[@]}"; do target_args+=(--target "$target"); done
 for run in $(seq 1 "$runs"); do
@@ -178,3 +184,4 @@ for run in $(seq 1 "$runs"); do
   printf 'Agent log:\n'
   tail -n 60 "$IT_WORK/agent.log"
 done
+printf 'Phase tests: %ss\n' "$(( SECONDS - phase_start ))"
