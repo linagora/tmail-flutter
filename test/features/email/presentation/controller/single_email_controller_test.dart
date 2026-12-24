@@ -3,6 +3,10 @@ import 'dart:convert';
 
 import 'package:core/core.dart';
 import 'package:dartz/dartz.dart' hide State;
+import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
+import 'package:tmail_ui_user/features/email/presentation/widgets/pdf_viewer/pdf_viewer.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide State;
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -24,6 +28,8 @@ import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:jmap_dart_client/jmap/mdn/disposition.dart';
 import 'package:jmap_dart_client/jmap/mdn/mdn.dart';
+import 'package:model/email/email_action_type.dart';
+import 'package:tmail_ui_user/features/composer/presentation/manager/composer_manager.dart';
 import 'package:tmail_ui_user/features/email/domain/state/send_receipt_to_sender_state.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/email_loaded.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/email_loaded_cache.dart';
@@ -97,6 +103,7 @@ import '../../../../fixtures/delegation_fixtures.dart';
 import '../../../../fixtures/route_arguments_recorder.dart';
 import 'single_email_controller_test.mocks.dart';
 import '../../../../fixtures/account_identities_fixtures.dart';
+import '../../../../fixtures/widget_fixtures.dart';
 
 mockControllerCallback() => InternalFinalCallback<void>(callback: () {});
 const fallbackGenerators = {
@@ -125,6 +132,7 @@ const fallbackGenerators = {
   MockSpec<ResponsiveUtils>(),
   MockSpec<Uuid>(),
   MockSpec<PrintEmailInteractor>(),
+  MockSpec<ComposerManager>(),
   MockSpec<AcceptCalendarEventInteractor>(),
   MockSpec<MaybeCalendarEventInteractor>(),
   MockSpec<RejectCalendarEventInteractor>(),
@@ -1334,6 +1342,160 @@ void main() {
       expect(find.text(localizations.quickCreatingRule), findsNothing);
     });
   });
+
+  // Without a widget context the status is unknown, so an email with dr fails closed.
+  group('actions on a restricted email:', () {
+    final restrictedEmail = PresentationEmail(
+      id: EmailId(Id('restricted')),
+      keywords: {KeyWordIdentifier('dr'): true},
+    );
+    final ordinaryEmail = PresentationEmail(
+      id: EmailId(Id('ordinary')),
+      keywords: {KeyWordIdentifier.emailSeen: true},
+    );
+    final session = Session(
+      {},
+      {testAccountId: Account(AccountName('alice'), true, false, {})},
+      {},
+      UserName('alice'),
+      google,
+      google,
+      google,
+      google,
+      State('1'),
+    );
+
+    final composerManager = MockComposerManager();
+
+    setUp(() {
+      PlatformInfo.isTestingForWeb = true;
+      addTearDown(() => PlatformInfo.isTestingForWeb = false);
+      when(mailboxDashboardController.composerManager).thenReturn(composerManager);
+      when(mailboxDashboardController.twakeAppManager).thenReturn(mockTwakeAppManager);
+      clearInteractions(composerManager);
+      when(mailboxDashboardController.sessionCurrent).thenReturn(session);
+      singleEmailController.currentEmailLoaded.value = EmailLoaded(
+        htmlContent: '<p>content</p>',
+        attachments: const [],
+        inlineImages: const [],
+      );
+      when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(null));
+      when(mailboxDashboardController.emailUIAction).thenReturn(Rxn(null));
+      when(mailboxDashboardController.viewState).thenReturn(Rx(Right(UIState.idle)));
+      when(mailboxDashboardController.downloadController).thenReturn(downloadController);
+      when(downloadController.downloadUIAction).thenAnswer((_) => Rxn(DownloadUIAction.idle));
+      singleEmailController.onInit();
+      clearInteractions(printEmailInteractor);
+    });
+
+    for (final action in [EmailActionType.forward, EmailActionType.editAsNewEmail]) {
+      test('$action does not open the composer for a restricted email', () {
+        singleEmailController.handleEmailAction(restrictedEmail, action);
+        singleEmailController.pressEmailAction(action, restrictedEmail);
+
+        verifyNever(composerManager.addComposer(any));
+      });
+    }
+
+    test('printAll does not print a restricted email', () {
+      singleEmailController.handleEmailAction(restrictedEmail, EmailActionType.printAll);
+
+      verifyNever(printEmailInteractor.execute(any));
+    });
+
+    test('forward still opens the composer for an email without dr', () {
+      singleEmailController.pressEmailAction(EmailActionType.forward, ordinaryEmail);
+
+      verify(composerManager.addComposer(any)).called(1);
+    });
+
+    test('reply still opens the composer for a restricted email', () {
+      singleEmailController.handleEmailAction(restrictedEmail, EmailActionType.reply);
+
+      verify(composerManager.addComposer(any)).called(1);
+    });
+  });
+
+  group('PDF preview of an attachment:', () {
+    final emailId = EmailId(Id('opened'));
+    final pdfAttachment = Attachment(blobId: Id('pdf-blob'), name: 'report.pdf', type: MediaType('application', 'pdf'));
+
+    Future<bool> printableWith(WidgetTester tester, WatchIsPrintable watchIsPrintable, RestrictedDistributionStatus status) async {
+      late bool printable;
+      await tester.pumpWidget(ProviderScope(
+        overrides: [restrictedDistributionStatusProvider.overrideWithValue(status)],
+        child: Consumer(builder: (_, ref, _) {
+          printable = watchIsPrintable(ref);
+          return const SizedBox.shrink();
+        }),
+      ));
+      return printable;
+    }
+
+    Future<WatchIsPrintable> openPdfPreviewOf(WidgetTester tester, PresentationEmail email) async {
+      final threadDetailController = MockThreadDetailController();
+      when(threadDetailController.currentEmailLoaded).thenReturn(Rxn<EmailLoaded>());
+      when(threadDetailController.emailIdsPresentation).thenReturn(RxMap<EmailId, PresentationEmail?>({emailId: email}));
+      Get.put<ThreadDetailController>(threadDetailController);
+      addTearDown(() => Get.delete<ThreadDetailController>());
+      final controller = SingleEmailController(
+        getEmailContentInteractor,
+        markAsEmailReadInteractor,
+        markAsStarEmailInteractor,
+        storeOpenedEmailInteractor,
+        printEmailInteractor,
+        currentEmailId: emailId,
+      )..onInit();
+      await tester.pumpWidget(WidgetFixtures.makeTestableWidget(child: const Text('email view')));
+      await tester.pump();
+      controller.handleViewAttachmentAction(tester.element(find.text('email view')), pdfAttachment);
+      await tester.pump();
+      return tester.widget<PDFViewer>(find.byType(PDFViewer)).watchIsPrintable!;
+    }
+
+    setUp(() {
+      PlatformInfo.isTestingForWeb = true;
+      addTearDown(() => PlatformInfo.isTestingForWeb = false);
+      Get.put<DeviceInfoPlugin>(_PendingDeviceInfoPlugin());
+      addTearDown(() => Get.delete<DeviceInfoPlugin>());
+      when(mailboxDashboardController.downloadController).thenReturn(downloadController);
+      when(mailboxDashboardController.activeAccountId).thenReturn(testAccountId);
+      when(mailboxDashboardController.sessionCurrent).thenReturn(testSession);
+      when(mailboxDashboardController.ownerEmailAddress).thenReturn('');
+      when(downloadController.dynamicUrlInterceptors).thenReturn(dynamicUrlInterceptors);
+      when(downloadController.imagePaths).thenReturn(imagePaths);
+      when(downloadController.printUtils).thenReturn(printUtils);
+      when(downloadController.downloadUIAction).thenAnswer((_) => Rxn(DownloadUIAction.idle));
+      when(mailboxDashboardController.selectedEmail).thenReturn(Rxn(null));
+      when(mailboxDashboardController.emailUIAction).thenReturn(Rxn(null));
+      when(mailboxDashboardController.viewState).thenReturn(Rx(Right(UIState.idle)));
+    });
+
+    testWidgets('should follow the status for an email with dr', (tester) async {
+      final watchIsPrintable = await openPdfPreviewOf(
+        tester,
+        PresentationEmail(id: emailId, keywords: {KeyWordIdentifier('dr'): true}),
+      );
+
+      expect(await printableWith(tester, watchIsPrintable, RestrictedDistributionStatus.on), isFalse);
+      expect(await printableWith(tester, watchIsPrintable, RestrictedDistributionStatus.unknown), isFalse);
+      expect(await printableWith(tester, watchIsPrintable, RestrictedDistributionStatus.off), isTrue);
+    });
+
+    testWidgets('should stay printable for an email without dr', (tester) async {
+      final watchIsPrintable = await openPdfPreviewOf(tester, PresentationEmail(id: emailId));
+
+      expect(await printableWith(tester, watchIsPrintable, RestrictedDistributionStatus.on), isTrue);
+    });
+  });
+}
+
+class _PendingDeviceInfoPlugin implements DeviceInfoPlugin {
+  @override
+  Future<BaseDeviceInfo> get deviceInfo => Completer<BaseDeviceInfo>().future;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _TestView extends GetWidget<SingleEmailController> {

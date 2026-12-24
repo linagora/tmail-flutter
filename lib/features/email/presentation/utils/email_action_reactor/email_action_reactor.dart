@@ -53,6 +53,8 @@ import 'package:tmail_ui_user/features/email/presentation/model/popup_menu_item_
 import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_address_bottom_sheet_builder.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_address_dialog_builder.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
+import 'package:tmail_ui_user/features/labels/presentation/extensions/restricted_distribution_reader.dart';
 import 'package:tmail_ui_user/features/labels/presentation/mixin/label_sub_menu_mixin.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_item_context_menu.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_list_context_menu.dart';
@@ -519,7 +521,7 @@ class EmailActionReactor with LabelSubMenuMixin, ActiveAccountReader {
   }) {
     if (currentContext == null) return;
 
-    final moreActions = [
+    final moreActions = RestrictedDistribution.allowedActions([
       if (additionalActions.contains(EmailActionType.reply))
         EmailActionType.reply,
       if (additionalActions.contains(EmailActionType.forward))
@@ -565,7 +567,7 @@ class EmailActionReactor with LabelSubMenuMixin, ActiveAccountReader {
       if (PlatformInfo.isWeb && PlatformInfo.isCanvasKit)
         EmailActionType.downloadMessageAsEML,
       EmailActionType.editAsNewEmail,
-    ];
+    ], isRestrictedEmail: readIsRestrictedEmail(currentContext, presentationEmail));
 
     if (position == null) {
       openBottomSheetContextMenu(

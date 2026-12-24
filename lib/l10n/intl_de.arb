@@ -4896,5 +4896,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistribution": "Eingeschränkte Verteilung",
+  "@restrictedDistribution": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionBannerMessage": "Diese Nachricht kann weder weitergeleitet noch gedruckt werden. Auch eine Antwort wird mit eingeschränkter Verteilung gesendet, nur an die Teilnehmenden der Unterhaltung.",
+  "@restrictedDistributionBannerMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

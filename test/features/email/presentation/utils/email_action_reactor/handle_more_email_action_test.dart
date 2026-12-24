@@ -1,14 +1,17 @@
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
+import 'package:core/utils/platform_info.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
+import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:labels/model/label.dart';
 import 'package:mockito/annotations.dart';
 import 'package:model/email/email_action_type.dart';
@@ -18,6 +21,8 @@ import 'package:tmail_ui_user/features/email/domain/usecases/mark_as_email_read_
 import 'package:tmail_ui_user/features/email/domain/usecases/mark_as_star_email_interactor.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/print_email_interactor.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_action_reactor/email_action_reactor.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
+import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_distribution_providers.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_item_context_menu.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/usecases/create_new_email_rule_filter_interactor.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
@@ -87,6 +92,87 @@ void main() {
       variant: desktop,
     );
   });
+
+  group('EmailActionReactor.handleMoreEmailAction on an email with dr', () {
+    final drEmail = PresentationEmail(
+      id: EmailId(Id('email-dr')),
+      from: {EmailAddress('Sender', 'sender@example.com')},
+      keywords: {KeyWordIdentifier('dr'): true},
+    );
+    const forbidden = [EmailActionType.forward, EmailActionType.editAsNewEmail, EmailActionType.printAll];
+
+    for (final status in [RestrictedDistributionStatus.on, RestrictedDistributionStatus.unknown]) {
+      testWidgets(
+        'should not list forward, edit as new or print while the status is ${status.name}',
+        (tester) async {
+          await openMoreMenu(tester, handled: [], opened: (email: drEmail, status: status));
+
+          expect(menuItemKey(EmailActionType.markAsUnread), findsWidgets);
+          for (final action in forbidden) {
+            expect(menuItemKey(action), findsNothing, reason: action.name);
+          }
+        },
+        variant: desktop,
+      );
+    }
+
+    group('on web', () {
+      const offered = [EmailActionType.forward, EmailActionType.printAll];
+
+      setUp(() {
+        PlatformInfo.isTestingForWeb = true;
+        PlatformInfo.isTestingForCanvasKit = true;
+      });
+
+      tearDown(() {
+        PlatformInfo.isTestingForWeb = false;
+        PlatformInfo.isTestingForCanvasKit = false;
+      });
+
+      testWidgets(
+        'should list forward and print for an email without dr',
+        (tester) async {
+          await openMoreMenu(tester, handled: []);
+
+          for (final action in offered) {
+            expect(menuItemKey(action), findsWidgets, reason: action.name);
+          }
+        },
+        variant: desktop,
+      );
+
+      testWidgets(
+        'should not list forward or print for an email with dr when the account has the dr label',
+        (tester) async {
+          await openMoreMenu(
+            tester,
+            handled: [],
+            opened: (email: drEmail, status: RestrictedDistributionStatus.on),
+          );
+
+          expect(menuItemKey(EmailActionType.markAsUnread), findsWidgets);
+          for (final action in offered) {
+            expect(menuItemKey(action), findsNothing, reason: action.name);
+          }
+        },
+        variant: desktop,
+      );
+    });
+
+    testWidgets(
+      'should list edit as new when the account has no dr label',
+      (tester) async {
+        await openMoreMenu(
+          tester,
+          handled: [],
+          opened: (email: drEmail, status: RestrictedDistributionStatus.off),
+        );
+
+        expect(menuItemKey(EmailActionType.editAsNewEmail), findsWidgets);
+      },
+      variant: desktop,
+    );
+  });
 }
 
 /// `flutter_test` defaults to Android, where the old guard let `labelAs` through
@@ -100,22 +186,28 @@ final email = PresentationEmail(
 );
 final label = Label(id: Id('label-1'), displayName: 'Work');
 
+typedef OpenedEmail = ({PresentationEmail email, RestrictedDistributionStatus status});
+
 Future<void> openMoreMenu(
   WidgetTester tester, {
   required List<HandledAction> handled,
   OnSelectLabelAction? onSelectLabelAction,
+  OpenedEmail? opened,
 }) async {
-  await tester.pumpWidget(GetMaterialApp(
-    localizationsDelegates: const [
-      AppLocalizationsDelegate(),
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    supportedLocales: LocalizationService.supportedLocales,
-    home: const Scaffold(),
-    // As in the app: the hover submenu opens in this root overlay
-    builder: FlutterSmartDialog.init(),
+  await tester.pumpWidget(ProviderScope(
+    overrides: [restrictedDistributionStatusProvider.overrideWithValue(opened?.status ?? RestrictedDistributionStatus.off)],
+    child: GetMaterialApp(
+      localizationsDelegates: const [
+        AppLocalizationsDelegate(),
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: LocalizationService.supportedLocales,
+      home: const Scaffold(),
+      // As in the app: the hover submenu opens in this root overlay
+      builder: FlutterSmartDialog.init(),
+    ),
   ));
   // The localization delegates load asynchronously: settle so the navigator
   // behind `currentContext` exists.
@@ -128,7 +220,7 @@ Future<void> openMoreMenu(
     MockPrintEmailInteractor(),
     MockGetEmailContentInteractor(),
   ).handleMoreEmailAction(
-    presentationEmail: email,
+    presentationEmail: opened?.email ?? email,
     mailboxContain: null,
     // A position means the desktop popup menu, not the mobile bottom sheet
     position: const RelativeRect.fromLTRB(100, 100, 100, 100),
@@ -136,7 +228,8 @@ Future<void> openMoreMenu(
     imagePaths: ImagePaths(),
     ownerEmailAddresses: const {'me@example.com'},
     handleEmailAction: (email, action) => handled.add((email, action)),
-    additionalActions: const [],
+    // Offered by the caller so the restricted email checks can see them removed.
+    additionalActions: const [EmailActionType.forward, EmailActionType.printAll],
     emailIsRead: true,
     isLabelAvailable: true,
     openBottomSheetContextMenu: ({

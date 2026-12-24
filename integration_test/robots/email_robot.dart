@@ -9,6 +9,7 @@ import 'package:tmail_ui_user/features/email/presentation/widgets/email_subject_
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_view_back_button.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/information_sender_and_receiver_builder.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_widget.dart';
+import 'package:tmail_ui_user/features/thread_detail/presentation/widgets/thread_detail_collapsed_email.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 import '../base/core_robot.dart';
@@ -52,6 +53,11 @@ class EmailRobot extends CoreRobot {
 
   Future<void> onTapBackButton() async {
     await $(find.byType(EmailViewBackButton)).first.tap();
+  }
+
+  Future<void> expandCollapsedMessage() async {
+    await $(ThreadDetailCollapsedEmail).first.tap();
+    await $.pumpAndTrySettle();
   }
 
   Future<void> tapEmailDetailedMoreButton() async {

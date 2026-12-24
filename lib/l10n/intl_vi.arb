@@ -6726,5 +6726,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistribution": "Phân phối hạn chế",
+  "@restrictedDistribution": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionBannerMessage": "Thư này không thể chuyển tiếp hay in. Thư trả lời cũng được gửi ở chế độ phân phối hạn chế, chỉ tới những người tham gia cuộc hội thoại.",
+  "@restrictedDistributionBannerMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

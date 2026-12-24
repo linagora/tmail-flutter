@@ -1,5 +1,6 @@
 import 'abstract_thread_assertion_robot.dart';
 import 'abstract_thread_empty_trash_robot.dart';
+import 'abstract_thread_hover_menu_robot.dart';
 import 'abstract_thread_selection_robot.dart';
 import 'abstract_thread_viewport_robot.dart';
 
@@ -10,6 +11,9 @@ abstract class AbstractThreadRobot {
 
   /// Window resizing, null where the platform keeps the device viewport.
   AbstractThreadViewportRobot? get viewport;
+
+  /// Row menus opened by mouse hover, null where rows have no hover actions.
+  AbstractThreadHoverMenuRobot? get hoverMenu;
 
   Future<void> openComposer();
   Future<void> openAppGrid();
