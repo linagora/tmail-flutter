@@ -1,3 +1,5 @@
+import 'drive_token_lease.dart';
+
 /// How a Workplace call authenticates: same shape for callers,
 /// diverse implementation per variant.
 sealed class WorkplaceAccessMode {
@@ -11,6 +13,8 @@ final class BridgeAccessMode extends WorkplaceAccessMode {
 
 /// Direct REST call authenticated with an exchanged Drive access token.
 final class BearerTokenAccessMode extends WorkplaceAccessMode {
-  final String accessToken;
-  const BearerTokenAccessMode(this.accessToken);
+  final DriveTokenLease lease;
+  const BearerTokenAccessMode(this.lease);
+
+  String get accessToken => lease.token;
 }

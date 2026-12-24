@@ -123,8 +123,22 @@ class _FakeWorkplaceRepository implements WorkplaceRepository {
   /// While set, an upload stays in flight until it completes.
   Completer<void>? holdUpload;
 
+  /// While set, the token check stays in flight until it completes.
+  Completer<void>? holdCheck;
+
+  /// While set, the token check fails with it.
+  Object? checkError;
+
+  /// Token checks started.
+  int checkCallCount = 0;
+
   @override
-  Future<bool> hasFlatSubdomains(WorkplaceRequestContext context) async => false;
+  Future<bool> hasFlatSubdomains(WorkplaceRequestContext context) async {
+    checkCallCount++;
+    await holdCheck?.future;
+    if (checkError != null) throw checkError!;
+    return false;
+  }
 
   /// While set, the token exchange stays in flight until it completes.
   Completer<void>? holdExchange;
@@ -167,8 +181,14 @@ class _FakeWorkplaceRepository implements WorkplaceRepository {
     return _uploadOutcome(spec);
   }
 
+  /// An exception outcome is thrown as it is, such as a dead session's.
+  void _throwIfException(Object? outcome) {
+    if (outcome is Exception) throw outcome;
+  }
+
   /// One outcome per fileName: succeeds unless it maps to a specific failure.
   Future<DriveUploadedFile> _uploadOutcome(WorkplaceUploadFileSpec spec) async {
+    _throwIfException(outcomesByFileName[spec.fileName]);
     switch (outcomesByFileName[spec.fileName]) {
       case _Failure.cancelled:
         throw WorkplaceUploadCancelledException();
@@ -531,6 +551,9 @@ void main() {
       await _settleDialogRoute(tester);
 
       setup.repository.holdExchange = holdSecond;
+      // Another Drive server: the same one would share the first batch's exchange.
+      setup.container.read(driveAttachmentUriValueProvider).value =
+          Uri.parse('https://other.example.com');
       await setup.recovery.recover(_failure, _makeRequest([_makeFile('b.zip')]));
       await tester.pump();
 
@@ -690,6 +713,30 @@ void main() {
 
       expect(lastStatuses(), {'c.zip': DriveOversizeTransferStatus.cancelled});
       expect(setup.toast.failureMessages, isEmpty);
+      expect(logHandler.errorRecords, isEmpty);
+      setup.container.dispose();
+    });
+
+    testWidgets('a cancel during the token check logs no error when the check then fails', (tester) async {
+      Get.put<MailboxDashBoardController>(_FakeDashboardController());
+      final setup = await _setUpRecovery(tester);
+      final lastStatuses = _recordLastStatuses(setup.container);
+      final hold = Completer<void>();
+      setup.repository
+        ..holdCheck = hold
+        ..checkError = _httpError(500);
+
+      await setup.recovery.recover(_failure, _makeRequest([_makeFile('c.zip')]));
+      await tester.pump();
+      expect(setup.repository.checkCallCount, 1);
+      setup.container.read(driveOversizeTransferProvider.notifier).cancel(
+          setup.container.read(driveOversizeTransferProvider).single.taskId);
+      hold.complete();
+      await tester.pumpAndSettle();
+
+      expect(lastStatuses(), {'c.zip': DriveOversizeTransferStatus.cancelled});
+      expect(setup.repository.capturedSpecs, isEmpty);
+      expect(logHandler.errorRecords, isEmpty);
       setup.container.dispose();
     });
 
@@ -881,6 +928,44 @@ void main() {
         'a.zip': DriveOversizeTransferStatus.cancelled,
         'b.zip': DriveOversizeTransferStatus.failed,
       });
+      setup.container.dispose();
+    });
+
+    testWidgets('a dead session during an upload stops the batch and goes to the urgent handler', (tester) async {
+      final dashboard = _FakeDashboardController();
+      Get.put<MailboxDashBoardController>(dashboard);
+      final setup = await _setUpRecovery(tester, outcomesByFileName: {'a.zip': RefreshTokenFailedException()});
+
+      await setup.recovery.recover(_failure, _makeRequest([_makeFile('a.zip'), _makeFile('b.zip')]));
+      await tester.pumpAndSettle();
+
+      expect(dashboard.urgentExceptions.single, isA<RefreshTokenFailedException>());
+      expect(setup.repository.capturedSpecs, hasLength(1));
+      expect(setup.toast.failureMessages, isEmpty);
+      setup.container.dispose();
+    });
+
+    testWidgets('a session that dies after a linked file still inserts that link', (tester) async {
+      final dashboard = _FakeDashboardController();
+      Get.put<MailboxDashBoardController>(dashboard);
+      final inserted = <String>[];
+      final setup = await _setUpRecovery(
+        tester,
+        outcomesByFileName: {
+          'a.zip': Uri.parse('https://drive.example.com/public?sharecode=x'),
+          'b.zip': RefreshTokenFailedException(),
+        },
+        insertHtml: (html) async {
+          inserted.add(html);
+          return true;
+        },
+      );
+
+      await setup.recovery.recover(_failure, _makeRequest([_makeFile('a.zip'), _makeFile('b.zip')]));
+      await tester.pumpAndSettle();
+
+      expect(inserted.single, contains('sharecode=x'));
+      expect(dashboard.urgentExceptions.single, isA<RefreshTokenFailedException>());
       setup.container.dispose();
     });
 

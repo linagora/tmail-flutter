@@ -346,7 +346,7 @@ Future<_Move> _openMove(WidgetTester tester, {Object? creationError}) async {
   final move = _Move();
   await tester.pumpWidget(MaterialApp(
     home: Scaffold(body: Builder(builder: (context) => TextButton(
-      onPressed: () => move.moveResult = client.move(context, fakeSession(), Uri.parse(driveOrigin), config),
+      onPressed: () => move.moveResult = client.move(context, fakeMode(), Uri.parse(driveOrigin), config),
       child: const Text('Open MOVE'),
     ))),
   ));

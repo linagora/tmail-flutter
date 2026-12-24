@@ -4,10 +4,11 @@ import 'package:workplace/data/datasource_impl/workplace_datasource_impl.dart';
 import 'package:workplace/data/datasource_impl/workplace_request_executor.dart';
 import 'package:workplace/data/repository_impl/workplace_repository_impl.dart';
 import 'package:workplace/domain/entity/drive_uploaded_file.dart';
-import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/entity/workplace_upload_file_spec.dart';
 import 'package:workplace/domain/entity/workplace_upload_source.dart';
 import 'package:workplace/domain/entity/workplace_upload_transfer.dart';
+
+import '../test_utils/bearer_mode.dart';
 
 class _StubUploadSource implements WorkplaceUploadSource {
   const _StubUploadSource();
@@ -50,7 +51,7 @@ void main() {
       final dataSource = _RecordingDriveDataSource();
       final context = WorkplaceRequestContext(
         platformUrl: Uri.parse('https://platform.example.com'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
       );
       const spec = WorkplaceUploadFileSpec(
         fileName: 'report.pdf',

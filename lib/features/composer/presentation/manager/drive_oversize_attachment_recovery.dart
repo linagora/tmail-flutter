@@ -23,6 +23,7 @@ import 'package:tmail_ui_user/main/providers/workplace/drive_oversize_uploader_p
     show DriveOversizeUploader, driveOversizeUploaderProvider;
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:tmail_ui_user/main/utils/toast_manager.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
 import 'package:uuid/uuid.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/entity/drive_shared_file.dart';
@@ -228,7 +229,12 @@ class DriveOversizeAttachmentRecovery implements AttachmentUploadRecovery {
     } on WorkplaceUploadCancelledException {
       // A cancel is the user's own doing — the row already says so.
       return;
+    } on RefreshTokenFailedException {
+      // A dead session: the batch stops and takes the urgent path.
+      rethrow;
     } catch (error, stackTrace) {
+      // The row already says cancelled: a failure after that is not one to report.
+      if (item.cancelToken.isCancelled) return;
       logError(
         'DriveOversizeAttachmentRecovery::_uploadOne',
         exception: error,

@@ -11,13 +11,13 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/notifier/drive
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/drive_intent_client_provider.dart';
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
-import 'package:workplace/data/transport/workplace_access_session.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/saved_to_drive_keyword_provider.dart';
+import 'package:workplace/domain/entity/workplace_access_mode.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import 'drive_save_session_fakes.dart';
@@ -29,7 +29,7 @@ class _OverlapClient extends FakeDriveIntentClient {
 
   @override
   Future<DriveUploadOutcome> upload(
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     DriveUploadRequest request, {
     DriveIntentCancelSignal? cancel,
@@ -37,7 +37,7 @@ class _OverlapClient extends FakeDriveIntentClient {
     inFlight++;
     if (inFlight > maxInFlight) maxInFlight = inFlight;
     try {
-      return await super.upload(session, platformUrl, request, cancel: cancel);
+      return await super.upload(accessMode, platformUrl, request, cancel: cancel);
     } finally {
       inFlight--;
     }

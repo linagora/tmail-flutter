@@ -12,6 +12,10 @@ on:
       - "integration_test/utils/it_http_call.dart"
       - "integration_test/utils/jmap/jmap_saved_keyword.dart"
       - "lib/features/save_to_drive/**"
+      - "workplace/lib/**"
+      - "!workplace/lib/l10n/**"
+      - "lib/main/bindings/session_end/**"
+      - "lib/main/providers/workplace/**"
       - "android/app/src/debug/**"
   push:
     branches: [master]
@@ -23,6 +27,10 @@ on:
       - "integration_test/utils/it_http_call.dart"
       - "integration_test/utils/jmap/jmap_saved_keyword.dart"
       - "lib/features/save_to_drive/**"
+      - "workplace/lib/**"
+      - "!workplace/lib/l10n/**"
+      - "lib/main/bindings/session_end/**"
+      - "lib/main/providers/workplace/**"
       - "android/app/src/debug/**"
   workflow_dispatch:
 
@@ -138,6 +146,7 @@ jobs:
             integration_test/tests/drive/save_lookup_test.dart
             integration_test/tests/drive/save_lookup_failures_test.dart
             integration_test/tests/drive/save_organize_test.dart
+            integration_test/tests/drive/drive_token_reuse_test.dart
         run: bash scripts/drive-integration-test/run.sh
 
       - name: Upload the failure screenshot

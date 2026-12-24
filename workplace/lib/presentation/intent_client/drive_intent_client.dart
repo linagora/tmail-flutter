@@ -2,12 +2,12 @@ import 'package:core/utils/app_logger.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../data/model/workplace_intent_data_builder.dart';
-import '../../data/transport/workplace_access_session.dart';
 import '../../domain/entity/drive_attachment_reference.dart';
 import '../../domain/entity/drive_lookup_answer.dart';
 import '../../domain/entity/drive_move_outcome.dart';
 import '../../domain/entity/drive_upload_outcome.dart';
 import '../../domain/entity/drive_upload_request.dart';
+import '../../domain/entity/workplace_access_mode.dart';
 import '../../domain/entity/workplace_intent.dart';
 import '../../domain/entity/workplace_intent_config.dart';
 import '../../domain/exceptions/workplace_exceptions.dart';
@@ -40,17 +40,17 @@ class DriveIntentClient {
 
   Future<DriveMoveOutcome> move(
     BuildContext context,
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     WorkplaceMoveIntentConfig config,
   ) => launchDriveMove(
     context,
-    intentLoader: () => _creator.create(session, platformUrl, config),
+    intentLoader: () => _creator.create(accessMode, platformUrl, config),
     config: config,
   );
 
   Future<DriveUploadOutcome> upload(
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     DriveUploadRequest request, {
     DriveIntentCancelSignal? cancel,
@@ -65,7 +65,7 @@ class DriveIntentClient {
     final config = WorkplaceUploadIntentConfig(request);
     final WorkplaceIntent intent;
     try {
-      intent = await _creator.create(session, platformUrl, config);
+      intent = await _creator.create(accessMode, platformUrl, config);
     } catch (error) {
       return DriveUploadNotSaved(_creationReason(error), error: error);
     }
@@ -112,7 +112,7 @@ class DriveIntentClient {
 
   /// Asks Drive which [references] already have a saved file.
   Future<DriveLookupAnswer> lookup(
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     List<DriveAttachmentReference> references, {
     DriveIntentCancelSignal? cancel,
@@ -129,7 +129,7 @@ class DriveIntentClient {
     try {
       for (var start = 0; start < unique.length; start += lookupChunkSize) {
         final chunk = unique.skip(start).take(lookupChunkSize).toList();
-        final (files, gap) = await _lookupChunk(session, platformUrl, chunk, cancel);
+        final (files, gap) = await _lookupChunk(accessMode, platformUrl, chunk, cancel);
         _collectChunk(chunk, files, gap, fileIdByRefId, unanswered);
       }
     } on WorkplaceIntentUnsupportedException {
@@ -156,7 +156,7 @@ class DriveIntentClient {
   }
 
   Future<(Map<String, String?>, DriveLookupGap)> _lookupChunk(
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     List<DriveAttachmentReference> chunk,
     DriveIntentCancelSignal? cancel,
@@ -166,7 +166,7 @@ class DriveIntentClient {
     final config = WorkplaceLookupIntentConfig(chunk);
     final WorkplaceIntent intent;
     try {
-      intent = await _creator.create(session, platformUrl, config);
+      intent = await _creator.create(accessMode, platformUrl, config);
     } on WorkplaceIntentUnsupportedException {
       rethrow;
     } catch (error, stack) {

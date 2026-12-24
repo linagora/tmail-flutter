@@ -36,6 +36,7 @@ import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
+import 'package:workplace/domain/usecase/workplace_closure_call.dart';
 
 part 'drive_save_session_notifier.g.dart';
 
@@ -257,10 +258,12 @@ class DriveSaveSession extends _$DriveSaveSession with InteractorConsumer {
       final client = ref.read(driveIntentClientProvider);
       final outcome = await ref
           .read(workplaceAccessModeRunnerProvider)
-          .runSession(
+          .run(
             platformUrl,
-            BridgePolicy.noBearerReplay,
-            (session) => client.upload(session, platformUrl, request, cancel: _stop),
+            WorkplaceClosureCall(
+              BridgePolicy.noBearerReplay,
+              (mode) => client.upload(mode, platformUrl, request, cancel: _stop),
+            ),
           );
       final end = SaveOneUploaded(outcome);
       final cause = end.cause;
