@@ -3,11 +3,11 @@ import 'package:core/core.dart';
 
 extension MailAddressExtension on MailAddress {
   String? get getDisplayName {
-    String? localPartDetails = getLocalPartDetails();
-    if(localPartDetails == null) {
+    final readableDetails = getReadableLocalPartDetails();
+    if(readableDetails == null) {
       return null;
     } else {
-      return '${getLocalPartWithoutDetails()} [${getReadableLocalPartDetails()}]';
+      return '${getLocalPartWithoutDetails()} [${readableDetails.sanitizedBidiForDisplay}]';
     }
   }
 

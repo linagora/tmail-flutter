@@ -314,6 +314,12 @@ void main() {
       }
     });
 
+    test('should reject a folder without a name', () {
+      final nameless = PresentationMailbox(MailboxId(Id('nameless')));
+
+      expect(nameless.hasSubaddressablePath({nameless.id: nameless}), isFalse);
+    });
+
     test('should accept a folder under an ancestor whose name needs encoding', () {
       final parent = folder('parent', 'My Projects');
       final child = folder('child', 'Alpha', parentId: parent.id);

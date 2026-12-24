@@ -26,5 +26,12 @@ void main() {
       expect(emailAddress.name, equals('bob [Công việc]'));
       expect(emailAddress.email, equals('bob+C%C3%B4ng%20vi%E1%BB%87c@example.com'));
     });
+
+    test('should drop encoded control and bidi characters from the label only', () {
+      final emailAddress = MailAddress.validateAddress('bob+a%0D%0Ab%E2%80%AEc@example.com').asEmailAddress();
+
+      expect(emailAddress.name, equals('bob [abc]'));
+      expect(emailAddress.email, equals('bob+a%0D%0Ab%E2%80%AEc@example.com'));
+    });
   });
 }

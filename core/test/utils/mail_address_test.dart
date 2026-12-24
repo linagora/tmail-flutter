@@ -223,6 +223,7 @@ void main() {
         'user+x%40y@domain.com',
         'user+My%20Folder.a%2bb@domain.com',
         'user+Q%2541@domain.com',
+        'user+My_Team-Folder~1%20a@domain.com',
       ]) {
         expect(MailAddress.validateAddress(address).asEncodedString(), equals(address));
       }
