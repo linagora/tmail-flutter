@@ -214,6 +214,20 @@ void _messageFilterTests() {
     expect(find.byType(DriveIntentWebViewModal), findsNothing);
   });
 
+  testWidgets('a Drive error is logged once with its message and status', (tester) async {
+    final logger = _CapturingLogger();
+    AppLoggerRegistry.instance.registerHandler(logger);
+    addTearDown(AppLoggerRegistry.instance.resetForTesting);
+    final picker = await _openPicker(tester);
+    picker.sendRaw('{"type":"intent-$_intentId:error","error":{"message":"Picker unavailable","status":503}}');
+    await tester.pumpAndSettle();
+
+    final errors = logger.records.where((record) => record.level == Level.error);
+    expect(errors.single.exception, isA<DriveIntentErrorException>()
+        .having((error) => error.message, 'message', 'Picker unavailable')
+        .having((error) => error.status, 'status', 503));
+  });
+
   testWidgets('drops a message from another origin or without an origin', (tester) async {
     final picker = await _openPicker(tester);
     picker.sendRaw('{"type":"intent-$_intentId:done"}', origin: 'https://evil.example.com');
