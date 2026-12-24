@@ -29,12 +29,11 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
-import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
-import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+import 'package:workplace/domain/usecase/workplace_call.dart';
 
 import '../../../../fixtures/delegation_fixtures.dart';
 import 'drive_save_session_fakes.dart';
@@ -363,12 +362,8 @@ class _FailingOnceRunner extends FakeWorkplaceAccessModeRunner {
   bool failNext = false;
 
   @override
-  Future<T> runSession<T>(
-    Uri platformUrl,
-    BridgePolicy bridgePolicy,
-    WorkplaceSessionBody<T> body,
-  ) {
-    if (!failNext) return super.runSession(platformUrl, bridgePolicy, body);
+  Future<T> run<T>(Uri platformUrl, WorkplaceCall<T> workplaceCall) {
+    if (!failNext) return super.run(platformUrl, workplaceCall);
     failNext = false;
     return Future.error(WorkplaceTokenUnavailableException('token exchange failed'));
   }

@@ -33,6 +33,7 @@ import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/domain/entity/bridge_policy.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
+import 'package:workplace/domain/usecase/workplace_closure_call.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 
 part 'drive_save_session_notifier.g.dart';
@@ -142,12 +143,12 @@ class DriveSaveSession extends _$DriveSaveSession {
       final platformUrl = ref.read(saveToDriveAvailabilityProvider).platformUrl;
       if (platformUrl == null) return await _runQueue(queue, null);
       queue.platformUrl = platformUrl;
-      await ref
-          .read(workplaceAccessModeRunnerProvider)
-          .runSession(
+      await ref.read(workplaceAccessModeRunnerProvider).run(
             platformUrl,
-            BridgePolicy.noBearerReplay,
-            (session) => _runQueue(queue, (platformUrl: platformUrl, session: session)),
+            WorkplaceClosureCall<void>(
+              BridgePolicy.noBearerReplay,
+              (mode) => _runQueue(queue, (platformUrl: platformUrl, accessMode: mode)),
+            ),
           );
     } catch (error, stack) {
       if (isDriveUnreachableError(error)) {

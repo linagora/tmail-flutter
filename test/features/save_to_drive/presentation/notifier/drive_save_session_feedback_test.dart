@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:core/presentation/resources/image_paths.dart';
+import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/utils/app_toast.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
 import 'package:core/presentation/views/toast/tmail_toast.dart';
@@ -13,6 +14,7 @@ import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/core/session/session.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
+import 'package:tmail_ui_user/features/base/urgent_exception_handler.dart';
 import 'package:tmail_ui_user/features/email/domain/repository/email_repository.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/notifier/active_account_notifier.dart';
@@ -31,6 +33,9 @@ import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/server_exception.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/domain/entity/drive_move_outcome.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
@@ -63,6 +68,18 @@ class _FailingExchangeRunner extends Fake implements WorkplaceAccessModeRunner {
   @override
   Future<T> run<T>(Uri platformUrl, WorkplaceCall<T> workplaceCall) async =>
       throw WorkplaceTokenUnavailableException('token exchange failed');
+}
+
+/// Takes [E] as urgent and shows nothing, as the app does on mobile for a lost network.
+class _UrgentHandler<E> implements UrgentExceptionHandler {
+  final handled = <Object?>[];
+
+  @override
+  bool validateUrgentException(dynamic exception) => exception is E;
+
+  @override
+  void handleUrgentException({Failure? failure, Exception? exception}) =>
+      handled.add(failure ?? exception);
 }
 
 class _ThrowingKeywordRepository extends Fake implements EmailRepository {
@@ -328,6 +345,50 @@ void main() {
 
     expect(client.requests, isEmpty);
     expect(toast.messages, ['error:${l.couldNotGetTheAttachment}']);
+  });
+
+  savingTest('a save that fails while offline says the attachment could not be got', (tester) async {
+    final l = await pumpApp(tester);
+    final urgent = _UrgentHandler<NoNetworkError>();
+    Get.put<UrgentExceptionHandler>(urgent);
+    blobAccess.error = const NoNetworkError();
+    final container = makeContainer();
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(urgent.handled, hasLength(1));
+    expect(client.requests, isEmpty);
+    expect(toast.messages, ['error:${l.couldNotGetTheAttachment}']);
+  });
+
+  savingTest('a server error on the mint says the attachment could not be got', (tester) async {
+    final l = await pumpApp(tester);
+    final urgent = _UrgentHandler<BadCredentialsException>();
+    Get.put<UrgentExceptionHandler>(urgent);
+    blobAccess.error = const InternalServerError();
+    final container = makeContainer();
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(urgent.handled, isEmpty);
+    expect(client.requests, isEmpty);
+    expect(toast.messages, ['error:${l.couldNotGetTheAttachment}']);
+  });
+
+  savingTest('a save cut by another urgent error shows no toast of its own', (tester) async {
+    await pumpApp(tester);
+    final urgent = _UrgentHandler<BadCredentialsException>();
+    Get.put<UrgentExceptionHandler>(urgent);
+    blobAccess.error = const BadCredentialsException();
+    final container = makeContainer();
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(urgent.handled, hasLength(1));
+    expect(toast.messages, isEmpty);
   });
 
   savingTest('an upload that throws says Drive could not be reached', (tester) async {

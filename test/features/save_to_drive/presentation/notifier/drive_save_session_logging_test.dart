@@ -18,7 +18,7 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save
 import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save_to_drive_availability_provider.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
-import 'package:workplace/data/transport/workplace_access_session.dart';
+import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
@@ -47,7 +47,7 @@ class _OfflineRunner extends Fake implements WorkplaceAccessModeRunner {
 class _OfflineUploadClient extends FakeDriveIntentClient {
   @override
   Future<DriveUploadOutcome> upload(
-    WorkplaceAccessSession session,
+    WorkplaceAccessMode accessMode,
     Uri platformUrl,
     DriveUploadRequest request, {
     DriveIntentCancelSignal? cancel,
