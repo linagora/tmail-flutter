@@ -34,5 +34,10 @@ class SaveOneScenario extends SaveToDriveE2eScenario {
     await openDrivePreference();
     await setDrivePreference(on: true);
     await robots.settingsRobot().closeSettingsFromDetail();
+
+    // Turning it on offers Save at once, with no restart.
+    final reopened = await reopenCaseEmail('m1-u1');
+    await driveRobot.waitForSaveAction(reopened);
+    await backToInbox();
   }
 }

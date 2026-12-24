@@ -12,6 +12,14 @@ abstract final class DriveGateRules {
     ...action,
   };
 
+  /// Trading the OIDC token for a Drive token.
+  static Map<String, Object?> tokenExchange(Map<String, Object?> action) => {
+    'method': 'POST',
+    'host': _cozy,
+    'path': '/auth/token_exchange',
+    ...action,
+  };
+
   /// Creating the UPLOAD intent.
   static Map<String, Object?> uploadIntent(Map<String, Object?> action) => {
     'method': 'POST',

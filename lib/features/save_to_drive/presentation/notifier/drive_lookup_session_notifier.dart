@@ -26,6 +26,7 @@ import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_cancel_signal.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
+import 'package:workplace/domain/usecase/workplace_closure_call.dart';
 
 part 'drive_lookup_session_notifier.g.dart';
 
@@ -209,10 +210,12 @@ class DriveLookupSession extends _$DriveLookupSession {
       references.add(reference);
     }
     final client = ref.read(driveIntentClientProvider);
-    final answer = await ref.read(workplaceAccessModeRunnerProvider).runSession(
+    final answer = await ref.read(workplaceAccessModeRunnerProvider).run(
           platformUrl,
-          BridgePolicy.noBearerReplay,
-          (session) => client.lookup(session, platformUrl, references, cancel: _stop),
+          WorkplaceClosureCall(
+            BridgePolicy.noBearerReplay,
+            (mode) => client.lookup(mode, platformUrl, references, cancel: _stop),
+          ),
         );
     if (!ref.mounted) return;
     logInfo(

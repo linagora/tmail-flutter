@@ -9,10 +9,11 @@ import 'package:workplace/data/workplace_dio.dart';
 import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/domain/entity/workplace_action_config.dart';
-import 'package:workplace/domain/entity/workplace_access_mode.dart';
 import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/entity/workplace_theme.dart';
+
+import '../test_utils/bearer_mode.dart';
 
 const _pickConfig = WorkplacePickIntentConfig(
   addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
@@ -50,6 +51,24 @@ class _MockAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+/// Answers `403` to the first request, then like [_MockAdapter].
+class _RefuseOnceAdapter extends _MockAdapter {
+  _RefuseOnceAdapter(super.responseData);
+
+  final tokens = <Object?>[];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future? cancelFuture,
+  ) async {
+    tokens.add(options.headers['Authorization']);
+    if (tokens.length == 1) return ResponseBody.fromString('', 403);
+    return super.fetch(options, requestStream, cancelFuture);
+  }
 }
 
 /// Always throws a DioException to simulate a network failure.
@@ -307,13 +326,26 @@ void main() {
       WorkplaceDio.setInstance(originalDio);
     });
 
+    test('renews the token and re-sends after a 403 on /intents', () async {
+      final adapter = _RefuseOnceAdapter(intentResponse);
+      WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
+
+      await datasource.createIntent(
+        platformUrl: Uri.parse('https://platform.example.com'),
+        accessMode: bearerMode('old', renewer: (_) async => 'new'),
+        config: _pickConfig,
+      );
+
+      expect(adapter.tokens, ['Bearer old', 'Bearer new']);
+    });
+
     test('Should return WorkplaceIntent with correct id and url', () async {
       final adapter = _MockAdapter(intentResponse);
       WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
 
       final result = await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
         config: _pickConfig,
       );
 
@@ -327,7 +359,7 @@ void main() {
 
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com/api/'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
         config: _pickConfig,
       );
 
@@ -343,7 +375,7 @@ void main() {
 
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
         config: _pickConfig,
       );
 
@@ -359,7 +391,7 @@ void main() {
 
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
-        accessMode: const BearerTokenAccessMode('my-secret-token'),
+        accessMode: bearerMode('my-secret-token'),
         config: _pickConfig,
       );
 
@@ -375,7 +407,7 @@ void main() {
 
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
         config: const WorkplacePickIntentConfig(
           addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
           addAsAttachment: WorkplaceActionConfig(label: 'https://attach.url'),
@@ -408,7 +440,7 @@ void main() {
 
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
         config: WorkplaceUploadIntentConfig(
           DriveUploadRequest(
             url: Uri.parse('https://files.example.com/a.pdf?dl=1'),
@@ -439,7 +471,7 @@ void main() {
 
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
         config: const WorkplacePickIntentConfig(
           addAsLink: WorkplaceActionConfig(label: 'https://link.url'),
           addAsAttachment: WorkplaceActionConfig(
@@ -467,7 +499,7 @@ void main() {
 
       await datasource.createIntent(
         platformUrl: Uri.parse('https://platform.example.com'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
         config: _linkOnlyPickConfig,
       );
 
@@ -485,7 +517,7 @@ void main() {
       expect(
         () => datasource.createIntent(
           platformUrl: Uri.parse('https://platform.example.com'),
-          accessMode: const BearerTokenAccessMode('test-token'),
+          accessMode: bearerMode('test-token'),
           config: _pickConfig,
         ),
         throwsA(isA<DioException>()),
@@ -499,7 +531,7 @@ void main() {
       expect(
         () => datasource.createIntent(
           platformUrl: Uri.parse('https://platform.example.com'),
-          accessMode: const BearerTokenAccessMode(''),
+          accessMode: bearerMode(''),
           config: _linkOnlyPickConfig,
         ),
         throwsA(isA<StateError>()),
@@ -513,7 +545,7 @@ void main() {
       expect(
         () => datasource.createIntent(
           platformUrl: Uri.parse('https://platform.example.com'),
-          accessMode: const BearerTokenAccessMode('   '),
+          accessMode: bearerMode('   '),
           config: _linkOnlyPickConfig,
         ),
         throwsA(isA<StateError>()),

@@ -12,12 +12,19 @@ import 'package:workplace/data/model/workplace_permission_request.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:workplace/data/repository_impl/workplace_repository_impl.dart';
 import 'package:workplace/data/workplace_dio.dart';
-import 'package:workplace/domain/entity/workplace_access_mode.dart';
+
+import '../test_utils/bearer_mode.dart';
+
+/// Queue item for cozy-stack's refusal of a stale token.
+class _ExpiredToken {
+  const _ExpiredToken();
+}
 
 /// Queued responses; an int means "throw that HTTP status".
 class _QueueAdapter implements HttpClientAdapter {
   final List<dynamic> queue;
   final List<RequestOptions> capturedOptions = [];
+  final List<String> bodies = [];
 
   _QueueAdapter(this.queue);
 
@@ -28,7 +35,19 @@ class _QueueAdapter implements HttpClientAdapter {
     Future? cancelFuture,
   ) async {
     capturedOptions.add(options);
+    if (requestStream != null) {
+      bodies.add(utf8.decode(await requestStream.expand((chunk) => chunk).toList()));
+    }
     final item = queue[capturedOptions.length - 1];
+    if (item is _ExpiredToken) {
+      return ResponseBody.fromString(
+        jsonEncode({'error': 'Expired token'}),
+        400,
+        headers: {
+          Headers.contentTypeHeader: ['application/json; charset=utf-8'],
+        },
+      );
+    }
     if (item is int) {
       throw DioException(
         requestOptions: options,
@@ -94,7 +113,7 @@ void main() {
   late Dio originalDio;
   final context = WorkplaceRequestContext(
     platformUrl: Uri.parse('https://platform.example.com'),
-    accessMode: const BearerTokenAccessMode('test-token'),
+    accessMode: bearerMode('test-token'),
   );
 
   Map<String, dynamic> permissionResponse(String code) => {
@@ -166,10 +185,32 @@ void main() {
       expect(executor.route?.method, equals('POST'));
       expect(executor.route?.pathSegments, equals(['permissions']));
       expect(executor.body?.headers, equals({'Content-Type': 'application/json'}));
-      final rule = (executor.body?.data as Map)['data']['attributes']['permissions']['file'];
+      final rule = (executor.body?.dataFactory?.call() as Map)['data']['attributes']['permissions']['file'];
       expect(rule['type'], equals('io.cozy.files'));
       expect(rule['verbs'], equals(['GET']));
       expect(rule['values'], equals(['file-1']));
+    });
+
+    test('re-sends only the refused request', () async {
+      final adapter = _QueueAdapter([
+        capabilitiesResponse(flat: true),
+        const _ExpiredToken(),
+        permissionResponse('abc123'),
+      ]);
+      WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
+
+      await datasource.createShareLink(
+        context: WorkplaceRequestContext(
+          platformUrl: context.platformUrl,
+          accessMode: bearerMode('old', renewer: (_) async => 'new'),
+        ),
+        fileId: 'file-1',
+      );
+
+      expect(
+        adapter.capturedOptions.map((options) => options.uri.pathSegments.last),
+        ['capabilities', 'permissions', 'permissions'],
+      );
     });
 
     test('throws StateError when the response carries no share code', () async {
@@ -205,7 +246,7 @@ void main() {
       WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
       final nestedContext = WorkplaceRequestContext(
         platformUrl: Uri.parse('https://user.nested.example.com'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
       );
 
       final link = await datasource.createShareLink(context: nestedContext, fileId: 'file-1');
@@ -218,7 +259,7 @@ void main() {
       WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
       final singleLabelContext = WorkplaceRequestContext(
         platformUrl: Uri.parse('http://localhost'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
       );
 
       final link = await datasource.createShareLink(context: singleLabelContext, fileId: 'file-1');
@@ -231,7 +272,7 @@ void main() {
       WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
       final portContext = WorkplaceRequestContext(
         platformUrl: Uri.parse('https://user.example.com:8443/base/?lang=en'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
       );
 
       final link = await datasource.createShareLink(context: portContext, fileId: 'file-1');
@@ -244,7 +285,7 @@ void main() {
       WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
       final flatContext = WorkplaceRequestContext(
         platformUrl: Uri.parse('https://user.example.com'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
       );
 
       final link = await datasource.createShareLink(context: flatContext, fileId: 'file-1');
@@ -258,7 +299,7 @@ void main() {
       WorkplaceDio.setInstance(Dio()..httpClientAdapter = adapter);
       final nestedContext = WorkplaceRequestContext(
         platformUrl: Uri.parse('https://user.example.com:8443/base/?lang=en'),
-        accessMode: const BearerTokenAccessMode('test-token'),
+        accessMode: bearerMode('test-token'),
       );
 
       final link = await datasource.createShareLink(context: nestedContext, fileId: 'file-1');

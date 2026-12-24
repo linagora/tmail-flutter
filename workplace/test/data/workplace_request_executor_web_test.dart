@@ -72,8 +72,8 @@ void main() {
       await executor.send(
         context: context,
         route: const WorkplaceRequestRoute(method: 'POST', pathSegments: ['permissions']),
-        body: const WorkplaceRequestBody(
-          data: {'a': 1},
+        body: WorkplaceRequestBody(
+          dataFactory: () => {'a': 1},
           headers: {'Content-Type': 'application/json'},
         ),
       );

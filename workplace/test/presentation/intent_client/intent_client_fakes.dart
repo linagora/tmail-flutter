@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:workplace/data/transport/workplace_access_session.dart';
 import 'package:workplace/domain/entity/drive_attachment_reference.dart';
 import 'package:workplace/domain/entity/drive_upload_request.dart';
 import 'package:workplace/domain/entity/workplace_access_mode.dart';
@@ -10,6 +9,8 @@ import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/repository/workplace_repository.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_host.dart';
 import 'package:workplace/presentation/model/drive_origin_validator.dart';
+
+import '../../test_utils/bearer_mode.dart';
 
 const driveOrigin = 'https://drive.example.com';
 
@@ -75,10 +76,7 @@ class FakeHost implements DriveIntentHost {
   Future<void> close() async => closeCount++;
 }
 
-WorkplaceAccessSession fakeSession({WorkplaceModeRenewer? renewer}) => WorkplaceAccessSession(
-      const BearerTokenAccessMode('t0'),
-      renewer ?? (_) async => const BearerTokenAccessMode('t1'),
-    );
+BearerTokenAccessMode fakeMode() => bearerMode('t0');
 
 class FakeRepository implements WorkplaceRepository {
   final List<Object> createErrors = [];

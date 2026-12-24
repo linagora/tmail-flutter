@@ -11,6 +11,7 @@ import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/workplace_intent_config.dart';
 import 'package:workplace/domain/entity/workplace_theme.dart';
 import 'package:workplace/presentation/intent_client/drive_intent_client.dart';
+import 'package:workplace/domain/usecase/workplace_closure_call.dart';
 
 /// Moves the files a queue run saved, through Drive's folder picker (MOVE).
 /// Built with its dependencies so a toast pill can still run it after the view is gone.
@@ -71,10 +72,12 @@ class DriveOrganizer {
           : WorkplaceTheme.light,
     );
     try {
-      return await runner.runSession(
+      return await runner.run(
         platformUrl,
-        BridgePolicy.noBearerReplay,
-        (session) => client.move(context, session, platformUrl, config),
+        WorkplaceClosureCall(
+          BridgePolicy.noBearerReplay,
+          (mode) => client.move(context, mode, platformUrl, config),
+        ),
       );
     } catch (error, stack) {
       logError('DriveOrganizer::move: failed', exception: error, stackTrace: stack);
