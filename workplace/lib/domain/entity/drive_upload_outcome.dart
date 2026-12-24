@@ -19,6 +19,9 @@ enum DriveUnconfirmedReason {
   rendererGone,
   malformed,
   stopped,
+
+  /// Drive reported an error after the app left the foreground during the UPLOAD.
+  backgrounded,
 }
 
 sealed class DriveUploadOutcome {
@@ -53,5 +56,8 @@ final class DriveUploadNotSaved extends DriveUploadOutcome {
   final DriveNotSavedReason reason;
   final Object? error;
 
-  const DriveUploadNotSaved(this.reason, {this.error});
+  /// When posting began, set only for an error or cancel Drive sent after it.
+  final DateTime? dispatchedAt;
+
+  const DriveUploadNotSaved(this.reason, {this.error, this.dispatchedAt});
 }

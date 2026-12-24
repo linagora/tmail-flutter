@@ -109,6 +109,7 @@ void main() {
         final notSaved = outcome as DriveUploadNotSaved;
         expect(notSaved.reason, reason);
         expect((notSaved.error as DriveIntentErrorException).status, status);
+        expect(notSaved.dispatchedAt, sentAt);
       }
     });
 
@@ -129,6 +130,7 @@ void main() {
       final outcome = await client.upload(fakeMode(), url, fakeUploadRequest(blob: 'x:y'));
 
       expect((outcome as DriveUploadNotSaved).reason, DriveNotSavedReason.uploadError);
+      expect(outcome.dispatchedAt, isNull);
       expect(hosts, isEmpty);
       expect(repository.counter, 0);
     });
@@ -139,6 +141,7 @@ void main() {
       final outcome = await client.upload(fakeMode(), url, fakeUploadRequest());
 
       expect((outcome as DriveUploadNotSaved).reason, DriveNotSavedReason.cancelled);
+      expect(outcome.dispatchedAt, sentAt);
     });
 
     final pageError = StateError('page failed');

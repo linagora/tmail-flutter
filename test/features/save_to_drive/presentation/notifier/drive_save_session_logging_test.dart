@@ -4,6 +4,8 @@ import 'package:core/utils/logging/app_logger_registry.dart';
 import 'package:core/utils/logging/log_handler.dart';
 import 'package:core/utils/logging/log_level.dart';
 import 'package:core/utils/logging/log_record.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tmail_ui_user/features/delegation/domain/model/active_account.dart';
@@ -136,6 +138,27 @@ void main() {
     subscription.close();
     await pumpEventQueue();
     upload.complete(const DriveUploadNotSaved(DriveNotSavedReason.uploadError));
+    await pumpEventQueue();
+
+    expect(recorder.records, isEmpty);
+  });
+
+  test('leaving the view while iOS grants background time logs no error event', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    const channel = MethodChannel('twake.mail/background_task');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final granted = Completer<int>();
+    messenger.setMockMethodCallHandler(
+      channel, (call) async => call.method == 'begin' ? granted.future : null);
+    addTearDown(() {
+      debugDefaultTargetPlatformOverride = null;
+      messenger.setMockMethodCallHandler(channel, null);
+    });
+    final subscription = await saveOnce();
+
+    subscription.close();
+    await pumpEventQueue();
+    granted.complete(1);
     await pumpEventQueue();
 
     expect(recorder.records, isEmpty);

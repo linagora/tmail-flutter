@@ -130,9 +130,9 @@ class _DriveIntentRun {
       case WorkplaceIntentDoneMessage(:final document):
         _onDone(document);
       case WorkplaceIntentErrorMessage(:final message, :final status):
-        _finish(DriveIntentErrored(message: message, status: status));
+        _finish(DriveIntentErrored(message: message, status: status, sentAt: _sentAt));
       case WorkplaceIntentCancelMessage():
-        _finish(const DriveIntentCancelledByDrive());
+        _finish(DriveIntentCancelledByDrive(sentAt: _sentAt));
       default:
         break;
     }

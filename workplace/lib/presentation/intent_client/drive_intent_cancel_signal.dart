@@ -9,8 +9,13 @@ class DriveIntentCancelSignal {
 
   Future<void> get whenCancelled => _completer.future;
 
-  /// Runs [listener] on cancel; call the returned function to drop it once the run ends.
+  /// Runs [listener] on cancel, at once when the signal is already cancelled.
+  /// Call the returned function to drop it once the run ends.
   void Function() onCancel(void Function() listener) {
+    if (isCancelled) {
+      listener();
+      return () {};
+    }
     _listeners.add(listener);
     return () => _listeners.remove(listener);
   }
