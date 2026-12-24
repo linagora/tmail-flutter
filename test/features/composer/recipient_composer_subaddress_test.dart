@@ -158,4 +158,17 @@ void suggestedContactTests() {
 
     expect(recipients, [contact]);
   });
+
+  testWidgets('WHEN the address of a named contact is typed\n'
+      'the recipient SHOULD keep the name and address of the contact', (tester) async {
+    final contact = EmailAddress('Bob', 'bob+50%@example.com');
+
+    final recipients = await enterRecipient(
+      tester,
+      'bob+50%@example.com',
+      onSuggestionEmailAddress: (query, {limit}) async => [contact],
+    );
+
+    expect(recipients, [contact]);
+  });
 }
