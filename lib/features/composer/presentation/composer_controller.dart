@@ -80,6 +80,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/invalid_
 import 'package:tmail_ui_user/features/composer/presentation/extensions/sanitize_signature_in_email_content_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_attachments_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_content_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/draft_answering_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_important_flag_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_other_components_extension.dart';
@@ -1718,6 +1719,10 @@ class ComposerController extends BaseController
       return;
     }
 
+    await waitForAnsweringOfDraft();
+    // Closed meanwhile: the editor is gone, and an empty body must not replace the draft.
+    if (isClosed) return;
+
     final emailContent = await getContentInEditor();
     final uploadUri = _getUploadUriFromSession(session, accountId);
     final cancelToken = CancelToken();
@@ -2632,6 +2637,10 @@ class ComposerController extends BaseController
 
     popBack();
 
+    await waitForAnsweringOfDraft();
+    // Closed meanwhile: the editor is gone, and an empty body must not replace the draft.
+    if (isClosed) return;
+
     final emailContent = await getContentInEditor();
     final uploadUri = _getUploadUriFromSession(session, accountId);
     final draftEmailId = getDraftEmailId();
@@ -2694,8 +2703,7 @@ class ComposerController extends BaseController
     EmailId? draftEmailId,
     CancelToken? cancelToken,
     bool isUpdateDraftToClose = false,
-  }) async {
-    await resolveAnsweringOfDraft();
+  }) {
     final childWidget = PointerInterceptor(
       child: SavingMessageDialogView(
         createEmailRequest: CreateEmailRequest(
