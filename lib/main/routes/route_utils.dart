@@ -337,10 +337,13 @@ abstract class RouteUtils {
     List<String> addressesOf(String? encoded) =>
         encoded == null ? [] : MailtoAddressParser.parseAddresses(encoded, source).toList();
 
-    mapMailto[paramMailtoAddress] = {
+    final to = {
       ...addressesOf(encodedPath),
       ...addressesOf(_rawQueryParameter(uri, paramTo)),
-    }.toList();
+    };
+    // `mailto:?to=a@b.com` has no address in its path. Alone, the blank one still opens the composer.
+    if (to.length > 1) to.remove('');
+    mapMailto[paramMailtoAddress] = to.toList();
     mapMailto[paramCc] = addressesOf(_rawQueryParameter(uri, paramCc)).toSet().toList();
     mapMailto[paramBcc] = addressesOf(_rawQueryParameter(uri, paramBcc)).toSet().toList();
     mapMailto[paramSubject] = uri.queryParameters[paramSubject];

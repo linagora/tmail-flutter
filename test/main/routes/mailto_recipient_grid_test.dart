@@ -30,7 +30,6 @@ void main() {
   String recipientOf(String link) => RouteUtils.generateNavigationRouterFromMailtoLink(link)
       .listEmailAddress!
       .map((recipient) => recipient.email ?? '')
-      .where((email) => email.isNotEmpty)
       .single;
 
   String typed(String address) => MailAddress.validateAddress(address).asEncodedString();
