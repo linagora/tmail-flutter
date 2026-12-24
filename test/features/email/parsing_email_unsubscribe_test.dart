@@ -404,6 +404,7 @@ void main() {
     test('parsingUnsubscribe ends a bare mailto link at a comment that follows a blank and is not part of its query', () {
       for (final MapEntry(key: header, value: mailtoLinks) in {
         'mailto:u@h.com (Unsubscribe)': ['mailto:u@h.com'],
+        'mailto:u@h.com\t(x)': ['mailto:u@h.com'],
         'mailto:u@h.com\r\n (a, b), <mailto:v@h.com>': ['mailto:u@h.com', 'mailto:v@h.com'],
         '(a) mailto:u@h.com (b) (c)': ['mailto:u@h.com'],
         'mailto:u@h.com (questions?)': ['mailto:u@h.com'],
@@ -449,10 +450,12 @@ void main() {
         '(https://a.com/Foo_(bar))': ['https://a.com/Foo_(bar)'],
         '(https://a.com/u(one click))': ['https://a.com/u'],
         '(a (b https://a.com/u), https://b.com/u)': ['https://a.com/u', 'https://b.com/u'],
+        '(<\u200Bhttps://a.com/u>)': ['https://a.com/u'],
+        '(HTTPS://A.COM/U)': ['HTTPS://A.COM/U'],
       }.entries) {
         expect(EmailUtils.parsingUnsubscribe(header)?.httpLinks, httpLinks, reason: header);
       }
-      for (final header in ['(see x-https://a.com/u)', '(<see https://a.com/u>)', '(<https:///u>)']) {
+      for (final header in ['(see x-https://a.com/u)', '(<see https://a.com/u>)', '(<https:///u>)', '(https:///u)']) {
         expect(EmailUtils.parsingUnsubscribe(header), isNull, reason: header);
       }
     });
