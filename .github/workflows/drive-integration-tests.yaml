@@ -127,7 +127,8 @@ jobs:
         timeout-minutes: 75
         env:
           IT_CACHE_KEEP: 1
-          # The tests never open the Mail web app; Cozy only needs it installed.
+          # The tests never open the Mail web app, but Cozy scopes the Drive token to its manifest permissions:
+          # keep mail-stub/manifest.webapp equal to the one at the cozy-twakemail pin in stack-up.sh.
           MAIL_BUILD: ${{ github.workspace }}/scripts/drive-integration-test/mail-stub
           IT_FAIL_SCREENSHOT: ${{ runner.temp }}/drive-it-fail.png
           IT_TARGETS: >-
