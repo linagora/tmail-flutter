@@ -1,14 +1,10 @@
 import 'package:get/get.dart';
-import 'package:model/account/authentication_type.dart';
-import 'package:model/account/personal_account.dart';
 import 'package:model/oidc/oidc_configuration.dart';
 import 'package:model/oidc/token_id.dart';
 import 'package:model/oidc/token_oidc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:tmail_ui_user/features/home/domain/usecases/auto_sign_in_via_deep_link_interactor.dart';
 import 'package:tmail_ui_user/features/login/data/network/config/oidc_constant.dart';
-import 'package:tmail_ui_user/features/login/domain/repository/account_repository.dart';
-import 'package:tmail_ui_user/features/login/domain/repository/authentication_oidc_repository.dart';
-import 'package:tmail_ui_user/features/login/domain/repository/credential_repository.dart';
 import 'package:tmail_ui_user/features/manage_account/data/local/preferences_setting_manager.dart';
 import 'package:tmail_ui_user/features/manage_account/domain/model/preferences/save_to_drive_config.dart';
 
@@ -24,20 +20,17 @@ Future<void> seedDriveSession() async {
     session['refresh_token']! as String,
     expiredTime: DateTime.now().add(Duration(seconds: session['expires_in']! as int)),
   );
-  final oidc = Get.find<AuthenticationOIDCRepository>();
-  await Future.wait([
-    Get.find<CredentialRepository>().saveBaseUrl(Uri.parse('https://jmap.twake.local')),
-    oidc.persistTokenOIDC(token),
-    oidc.persistOidcConfiguration(OIDCConfiguration(
+  final signIn = await Get.find<AutoSignInViaDeepLinkInteractor>().execute(
+    baseUri: Uri.parse('https://jmap.twake.local'),
+    tokenOIDC: token,
+    oidcConfiguration: OIDCConfiguration(
       authority: 'https://auth.twake.local',
       clientId: OIDCConstant.mobileOidcClientId,
       scopes: OIDCConstant.oidcScope,
       ssoConfirmed: true,
-    )),
-  ]);
-  await Get.find<AccountRepository>().setCurrentAccount(
-    PersonalAccount(token.tokenIdHash, AuthenticationType.oidc, isSelected: true),
-  );
+    ),
+  ).last;
+  signIn.fold((failure) => throw StateError('Unable to seed the session: $failure'), (_) {});
   await PreferencesSettingManager(await SharedPreferences.getInstance())
       .savePreferences(SaveToDriveConfig(isEnabled: true));
 }
