@@ -24,9 +24,11 @@ extension HandleMailboxActionTypeExtension on BaseMailboxController {
     );
   }
 
-  String getSubAddress(String userEmail, String folderName) {
-    if (folderName.isEmpty) {
-      throw EmptyFolderNameException(folderName);
+  /// [encodedDetail] is the folder path with each name already percent-encoded:
+  /// it is put in the address as is, never encoded again.
+  String getSubAddress(String userEmail, String encodedDetail) {
+    if (encodedDetail.isEmpty) {
+      throw EmptyFolderNameException(encodedDetail);
     }
 
     final atIndex = userEmail.indexOf('@');
@@ -34,7 +36,7 @@ extension HandleMailboxActionTypeExtension on BaseMailboxController {
       throw InvalidMailFormatException(userEmail);
     }
 
-    return '<${userEmail.substring(0, atIndex)}+$folderName@${userEmail.substring(atIndex + 1)}>';
+    return '<${userEmail.substring(0, atIndex)}+$encodedDetail@${userEmail.substring(atIndex + 1)}>';
   }
 
   /// A team folder takes the team mailbox's address, a personal folder the user's.

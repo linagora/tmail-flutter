@@ -58,15 +58,33 @@ void main() {
       expect(accessOf(PresentationMailbox(MailboxId(Id('personal'))), isSupported: false), SubaddressingAccess.none);
     });
 
-    test('should only let a manager disallow on a folder whose sub-address James cannot deliver', () {
+    test('should give full access on a folder whose name has a space or an accent', () {
       final managedSpace = teamFolder('space', 'Sub Space', teamRoot.id, rights: {userEmail: ['a']});
       final memberSpace = teamFolder('member-space', 'Sub Space', teamRoot.id);
-      final personalAccent = PresentationMailbox(MailboxId(Id('accent')), name: MailboxName('Báo'));
+      final personalAccent = PresentationMailbox(MailboxId(Id('accent')), name: MailboxName('Báo cáo'));
       final all = [...mailboxes, managedSpace, memberSpace, personalAccent];
 
-      expect(SubaddressingAccess.of(managedSpace, isSupported: true, userEmail: userEmail, mailboxes: all), SubaddressingAccess.disallowOnly);
-      expect(SubaddressingAccess.of(personalAccent, isSupported: true, userEmail: userEmail, mailboxes: all), SubaddressingAccess.disallowOnly);
-      expect(SubaddressingAccess.of(memberSpace, isSupported: true, userEmail: userEmail, mailboxes: all), SubaddressingAccess.none);
+      expect(SubaddressingAccess.of(managedSpace, isSupported: true, userEmail: userEmail, mailboxes: all), SubaddressingAccess.manage);
+      expect(SubaddressingAccess.of(personalAccent, isSupported: true, userEmail: userEmail, mailboxes: all), SubaddressingAccess.manage);
+      expect(SubaddressingAccess.of(memberSpace, isSupported: true, userEmail: userEmail, mailboxes: all), SubaddressingAccess.copyOnly);
+    });
+
+    test('should only let a manager disallow on a folder that has no valid sub-address', () {
+      final managedDot = teamFolder('dot', 'v1.0', teamRoot.id, rights: {userEmail: ['a']});
+      final memberDot = teamFolder('member-dot', 'v1.0', teamRoot.id);
+      final personalDot = PresentationMailbox(MailboxId(Id('personal-dot')), name: MailboxName('a.b'));
+      final personalOrphan = PresentationMailbox(
+        MailboxId(Id('personal-orphan')), name: MailboxName('Work'), parentId: MailboxId(Id('missing')));
+      final all = [...mailboxes, managedDot, memberDot, personalDot, personalOrphan];
+
+      for (final folder in [managedDot, personalDot, personalOrphan]) {
+        expect(
+          SubaddressingAccess.of(folder, isSupported: true, userEmail: userEmail, mailboxes: all),
+          SubaddressingAccess.disallowOnly,
+          reason: folder.id.id.value,
+        );
+      }
+      expect(SubaddressingAccess.of(memberDot, isSupported: true, userEmail: userEmail, mailboxes: all), SubaddressingAccess.none);
     });
 
     test('should still let a manager manage after an unread count update of the folder', () {
@@ -83,7 +101,7 @@ void main() {
       final parent = teamFolder('shared', 'Beta', teamRoot.id);
       final leaf = teamFolder('leaf', 'Leaf', parent.id, rights: {userEmail: ['a']});
       final otherParent = PresentationMailbox(
-        parent.id, name: MailboxName('Sub Space'), parentId: MailboxId(Id('other-root')), namespace: otherNamespace);
+        parent.id, name: MailboxName('v1.0'), parentId: MailboxId(Id('other-root')), namespace: otherNamespace);
 
       expect(
         SubaddressingAccess.of(leaf, isSupported: true, userEmail: userEmail, mailboxes: [teamRoot, parent, leaf, otherParent]),
@@ -129,10 +147,21 @@ void main() {
       expect(treeOf([sharedRoot, sharedChild]).getSubaddressDetailUnderTeamRoot(sharedChild), isNull);
     });
 
-    test('should return null when a name in the path cannot be delivered by James', () {
-      final spaced = teamFolder('spaced', 'Sub Space', project.id);
+    test('should percent-encode each name in the path', () {
+      final spaced = teamFolder('spaced', 'Sub Space', teamRoot.id);
+      final accented = teamFolder('accented', 'Báo cáo', spaced.id);
 
-      expect(treeOf([teamRoot, project, spaced]).getSubaddressDetailUnderTeamRoot(spaced), isNull);
+      expect(
+        treeOf([teamRoot, spaced, accented]).getSubaddressDetailUnderTeamRoot(accented),
+        'Sub%20Space.B%C3%A1o%20c%C3%A1o',
+      );
+    });
+
+    test('should return null when a name in the path holds "."', () {
+      final dotted = teamFolder('dotted', 'v1.0', project.id);
+      final child = teamFolder('child', 'Child', dotted.id);
+
+      expect(treeOf([teamRoot, project, dotted, child]).getSubaddressDetailUnderTeamRoot(child), isNull);
     });
 
     test('should return null instead of looping when a folder is its own parent', () {
@@ -170,6 +199,13 @@ void main() {
 
       expect(tree.getSubaddressDetail(work), 'Work');
       expect(tree.getSubaddressDetail(reports), 'Work.Reports');
+    });
+
+    test('should percent-encode each name, "%" included', () {
+      final accented = PresentationMailbox(MailboxId(Id('accented')), name: MailboxName('Dự án'));
+      final escape = PresentationMailbox(MailboxId(Id('escape')), name: MailboxName('Q%41'), parentId: accented.id);
+
+      expect(treeOf([accented, escape]).getSubaddressDetail(escape), 'D%E1%BB%B1%20%C3%A1n.Q%2541');
     });
 
     test('should return null for an unknown ancestor, a nameless folder or a parent loop', () {

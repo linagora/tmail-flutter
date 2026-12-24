@@ -6,7 +6,7 @@ import 'package:model/mailbox/presentation_mailbox.dart';
 enum SubaddressingAccess {
   none,
   copyOnly,
-  /// A grant on a folder whose sub-address cannot be delivered stays revocable.
+  /// A grant on a folder that has no valid sub-address stays revocable.
   disallowOnly,
   manage;
 
@@ -24,7 +24,7 @@ enum SubaddressingAccess {
         if (folder.namespace == mailbox.namespace) folder.id: folder,
     };
     final access = _ofFolder(mailbox, userEmail, mailboxMap);
-    if (mailbox.hasSubaddressSafePath(mailboxMap)) return access;
+    if (mailbox.hasSubaddressablePath(mailboxMap)) return access;
     return access == manage ? disallowOnly : none;
   }
 

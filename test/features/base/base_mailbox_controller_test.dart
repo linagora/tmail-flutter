@@ -613,6 +613,50 @@ void main() {
       );
     });
 
+    const encodedDetailByPath = {
+      ['Reports']: 'Reports',
+      ['My Folder']: 'My%20Folder',
+      ['Công việc']: 'C%C3%B4ng%20vi%E1%BB%87c',
+      ['a+b']: 'a%2Bb',
+      ['x@y']: 'x%40y',
+      ["d'été (2026)"]: 'd%27%C3%A9t%C3%A9%20%282026%29',
+      ['Dự án', 'Công việc']: 'D%E1%BB%B1%20%C3%A1n.C%C3%B4ng%20vi%E1%BB%87c',
+    };
+
+    List<PresentationMailbox> foldersOf(List<String> path, {PresentationMailbox? under}) {
+      final folders = <PresentationMailbox>[];
+      for (final name in path) {
+        folders.add(PresentationMailbox(
+          MailboxId(Id('folder-${folders.length}')),
+          name: MailboxName(name),
+          parentId: folders.isEmpty ? under?.id : folders.last.id,
+          namespace: under?.namespace,
+        ));
+      }
+      return folders;
+    }
+
+    MailboxTree treeOf(List<PresentationMailbox> mailboxes) =>
+        MailboxTree(MailboxNode.root()..childrenItems = mailboxes.map(MailboxNode.new).toList());
+
+    encodedDetailByPath.forEach((path, encodedDetail) {
+      test('should percent-encode each name of ${path.join(' > ')} in a personal and a team sub-address', () {
+        final personalFolders = foldersOf(path);
+        final teamFolders = foldersOf(path, under: teamRoot);
+        controller.personalMailboxTree.value = treeOf(personalFolders);
+        controller.teamMailboxesTree.value = treeOf([teamRoot, ...teamFolders]);
+
+        expect(
+          controller.getMailboxSubAddress(personalFolders.last, 'bob@example.com'),
+          '<bob+$encodedDetail@example.com>',
+        );
+        expect(
+          controller.getMailboxSubAddress(teamFolders.last, 'bob@example.com'),
+          '<team+$encodedDetail@example.com>',
+        );
+      });
+    });
+
     test('should throw instead of building a wrong address when the folder path is unknown', () {
       final unknownTeamFolder = PresentationMailbox(
         MailboxId(Id('unknown')),
