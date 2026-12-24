@@ -124,6 +124,10 @@ void main() {
     });
   }
 
+  suggestedContactTests();
+}
+
+void suggestedContactTests() {
   for (final contact in [
     EmailAddress('Bob', 'bob+a=b@example.com'),
     EmailAddress('Bob', 'bob+My Folder@example.com'),

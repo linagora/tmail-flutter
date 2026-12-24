@@ -244,23 +244,26 @@ class MailAddress with EquatableMixin {
   /// The local part details as a person reads them, decoded when they are percent-encoded.
   String? getReadableLocalPartDetails() => _decodedLocalPartDetails ?? getLocalPartDetails();
 
-  static final _sendableDetails = RegExp(
-    r"^(?!#)(?:[\w.!#$&'/=?^`{|}~-]+|[\w.!#$&'/=?^`{|}~%-]*\+[\w.!#$&'/=?^`{|}~%+-]*)$");
-
-  /// True for details an address can hold as they are, like the token of `leave+t=abc@list.com`:
+  /// Details an address can hold as they are, like the token of `leave+t=abc@list.com`:
   /// their receiver may not decode them. A `%` needs encoding, unless a second `+` shows that this is
   /// no folder address, since Twake Mail writes `+` as `%2B` in a folder name.
-  static bool isSendableDetails(String details) => _sendableDetails.hasMatch(details);
+  static final RegExp sendableDetails = RegExp(
+    r"^(?!#)(?:[\w.!#$&'/=?^`{|}~-]+|[\w.!#$&'/=?^`{|}~%-]*\+[\w.!#$&'/=?^`{|}~%+-]*)$");
+
+  bool get _needsEncoding {
+    final details = getLocalPartDetails();
+    if (details == null || _decodedLocalPartDetails != null) return false;
+    return !sendableDetails.hasMatch(details);
+  }
 
   /// Percent-encodes the local part details, or keeps them when they already are or need no encoding.
   String asEncodedString() {
-    String? localPartDetails = getLocalPartDetails();
-    if(localPartDetails == null || _decodedLocalPartDetails != null || isSendableDetails(localPartDetails)) {
+    if(!_needsEncoding) {
       return asString();
     } else {
       return MailAddress.fromParts(
           localPartWithoutDetails: getLocalPartWithoutDetails(),
-          localPartDetails: customUriEncode(localPartDetails),
+          localPartDetails: customUriEncode(getLocalPartDetails()!),
           domain: domain
         ).asString();
     }

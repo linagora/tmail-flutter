@@ -51,7 +51,7 @@ abstract class MailtoAddressParser {
 
   static String _readDetails(String encoded) {
     final details = _decode(encoded);
-    final isReadyToSend = _isFolderEncoding(details) || (MailAddress.isSendableDetails(details) && !details.contains('+'));
+    final isReadyToSend = _isFolderEncoding(details) || (MailAddress.sendableDetails.hasMatch(details) && !details.contains('+'));
     return isReadyToSend ? details : MailAddress.customUriEncode(details);
   }
 
@@ -74,7 +74,7 @@ abstract class MailtoAddressParser {
     try {
       final mailAddress = MailAddress.validateAddress(address);
       final details = mailAddress.getLocalPartDetails();
-      if (details != null && !MailAddress.isSendableDetails(details)) {
+      if (details != null && !MailAddress.sendableDetails.hasMatch(details)) {
         return mailAddress.asEmailAddress();
       }
     } catch (_) {

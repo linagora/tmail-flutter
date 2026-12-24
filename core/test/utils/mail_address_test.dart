@@ -258,9 +258,9 @@ void main() {
       }
     });
 
-    test('isSendableDetails() should refuse what an address cannot hold', () {
+    test('sendableDetails should refuse what an address cannot hold', () {
       for (final details in ['', '#todo', 'a*b', 'a b', 'a@b', 'a,b', 'é', '50%', '#a+b', 'a*b+c', 'a b+c']) {
-        expect(MailAddress.isSendableDetails(details), isFalse, reason: details);
+        expect(MailAddress.sendableDetails.hasMatch(details), isFalse, reason: details);
       }
     });
 
