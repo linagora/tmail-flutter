@@ -11,6 +11,13 @@ void main() {
   /// An address written as it is in a link, where a `#` would start a fragment.
   String inLink(String address) => address.replaceAll('#', '%23');
 
+  /// Flutter replaces the URL of the page with this one before the app reads it (`WidgetsApp.didPushRouteInformation`).
+  String rewritten(String url) {
+    final uri = Uri.parse(url);
+    final route = Uri.decodeComponent(Uri(path: uri.path, queryParameters: uri.queryParametersAll).toString());
+    return Uri.parse('${uri.origin}$route').toString();
+  }
+
   final linksOf = <String, String Function(String address)>{
     'a clicked link': (address) => clicked('mailto:${inLink(address)}'),
     'a clicked link with a query': (address) => clicked('mailto:${inLink(address)}?subject=Hello'),
@@ -21,10 +28,12 @@ void main() {
         'https://mail.example.com/mailto/?uri=${Uri.encodeComponent('mailto:${inLink(address)}')}',
     'the browser handler with a query': (address) =>
         'https://mail.example.com/mailto/?uri=${Uri.encodeComponent('mailto:${inLink(address)}?subject=Hello')}',
-    'a page of the app that opens the composer': (address) =>
-        'https://mail.example.com/mailto?uri=${clicked('mailto:${inLink(address)}')}',
-    'a page of the app that opens the composer with a query': (address) =>
-        'https://mail.example.com/mailto?uri=${clicked('mailto:${inLink(address)}?subject=Hello')}',
+    'a page of the app': (address) =>
+        rewritten('https://mail.example.com${RouteUtils.composerRouteOf(clicked('mailto:${inLink(address)}'))}'),
+    'a page of the app with a query': (address) => rewritten(
+        'https://mail.example.com${RouteUtils.composerRouteOf(clicked('mailto:${inLink(address)}?subject=Hello'))}'),
+    'a page of the app with the to parameter': (address) =>
+        rewritten('https://mail.example.com${RouteUtils.composerRouteOf(clicked('mailto:?to=${inLink(address)}'))}'),
   };
 
   String recipientOf(String link) => RouteUtils.generateNavigationRouterFromMailtoLink(link)

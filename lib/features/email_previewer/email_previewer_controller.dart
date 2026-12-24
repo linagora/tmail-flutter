@@ -277,7 +277,7 @@ class EmailPreviewerController extends ReloadableController {
 
   String _standardizeURL(Uri uri) {
     if (uri.scheme == RouteUtils.mailtoPrefix) {
-      return '${RouteUtils.baseOriginUrl}/mailto?uri=${uri.toString()}';
+      return '${RouteUtils.baseOriginUrl}${RouteUtils.composerRouteOf(uri.toString())}';
     }
     return uri.toString();
   }

@@ -350,7 +350,7 @@ abstract class RouteUtils {
     mapMailto[paramBody] = uri.queryParameters[paramBody];
   }
 
-  /// The link held by the `uri` parameter: encoded by a browser, or as it is when the app wrote it.
+  /// The link held by the `uri` parameter: encoded, or as it is once Flutter rewrote the URL of the page.
   static String _innerMailtoLink(Uri uri) {
     final rawValue = _rawQueryParameter(uri, uriPrefix) ?? '';
     var link = _isMailtoLink(rawValue) ? rawValue : Uri.decodeComponent(rawValue);
@@ -407,8 +407,13 @@ abstract class RouteUtils {
       _createEmailEMLPreviewerServicePath('$baseOriginUrl${AppRoutes.emailEMLPreviewer}').path;
 
   static String generateMailtoLink(String mailAddress) {
-    return '$baseOriginUrl/$mailtoPrefix/?uri=$mailtoPrefix:$mailAddress';
+    return '$baseOriginUrl${composerRouteOf('$mailtoPrefix:$mailAddress')}';
   }
+
+  /// The route that opens the composer for a `mailto:` link. The link has to be encoded:
+  /// Flutter rewrites the URL of the page, which turns the `%20` of a raw link into a `+`.
+  static String composerRouteOf(String mailtoLink) =>
+      '/$mailtoPrefix/?$uriPrefix=${Uri.encodeComponent(mailtoLink)}';
 
   static String? getRootDomain({String? hostname}) {
     final host = hostname ?? html.window.location.hostname;
