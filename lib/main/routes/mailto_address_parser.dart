@@ -14,18 +14,14 @@ enum MailtoLinkSource {
 abstract class MailtoAddressParser {
   static const String addressSeparator = ',';
 
-  /// Details that are valid as they are, like the token of `leave+t=abc@list.com`. A `%` needs encoding,
-  /// unless a second `+` shows that this is no folder address: Twake Mail writes `+` as `%2B` in a folder name.
-  static final RegExp _plainDetails = RegExp(
-    r"^(?:[\w.!#$&'*/=?^`{|}~-]+|[\w.!#$&'*/=?^`{|}~%-]*\+[\w.!#$&'*/=?^`{|}~%+-]*)$");
-
   static final RegExp _singlePlusAddress = RegExp(r'^([^+@]+)\+([^+@]+)@([^@]+)$');
   static final RegExp _separators = RegExp('[,+@]');
 
-  static Iterable<String> addressesFromPath(String encodedPath, MailtoLinkSource source) {
+  /// Reads the still encoded addresses of the path, or of a `to`, `cc` or `bcc` parameter.
+  static Iterable<String> parseAddresses(String encodedAddresses, MailtoLinkSource source) {
     return switch (source) {
-      MailtoLinkSource.recipient => encodedPath.split(addressSeparator).expand(_decodeAddresses),
-      MailtoLinkSource.listHeader => Uri.decodeComponent(encodedPath).split(addressSeparator),
+      MailtoLinkSource.recipient => encodedAddresses.split(addressSeparator).expand(_decodeAddresses),
+      MailtoLinkSource.listHeader => Uri.decodeComponent(encodedAddresses).split(addressSeparator),
     };
   }
 
@@ -55,7 +51,7 @@ abstract class MailtoAddressParser {
 
   static String _readDetails(String encoded) {
     final details = _decode(encoded);
-    final isReadyToSend = _isFolderEncoding(details) || (_plainDetails.hasMatch(details) && !details.contains('+'));
+    final isReadyToSend = _isFolderEncoding(details) || (MailAddress.isSendableDetails(details) && !details.contains('+'));
     return isReadyToSend ? details : MailAddress.customUriEncode(details);
   }
 
@@ -78,7 +74,7 @@ abstract class MailtoAddressParser {
     try {
       final mailAddress = MailAddress.validateAddress(address);
       final details = mailAddress.getLocalPartDetails();
-      if (details != null && !_plainDetails.hasMatch(details)) {
+      if (details != null && !MailAddress.isSendableDetails(details)) {
         return mailAddress.asEmailAddress();
       }
     } catch (_) {

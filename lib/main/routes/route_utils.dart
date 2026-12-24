@@ -299,7 +299,7 @@ abstract class RouteUtils {
 
     if (parsedMailToUri?.scheme == mailtoPrefix) {
       final to = <String>{
-        ...MailtoAddressParser.addressesFromPath(parsedMailToUri!.path, source),
+        ...MailtoAddressParser.parseAddresses(parsedMailToUri!.path, source),
         ...?parsedMailToUri.queryParameters[paramTo]?.split(ADDRESS_SEPARATOR)
       }.toList();
       final cc = {
@@ -324,7 +324,7 @@ abstract class RouteUtils {
       }
       final to = {
         if (uriFromUriPrefixQueryParam?.path.isNotEmpty == true)
-          ...MailtoAddressParser.addressesFromPath(uriFromUriPrefixQueryParam!.path, source),
+          ...MailtoAddressParser.parseAddresses(uriFromUriPrefixQueryParam!.path, source),
         ...?parsedMailToUri?.queryParameters[paramTo]?.split(ADDRESS_SEPARATOR)
       }.toList();
       final cc = {

@@ -233,12 +233,12 @@ void main() {
       const encodedByRaw = {
         'user+Reports@domain.com': 'user+Reports@domain.com',
         'user+My Folder@domain.com': 'user+My%20Folder@domain.com',
-        'user+a+b@domain.com': 'user+a%2Bb@domain.com',
         'user+50%@domain.com': 'user+50%25@domain.com',
         'user+Q%4@domain.com': 'user+Q%254@domain.com',
         'user+Q%4G@domain.com': 'user+Q%254G@domain.com',
         'user+My%20Other Folder@domain.com': 'user+My%2520Other%20Folder@domain.com',
-        'user+a%20b+c@domain.com': 'user+a%2520b%2Bc@domain.com',
+        'user+a b+c@domain.com': 'user+a%20b%2Bc@domain.com',
+        'user+Công+việc@domain.com': 'user+C%C3%B4ng%2Bvi%E1%BB%87c@domain.com',
         'user+%FF@domain.com': 'user+%25FF@domain.com',
       };
       encodedByRaw.forEach((raw, encoded) {
@@ -246,8 +246,26 @@ void main() {
       });
     });
 
+    test('asEncodedString() should keep details an address can hold, which their receiver may not decode', () {
+      for (final address in [
+        'leave+t=abc@list.com',
+        "user+!a#b\$c&d'e/f=g?h^i`j{k|l}m~n@domain.com",
+        'me+shop+2024@domain.com',
+        'leave+5%+a+50%@list.com',
+        'user+a%20b+c@domain.com',
+      ]) {
+        expect(MailAddress.validateAddress(address).asEncodedString(), equals(address));
+      }
+    });
+
+    test('isSendableDetails() should refuse what an address cannot hold', () {
+      for (final details in ['', '#todo', 'a*b', 'a b', 'a@b', 'a,b', 'é', '50%', '#a+b', 'a*b+c', 'a b+c']) {
+        expect(MailAddress.isSendableDetails(details), isFalse, reason: details);
+      }
+    });
+
     test('asEncodedString() should give the same address when applied twice', () {
-      for (final raw in ['My Folder', 'Công việc', 'a+b', '50%', 'Q%4', '%FF', 'My%20Folder']) {
+      for (final raw in ['My Folder', 'Công việc', 'a+b', 't=abc', 'a b+c', '50%', 'Q%4', '%FF', 'My%20Folder']) {
         final once = MailAddress.validateAddress('user+$raw@domain.com').asEncodedString();
         expect(MailAddress.validateAddress(once).asEncodedString(), equals(once), reason: raw);
       }

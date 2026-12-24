@@ -244,10 +244,18 @@ class MailAddress with EquatableMixin {
   /// The local part details as a person reads them, decoded when they are percent-encoded.
   String? getReadableLocalPartDetails() => _decodedLocalPartDetails ?? getLocalPartDetails();
 
-  /// Percent-encodes the local part details, or keeps them when they already are.
+  static final _sendableDetails = RegExp(
+    r"^(?!#)(?:[\w.!#$&'/=?^`{|}~-]+|[\w.!#$&'/=?^`{|}~%-]*\+[\w.!#$&'/=?^`{|}~%+-]*)$");
+
+  /// True for details an address can hold as they are, like the token of `leave+t=abc@list.com`:
+  /// their receiver may not decode them. A `%` needs encoding, unless a second `+` shows that this is
+  /// no folder address, since Twake Mail writes `+` as `%2B` in a folder name.
+  static bool isSendableDetails(String details) => _sendableDetails.hasMatch(details);
+
+  /// Percent-encodes the local part details, or keeps them when they already are or need no encoding.
   String asEncodedString() {
     String? localPartDetails = getLocalPartDetails();
-    if(localPartDetails == null || _decodedLocalPartDetails != null) {
+    if(localPartDetails == null || _decodedLocalPartDetails != null || isSendableDetails(localPartDetails)) {
       return asString();
     } else {
       return MailAddress.fromParts(

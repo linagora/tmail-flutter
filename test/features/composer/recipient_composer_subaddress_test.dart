@@ -90,7 +90,11 @@ void main() {
 
   for (final (typed, recipient) in [
     ('bob+My%20Folder@example.com', EmailAddress('bob [My Folder]', 'bob+My%20Folder@example.com')),
-    ('bob+a+b@example.com', EmailAddress('bob [a+b]', 'bob+a%2Bb@example.com')),
+    ('bob+My Folder@example.com', EmailAddress('bob [My Folder]', 'bob+My%20Folder@example.com')),
+    ('bob+a%2Bb@example.com', EmailAddress('bob [a+b]', 'bob+a%2Bb@example.com')),
+    // Receivers other than a folder may not decode these details.
+    ('me+shop+2024@example.com', EmailAddress('me [shop+2024]', 'me+shop+2024@example.com')),
+    ('leave+t=abc@list.com', EmailAddress('leave [t=abc]', 'leave+t=abc@list.com')),
     ('alice@example.com', EmailAddress('alice@example.com', 'alice@example.com')),
   ]) {
     testWidgets('WHEN $typed is entered while its suggestion is shown\n'
@@ -103,6 +107,36 @@ void main() {
       );
 
       expect(recipients, [recipient]);
+    });
+  }
+
+  for (final (typed, email) in [
+    ('bob+My%20Folder@example.com', 'bob+My%20Folder@example.com'),
+    ('me+shop+2024@example.com', 'me+shop+2024@example.com'),
+    ('leave+t=abc@list.com', 'leave+t=abc@list.com'),
+    ('bob+50%@example.com', 'bob+50%25@example.com'),
+  ]) {
+    testWidgets('WHEN $typed is entered without suggestion\n'
+        'the recipient SHOULD be $email', (tester) async {
+      final recipients = await enterRecipient(tester, typed);
+
+      expect(recipients.map((recipient) => recipient.email), [email]);
+    });
+  }
+
+  for (final contact in [
+    EmailAddress('Bob', 'bob+a=b@example.com'),
+    EmailAddress('Bob', 'bob+My Folder@example.com'),
+  ]) {
+    testWidgets('WHEN the contact ${contact.name} ${contact.email} is suggested\n'
+        'the recipient SHOULD keep that name and address', (tester) async {
+      final recipients = await enterRecipient(
+        tester,
+        'bob',
+        onSuggestionEmailAddress: (query, {limit}) async => [contact],
+      );
+
+      expect(recipients, [contact]);
     });
   }
 
