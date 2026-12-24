@@ -18,6 +18,8 @@ void main() {
     return Uri.parse('${uri.origin}$route').toString();
   }
 
+  const rewrittenBareAddress = 'an address without scheme once Flutter rewrote the page';
+
   final linksOf = <String, String Function(String address)>{
     'a clicked link': (address) => clicked('mailto:${inLink(address)}'),
     'a clicked link with a query': (address) => clicked('mailto:${inLink(address)}?subject=Hello'),
@@ -28,6 +30,10 @@ void main() {
         'https://mail.example.com/mailto/?uri=${Uri.encodeComponent('mailto:${inLink(address)}')}',
     'the browser handler with a query': (address) =>
         'https://mail.example.com/mailto/?uri=${Uri.encodeComponent('mailto:${inLink(address)}?subject=Hello')}',
+    'an address without scheme': (address) =>
+        'https://mail.example.com/mailto?uri=${Uri.encodeComponent(address)}',
+    rewrittenBareAddress: (address) =>
+        rewritten('https://mail.example.com/mailto?uri=${Uri.encodeComponent(address)}'),
     'a page of the app': (address) =>
         rewritten('https://mail.example.com${RouteUtils.composerRouteOf(clicked('mailto:${inLink(address)}'))}'),
     'a page of the app with a query': (address) => rewritten(
@@ -70,6 +76,7 @@ void main() {
     'Why?subject=x',
     'Why@team?subject=x',
     'a:b;c<d>[e]',
+    'x:y',
   ];
 
   for (final MapEntry(key: source, value: linkOf) in linksOf.entries) {
@@ -95,7 +102,8 @@ void main() {
         'me+shop+2024@example.com',
         'leave+a+b=@list.com',
         'bounce+bob=example.com@list.com',
-        'team#1@example.com',
+        // Flutter writes the `#` as it is, so the rest of the address is lost as a fragment.
+        if (source != rewrittenBareAddress) 'team#1@example.com',
       ]) {
         test('SHOULD keep $address as written', () {
           expect(recipientOf(linkOf(address)), address);
@@ -192,10 +200,20 @@ void main() {
       expect(router.bcc, ['y@example.com']);
     });
 
-    test('SHOULD decode once an address without scheme in the uri of the browser handler', () {
-      const address = 'bob+a%2Bb@example.com';
+    test('SHOULD be read from a link that encodes its colon but not its @', () {
+      const link = 'https://mail.example.com/mailto?uri=mailto%3Abob%2BMy%2520Folder@example.com%3Fsubject%3DHello';
 
-      expect(recipientOf('https://mail.example.com/mailto/?uri=${Uri.encodeComponent(address)}'), address);
+      expect(recipientOf(link), 'bob+My%20Folder@example.com');
+      expect(open(link).subject, 'Hello');
+    });
+
+    test('SHOULD be read after an address without scheme', () {
+      const link = 'https://mail.example.com/mailto?uri=alice@example.com?subject=Hello&body=Hi';
+      final router = open(link);
+
+      expect(recipientOf(link), 'alice@example.com');
+      expect(router.subject, 'Hello');
+      expect(router.body, 'Hi');
     });
 
     test('SHOULD keep a list header address as written behind the browser handler', () {

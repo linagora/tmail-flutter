@@ -353,17 +353,22 @@ abstract class RouteUtils {
   /// The link held by the `uri` parameter: encoded, or as it is once Flutter rewrote the URL of the page.
   static String _innerMailtoLink(Uri uri) {
     final rawValue = _rawQueryParameter(uri, uriPrefix) ?? '';
-    var link = _isMailtoLink(rawValue) ? rawValue : Uri.decodeComponent(rawValue);
-    if (_isMailtoLink(link)) link = _decodeFullyEncodedMailtoUri(link);
-    if (link.contains('?') && _isMailtoLink(rawValue)) {
+    final decodedValue = Uri.decodeComponent(rawValue);
+    final isDecoded = _isMailtoLink(rawValue) || (rawValue.contains('@') && !_isMailtoLink(decodedValue));
+    var link = _decodeFullyEncodedMailtoUri(_withMailtoScheme(isDecoded ? rawValue : decodedValue));
+    if (link.contains('?') && isDecoded) {
       // The parameters that follow belong to the query of the link.
-      link = _decodeFullyEncodedMailtoUri(uri.query.substring(uri.query.indexOf(rawValue)));
+      final rawLink = uri.query.substring(uri.query.indexOf(rawValue));
+      link = _decodeFullyEncodedMailtoUri(_withMailtoScheme(rawLink));
     }
     // An address may hold a `#`, which would start a fragment.
     return link.replaceAll('#', '%23');
   }
 
   static bool _isMailtoLink(String link) => link.toLowerCase().startsWith('$mailtoPrefix:');
+
+  /// The `uri` parameter may hold an address alone, whose `bob+x:` would read as a scheme.
+  static String _withMailtoScheme(String link) => _isMailtoLink(link) ? link : '$mailtoPrefix:$link';
 
   /// The last value of a parameter, still encoded: [Uri.queryParameters] reads the `+` of an address as a space.
   static String? _rawQueryParameter(Uri uri, String name) {
