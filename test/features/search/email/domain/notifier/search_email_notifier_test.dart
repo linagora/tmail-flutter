@@ -324,7 +324,10 @@ void main() {
     test('a list shorter than a page still asks for a full page', () async {
       final container = containerForSort(EmailSortOrderType.relevance);
 
-      await runExecute(container, const RefreshChangesIntent(currentCount: 1));
+      await runExecute(
+        container,
+        const RefreshChangesIntent(currentCount: ThreadConstants.maxCountEmails - 1),
+      );
 
       final args = capturedRefresh();
       expect(args.limit?.value, ThreadConstants.defaultLimit.value);
