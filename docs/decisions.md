@@ -377,7 +377,14 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Why: these places use fixed day-first or month-first patterns, which gave `07 12月, 03:04 午後` in Japanese.
 - Scope: `japanese_date_pattern.dart`, `japanese_date_locale.dart`, `datetime_extension.dart`, `calendar_event_extension.dart`, `vacation_response_extension.dart`, `received_time_builder.dart`.
 
-## 2026-12-23, [Architecture] Each oversize upload checks the Drive token first
+## 2026-12-23, [Tech] A failed Drive picker carries the message and status Drive sent
+
+- Decision: the PICK and MOVE intents build the same error from Drive's `error` answer, with its `message` and `status`. Each intent maps done, failure and cancel to its own result through `DriveIntentOutcomes`. A PICK `done` whose `document` is not a list fails the picker, which used to stay open. The text of the picker's failure toast does not change.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5257.
+- Why: without the detail a picker failure in the logs does not say what Drive refused.
+- Scope: `drive_intent_outcomes.dart`, `drive_intent_message_handler_mixin.dart`, amends ADR-0096.
+
+  ## 2026-12-23, [Architecture] Each oversize upload checks the Drive token first
 
 - Decision: before each file, the oversize upload sends `GET /settings/capabilities`, so a stale Drive token is refused and renewed on a small request.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5372.

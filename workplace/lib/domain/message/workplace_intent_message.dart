@@ -39,12 +39,19 @@ final class WorkplaceIntentReadyToUseMessage extends WorkplaceIntentMessage {
   const WorkplaceIntentReadyToUseMessage();
 }
 
-final class WorkplaceIntentHideCrossMessage extends WorkplaceIntentMessage {
-  const WorkplaceIntentHideCrossMessage();
+/// Drive asks to hide or show the Close button of its page.
+sealed class WorkplaceIntentCrossMessage extends WorkplaceIntentMessage {
+  final bool hidden;
+
+  const WorkplaceIntentCrossMessage({required this.hidden});
 }
 
-final class WorkplaceIntentShowCrossMessage extends WorkplaceIntentMessage {
-  const WorkplaceIntentShowCrossMessage();
+final class WorkplaceIntentHideCrossMessage extends WorkplaceIntentCrossMessage {
+  const WorkplaceIntentHideCrossMessage() : super(hidden: true);
+}
+
+final class WorkplaceIntentShowCrossMessage extends WorkplaceIntentCrossMessage {
+  const WorkplaceIntentShowCrossMessage() : super(hidden: false);
 }
 
 final class WorkplaceIntentErrorMessage extends WorkplaceIntentMessage {
