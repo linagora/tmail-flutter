@@ -215,6 +215,15 @@ void main() {
       expect(router.listEmailAddress?.map((recipient) => recipient.email), ['alice@example.com']);
     });
 
+    for (final link in ['https://mail.example.com/mailto?subject=Hello', 'https://mail.example.com/mailto/?uri=&subject=Hello']) {
+      test('SHOULD add no blank recipient for $link, which holds no address', () {
+        final router = RouteUtils.generateNavigationRouterFromMailtoLink(link);
+
+        expect(router.listEmailAddress, isEmpty);
+        expect(router.subject, 'Hello');
+      });
+    }
+
     test('SHOULD keep a repeated cc or bcc once', () {
       final router = open('mailto:alice@example.com?cc=x@example.com,x@example.com&bcc=y@example.com,y@example.com');
 

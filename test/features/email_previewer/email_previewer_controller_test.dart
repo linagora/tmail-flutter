@@ -38,6 +38,26 @@ void main() {
     });
   });
 
+  group('EmailPreviewerController.newWindowUrlOf', () {
+    test('encodes a mailto link, so the page keeps the encoding of its folder address', () {
+      expect(
+        EmailPreviewerController.newWindowUrlOf(
+          Uri.parse('mailto:bob+My%20Folder@example.com?cc=bob+a%2Bb@example.com'),
+          'https://mail.example.com',
+        ),
+        'https://mail.example.com/mailto/?uri='
+            'mailto%3Abob%2BMy%2520Folder%40example.com%3Fcc%3Dbob%2Ba%252Bb%40example.com',
+      );
+    });
+
+    test('keeps a web link as it is', () {
+      expect(
+        EmailPreviewerController.newWindowUrlOf(Uri.parse('https://example.com/a%20b?q=1'), 'https://mail.example.com'),
+        'https://example.com/a%20b?q=1',
+      );
+    });
+  });
+
   group('EmailPreviewerController.previewedAccountId', () {
     final session = DelegationFixtures.session();
 
