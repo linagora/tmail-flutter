@@ -73,7 +73,8 @@ Proposed
 - LOOKUPs for other emails of the thread can run beside the UPLOAD in flight.
 - iOS holds background time for the UPLOAD in flight (ADR-0118). A cut after the data was sent ends that file as not confirmed. A cut before it ends the file
   as not saved, with "Could not reach Drive". The remaining files continue on resume.
-- After a file fails while the app is in the background, the remaining files continue once the app is visible, focused or not.
+- After a file or a Workplace session fails while the app is in the background, the remaining files,
+  of this email or the next one, continue once the app is visible, focused or not.
 - Android requests no background time (ADR-0118). The queue continues while the WebView runs,
   proven for 60 s. A cut shows as a timeout or renderer loss: the file in flight ends as not
   confirmed and gets the fresh LOOKUP of ADR-0121. The remaining files continue on resume.

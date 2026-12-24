@@ -390,3 +390,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5360.
 - Why: the user stopped nothing, so the failure needs a message.
 - Scope: `drive_save_session_notifier.dart`, ADR-0120.
+
+## 2026-12-24, [UX] A failed Drive session in the background holds the next email
+
+- Decision: when a Workplace session fails while the app is in the background, the next email's save queue starts only once the app is visible. Details in ADR-0120.
+- Decided by: Dang Dat, in linagora/tmail-flutter#5360.
+- Why: the next email would fail in the background the same way.
+- Scope: `drive_save_session_notifier.dart`, ADR-0120.

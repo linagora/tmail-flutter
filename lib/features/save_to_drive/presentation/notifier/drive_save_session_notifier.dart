@@ -156,6 +156,10 @@ class DriveSaveSession extends _$DriveSaveSession {
         logError('DriveSaveSession::session: failed', exception: error, stackTrace: stack);
       }
       queue.failSession();
+      // The next email would fail in the background the same way.
+      if (ref.mounted && _queues.length > 1) {
+        await ref.read(foregroundGateProvider)(queue.cancel.whenCancelled);
+      }
     }
   }
 

@@ -29,6 +29,9 @@ import 'package:tmail_ui_user/features/save_to_drive/presentation/providers/save
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
+import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
+import 'package:workplace/domain/entity/bridge_policy.dart';
+import 'package:workplace/domain/exceptions/workplace_exceptions.dart';
 import 'package:workplace/domain/entity/drive_lookup_answer.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
 import 'package:workplace/domain/entity/drive_upload_outcome.dart';
@@ -49,6 +52,7 @@ void main() {
 
   late ProviderContainer container;
   late FakeDriveIntentClient client;
+  late _FailingOnceRunner runner;
   late DriveSaveSession session;
   late DriveLookupSession lookup;
   late Completer<void> foreground;
@@ -60,6 +64,7 @@ void main() {
 
   setUp(() {
     client = FakeDriveIntentClient();
+    runner = _FailingOnceRunner();
     foreground = Completer<void>.sync();
     backgrounded = false;
     gateCalls = 0;
@@ -68,7 +73,7 @@ void main() {
     afterUpload = () {};
     container = ProviderContainer.test(overrides: [
       driveIntentClientProvider.overrideWithValue(client),
-      workplaceAccessModeRunnerProvider.overrideWithValue(FakeWorkplaceAccessModeRunner()),
+      workplaceAccessModeRunnerProvider.overrideWithValue(runner),
       blobAccessOverride(FakeUnauthenticatedBlobAccessApi()),
       savedToDriveKeywordRepositoryProvider.overrideWithValue(FakeKeywordEmailRepository()),
       saveToDriveAvailabilityProvider.overrideWithValue(SaveToDriveAvailability(
@@ -209,6 +214,22 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
   });
 
+  savingTest('a session that failed in the background holds the next email', (tester) async {
+    await host(tester);
+    runner.failNext = true;
+    client.outcomes['b'] = Future.value(saved);
+    session.saveOne(first);
+    session.saveOne(makeSaveTarget(account, 'b', emailId: 'email-2'));
+    await tester.pumpAndSettle();
+    expect(gateCalls, 1);
+    expect(client.uploadedBlobIds, isEmpty);
+
+    foreground.complete();
+    await tester.pumpAndSettle();
+    expect(client.uploadedBlobIds, ['b']);
+    await tester.pump(const Duration(seconds: 10));
+  });
+
   savingTest('a last file failed in the background with no other email does not wait', (tester) async {
     await host(tester);
     backgrounded = true;
@@ -336,6 +357,21 @@ void main() {
       expect(client.uploadedBlobIds, ['a', 'b']);
     });
   });
+}
+
+class _FailingOnceRunner extends FakeWorkplaceAccessModeRunner {
+  bool failNext = false;
+
+  @override
+  Future<T> runSession<T>(
+    Uri platformUrl,
+    BridgePolicy bridgePolicy,
+    WorkplaceSessionBody<T> body,
+  ) {
+    if (!failNext) return super.runSession(platformUrl, bridgePolicy, body);
+    failNext = false;
+    return Future.error(WorkplaceTokenUnavailableException('token exchange failed'));
+  }
 }
 
 class _EndingBackgroundTask extends IosBackgroundTask {
