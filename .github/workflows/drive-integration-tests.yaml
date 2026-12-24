@@ -117,7 +117,7 @@ jobs:
       - name: Wait for the emulator and the API 36 image
         timeout-minutes: 15
         run: |
-          until [[ -f "$RUNNER_TEMP/sdk-install.exit" ]]; do sleep 5; done
+          until [[ -f "$RUNNER_TEMP/sdk-install.exit" ]] || (( SECONDS >= 840 )); do sleep 5; done
           cat "$RUNNER_TEMP/sdk-install.log"
           [[ "$(cat "$RUNNER_TEMP/sdk-install.exit")" == 0 ]]
 
