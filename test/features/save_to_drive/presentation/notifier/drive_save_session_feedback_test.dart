@@ -33,6 +33,7 @@ import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_runner_provider.dart';
 import 'package:workplace/data/model/workplace_enums.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/domain/entity/drive_move_outcome.dart';
@@ -68,12 +69,12 @@ class _FailingExchangeRunner extends Fake implements WorkplaceAccessModeRunner {
       throw WorkplaceTokenUnavailableException('token exchange failed');
 }
 
-/// Takes a lost network as urgent and shows nothing, as the app does on mobile.
-class _OfflineUrgentHandler implements UrgentExceptionHandler {
+/// Takes [E] as urgent and shows nothing, as the app does on mobile for a lost network.
+class _UrgentHandler<E> implements UrgentExceptionHandler {
   final handled = <Object?>[];
 
   @override
-  bool validateUrgentException(dynamic exception) => exception is NoNetworkError;
+  bool validateUrgentException(dynamic exception) => exception is E;
 
   @override
   void handleUrgentException({Failure? failure, Exception? exception}) =>
@@ -347,7 +348,7 @@ void main() {
 
   savingTest('a save that fails while offline says the attachment could not be got', (tester) async {
     final l = await pumpApp(tester);
-    final urgent = _OfflineUrgentHandler();
+    final urgent = _UrgentHandler<NoNetworkError>();
     Get.put<UrgentExceptionHandler>(urgent);
     blobAccess.error = const NoNetworkError();
     final container = makeContainer();
@@ -358,6 +359,20 @@ void main() {
     expect(urgent.handled, hasLength(1));
     expect(client.requests, isEmpty);
     expect(toast.messages, ['error:${l.couldNotGetTheAttachment}']);
+  });
+
+  savingTest('a save cut by another urgent error shows no toast of its own', (tester) async {
+    await pumpApp(tester);
+    final urgent = _UrgentHandler<BadCredentialsException>();
+    Get.put<UrgentExceptionHandler>(urgent);
+    blobAccess.error = const BadCredentialsException();
+    final container = makeContainer();
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(urgent.handled, hasLength(1));
+    expect(toast.messages, isEmpty);
   });
 
   savingTest('an upload that throws says Drive could not be reached', (tester) async {

@@ -36,6 +36,10 @@ final _pluralSelector = RegExp(r'(=\d+|zero|one|two|few|many|other)\{');
 Set<String> _pluralSelectors(String message) =>
     _pluralSelector.allMatches(message).map((match) => match.group(1)!).toSet();
 
+/// Every count but 1 reads the `other` branch, so it must keep its own placeholders.
+Set<String> _otherBranchPlaceholders(String message) =>
+    _usedPlaceholders(message.substring(message.lastIndexOf('other{') + 'other{'.length));
+
 /// Japanese has to cover every source key, keep its placeholders and carry
 /// no key the source no longer has.
 void _expectCatalogMatchesSource({
@@ -64,6 +68,8 @@ void _expectCatalogMatchesSource({
       expect(japaneseMessage, contains('other{'), reason: key);
       expect(_pluralSelectors(japaneseMessage), _pluralSelectors(sourceMessage),
           reason: '$key has different plural branches');
+      expect(_otherBranchPlaceholders(japaneseMessage), _otherBranchPlaceholders(sourceMessage),
+          reason: '$key loses a placeholder in its other branch');
     }
   }
 }
