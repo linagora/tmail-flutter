@@ -155,9 +155,6 @@ for attempt in 1 2 3 4 5; do
 done
 # A system ANR dialog after a loaded boot covers the login tab for the whole run.
 device shell settings put global hide_error_dialogs 1
-for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
-  device shell settings put global "$scale" 0
-done
 device shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null || true
 dns_deadline=$((SECONDS + 60))
 until grep -Eq '^PING jmap\.twake\.local \(10\.0\.2\.2\)' <<< "$(device shell ping -c1 -W 2 jmap.twake.local 2>&1 || true)"; do
