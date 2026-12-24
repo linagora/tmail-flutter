@@ -229,6 +229,8 @@ class DriveSaveSession extends _$DriveSaveSession {
       final result = await background.run(
         // Read as the upload ends: ending the background task takes a round trip.
         () async {
+          // The view may be left while iOS grants the time.
+          if (!ref.mounted) return const SaveOneSilent();
           final end = await _uploader.upload(target, fileCancel, run);
           backgrounded = watch.wasBackgrounded();
           if (expired && _isStoppedUnsent(end)) {
