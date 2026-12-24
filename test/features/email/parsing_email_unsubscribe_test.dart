@@ -396,6 +396,21 @@ void main() {
       }
     });
 
+    test('parsingUnsubscribe ends a bare mailto link at a comment that follows a blank', () {
+      for (final MapEntry(key: header, value: mailtoLinks) in {
+        'mailto:u@h.com (Unsubscribe)': ['mailto:u@h.com'],
+        'mailto:u@h.com\r\n (a, b), <mailto:v@h.com>': ['mailto:u@h.com', 'mailto:v@h.com'],
+        '(a) mailto:u@h.com?subject=stop please (b) (c)': ['mailto:u@h.com?subject=stop please'],
+        'mailto:u@h.com, (a) mailto:v@h.com': ['mailto:u@h.com', 'mailto:v@h.com'],
+        // Not a comment after a blank: part of the link.
+        'mailto:u@h.com?subject=(stop) now': ['mailto:u@h.com?subject=(stop) now'],
+        '<mailto:u@h.com?subject=stop (now)>': ['mailto:u@h.com?subject=stop (now)'],
+        'mailto:u@h.com?subject=stop (now': ['mailto:u@h.com?subject=stop (now'],
+      }.entries) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.mailtoLinks, mailtoLinks, reason: header);
+      }
+    });
+
     test('parsingUnsubscribe takes the mailto links inside comments when there is no other', () {
       for (final MapEntry(key: header, value: mailtoLinks) in {
         '(see <mailto:unsub@x.com>)': ['mailto:unsub@x.com'],
@@ -438,6 +453,8 @@ void main() {
         '(see <https://b.com/help>) <mailto:u@h.com>': <String>[],
         '<mailto:u@h.com> (see https://b.com/help)': <String>[],
         '(see <https://b.com/help>) mailto:u@h.com': <String>[],
+        'mailto:u@h.com (see <https://b.com/help>)': <String>[],
+        'mailto:u@h.com?subject=stop (see https://b.com/help)': <String>[],
       }.entries) {
         expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, httpLinks, reason: header);
       }

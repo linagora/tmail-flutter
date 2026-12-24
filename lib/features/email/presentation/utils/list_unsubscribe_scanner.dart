@@ -103,7 +103,8 @@ class ListUnsubscribeScanner {
   }
 
   /// A mailto link stops at the first `>` or `,`. One that starts in a skipped
-  /// comment does not hide the one after it.
+  /// comment does not hide the one after it, and one followed by a blank and a
+  /// comment, as in `mailto:u@host (Unsubscribe)`, ends there.
   List<String> _readMailtoLinksOutsideComments() {
     final links = <String>[];
     final comments = _skippedComments.iterator;
@@ -118,13 +119,18 @@ class ListUnsubscribeScanner {
         end = comments.current.end;
       } else {
         final link = _mailtoLink.matchAsPrefix(_header, position)!;
-        links.add(link.group(0)!);
+        final commentStart = hasComment ? comments.current.start : link.end;
+        links.add(commentStart < link.end && _isBlankAt(commentStart - 1)
+          ? _trimBlanks(_header.substring(position, commentStart))
+          : link.group(0)!);
         end = link.end;
       }
       position = _header.indexOf(_mailtoPrefix, end);
     }
     return links;
   }
+
+  bool _isBlankAt(int index) => _notBlank.matchAsPrefix(_header, index) == null;
 
   /// Maps the index of each `(` that has its `)` to the index after that `)`.
   /// Comments may nest, and escape a character with `\`. A parenthesis inside
