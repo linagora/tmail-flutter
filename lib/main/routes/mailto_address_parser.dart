@@ -34,17 +34,27 @@ abstract class MailtoAddressParser {
   static List<String> _decodeAddresses(String encoded) {
     final subaddress = _singlePlusAddress.firstMatch(encoded);
     if (subaddress != null) {
-      final user = Uri.decodeComponent(subaddress[1]!);
-      final domain = Uri.decodeComponent(subaddress[3]!);
-      if (!_separators.hasMatch('$user$domain')) {
+      final user = _decode(subaddress[1]!);
+      final domain = _decode(subaddress[3]!);
+      // The `+` of a quoted local part (`"bob+tag"@example.com`) starts no details.
+      if (!user.startsWith('"') && !_separators.hasMatch('$user$domain')) {
         return ['$user+${_readDetails(subaddress[2]!)}@$domain'];
       }
     }
-    return Uri.decodeComponent(encoded).split(addressSeparator);
+    return _decode(encoded).split(addressSeparator);
+  }
+
+  /// Keeps the text when its escapes are not valid UTF-8, like the `%E9` of a Latin-1 link.
+  static String _decode(String encoded) {
+    try {
+      return Uri.decodeComponent(encoded);
+    } catch (_) {
+      return encoded;
+    }
   }
 
   static String _readDetails(String encoded) {
-    final details = Uri.decodeComponent(encoded);
+    final details = _decode(encoded);
     final isReadyToSend = _isFolderEncoding(details) || (_plainDetails.hasMatch(details) && !details.contains('+'));
     return isReadyToSend ? details : MailAddress.customUriEncode(details);
   }

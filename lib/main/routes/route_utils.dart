@@ -49,6 +49,9 @@ abstract class RouteUtils {
     caseSensitive: false,
   );
 
+  /// The folder names of a sub-address, which hold only escapes and characters that need none.
+  static final RegExp _folderDetails = RegExp(r'\+[\w.~%-]+@');
+
   static String get baseOriginUrl => Uri.base.origin;
 
   static Uri get baseUri => Uri.base;
@@ -314,12 +317,14 @@ abstract class RouteUtils {
       mapMailto[paramBody] = body;
     } else if (parsedMailToUri?.path == "/$mailtoPrefix" || parsedMailToUri?.path == "/$mailtoPrefix/") {
       final uriPrefixQueryParam = parsedMailToUri?.queryParameters[uriPrefix] ?? '';
-      final uriFromUriPrefixQueryParam = Uri.tryParse(uriPrefixQueryParam);
+      // An address may hold a `#`, which would start a fragment.
+      final uriFromUriPrefixQueryParam = Uri.tryParse(uriPrefixQueryParam.replaceAll('#', '%23'));
       if (uriFromUriPrefixQueryParam?.queryParameters.isNotEmpty == true) {
         return parseMapMailtoFromUri(mailtoUri?.split('?uri=').last, source: source);
       }
       final to = {
-        ...?parsedMailToUri?.queryParameters[uriPrefix]?.split('$mailtoPrefix:').last.split(ADDRESS_SEPARATOR),
+        if (uriFromUriPrefixQueryParam?.path.isNotEmpty == true)
+          ...MailtoAddressParser.addressesFromPath(uriFromUriPrefixQueryParam!.path, source),
         ...?parsedMailToUri?.queryParameters[paramTo]?.split(ADDRESS_SEPARATOR)
       }.toList();
       final cc = {
@@ -356,7 +361,9 @@ abstract class RouteUtils {
   // otherwise queryParameters decodes each value once (RFC 6068).
   // The path of a `mailto:` link without encoded query is decoded once, by its reader.
   static String _decodeFullyEncodedMailtoUri(String mailtoUri) {
-    final isPlainMailtoLink = mailtoUri.toLowerCase().startsWith('$mailtoPrefix:') && !_encodedMailtoQuery.hasMatch(mailtoUri);
+    // A folder name may itself read as a domain and a query: `Why@team?subject=x`.
+    final hasEncodedQuery = _encodedMailtoQuery.hasMatch(mailtoUri.replaceAll(_folderDetails, '@'));
+    final isPlainMailtoLink = mailtoUri.toLowerCase().startsWith('$mailtoPrefix:') && !hasEncodedQuery;
     return mailtoUri.contains('?') || isPlainMailtoLink ? mailtoUri : Uri.decodeFull(mailtoUri);
   }
 

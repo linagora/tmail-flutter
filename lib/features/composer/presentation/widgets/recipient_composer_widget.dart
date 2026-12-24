@@ -489,7 +489,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
         limit: limit,
       );
       final listSuggestionEmailAddress = listEmailAddress
-        .map(_encodeTypedSuggestion)
+        .map((suggestion) => _encodeTypedSuggestion(suggestion, processedQuery))
         .map(_toSuggestionEmailAddress);
 
       tmailSuggestion.addAll(listSuggestionEmailAddress);
@@ -510,8 +510,9 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
   }
 
   /// The autocomplete offers a typed address back with itself as name, before its folder name is encoded.
-  EmailAddress _encodeTypedSuggestion(EmailAddress suggestion) {
-    if (suggestion.displayName != suggestion.emailAddress) return suggestion;
+  /// A contact named after its own address is kept as stored.
+  EmailAddress _encodeTypedSuggestion(EmailAddress suggestion, String typed) {
+    if (suggestion.emailAddress != typed || suggestion.displayName != typed) return suggestion;
     final encoded = _subAddressingValidatedEmailAddress(EmailAddress(null, suggestion.emailAddress));
     return encoded.displayName.isEmpty ? suggestion : encoded;
   }

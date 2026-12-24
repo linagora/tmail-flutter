@@ -105,4 +105,17 @@ void main() {
       expect(recipients, [recipient]);
     });
   }
+
+  testWidgets('WHEN the suggestion is a contact named after its own address\n'
+      'the recipient SHOULD keep the address of the contact', (tester) async {
+    final contact = EmailAddress('leave+a+b@list.com', 'leave+a+b@list.com');
+
+    final recipients = await enterRecipient(
+      tester,
+      'leave',
+      onSuggestionEmailAddress: (query, {limit}) async => [contact],
+    );
+
+    expect(recipients, [contact]);
+  });
 }

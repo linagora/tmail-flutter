@@ -184,7 +184,7 @@ void main() {
     });
 
     test('should not read the token of the list address as a folder name', () {
-      final result = EmailUtils.extractRecipientsFromListPost('<mailto:list+token%2525@test.com>');
+      final result = EmailUtils.extractRecipientsFromListPost('<mailto:list+token%25@test.com>');
 
       expect(result.toMailAddresses, [EmailAddress(null, 'list+token%@test.com')]);
     });

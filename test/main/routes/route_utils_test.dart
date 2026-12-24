@@ -423,6 +423,7 @@ void main() {
       'bob+50%25@example.com',
       'bob+Q%2541@example.com',
       'bob+x%40y%20%282%29@example.com',
+      'bob+Why%40team%3Fsubject%3Dx@example.com',
     ]) {
       for (final link in [
         'mailto:$address',
@@ -478,10 +479,25 @@ void main() {
       ('mailto:caf%C3%A9@example.com', ['café@example.com']),
       ('mailto:alice%40a.com%2Cbob@b.com', ['alice@a.com', 'bob@b.com']),
       ('mailto:alice%40a.com%2Cbob+news@b.com', ['alice@a.com', 'bob+news@b.com']),
+      ('mailto:bob+news@a.com%2Calice%40b.com', ['bob+news@a.com', 'alice@b.com']),
       ('mailto:alice%40a.com%2Cbob%40b.com%3Fsubject=Hello', ['alice@a.com', 'bob@b.com']),
+      // The `+` of a quoted local part starts no folder name.
+      ('mailto:%22bob+tag%22@example.com', ['"bob+tag"@example.com']),
     ]) {
       test('SHOULD open the composer with $recipients WHEN the link is $link', () {
         expect(recipientsOf(link), recipients);
+      });
+    }
+
+    for (final (link, recipients) in [
+      ('mailto:bob+My%2520Folder@example.com', ['bob+My%20Folder@example.com']),
+      ('mailto:alice%40a.com%2Cbob%40b.com', ['alice@a.com', 'bob@b.com']),
+      ('mailto:alice@a.com,bob+a%2Cb@b.com', ['alice@a.com', 'bob+a%2Cb@b.com']),
+      ('mailto:team#1@example.com', ['team#1@example.com']),
+      ('mailto:caf%E9@example.com', ['caf%E9@example.com']),
+    ]) {
+      test('SHOULD open $recipients WHEN the browser handler receives $link', () {
+        expect(recipientsOf('https://mail.example.com/mailto/?uri=${Uri.encodeComponent(link)}'), recipients);
       });
     }
 
