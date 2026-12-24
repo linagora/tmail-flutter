@@ -46,7 +46,7 @@ class ListUnsubscribeScanner {
   /// A mailto link may be percent-encoded as a whole, its `?` included.
   static final RegExp _queryStart = RegExp(r'\?|%3F', caseSensitive: false);
 
-  static final RegExp _webLinkStart = RegExp('https?://');
+  static final RegExp _webLinkStart = RegExp('https?://', caseSensitive: false);
 
   final String _header;
   final Map<int, int> _commentEnds;

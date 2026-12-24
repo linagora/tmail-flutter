@@ -411,6 +411,8 @@ void main() {
         'mailto:u@h.com, (a) mailto:v@h.com': ['mailto:u@h.com', 'mailto:v@h.com'],
         'mailto:u@h.com?subject=stop (see https://b.com/help?a=1&to=x)': ['mailto:u@h.com?subject=stop'],
         'mailto:u@h.com?subject=stop (100% free, <https://b.com/help>)': ['mailto:u@h.com?subject=stop'],
+        'mailto:u@h.com?subject=stop (see HTTPS://b.com/h?a=1&to=x)': ['mailto:u@h.com?subject=stop'],
+        'mailto:u@h.com?subject=stop (see http://b.com/h?a=1&to=x)': ['mailto:u@h.com?subject=stop'],
         // Not after a blank, or maybe part of the query: part of the link.
         'mailto:u@h.com(Unsubscribe)': ['mailto:u@h.com(Unsubscribe)'],
         'mailto:u@h.com?subject=Unsubscribe (list 5)': ['mailto:u@h.com?subject=Unsubscribe (list 5)'],
@@ -452,6 +454,7 @@ void main() {
         '(a (b https://a.com/u), https://b.com/u)': ['https://a.com/u', 'https://b.com/u'],
         '(<\u200Bhttps://a.com/u>)': ['https://a.com/u'],
         '(HTTPS://A.COM/U)': ['HTTPS://A.COM/U'],
+        '(see (https://a.com/u))': ['https://a.com/u'],
       }.entries) {
         expect(EmailUtils.parsingUnsubscribe(header)?.httpLinks, httpLinks, reason: header);
       }
@@ -472,6 +475,7 @@ void main() {
         'mailto:u@h.com?subject=stop (see <https://b.com/help>)': <String>[],
         'mailto:u@h.com?subject=stop (see https://b.com/help?a=1&to=x)': <String>[],
         'mailto:u@h.com?subject=stop (100% free, https://b.com/help)': <String>[],
+        'mailto:u@h.com?subject=stop (see HTTPS://b.com/h?a=1&to=x)': <String>[],
       }.entries) {
         expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, httpLinks, reason: header);
       }
