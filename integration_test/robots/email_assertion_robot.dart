@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:labels/extensions/label_extension.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/email_subject_widget.dart';
+import 'package:tmail_ui_user/features/labels/presentation/widgets/label_item_context_menu.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_widget.dart';
 
 import '../base/core_robot.dart';
@@ -63,5 +64,34 @@ class EmailAssertionRobot extends CoreRobot
       () => $(#markAsUnread_action).evaluate().isNotEmpty || $(#markAsRead_action).evaluate().isNotEmpty,
     );
     expect($(#editAsNewEmail_action).evaluate(), isEmpty);
+  }
+
+  @override
+  Future<void> expectLabelPickerOffersOnly(List<String> labelDisplayNames) async {
+    final items = $(LabelItemContextMenu);
+    await waitForCondition(() => items.evaluate().isNotEmpty);
+    final offered = $.tester
+        .widgetList<LabelItemContextMenu>(items)
+        .map((item) => item.label.safeDisplayName)
+        .toList();
+    expect(offered, labelDisplayNames);
+  }
+
+  @override
+  Future<void> expectLabelRemovableOnEmailSubject(String labelDisplayName) async {
+    expect((await _subjectLabelChip(labelDisplayName)).actionWidget, isNotNull);
+  }
+
+  @override
+  Future<void> expectLabelNotRemovableOnEmailSubject(String labelDisplayName) async {
+    expect((await _subjectLabelChip(labelDisplayName)).actionWidget, isNull);
+  }
+
+  Future<LabelWidget> _subjectLabelChip(String labelDisplayName) async {
+    final chip = $(EmailSubjectWidget).$(LabelWidget).which<LabelWidget>(
+      (widget) => widget.label.safeDisplayName == labelDisplayName,
+    );
+    await waitForCondition(() => chip.evaluate().isNotEmpty);
+    return $.tester.widget<LabelWidget>(chip);
   }
 }
