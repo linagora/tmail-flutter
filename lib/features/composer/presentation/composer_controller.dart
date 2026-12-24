@@ -1221,6 +1221,7 @@ class ComposerController extends BaseController
     final editorApi = htmlEditorApi;
     if (editorApi == null) return false;
     await richTextMobileTabletController?.restoreMobileEditorFocus();
+    await richTextMobileTabletController?.startParagraphForInsertedBlock();
     await editorApi.insertHtml(html);
     await SchedulerBinding.instance.endOfFrame;
     return true;

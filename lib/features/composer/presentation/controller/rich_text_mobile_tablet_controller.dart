@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:core/utils/app_logger.dart';
+import 'package:core/utils/html/editor_script/mobile_file_link_card_scripts.dart';
 import 'package:core/utils/html/html_utils.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:flutter/cupertino.dart';
@@ -52,6 +53,18 @@ class RichTextMobileTabletController extends GetxController {
       }
     } catch (e) {
       log('RichTextMobileTabletController::restoreMobileEditorFocus(): $e');
+    }
+  }
+
+  /// Only WebKit cuts a block inserted after text, Android's Chromium keeps it whole.
+  Future<void> startParagraphForInsertedBlock() async {
+    if (!PlatformInfo.isIOS) return;
+    try {
+      await htmlEditorApi?.webViewController.evaluateJavascript(
+        source: MobileFileLinkCardScripts.startParagraphAtCaret,
+      );
+    } catch (e) {
+      logWarning('RichTextMobileTabletController::startParagraphForInsertedBlock:Exception: $e');
     }
   }
 

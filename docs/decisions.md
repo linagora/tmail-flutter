@@ -376,3 +376,17 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat H. Pham, in linagora/tmail-flutter#5275.
 - Why: these places use fixed day-first or month-first patterns, which gave `07 12月, 03:04 午後` in Japanese.
 - Scope: `japanese_date_pattern.dart`, `japanese_date_locale.dart`, `datetime_extension.dart`, `calendar_event_extension.dart`, `vacation_response_extension.dart`, `received_time_builder.dart`.
+
+## 2026-12-23, [Tech] On iOS, a Drive link card is inserted in a paragraph of its own
+
+- Decision: before the mobile composer inserts Drive link cards on iOS, it starts a new paragraph when text, a space or an image stands before the caret. Text after the caret goes below the card. Android and web keep their insertion.
+- Decided by: Dat Vu.
+- Why: WebKit merges the first inserted block into the text before the caret, which cut a card with a thumbnail in two, so the file looked attached twice. Android's Chromium inserts the card whole.
+- Scope: `mobile_file_link_card_scripts.dart`, `rich_text_mobile_tablet_controller.dart`, `composer_controller.dart`.
+
+## 2026-12-23, [Tech] The mobile composer locks file link cards again on every edit
+
+- Decision: the mobile editor sets `contenteditable="false"` back on file link cards before and after every edit, not when a draft opens. Web is unchanged.
+- Decided by: Dat Vu.
+- Why: WebKit drops the attribute from inserted HTML, so the user could type inside a card and Backspace could cut it in two. A draft changed on open would ask to be saved when the user edited nothing.
+- Scope: `mobile_file_link_card_scripts.dart`, `mobile_editor_widget.dart`.
