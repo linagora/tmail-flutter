@@ -945,6 +945,30 @@ void main() {
       setup.container.dispose();
     });
 
+    testWidgets('a session that dies after a linked file still inserts that link', (tester) async {
+      final dashboard = _FakeDashboardController();
+      Get.put<MailboxDashBoardController>(dashboard);
+      final inserted = <String>[];
+      final setup = await _setUpRecovery(
+        tester,
+        outcomesByFileName: {
+          'a.zip': Uri.parse('https://drive.example.com/public?sharecode=x'),
+          'b.zip': RefreshTokenFailedException(),
+        },
+        insertHtml: (html) async {
+          inserted.add(html);
+          return true;
+        },
+      );
+
+      await setup.recovery.recover(_failure, _makeRequest([_makeFile('a.zip'), _makeFile('b.zip')]));
+      await tester.pumpAndSettle();
+
+      expect(inserted.single, contains('sharecode=x'));
+      expect(dashboard.urgentExceptions.single, isA<RefreshTokenFailedException>());
+      setup.container.dispose();
+    });
+
     testWidgets('a dead session during the token exchange goes to the urgent handler, not the toast', (tester) async {
       final dashboard = _FakeDashboardController();
       Get.put<MailboxDashBoardController>(dashboard);
