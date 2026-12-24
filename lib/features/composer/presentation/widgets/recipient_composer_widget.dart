@@ -489,6 +489,7 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
         limit: limit,
       );
       final listSuggestionEmailAddress = listEmailAddress
+        .map(_encodeTypedSuggestion)
         .map(_toSuggestionEmailAddress);
 
       tmailSuggestion.addAll(listSuggestionEmailAddress);
@@ -506,6 +507,13 @@ class _RecipientComposerWidgetState extends State<RecipientComposerWidget> {
     if (inputEmail.trim().isEmpty) return false;
 
     return _currentListEmailAddress.isDuplicatedEmail(inputEmail.trim());
+  }
+
+  /// The autocomplete offers a typed address back with itself as name, before its folder name is encoded.
+  EmailAddress _encodeTypedSuggestion(EmailAddress suggestion) {
+    if (suggestion.displayName != suggestion.emailAddress) return suggestion;
+    final encoded = _subAddressingValidatedEmailAddress(EmailAddress(null, suggestion.emailAddress));
+    return encoded.displayName.isEmpty ? suggestion : encoded;
   }
 
   SuggestionEmailAddress _toSuggestionEmailAddress(EmailAddress item) {

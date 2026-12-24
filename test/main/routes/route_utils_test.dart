@@ -421,10 +421,13 @@ void main() {
       'bob+a%2Cb@example.com',
       'bob+x%40y@example.com',
       'bob+50%25@example.com',
+      'bob+Q%2541@example.com',
+      'bob+x%40y%20%282%29@example.com',
     ]) {
       for (final link in [
         'mailto:$address',
         'mailto:$address?subject=Hello',
+        'MAILTO:$address',
         'mailto:${Uri.encodeComponent(address)}',
         'https://mail.example.com/mailto/?uri=${Uri.encodeComponent('mailto:$address')}',
         'https://mail.example.com/mailto/?uri=${Uri.encodeComponent('mailto:$address?subject=Hello')}',
@@ -456,19 +459,47 @@ void main() {
       );
     });
 
-    test('SHOULD keep a question mark that belongs to a folder name', () {
-      expect(recipientsOf('mailto:bob+Why%3F@example.com'), ['bob+Why?@example.com']);
+    for (final (link, recipients) in [
+      // A folder name whose decoded form James reads as the same folder.
+      ('mailto:bob+Why%3F@example.com', ['bob+Why?@example.com']),
+      ('mailto:bob+Why%3Fsubject%3Dx@example.com', ['bob+Why?subject=x@example.com']),
+      // A link that encodes the `%` of the address, as RFC 6068 asks.
+      ('mailto:bob+My%2520Folder@example.com', ['bob+My%20Folder@example.com']),
+      ('mailto:bob%2BMy%2520Folder@example.com', ['bob+My%20Folder@example.com']),
+      // Tokens of other receivers, which may not decode them.
+      ('mailto:leave+t=abc@list.com', ['leave+t=abc@list.com']),
+      ('mailto:leave+t%3Dabc%3D%3D@list.com', ['leave+t=abc==@list.com']),
+      ('mailto:bounce+bob+example@list.com', ['bounce+bob+example@list.com']),
+      ('mailto:leave+a+b%3D@list.com', ['leave+a+b=@list.com']),
+      ('mailto:leave+5%25+a+50%25@list.com', ['leave+5%+a+50%@list.com']),
+      ('mailto:bounce%2Bbob%2Bexample%40list.com', ['bounce+bob+example@list.com']),
+      ('mailto:bounce%2Bbob%2Bexample%40list.com?subject=Hello', ['bounce+bob+example@list.com']),
+      // Addresses without details.
+      ('mailto:caf%C3%A9@example.com', ['café@example.com']),
+      ('mailto:alice%40a.com%2Cbob@b.com', ['alice@a.com', 'bob@b.com']),
+      ('mailto:alice%40a.com%2Cbob+news@b.com', ['alice@a.com', 'bob+news@b.com']),
+      ('mailto:alice%40a.com%2Cbob%40b.com%3Fsubject=Hello', ['alice@a.com', 'bob@b.com']),
+    ]) {
+      test('SHOULD open the composer with $recipients WHEN the link is $link', () {
+        expect(recipientsOf(link), recipients);
+      });
+    }
+
+    test('SHOULD not read a folder name as the query of the link', () {
+      final router = RouteUtils.generateNavigationRouterFromMailtoLink('mailto:bob+Why%3Fsubject%3Dx@example.com');
+
+      expect(router.subject, isNull);
     });
 
-    test('SHOULD keep details that are not a folder name as the link wrote them', () {
-      expect(recipientsOf('mailto:leave+t=abc@list.com'), ['leave+t=abc@list.com']);
-      expect(recipientsOf('mailto:leave+t%3Dabc%3D%3D@list.com'), ['leave+t=abc==@list.com']);
-      expect(recipientsOf('mailto:bounce+bob+example@list.com'), ['bounce+bob+example@list.com']);
-    });
-
-    test('SHOULD decode an encoded plus WHEN the link is an unsubscribe one', () {
-      expect(recipientsOf('mailto:leave+a%2Bb%3D@list.com', source: MailtoLinkSource.unsubscribe), ['leave+a+b=@list.com']);
-    });
+    for (final (link, recipient) in [
+      ('mailto:leave+a%2Bb%3D@list.com', 'leave+a+b=@list.com'),
+      ('mailto:leave+token%25@list.com', 'leave+token%@list.com'),
+      ('mailto:leave+token%25@list.com?subject=unsubscribe', 'leave+token%@list.com'),
+    ]) {
+      test('SHOULD open $recipient WHEN the list header link is $link', () {
+        expect(recipientsOf(link, source: MailtoLinkSource.listHeader), [recipient]);
+      });
+    }
   });
 
   group('account query parameter test', () {

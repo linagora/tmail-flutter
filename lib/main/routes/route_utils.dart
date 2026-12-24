@@ -43,7 +43,11 @@ abstract class RouteUtils {
   static const String ADDRESS_SEPARATOR = ',';
   static const String INVALID_VALUE = 'invalid';
 
-  static final RegExp _encodedMailtoQuery = RegExp(r'%3f[a-z-]+(=|%3d)', caseSensitive: false);
+  /// An encoded query follows the domain. Before it, `%3F` belongs to a folder name.
+  static final RegExp _encodedMailtoQuery = RegExp(
+    r'(?:@|%40)(?:(?!%40|%3f)[^@+?])*%3f[a-z-]+(?:=|%3d)',
+    caseSensitive: false,
+  );
 
   static String get baseOriginUrl => Uri.base.origin;
 
@@ -195,7 +199,10 @@ abstract class RouteUtils {
     }
   }
 
-  static NavigationRouter parsingRouteParametersToNavigationRouter(Map<String, dynamic> parameters) {
+  static NavigationRouter parsingRouteParametersToNavigationRouter(
+    Map<String, dynamic> parameters, {
+    MailtoLinkSource source = MailtoLinkSource.recipient,
+  }) {
     final idParam = parameters[paramID];
     final typeParam = parameters[paramType];
     final contextPram = parameters[paramContext];
@@ -219,9 +226,9 @@ abstract class RouteUtils {
     List<EmailAddress>? listEmailAddress;
     List<EmailAddress>? cc;
     List<EmailAddress>? bcc;
-    listEmailAddress = _emailAddressesFromMailtoAddress(mailtoAddress);
-    cc = _emailAddressesFromMailtoAddress(mailtoCc);
-    bcc = _emailAddressesFromMailtoAddress(mailtoBcc);
+    listEmailAddress = _emailAddressesFromMailtoAddress(mailtoAddress, source);
+    cc = _emailAddressesFromMailtoAddress(mailtoCc, source);
+    bcc = _emailAddressesFromMailtoAddress(mailtoBcc, source);
     log('RouteUtils::parsingRouteParametersToNavigationRouter:listEmailAddress = $listEmailAddress');
     final accountId = parseAccountId(parameters);
     // A malformed account names another mailbox than mine, so its targets are dropped like an unlisted account's.
@@ -258,14 +265,14 @@ abstract class RouteUtils {
     }
   }
 
-  static List<EmailAddress>? _emailAddressesFromMailtoAddress(dynamic mailtoAddress) {
+  static List<EmailAddress>? _emailAddressesFromMailtoAddress(dynamic mailtoAddress, MailtoLinkSource source) {
     if (mailtoAddress is List<String>) {
       return mailtoAddress
-        .map(MailtoAddressParser.toEmailAddress)
+        .map((address) => MailtoAddressParser.toEmailAddress(address, source: source))
         .toList();
     } else if (mailtoAddress is String) {
       return [
-        MailtoAddressParser.toEmailAddress(mailtoAddress)
+        MailtoAddressParser.toEmailAddress(mailtoAddress, source: source)
       ];
     }
     return null;
@@ -349,7 +356,7 @@ abstract class RouteUtils {
   // otherwise queryParameters decodes each value once (RFC 6068).
   // The path of a `mailto:` link without encoded query is decoded once, by its reader.
   static String _decodeFullyEncodedMailtoUri(String mailtoUri) {
-    final isPlainMailtoLink = mailtoUri.startsWith('$mailtoPrefix:') && !_encodedMailtoQuery.hasMatch(mailtoUri);
+    final isPlainMailtoLink = mailtoUri.toLowerCase().startsWith('$mailtoPrefix:') && !_encodedMailtoQuery.hasMatch(mailtoUri);
     return mailtoUri.contains('?') || isPlainMailtoLink ? mailtoUri : Uri.decodeFull(mailtoUri);
   }
 
@@ -358,7 +365,7 @@ abstract class RouteUtils {
     MailtoLinkSource source = MailtoLinkSource.recipient,
   }) {
     final mailtoMap = parseMapMailtoFromUri(mailtoLink, source: source);
-    final navigationRouter = parsingRouteParametersToNavigationRouter(mailtoMap);
+    final navigationRouter = parsingRouteParametersToNavigationRouter(mailtoMap, source: source);
     log('RouteUtils::generateNavigationRouterFromMailtoLink:navigationRouter: $navigationRouter');
     return navigationRouter;
   }

@@ -335,7 +335,7 @@ class EmailActionReactor with LabelSubMenuMixin, ActiveAccountReader {
         } else if (emailUnsubscribe?.mailtoLinks.isNotEmpty == true) {
           final navigationRouter = RouteUtils.generateNavigationRouterFromMailtoLink(
             emailUnsubscribe!.mailtoLinks.first,
-            source: MailtoLinkSource.unsubscribe,
+            source: MailtoLinkSource.listHeader,
           );
           onUnsubscribeByMailtoLink(presentationEmail.id!, navigationRouter);
         }

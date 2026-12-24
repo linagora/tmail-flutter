@@ -13,22 +13,56 @@ import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_t
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/localizations/localization_service.dart';
 
+Widget makeTestableWidget({required Widget child}) {
+  return GetMaterialApp(
+    localizationsDelegates: const [
+      AppLocalizationsDelegate(),
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    supportedLocales: LocalizationService.supportedLocales,
+    home: Scaffold(body: child),
+  );
+}
+
+Future<List<EmailAddress>> enterRecipient(
+  WidgetTester tester,
+  String input, {
+  OnSuggestionEmailAddress? onSuggestionEmailAddress,
+}) async {
+  final controller = TextEditingController();
+  final focusNode = FocusNode();
+  addTearDown(controller.dispose);
+  addTearDown(focusNode.dispose);
+  final recipients = <EmailAddress>[];
+
+  await tester.pumpWidget(makeTestableWidget(
+    child: RecipientComposerWidget(
+      prefix: PrefixEmailAddress.to,
+      listEmailAddress: recipients,
+      imagePaths: ImagePaths(),
+      maxWidth: 360,
+      keyTagEditor: GlobalKey<TagsEditorState>(),
+      controller: controller,
+      focusNode: focusNode,
+      onSuggestionEmailAddress: onSuggestionEmailAddress,
+    ),
+  ));
+  await tester.pumpAndSettle();
+
+  await tester.enterText(find.byType(TextField), input);
+  if (onSuggestionEmailAddress != null) {
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+  }
+  await tester.testTextInput.receiveAction(TextInputAction.done);
+  await tester.pumpAndSettle();
+  return recipients;
+}
+
 void main() {
   setUpAll(() => Get.put(ResponsiveUtils()));
   tearDownAll(Get.reset);
-
-  Widget makeTestableWidget({required Widget child}) {
-    return GetMaterialApp(
-      localizationsDelegates: const [
-        AppLocalizationsDelegate(),
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      supportedLocales: LocalizationService.supportedLocales,
-      home: Scaffold(body: child),
-    );
-  }
 
   for (final (pasted, email, label) in [
     ('<bob+My%20Folder@example.com>', 'bob+My%20Folder@example.com', 'bob [My Folder]'),
@@ -41,32 +75,9 @@ void main() {
   ]) {
     testWidgets('WHEN the folder address $pasted is entered\n'
         'the recipient SHOULD be $email and its chip SHOULD show $label', (tester) async {
-      final controller = TextEditingController();
-      final focusNode = FocusNode();
-      addTearDown(controller.dispose);
-      addTearDown(focusNode.dispose);
-      final listEmailAddress = <EmailAddress>[];
-      List<EmailAddress>? recipients;
+      final recipients = await enterRecipient(tester, pasted);
 
-      await tester.pumpWidget(makeTestableWidget(
-        child: RecipientComposerWidget(
-          prefix: PrefixEmailAddress.to,
-          listEmailAddress: listEmailAddress,
-          imagePaths: ImagePaths(),
-          maxWidth: 360,
-          keyTagEditor: GlobalKey<TagsEditorState>(),
-          controller: controller,
-          focusNode: focusNode,
-          onUpdateListEmailAddressAction: (_, addresses) => recipients = List.of(addresses),
-        ),
-      ));
-      await tester.pumpAndSettle();
-
-      await tester.enterText(find.byType(TextField), pasted);
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-
-      expect(recipients?.map((recipient) => recipient.email), [email]);
+      expect(recipients.map((recipient) => recipient.email), [email]);
       expect(
         tester.widget<MiddleEllipsisText>(find.descendant(
           of: find.byType(RecipientTagItemWidget),
@@ -74,6 +85,24 @@ void main() {
         )).text,
         label,
       );
+    });
+  }
+
+  for (final (typed, recipient) in [
+    ('bob+My%20Folder@example.com', EmailAddress('bob [My Folder]', 'bob+My%20Folder@example.com')),
+    ('bob+a+b@example.com', EmailAddress('bob [a+b]', 'bob+a%2Bb@example.com')),
+    ('alice@example.com', EmailAddress('alice@example.com', 'alice@example.com')),
+  ]) {
+    testWidgets('WHEN $typed is entered while its suggestion is shown\n'
+        'the recipient SHOULD be ${recipient.name} ${recipient.email}', (tester) async {
+      final recipients = await enterRecipient(
+        tester,
+        typed,
+        // The autocomplete returns a typed address with itself as name.
+        onSuggestionEmailAddress: (query, {limit}) async => [EmailAddress(query, query)],
+      );
+
+      expect(recipients, [recipient]);
     });
   }
 }

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:core/core.dart';
 import 'package:flutter/widgets.dart';
-import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/list_shared_media_file_extension.dart';
 import 'package:tmail_ui_user/features/delegation/presentation/utils/show_mine_before_intent.dart';
@@ -12,6 +11,7 @@ import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/controller
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/handle_preview_attachment_extension.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/extensions/open_and_close_composer_extension.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
+import 'package:tmail_ui_user/main/routes/mailto_address_parser.dart';
 import 'package:tmail_ui_user/main/routes/route_utils.dart';
 
 extension HandleReceivingFileSharingExtension on MailboxDashBoardController {
@@ -103,7 +103,8 @@ extension HandleReceivingFileSharingExtension on MailboxDashBoardController {
     if (!EmailUtils.isEmailAddressValid(sharedMediaFile.path)) return null;
     return () => openComposer(
       ComposerArguments.fromEmailAddress(
-        EmailAddress(null, sharedMediaFile.path),
+        // Android decodes the address of a `mailto:` link before it reaches the app.
+        MailtoAddressParser.toEmailAddress(sharedMediaFile.path),
       ),
     );
   }
