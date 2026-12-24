@@ -1,17 +1,24 @@
 import 'package:core/presentation/extensions/composer_attachment_extension_registry.dart';
 import 'package:core/presentation/resources/image_paths.dart';
+import 'package:core/presentation/utils/responsive_utils.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:custom_pop_up_menu/custom_pop_up_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
+import 'package:model/email/prefix_email_address.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_menu_overlay_widget.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_item_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/composer_attachment_extension_registry_provider.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/composer_restricted_distribution_notifier.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tablet_bottom_bar_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_tag_item_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_composer_chip.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_option_builder.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/bottom_bar_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/more_options_menu_composer_widget.dart';
@@ -84,6 +91,29 @@ void main() {
       PlatformInfo.isTestingForCanvasKit = false;
     });
   }
+
+  testWidgets('should offer the hidden actions again WHEN the account lacks the dr label', (tester) async {
+    useContainer(status: RestrictedDistributionStatus.off, isRestricted: true, isRequired: true);
+
+    await pump(tester, const HiddenWhenRestrictedDistributionRequired(composerId: _composerId, child: Text('Print')));
+
+    expect(find.text('Print'), findsOneWidget);
+  });
+
+  testWidgets('should not let a recipient be edited WHEN recipients cannot be added', (tester) async {
+    Get.put(ResponsiveUtils());
+    addTearDown(Get.reset);
+
+    await pump(tester, RecipientComposerWidget(
+      prefix: PrefixEmailAddress.to,
+      listEmailAddress: [EmailAddress('test1', 'test1@example.com')],
+      imagePaths: ImagePaths(),
+      maxWidth: 360,
+      canAddRecipients: false,
+    ));
+
+    expect(tester.widget<RecipientTagItemWidget>(find.byType(RecipientTagItemWidget)).canEditRecipient, isFalse);
+  });
 
   group('RestrictedDistributionComposerChip', () {
     testWidgets('should not show the chip while the option is off', (tester) async {

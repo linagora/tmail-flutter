@@ -192,4 +192,8 @@ void main() {
       }
     });
   });
+
+  test('RestrictedDistribution.header should be the header the server reads', () {
+    expect(RestrictedDistribution.header.value, 'header:X-Twake-Restricted-Distribution:asText');
+  });
 }

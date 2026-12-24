@@ -2977,6 +2977,35 @@ void main() {
         expect(reloadedArguments().isSendingAnonymously, isNull);
       });
 
+      test('restores a restricted answer as restricted after reload', () {
+        const composerId = 'reload-restricted-answer';
+        final arguments = ComposerArguments(composerId: composerId);
+        final controller = createComposerController(composerId: composerId, arguments: arguments)
+          ..composerArguments.value = arguments
+          ..currentEmailActionType = EmailActionType.reply;
+        controller.setTextEditorWeb('<p>answer</p>');
+        registerReloadHandler(controller, createSessionDatasource(composerId));
+        Get.find<ComposerRestrictedDistributionSource>()
+          ..setRestricted(composerId, true)
+          ..setRequired(composerId, true);
+        addTearDown(() => Get.find<ComposerRestrictedDistributionSource>().clear(composerId));
+        ComposerArguments reloadedArguments() {
+          controller.onBeforeUnloadBrowserListener(html.Event('beforeunload'));
+          return ComposerArguments.fromSessionStorageBrowser(ComposerCache.fromJson(
+            jsonDecode(browser_html.window.sessionStorage[cacheKeyFor(composerId)]!),
+          ));
+        }
+
+        final answering = EmailAnswering(EmailAnswering.answeredKeyword, EmailId(Id('answered-1')));
+        controller.answering = answering;
+        final restored = reloadedArguments();
+        expect(restored.presentationEmail?.keywords?[RestrictedDistribution.keywordIdentifier], isTrue);
+        expect(restored.answering, answering);
+
+        controller.answering = null;
+        expect(reloadedArguments().answering, EmailAnswering.unknown, reason: 'a locked composer must stay locked');
+      });
+
       test(
         'the snapshot names the writer as Sender WHEN the default team identity is not applied yet',
       () {
@@ -5173,6 +5202,27 @@ void main() {
         },
       );
 
+      testWidgets('SHOULD send a locked answer as restricted and naming what it answers', (tester) async {
+        final answering = EmailAnswering(EmailAnswering.answeredKeyword, EmailId(Id('answered-1')));
+        final context = await pumpSendContext(tester);
+        Get.find<ComposerRestrictedDistributionSource>()
+          ..setRestricted(composerController!.composerId, true)
+          ..setRequired(composerController!.composerId, true);
+        composerController!
+          ..answering = answering
+          ..listToEmailAddress = [EmailAddress(null, 'recipient@example.com')];
+
+        composerController!.handleClickSendButton(context);
+        await tester.pumpAndSettle();
+
+        final request = verify(mockCreateNewAndSendEmailInteractor.execute(
+          createEmailRequest: captureAnyNamed('createEmailRequest'),
+        )).captured.single as CreateEmailRequest;
+        expect(request.isRestrictedDistribution, isTrue);
+        expect(request.isRestrictedDistributionRequired, isTrue);
+        expect(request.answering, answering);
+      });
+
       group('a locked draft that names no answered email', () {
         final draftId = EmailId(Id('draft-1'));
         late _FakeGetEmailByIdInteractor interactor;
@@ -5278,6 +5328,36 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(savedRequests().single.emailContent, editorContent);
+        });
+
+        testWidgets('SHOULD save the draft restricted and locked', (tester) async {
+          final context = await openLockedDraft(tester);
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          await tester.pumpAndSettle();
+
+          final request = savedRequests().single;
+          expect(request.isRestrictedDistribution, isTrue);
+          expect(request.isRestrictedDistributionRequired, isTrue);
+        });
+
+        testWidgets('SHOULD save nothing WHEN the composer closed with Save is gone during the lookup', (tester) async {
+          final context = await openLockedDraft(tester);
+          composerController!.isEmailBodyLoaded = true;
+          final lookup = interactor.gate = Completer<void>();
+
+          composerController!.handleClickCloseComposer(context);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(AppLocalizations().save));
+          await tester.pumpAndSettle();
+          composerController!.onDelete.call();
+          lookup.complete();
+          await tester.pumpAndSettle();
+
+          verifyNever(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          ));
         });
 
         testWidgets('SHOULD save nothing WHEN the composer is closed during the lookup', (tester) async {
@@ -6415,6 +6495,62 @@ void main() {
         expect(isRequired(controller), isFalse);
       });
 
+      test('should keep the next composer locked WHEN the answered email of a closed draft arrives late', () async {
+        interactor
+          ..gate = Completer<void>()
+          ..emit(Right(GetEmailByIdSuccess(PresentationEmail())));
+        final closed = await lockedDraft(answering: answeredByHeader);
+        final releasing = closed.releaseRestrictedDistributionOfDraft(hasInReplyTo: false);
+        await pumpEventQueue();
+        expect(interactor.requestedIds, [answeredId]);
+
+        closed.onDelete.call();
+        // Every phone composer shares the null id.
+        source().setRequired(null, true);
+        interactor.gate!.complete();
+        await releasing;
+
+        expect(source().isRequiredOf(null), isTrue);
+      });
+
+      test('should ask for the keywords of the answered email', () async {
+        final controller = await lockedDraft(answering: answeredByHeader);
+
+        await controller.releaseRestrictedDistributionOfDraft(hasInReplyTo: false);
+
+        expect(interactor.propertiesById[answeredId]?.value, {EmailProperty.keywords});
+      });
+
+      for (final reopened in [
+        (name: 'keep a reopened composer locked WHEN it only has an In-Reply-To', messageId: MessageIdsHeaderValue({'original@example.com'}), isRequired: true),
+        (name: 'release a reopened composer WHEN it answers nothing', messageId: null, isRequired: false),
+      ]) {
+        test('should ${reopened.name}', () async {
+          final controller = setupWith(
+            EmailActionType.reopenComposerBrowser,
+            ComposerArguments(
+              emailActionType: EmailActionType.reopenComposerBrowser,
+              presentationEmail: PresentationEmail(keywords: restrictedKeywords),
+              messageId: reopened.messageId,
+            ),
+          );
+          await pumpEventQueue();
+
+          expect(isRequired(controller), reopened.isRequired);
+          expect(flagOf(controller), isTrue);
+        });
+      }
+
+      test('should not take what the original answers WHEN it is edited as new', () {
+        final controller = composerController!..currentEmailActionType = EmailActionType.editAsNewEmail;
+
+        controller.setupAnsweringOfDraft(
+          Email(headers: {EmailHeader(EmailAnswering.headerName, answeredByHeader.headerValue)}),
+        );
+
+        expect(controller.answering, isNull);
+      });
+
       group('answering of a draft:', () {
         final headersAnswering = Right<Failure, Success>(GetEmailByIdSuccess(PresentationEmail(
             emailHeader: [EmailHeader(EmailAnswering.headerName, answeredByHeader.headerValue)])));
@@ -6904,6 +7040,19 @@ void main() {
       expect(flagOf(controller), isFalse);
     });
 
+    test('should restore the restriction WHEN the composer opens', () async {
+      Get.routing.args = ComposerArguments(
+        emailActionType: EmailActionType.editAsNewEmail,
+        presentationEmail: PresentationEmail(keywords: restrictedKeywords),
+      );
+      addTearDown(() => Get.routing.args = null);
+
+      unawaited(composerController!.setupComposer());
+      await pumpEventQueue();
+
+      expect(flagOf(composerController!), isTrue);
+    });
+
     test('should list the option in the phone More menu WHEN the status loads after the composer opened', () async {
       final status = Completer<RestrictedDistributionStatus>();
       final container = ProviderContainer(overrides: [
@@ -6953,6 +7102,23 @@ void main() {
         source().setRestricted(composerController!.composerId, true);
 
         expect(await cachedRestriction(), isTrue);
+      });
+
+      test('should cache that a composer is locked and what it answers', () async {
+        final answering = EmailAnswering(EmailAnswering.answeredKeyword, EmailId(Id('answered-1')));
+        source()
+          ..setRestricted(composerController!.composerId, true)
+          ..setRequired(composerController!.composerId, true);
+        composerController!.answering = answering;
+
+        await composerController!.onBeforeReconnect();
+
+        final request = verify(mockSaveComposerCacheInteractor.execute(
+          createEmailRequest: captureAnyNamed('createEmailRequest'),
+          isPersistent: anyNamed('isPersistent'),
+        )).captured.single as CreateEmailRequest;
+        expect(request.isRestrictedDistributionRequired, isTrue);
+        expect(request.answering, answering);
       });
 
       test('should cache an unrestricted composer as unrestricted', () async {
