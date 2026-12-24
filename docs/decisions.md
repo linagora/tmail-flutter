@@ -379,7 +379,7 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 
 ## 2026-12-23, [Tech] A failed Drive picker carries the message and status Drive sent
 
-- Decision: the PICK and MOVE intents build the same error from Drive's `error` answer, with its `message` and `status`. Each intent maps done, failure and cancel to its own result through `DriveIntentOutcomes`. The text of the picker's failure toast does not change.
+- Decision: the PICK and MOVE intents build the same error from Drive's `error` answer, with its `message` and `status`. Each intent maps done, failure and cancel to its own result through `DriveIntentOutcomes`. A PICK `done` whose `document` is not a list fails the picker, which used to stay open. The text of the picker's failure toast does not change.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5257.
 - Why: without the detail a picker failure in the logs does not say what Drive refused.
-- Scope: `drive_intent_outcomes.dart`, `drive_intent_message_handler_mixin.dart`.
+- Scope: `drive_intent_outcomes.dart`, `drive_intent_message_handler_mixin.dart`, amends ADR-0096.
