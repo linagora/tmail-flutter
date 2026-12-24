@@ -132,10 +132,15 @@ void main() {
       expect(emailUnsubscribe.mailtoLinks, ['mailto:a@b.com?subject=stop please']);
     });
 
-    test('parsingUnsubscribe drops the space that an unfolded header leaves inside an angle-bracketed http link', () {
-      for (final space in [' ', '\t', '  ']) {
-        final emailUnsubscribe = EmailUtils.parsingUnsubscribe('<https://example.com/u?t=ab${space}cd>');
-        expect(emailUnsubscribe!.httpLinks, ['https://example.com/u?t=abcd'], reason: space.codeUnits.toString());
+    test('parsingUnsubscribe keeps a space that is not a line fold inside an angle-bracketed http link', () {
+      for (final MapEntry(key: header, value: httpLink) in {
+        '<https://a.com/u?list=Weekly News&id=5>': 'https://a.com/u?list=Weekly News&id=5',
+        '<https://a.com/u?list=Weekly News\r\n &id=5>': 'https://a.com/u?list=Weekly News&id=5',
+        '<https://a.com/u?list=Weekly \r\n News>': 'https://a.com/u?list=Weekly News',
+        '<https://a.com/u?list=Weekly\tNews>': 'https://a.com/u?list=Weekly\tNews',
+        '(<https://a.com/u?list=Weekly News>)': 'https://a.com/u?list=Weekly News',
+      }.entries) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, [httpLink], reason: header);
       }
     });
 

@@ -97,8 +97,9 @@ class EmailUtils {
     }
   }
 
-  /// Raw JMAP headers keep the CRLF of a folded line, unfolded ones its space.
-  static final RegExp _whitespace = RegExp(r'[ \t\r\n]+');
+  /// Raw JMAP headers keep the line break of a folded line and the blanks that
+  /// start the next one.
+  static final RegExp _lineFold = RegExp(r'\r?\n[ \t]*');
 
   /// The http(s) links of the header, in order: the entries in angle brackets
   /// that are themselves an http(s) URL with a host, not any `http` text inside
@@ -118,10 +119,10 @@ class EmailUtils {
       : _extractHttpLinksInComments(urls.inComments);
   }
 
-  /// RFC 2369 ignores the whitespace inside angle brackets, such as a line fold
-  /// in a long URL.
+  /// Joins a long URL that is folded over several lines. Any other space stays:
+  /// it may be part of a value, as in `?list=Weekly News`.
   static List<String> _readBracketedHttpLinks(List<String> bracketedUrls) => bracketedUrls
-    .map((url) => url.replaceAll(_whitespace, ''))
+    .map((url) => url.replaceAll(_lineFold, ''))
     .where(_isHttpUrl)
     .toList();
 
