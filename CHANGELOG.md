@@ -1,3 +1,21 @@
+## [0.45.4] - 2026-12-25
+### Added
+- #5251 Add Save all to Drive with progress and one summary toast
+- Add Japanese localization
+
+### Fixed
+- #5252 Handle unknown Drive save results and iOS background interruptions
+- #5257 Stop the Drive picker from staying open on an invalid answer from Drive
+- #5345 Let a fast drag of a selection handle reach the email body on iOS
+- #5367 Show non-Latin text in the Compose button and sidebar on web
+- Keep links with a non-lowercase scheme intact when sending an email
+- Let a search list shortened by a refresh grow back to a full page
+
+### Changed
+- #5250 Stop a Save to Drive run when Drive is full, denied or unsupported
+- #4376 Reuse the Drive token across Drive actions
+- Translate vi, ru, fr, mn
+
 ## [0.45.3] - 2026-12-22
 ### Added
 - #5249 Organize saved attachments into another folder with Drive MOVE
