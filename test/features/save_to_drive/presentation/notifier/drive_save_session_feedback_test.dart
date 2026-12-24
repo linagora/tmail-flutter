@@ -35,6 +35,7 @@ import 'package:tmail_ui_user/main/providers/workplace/workplace_access_mode_run
 import 'package:workplace/data/model/workplace_enums.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/authentication_exception.dart';
 import 'package:tmail_ui_user/main/exceptions/remote/network_exception.dart';
+import 'package:tmail_ui_user/main/exceptions/remote/server_exception.dart';
 import 'package:workplace/data/transport/workplace_access_mode_runner.dart';
 import 'package:workplace/domain/entity/drive_move_outcome.dart';
 import 'package:workplace/domain/entity/drive_stored_file.dart';
@@ -357,6 +358,21 @@ void main() {
     await flush(tester);
 
     expect(urgent.handled, hasLength(1));
+    expect(client.requests, isEmpty);
+    expect(toast.messages, ['error:${l.couldNotGetTheAttachment}']);
+  });
+
+  savingTest('a server error on the mint says the attachment could not be got', (tester) async {
+    final l = await pumpApp(tester);
+    final urgent = _UrgentHandler<BadCredentialsException>();
+    Get.put<UrgentExceptionHandler>(urgent);
+    blobAccess.error = const InternalServerError();
+    final container = makeContainer();
+
+    container.read(sessionProvider.notifier).saveOne(first);
+    await flush(tester);
+
+    expect(urgent.handled, isEmpty);
     expect(client.requests, isEmpty);
     expect(toast.messages, ['error:${l.couldNotGetTheAttachment}']);
   });

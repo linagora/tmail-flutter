@@ -40,6 +40,13 @@ Set<String> _pluralSelectors(String message) =>
 Set<String> _otherBranchPlaceholders(String message) =>
     _usedPlaceholders(message.substring(message.lastIndexOf('other{') + 'other{'.length));
 
+/// The placeholders of the `=1` branch, which ends where `other{` starts.
+Set<String> _oneBranchPlaceholders(String message) {
+  final start = message.indexOf('=1{');
+  if (start < 0) return {};
+  return _usedPlaceholders(message.substring(start + '=1{'.length, message.lastIndexOf('other{')));
+}
+
 /// Japanese has to cover every source key, keep its placeholders and carry
 /// no key the source no longer has.
 void _expectCatalogMatchesSource({
@@ -70,6 +77,8 @@ void _expectCatalogMatchesSource({
           reason: '$key has different plural branches');
       expect(_otherBranchPlaceholders(japaneseMessage), _otherBranchPlaceholders(sourceMessage),
           reason: '$key loses a placeholder in its other branch');
+      expect(_oneBranchPlaceholders(japaneseMessage), _oneBranchPlaceholders(sourceMessage),
+          reason: '$key loses a placeholder in its =1 branch');
     }
   }
 }
@@ -116,6 +125,16 @@ void main() {
           allOf(contains('AI サービスに送信'), contains('引用されたメッセージを含め')));
       expect(japanese['aiLabelCategorizationSettingExplanation'],
           allOf(contains('AI サービスに送信'), contains('オフ')));
+    });
+
+    test('Japanese Save all texts keep each outcome and action apart', () {
+      final japanese = _readArb('lib/l10n/intl_ja.arb');
+
+      expect(japanese['saveRunSaved'], allOf(contains('保存しました'), isNot(contains('できませんでした'))));
+      expect(japanese['saveRunNotSaved'], contains('保存できませんでした'));
+      expect(japanese['saveRunNotConfirmed'], contains('保存を確認できませんでした'));
+      expect(japanese['saveAllToDrive'], contains('すべて'));
+      expect(japanese['stopSaving'], contains('中止'));
     });
 
     test('AppLocalizations loads the Japanese catalog for ja_JP', () async {
