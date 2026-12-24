@@ -421,6 +421,8 @@ void main() {
       'bob+a%2Cb@example.com',
       'bob+x%40y@example.com',
       'bob+50%25@example.com',
+      'bob+a%2B50%25@example.com',
+      'bob+x%40y%3F@example.com',
       'bob+Q%2541@example.com',
       'bob+x%40y%20%282%29@example.com',
       'bob+Why%40team%3Fsubject%3Dx@example.com',
@@ -467,12 +469,17 @@ void main() {
       // A link that encodes the `%` of the address, as RFC 6068 asks.
       ('mailto:bob+My%2520Folder@example.com', ['bob+My%20Folder@example.com']),
       ('mailto:bob%2BMy%2520Folder@example.com', ['bob+My%20Folder@example.com']),
+      ('mailto:bob+C%25c3%25b4ng@example.com', ['bob+C%c3%b4ng@example.com']),
+      // `MailAddress` refuses these names unless they are encoded.
+      ('mailto:bob+a%2Ab@example.com', ['bob+a%2Ab@example.com']),
+      ('mailto:bob+%23todo@example.com', ['bob+%23todo@example.com']),
       // Tokens of other receivers, which may not decode them.
       ('mailto:leave+t=abc@list.com', ['leave+t=abc@list.com']),
       ('mailto:leave+t%3Dabc%3D%3D@list.com', ['leave+t=abc==@list.com']),
       ('mailto:bounce+bob+example@list.com', ['bounce+bob+example@list.com']),
       ('mailto:leave+a+b%3D@list.com', ['leave+a+b=@list.com']),
       ('mailto:leave+5%25+a+50%25@list.com', ['leave+5%+a+50%@list.com']),
+      ('mailto:leave%2Ba+50%25@list.com', ['leave+a+50%@list.com']),
       ('mailto:bounce%2Bbob%2Bexample%40list.com', ['bounce+bob+example@list.com']),
       ('mailto:bounce%2Bbob%2Bexample%40list.com?subject=Hello', ['bounce+bob+example@list.com']),
       // Addresses without details.
@@ -481,6 +488,10 @@ void main() {
       ('mailto:alice%40a.com%2Cbob+news@b.com', ['alice@a.com', 'bob+news@b.com']),
       ('mailto:bob+news@a.com%2Calice%40b.com', ['bob+news@a.com', 'alice@b.com']),
       ('mailto:alice%40a.com%2Cbob%40b.com%3Fsubject=Hello', ['alice@a.com', 'bob@b.com']),
+      ('mailto:bob+news@a.com%2Calice@b.com', ['bob+news@a.com', 'alice@b.com']),
+      ('mailto:alice%2Cbob+news@b.com', ['alice', 'bob+news@b.com']),
+      ('mailto:alice@[192.168.0.1]', ['alice@[192.168.0.1]']),
+      ('mailto:alice@a.com,bob+Why%3Fsubject%3Dx@example.com', ['alice@a.com', 'bob+Why?subject=x@example.com']),
       // The `+` of a quoted local part starts no folder name.
       ('mailto:%22bob+tag%22@example.com', ['"bob+tag"@example.com']),
     ]) {
@@ -500,6 +511,36 @@ void main() {
         expect(recipientsOf('https://mail.example.com/mailto/?uri=${Uri.encodeComponent(link)}'), recipients);
       });
     }
+
+    for (final link in [
+      'mailto:alice@a.com%3Fsubject=Hello',
+      'mailto:alice%40a.com%3Fsubject%3DHello',
+    ]) {
+      test('SHOULD read the encoded query WHEN opening $link', () {
+        final router = RouteUtils.generateNavigationRouterFromMailtoLink(link);
+
+        expect(router.listEmailAddress?.single.email, 'alice@a.com');
+        expect(router.subject, 'Hello');
+      });
+    }
+
+    test('SHOULD keep each address of a list header link as written', () {
+      expect(
+        recipientsOf('mailto:a+x%25@list.com,b+y%25@list.com', source: MailtoLinkSource.listHeader),
+        ['a+x%@list.com', 'b+y%@list.com'],
+      );
+    });
+
+    test('SHOULD keep the to, cc and bcc of a list header link as written', () {
+      final router = RouteUtils.generateNavigationRouterFromMailtoLink(
+        'mailto:leave@list.com?to=c+token%25@list.com&cc=a%2Btoken%25@list.com&bcc=b+token%25@list.com',
+        source: MailtoLinkSource.listHeader,
+      );
+
+      expect(router.listEmailAddress?.map((recipient) => recipient.email), ['leave@list.com', 'c+token%@list.com']);
+      expect(router.cc?.single.email, 'a+token%@list.com');
+      expect(router.bcc?.single.email, 'b+token%@list.com');
+    });
 
     test('SHOULD not read a folder name as the query of the link', () {
       final router = RouteUtils.generateNavigationRouterFromMailtoLink('mailto:bob+Why%3Fsubject%3Dx@example.com');

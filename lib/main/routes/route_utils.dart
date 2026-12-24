@@ -43,9 +43,9 @@ abstract class RouteUtils {
   static const String ADDRESS_SEPARATOR = ',';
   static const String INVALID_VALUE = 'invalid';
 
-  /// An encoded query follows the domain. Before it, `%3F` belongs to a folder name.
+  /// An encoded query follows the domain, or `mailto:` when there is no address. Before the domain, `%3F` belongs to a folder name.
   static final RegExp _encodedMailtoQuery = RegExp(
-    r'(?:@|%40)(?:(?!%40|%3f)[^@+?])*%3f[a-z-]+(?:=|%3d)',
+    r'(?:^mailto:|(?:@|%40)(?:(?!%40|%3f)[^@+?])*)%3f[a-z-]+(?:=|%3d)',
     caseSensitive: false,
   );
 
@@ -298,48 +298,19 @@ abstract class RouteUtils {
     final parsedMailToUri = Uri.tryParse(mailtoUri ?? '');
 
     if (parsedMailToUri?.scheme == mailtoPrefix) {
-      final to = <String>{
-        ...MailtoAddressParser.parseAddresses(parsedMailToUri!.path, source),
-        ...?parsedMailToUri.queryParameters[paramTo]?.split(ADDRESS_SEPARATOR)
-      }.toList();
-      final cc = {
-        ...?parsedMailToUri.queryParameters[paramCc]?.split(ADDRESS_SEPARATOR),
-      }.toList();
-      final bcc = {
-        ...?parsedMailToUri.queryParameters[paramBcc]?.split(ADDRESS_SEPARATOR),
-      }.toList();
-      final subject = parsedMailToUri.queryParameters[paramSubject];
-      final body = parsedMailToUri.queryParameters[paramBody];
-      mapMailto[paramMailtoAddress] = to;
-      mapMailto[paramCc] = cc;
-      mapMailto[paramBcc] = bcc;
-      mapMailto[paramSubject] = subject;
-      mapMailto[paramBody] = body;
+      _readMailtoParameters(mapMailto, parsedMailToUri!, encodedPath: parsedMailToUri.path, source: source);
     } else if (parsedMailToUri?.path == "/$mailtoPrefix" || parsedMailToUri?.path == "/$mailtoPrefix/") {
-      final uriPrefixQueryParam = parsedMailToUri?.queryParameters[uriPrefix] ?? '';
-      // An address may hold a `#`, which would start a fragment.
-      final uriFromUriPrefixQueryParam = Uri.tryParse(uriPrefixQueryParam.replaceAll('#', '%23'));
-      if (uriFromUriPrefixQueryParam?.queryParameters.isNotEmpty == true) {
-        return parseMapMailtoFromUri(mailtoUri?.split('?uri=').last, source: source);
+      final innerLink = _innerMailtoLink(parsedMailToUri!);
+      if (innerLink.contains('?')) {
+        return parseMapMailtoFromUri(innerLink, source: source);
       }
-      final to = {
-        if (uriFromUriPrefixQueryParam?.path.isNotEmpty == true)
-          ...MailtoAddressParser.parseAddresses(uriFromUriPrefixQueryParam!.path, source),
-        ...?parsedMailToUri?.queryParameters[paramTo]?.split(ADDRESS_SEPARATOR)
-      }.toList();
-      final cc = {
-        ...?parsedMailToUri?.queryParameters[paramCc]?.split(ADDRESS_SEPARATOR),
-      }.toList();
-      final bcc = {
-        ...?parsedMailToUri?.queryParameters[paramBcc]?.split(ADDRESS_SEPARATOR),
-      }.toList();
-      final subject = parsedMailToUri?.queryParameters[paramSubject];
-      final body = parsedMailToUri?.queryParameters[paramBody];
-      mapMailto[paramMailtoAddress] = to;
-      mapMailto[paramCc] = cc;
-      mapMailto[paramBcc] = bcc;
-      mapMailto[paramSubject] = subject;
-      mapMailto[paramBody] = body;
+      final innerPath = Uri.tryParse(innerLink)?.path ?? '';
+      _readMailtoParameters(
+        mapMailto,
+        parsedMailToUri,
+        encodedPath: innerPath.isEmpty ? null : innerPath,
+        source: source,
+      );
     } else {
       mapMailto[paramMailtoAddress] = mailtoUri?.split(ADDRESS_SEPARATOR);
     }
@@ -357,13 +328,57 @@ abstract class RouteUtils {
     return mapMailto;
   }
 
+  static void _readMailtoParameters(
+    Map<String, dynamic> mapMailto,
+    Uri uri, {
+    required String? encodedPath,
+    required MailtoLinkSource source,
+  }) {
+    List<String> addressesOf(String? encoded) =>
+        encoded == null ? [] : MailtoAddressParser.parseAddresses(encoded, source).toList();
+
+    mapMailto[paramMailtoAddress] = {
+      ...addressesOf(encodedPath),
+      ...addressesOf(_rawQueryParameter(uri, paramTo)),
+    }.toList();
+    mapMailto[paramCc] = addressesOf(_rawQueryParameter(uri, paramCc)).toSet().toList();
+    mapMailto[paramBcc] = addressesOf(_rawQueryParameter(uri, paramBcc)).toSet().toList();
+    mapMailto[paramSubject] = uri.queryParameters[paramSubject];
+    mapMailto[paramBody] = uri.queryParameters[paramBody];
+  }
+
+  /// The link held by the `uri` parameter: encoded by a browser, or as it is when the app wrote it.
+  static String _innerMailtoLink(Uri uri) {
+    final rawValue = _rawQueryParameter(uri, uriPrefix) ?? '';
+    var link = _isMailtoLink(rawValue) ? rawValue : Uri.decodeComponent(rawValue);
+    if (_isMailtoLink(link)) link = _decodeFullyEncodedMailtoUri(link);
+    if (link.contains('?') && _isMailtoLink(rawValue)) {
+      // The parameters that follow belong to the query of the link.
+      link = _decodeFullyEncodedMailtoUri(uri.query.substring(uri.query.indexOf(rawValue)));
+    }
+    // An address may hold a `#`, which would start a fragment.
+    return link.replaceAll('#', '%23');
+  }
+
+  static bool _isMailtoLink(String link) => link.toLowerCase().startsWith('$mailtoPrefix:');
+
+  /// The last value of a parameter, still encoded: [Uri.queryParameters] reads the `+` of an address as a space.
+  static String? _rawQueryParameter(Uri uri, String name) {
+    final prefix = '$name=';
+    return uri.query
+      .split('&')
+      .where((parameter) => parameter.startsWith(prefix))
+      .lastOrNull
+      ?.substring(prefix.length);
+  }
+
   // Only a fully encoded URI (`mailto:a%40b.com%3Fsubject=x`) is decoded here;
   // otherwise queryParameters decodes each value once (RFC 6068).
   // The path of a `mailto:` link without encoded query is decoded once, by its reader.
   static String _decodeFullyEncodedMailtoUri(String mailtoUri) {
     // A folder name may itself read as a domain and a query: `Why@team?subject=x`.
     final hasEncodedQuery = _encodedMailtoQuery.hasMatch(mailtoUri.replaceAll(_folderDetails, '@'));
-    final isPlainMailtoLink = mailtoUri.toLowerCase().startsWith('$mailtoPrefix:') && !hasEncodedQuery;
+    final isPlainMailtoLink = _isMailtoLink(mailtoUri) && !hasEncodedQuery;
     return mailtoUri.contains('?') || isPlainMailtoLink ? mailtoUri : Uri.decodeFull(mailtoUri);
   }
 
