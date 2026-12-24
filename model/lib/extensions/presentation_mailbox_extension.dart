@@ -161,7 +161,7 @@ extension PresentationMailboxExtension on PresentationMailbox {
   /// James URL-decodes the detail, then splits it into folder names on `.`, so a name
   /// holding `.` would point to another folder. Any other character is percent-encoded.
   static bool isSubaddressableName(String? name) =>
-      name != null && name.isNotEmpty && !name.contains('.');
+      name != null && name.isNotEmpty && !name.contains(RegExp('[./]'));
 
   /// False when a folder up to the team root or the top is unknown, loops or has no subaddressable name.
   /// The team root's name is not part of the detail, so it is not checked.

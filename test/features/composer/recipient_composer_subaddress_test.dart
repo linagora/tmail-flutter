@@ -64,7 +64,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField), pasted);
       await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
 
       expect(recipients?.map((recipient) => recipient.email), [email]);
       expect(

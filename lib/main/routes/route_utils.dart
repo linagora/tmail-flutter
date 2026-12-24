@@ -18,6 +18,7 @@ import 'package:tmail_ui_user/features/mailbox/presentation/extensions/presentat
 import 'package:tmail_ui_user/features/manage_account/presentation/model/account_menu_item.dart';
 import 'package:tmail_ui_user/features/thread/domain/model/search_query.dart';
 import 'package:tmail_ui_user/main/routes/app_routes.dart';
+import 'package:tmail_ui_user/main/routes/mailto_address_parser.dart';
 import 'package:tmail_ui_user/main/routes/navigation_router.dart';
 import 'package:universal_html/html.dart' as html;
 
@@ -41,6 +42,8 @@ abstract class RouteUtils {
   static const String uriPrefix = 'uri';
   static const String ADDRESS_SEPARATOR = ',';
   static const String INVALID_VALUE = 'invalid';
+
+  static final RegExp _encodedMailtoQuery = RegExp(r'%3f[a-z-]+(=|%3d)', caseSensitive: false);
 
   static String get baseOriginUrl => Uri.base.origin;
 
@@ -258,11 +261,11 @@ abstract class RouteUtils {
   static List<EmailAddress>? _emailAddressesFromMailtoAddress(dynamic mailtoAddress) {
     if (mailtoAddress is List<String>) {
       return mailtoAddress
-        .map((address) => EmailAddress(null, address))
+        .map(MailtoAddressParser.toEmailAddress)
         .toList();
     } else if (mailtoAddress is String) {
       return [
-        EmailAddress(null, mailtoAddress)
+        MailtoAddressParser.toEmailAddress(mailtoAddress)
       ];
     }
     return null;
@@ -273,7 +276,10 @@ abstract class RouteUtils {
     html.window.history.replaceState(null, title, url.toString());
   }
 
-  static Map<String, dynamic> parseMapMailtoFromUri(String? mailtoUri) {
+  static Map<String, dynamic> parseMapMailtoFromUri(
+    String? mailtoUri, {
+    MailtoLinkSource source = MailtoLinkSource.recipient,
+  }) {
     log('RouteUtils::parseMapMailtoFromUri:mailtoUri: $mailtoUri');
     final mapMailto = <String, dynamic>{
       RouteUtils.paramRouteName: AppRoutes.mailtoURL,
@@ -283,7 +289,7 @@ abstract class RouteUtils {
 
     if (parsedMailToUri?.scheme == mailtoPrefix) {
       final to = <String>{
-        ...Uri.decodeComponent(parsedMailToUri!.path).split(ADDRESS_SEPARATOR),
+        ...MailtoAddressParser.addressesFromPath(parsedMailToUri!.path, source),
         ...?parsedMailToUri.queryParameters[paramTo]?.split(ADDRESS_SEPARATOR)
       }.toList();
       final cc = {
@@ -303,7 +309,7 @@ abstract class RouteUtils {
       final uriPrefixQueryParam = parsedMailToUri?.queryParameters[uriPrefix] ?? '';
       final uriFromUriPrefixQueryParam = Uri.tryParse(uriPrefixQueryParam);
       if (uriFromUriPrefixQueryParam?.queryParameters.isNotEmpty == true) {
-        return parseMapMailtoFromUri(mailtoUri?.split('?uri=').last);
+        return parseMapMailtoFromUri(mailtoUri?.split('?uri=').last, source: source);
       }
       final to = {
         ...?parsedMailToUri?.queryParameters[uriPrefix]?.split('$mailtoPrefix:').last.split(ADDRESS_SEPARATOR),
@@ -341,11 +347,17 @@ abstract class RouteUtils {
 
   // Only a fully encoded URI (`mailto:a%40b.com%3Fsubject=x`) is decoded here;
   // otherwise queryParameters decodes each value once (RFC 6068).
-  static String _decodeFullyEncodedMailtoUri(String mailtoUri) =>
-      mailtoUri.contains('?') ? mailtoUri : Uri.decodeFull(mailtoUri);
+  // The path of a `mailto:` link without encoded query is decoded once, by its reader.
+  static String _decodeFullyEncodedMailtoUri(String mailtoUri) {
+    final isPlainMailtoLink = mailtoUri.startsWith('$mailtoPrefix:') && !_encodedMailtoQuery.hasMatch(mailtoUri);
+    return mailtoUri.contains('?') || isPlainMailtoLink ? mailtoUri : Uri.decodeFull(mailtoUri);
+  }
 
-  static NavigationRouter generateNavigationRouterFromMailtoLink(String mailtoLink) {
-    final mailtoMap = parseMapMailtoFromUri(mailtoLink);
+  static NavigationRouter generateNavigationRouterFromMailtoLink(
+    String mailtoLink, {
+    MailtoLinkSource source = MailtoLinkSource.recipient,
+  }) {
+    final mailtoMap = parseMapMailtoFromUri(mailtoLink, source: source);
     final navigationRouter = parsingRouteParametersToNavigationRouter(mailtoMap);
     log('RouteUtils::generateNavigationRouterFromMailtoLink:navigationRouter: $navigationRouter');
     return navigationRouter;

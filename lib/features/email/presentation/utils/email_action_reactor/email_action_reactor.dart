@@ -64,6 +64,7 @@ import 'package:tmail_ui_user/features/thread/presentation/model/delete_action_t
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/routes/app_routes.dart';
 import 'package:tmail_ui_user/main/routes/dialog_router.dart';
+import 'package:tmail_ui_user/main/routes/mailto_address_parser.dart';
 import 'package:tmail_ui_user/main/routes/navigation_router.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 import 'package:tmail_ui_user/main/routes/route_utils.dart';
@@ -334,6 +335,7 @@ class EmailActionReactor with LabelSubMenuMixin, ActiveAccountReader {
         } else if (emailUnsubscribe?.mailtoLinks.isNotEmpty == true) {
           final navigationRouter = RouteUtils.generateNavigationRouterFromMailtoLink(
             emailUnsubscribe!.mailtoLinks.first,
+            source: MailtoLinkSource.unsubscribe,
           );
           onUnsubscribeByMailtoLink(presentationEmail.id!, navigationRouter);
         }

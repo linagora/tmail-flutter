@@ -307,8 +307,8 @@ void main() {
       }
     });
 
-    test('should reject an empty name and a name holding the "." James splits folders on', () {
-      for (final name in ['a.b', '.', '']) {
+    test('should reject an empty name and a name holding the "." or "/" James splits folders on', () {
+      for (final name in ['a.b', '.', 'North/South', '/', '']) {
         final mailbox = folder('unaddressable', name);
         expect(mailbox.hasSubaddressablePath({mailbox.id: mailbox}), isFalse, reason: name);
       }
