@@ -282,10 +282,7 @@ abstract class RouteUtils {
     final parsedMailToUri = Uri.tryParse(mailtoUri ?? '');
 
     if (parsedMailToUri?.scheme == mailtoPrefix) {
-      final to = <String>{
-        ...Uri.decodeComponent(parsedMailToUri!.path).split(ADDRESS_SEPARATOR),
-        ...?parsedMailToUri.queryParameters[paramTo]?.split(ADDRESS_SEPARATOR)
-      }.toList();
+      final to = parsedMailToUri!._mailtoToAddresses;
       final cc = {
         ...?parsedMailToUri.queryParameters[paramCc]?.split(ADDRESS_SEPARATOR),
       }.toList();
@@ -381,4 +378,21 @@ abstract class RouteUtils {
 
     return host;
   }
+}
+
+extension MailtoLinkExtension on String {
+  /// The To addresses that [RouteUtils.parseMapMailtoFromUri] gives for this
+  /// `mailto:` link, but logs nothing. Empty when this is not such a link;
+  /// throws when its percent encoding is broken.
+  List<String> get mailtoToAddresses {
+    final uri = Uri.tryParse(RouteUtils._decodeFullyEncodedMailtoUri(this));
+    return uri != null && uri.isScheme(RouteUtils.mailtoPrefix) ? uri._mailtoToAddresses : [];
+  }
+}
+
+extension on Uri {
+  List<String> get _mailtoToAddresses => {
+    ...Uri.decodeComponent(path).split(RouteUtils.ADDRESS_SEPARATOR),
+    ...?queryParameters[RouteUtils.paramTo]?.split(RouteUtils.ADDRESS_SEPARATOR)
+  }.toList();
 }

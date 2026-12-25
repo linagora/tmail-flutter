@@ -1,6 +1,7 @@
 import 'package:core/presentation/state/failure.dart';
 import 'package:core/presentation/state/success.dart';
 import 'package:core/utils/app_logger.dart';
+import 'package:core/utils/mail/address_logging.dart';
 import 'package:core/utils/mail/mail_address.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get_utils/src/get_utils/get_utils.dart';
@@ -17,6 +18,7 @@ import 'package:model/email/attachment.dart';
 import 'package:tmail_ui_user/features/download/domain/state/download_attachment_for_web_state.dart';
 import 'package:tmail_ui_user/features/download/domain/state/download_and_get_html_content_from_attachment_state.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/email_unsubscribe.dart';
+import 'package:tmail_ui_user/features/email/presentation/utils/list_unsubscribe_scanner.dart';
 import 'package:tmail_ui_user/features/thread/domain/constants/thread_constants.dart';
 import 'package:tmail_ui_user/main/error/capability_validator.dart';
 import 'package:tmail_ui_user/main/routes/route_utils.dart';
@@ -78,21 +80,12 @@ class EmailUtils {
       return null;
     }
 
-    final regExpMailtoLinks = RegExp(r'mailto:([^>,]*)');
-    final allMatchesMailtoLinks = regExpMailtoLinks.allMatches(listUnsubscribe);
-    final listMailtoLinks = allMatchesMailtoLinks
-      .map((match) => match.group(0))
-      .nonNulls
-      .toList();
-    log('EmailUtils::parsingUnsubscribe:listMailtoLinks: $listMailtoLinks');
+    final urls = ListUnsubscribeScanner(listUnsubscribe).readUrls();
+    final listMailtoLinks = urls.mailto;
+    log('EmailUtils::parsingUnsubscribe: ${listMailtoLinks.length} mailto link(s)');
 
-    final regExpHttpLinks = RegExp(r'http([^>,]*)');
-    final allMatchesHttpLinks = regExpHttpLinks.allMatches(listUnsubscribe);
-    final listHttpLinks = allMatchesHttpLinks
-      .map((match) => match.group(0))
-      .nonNulls
-      .toList();
-    log('EmailUtils::parsingUnsubscribe:listHttpLinks: $listHttpLinks');
+    final listHttpLinks = _extractHttpLinksFromListUnsubscribe(urls);
+    log('EmailUtils::parsingUnsubscribe: ${listHttpLinks.length} http link(s)');
 
     if (listMailtoLinks.isNotEmpty || listHttpLinks.isNotEmpty) {
       return EmailUnsubscribe(
@@ -102,6 +95,70 @@ class EmailUtils {
     } else {
       return null;
     }
+  }
+
+  /// Raw JMAP headers keep the line break of a folded line and the blanks that
+  /// start the next one.
+  static final RegExp _lineFold = RegExp(r'\r?\n[ \t]*');
+
+  /// The http(s) links of the header, in order: the entries in angle brackets
+  /// that are themselves an http(s) URL with a host, not any `http` text inside
+  /// another entry (`<mailto:unsub-http@host>`). The bare http(s) words of the
+  /// text may be anything, such as a help page, so an `<http(s)://...>` hides
+  /// them, and so does a lower-case `<mailto:...>` with a valid address when it
+  /// is the first mailto link, the one the app opens. No other entry does.
+  /// Http(s) links inside comments count only when there is none outside and the
+  /// app cannot use the first mailto link outside either.
+  static List<String> _extractHttpLinksFromListUnsubscribe(ListUnsubscribeUrls urls) {
+    final bracketedLinks = _readBracketedHttpLinks(urls.bracketed);
+    if (bracketedLinks.isNotEmpty) return bracketedLinks;
+    final bareLinks = urls.bare.where(_isHttpUrl).toList();
+    if (bareLinks.isNotEmpty) return _isUsableBracketedMailto(urls) ? [] : bareLinks;
+    return urls.hasMailtoOutsideComments && _isFirstMailtoUsable(urls)
+      ? []
+      : _extractHttpLinksInComments(urls.inComments);
+  }
+
+  /// Joins a long URL that is folded over several lines. Any other space stays:
+  /// it may be part of a value, as in `?list=Weekly News`.
+  static List<String> _readBracketedHttpLinks(List<String> bracketedUrls) => bracketedUrls
+    .map((url) => url.replaceAll(_lineFold, ''))
+    .where(_isHttpUrl)
+    .toList();
+
+  static List<String> _extractHttpLinksInComments(CommentUrls urls) {
+    final bracketedLinks = _readBracketedHttpLinks(urls.bracketed);
+    return bracketedLinks.isNotEmpty ? bracketedLinks : urls.bare.where(_isHttpUrl).toList();
+  }
+
+  /// Whether the first mailto link, which stops at the first comma, is in angle
+  /// brackets and usable.
+  static bool _isUsableBracketedMailto(ListUnsubscribeUrls urls) {
+    final mailtoLink = urls.mailto.firstOrNull;
+    final trimmedMailtoLink = mailtoLink?.trim();
+    return mailtoLink != null
+      && urls.bracketed.any((url) => url.split(',').first == trimmedMailtoLink)
+      && _isFirstMailtoUsable(urls);
+  }
+
+  /// Whether the first mailto link opens the composer with valid recipients only.
+  static bool _isFirstMailtoUsable(ListUnsubscribeUrls urls) {
+    // Logs neither the link nor its addresses: this runs when a mail is
+    // opened, before the user asks to unsubscribe.
+    try {
+      final recipients = urls.mailto.first.mailtoToAddresses;
+      return recipients.isNotEmpty
+        && recipients.every((recipient) => isValidEmail(recipient, logging: AddressLogging.disabled));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool _isHttpUrl(String link) {
+    final uri = Uri.tryParse(link);
+    return uri != null
+      && (uri.isScheme('http') || uri.isScheme('https'))
+      && uri.host.isNotEmpty;
   }
 
   static bool checkingIfAttachmentActionIsEnabled(Either<Failure, Success>? state) {
@@ -126,19 +183,19 @@ class EmailUtils {
       emailAddress.split('@').last.toLowerCase() == internalDomain.toLowerCase();
   }
 
-  static bool isEmailAddressValid(String address) {
+  static bool isEmailAddressValid(String address, {AddressLogging logging = AddressLogging.enabled}) {
     try {
-      MailAddress mailAddress = MailAddress.validateAddress(address);
+      MailAddress mailAddress = MailAddress.validateAddress(address, logging: logging);
       return GetUtils.isEmail(mailAddress.stripDetails().asString()) && mailAddress.asString().isNotEmpty;
     } catch(e) {
-      logWarning('EmailUtils::isEmailAddressValid: Exception = $e');
+      logging.warning('EmailUtils::isEmailAddressValid: Exception = $e');
       return false;
     }
   }
 
-  static bool isValidEmail(String address) {
+  static bool isValidEmail(String address, {AddressLogging logging = AddressLogging.enabled}) {
     try {
-      return isEmailAddressValid(address) ||
+      return isEmailAddressValid(address, logging: logging) ||
           AppUtils.isEmailLocalhost(address);
     } catch (_) {
       return false;
