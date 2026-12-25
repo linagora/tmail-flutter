@@ -1,6 +1,7 @@
 # 81. Patrol Web Integration Test — Architecture & Test Authoring
 
 Date: 2026-04-15
+Updated: 2026-12-22
 
 ## Status
 
@@ -107,8 +108,9 @@ void runPatrolTest({
     ...tags.map((t) => t.name),
   ];
   patrolTest(description, tags: resolvedTags, ($) async {
-    await setupTest();
-    await scenarioBuilder($, createRobotFactory($)).execute();
+    final scenario = scenarioBuilder($, createRobotFactory($));
+    await setupTest($, scenario);
+    await scenario.execute();
   });
 }
 ```

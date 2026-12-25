@@ -43,6 +43,8 @@ class AppPages {
     GetPage(
         name: AppRoutes.home,
         page: () => const HomeView(),
+        // No transition: GetX closes the new dashboard's controller when Home opens it before a transition ends.
+        transitionDuration: Duration.zero,
         binding: HomeBindings()),
     GetPage(
         name: AppRoutes.login,
