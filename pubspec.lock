@@ -1310,8 +1310,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: main
-      resolved-ref: "9dd5b0964e0444d8a757cd4237e087fbe45a0054"
+      ref: "bugfix/insert-image-notify-change"
+      resolved-ref: "0cb66fed6e0b2ee26c2bbddf59725d7161ec0de3"
       url: "https://github.com/linagora/html-editor-enhanced.git"
     source: git
     version: "3.3.7"
