@@ -5,6 +5,7 @@ Updated: 2026-10-28
 Updated: 2026-12-09
 Updated: 2026-12-10
 Updated: 2026-12-15
+Updated: 2026-12-28
 
 ## Status
 
@@ -207,7 +208,7 @@ notifier = container.read(composerAutoSaveProvider('test-id').notifier);
 
 `appProviderContainer` is frozen. No new `.read()` / `.listen()` / `.invalidate()` calls may be added to it. New features that need Riverpod state must use `ConsumerWidget` + `ref.watch/read` against the widget tree scope.
 
-Four exceptions are recorded. The first comes from [ADR-0114](./0114-delegated-mailbox-access.md). `DelegationBindings` hands the container once to `RiverpodActiveAccountSource`, registered as `ActiveAccountSource`, `ActiveAccountWriter` and `ShownAccountLoadReporter`, the only GetX access to the shown account and to the account switch. Its readers are GetX controllers with no `WidgetRef`, and the dashboard must write each session synchronously before any of them runs, which a delegate mounted by a view cannot guarantee.
+Five exceptions are recorded. The first comes from [ADR-0114](./0114-delegated-mailbox-access.md). `DelegationBindings` hands the container once to `RiverpodActiveAccountSource`, registered as `ActiveAccountSource`, `ActiveAccountWriter` and `ShownAccountLoadReporter`, the only GetX access to the shown account and to the account switch. Its readers are GetX controllers with no `WidgetRef`, and the dashboard must write each session synchronously before any of them runs, which a delegate mounted by a view cannot guarantee.
 
 The second is recorded in `docs/decisions.md` (2026-12-10). `AccountIdentitiesBindings` hands the container once to `RiverpodAccountIdentitiesSource`, registered as `AccountIdentitiesSource`, the only GetX access to the identities cached per account. Its readers (dashboard, email view, composer, Settings identities, identity creator) are GetX controllers with no `WidgetRef`.
 
@@ -229,7 +230,7 @@ The fifth is recorded in `docs/decisions.md` (2026-12-15). `ComposerRestrictedDi
 | `HandleComposerRestoreOnMobileExtension` | `.read(resolveComposerCacheForRestoreProvider)` | Migrate to `ref.read` within a `ConsumerWidget` |
 | `DelegationBindings` | Container handed to `RiverpodActiveAccountSource` (`.read` / `.listen` of `activeAccountProvider` and `shownAccountReloadProvider`, `.read(accountSwitchProvider)`, `.read` / `.invalidate(shownAccountLoadTrackerProvider)`) | Move each `ActiveAccountReader` to `ref.watch(activeAccountProvider)`, then delete `ActiveAccountSource`, `ActiveAccountWriter` and `ShownAccountLoadReporter` |
 | `SessionEndBindings` | Container handed to `DelegationSessionTeardown` (`.read(accountSwitchProvider)`, `.invalidate(sessionReloadProvider)`) and `EcosystemSessionTeardown` (`.read(linagoraEcosystemHandlerRegistryProvider)`); `TwakeAppManager` defaults to it for `.read(workplaceFqdnUserInfoProvider)` | Move logout to a Riverpod-native flow that reads through `ref` |
-| `ComposerRestrictedDistributionBindings` | Container handed to `RiverpodComposerRestrictedDistributionSource` (`.read` / `.invalidate(composerRestrictedDistributionProvider)`, `.read(restrictedDistributionStatusProvider)`) | Migrate composer to `ConsumerStatefulWidget`, then delete `ComposerRestrictedDistributionSource` |
+| `ComposerRestrictedDistributionBindings` | Container handed to `RiverpodComposerRestrictedDistributionSource` (`.read` / `.invalidate(composerRestrictedDistributionProvider)`, `.read` / `.listen(restrictedDistributionStatusProvider)`) | Migrate composer to `ConsumerStatefulWidget`, then delete `ComposerRestrictedDistributionSource` |
 
 Each migration will be covered by a dedicated ADR and eliminates one `appProviderContainer` call site. When all of them are gone:
 
