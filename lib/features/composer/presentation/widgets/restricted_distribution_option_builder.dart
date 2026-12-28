@@ -35,11 +35,9 @@ class RestrictedDistributionOptionBuilder extends ConsumerWidget {
   }
 }
 
-/// Shows the option checked but disabled while it is locked, as a disabled menu item.
+/// Keeps a tap from turning the option off while it is locked. The option dims its own name,
+/// so its lock and check stay readable.
 class LockedRestrictedDistributionOption extends StatelessWidget {
-  // The disabled opacity of a Material menu item.
-  static const double _disabledOpacity = 0.38;
-
   final bool isLocked;
   final Widget child;
 
@@ -50,7 +48,7 @@ class LockedRestrictedDistributionOption extends StatelessWidget {
     if (!isLocked) return child;
     return Semantics(
       enabled: false,
-      child: IgnorePointer(child: Opacity(opacity: _disabledOpacity, child: child)),
+      child: IgnorePointer(child: child),
     );
   }
 }

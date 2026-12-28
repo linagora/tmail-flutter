@@ -49,6 +49,10 @@ void main() {
 
       await pump(ComposerActionType.restrictedDistribution, 'Required by the original message');
       expect(find.text('Restricted distribution'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.text('Restricted distribution')).style?.color,
+        Colors.black.withValues(alpha: 0.38),
+      );
       expect(find.text('Required by the original message'), findsOneWidget);
 
       await pump(ComposerActionType.restrictedDistribution, null);

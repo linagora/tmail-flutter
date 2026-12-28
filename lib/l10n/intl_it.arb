@@ -2851,8 +2851,8 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionChipRequired": "Diffusione limitata, richiesta dal messaggio originale",
-  "@restrictedDistributionChipRequired": {
+  "restrictedDistributionRequiredTooltip": "Diffusione limitata · richiesta dal messaggio originale",
+  "@restrictedDistributionRequiredTooltip": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

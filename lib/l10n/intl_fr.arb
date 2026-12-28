@@ -6949,8 +6949,8 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionChipRequired": "Diffusion restreinte, imposée par le message d'origine",
-  "@restrictedDistributionChipRequired": {
+  "restrictedDistributionRequiredTooltip": "Diffusion restreinte · imposée par le message d'origine",
+  "@restrictedDistributionRequiredTooltip": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

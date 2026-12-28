@@ -170,6 +170,7 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
       iconAction: icon,
       nameAction: label,
       secondaryName: secondaryLabel,
+      isNameDimmed: secondaryLabel != null,
       colorIcon: color,
       styleName: color == AppColor.redFF3347
           ? MobileAppBarComposerWidgetStyle.popupItemTextStyle.copyWith(color: color)

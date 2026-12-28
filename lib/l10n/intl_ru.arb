@@ -6967,8 +6967,8 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionChipRequired": "Ограниченное распространение, требуется исходным сообщением",
-  "@restrictedDistributionChipRequired": {
+  "restrictedDistributionRequiredTooltip": "Ограниченное распространение · требуется исходным сообщением",
+  "@restrictedDistributionRequiredTooltip": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

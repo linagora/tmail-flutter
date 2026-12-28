@@ -6676,8 +6676,8 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionChipRequired": "Хязгаарлагдмал түгээлт, эх захидлаар шаардсан",
-  "@restrictedDistributionChipRequired": {
+  "restrictedDistributionRequiredTooltip": "Хязгаарлагдмал түгээлт · эх захидлаар шаардсан",
+  "@restrictedDistributionRequiredTooltip": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

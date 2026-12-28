@@ -1,6 +1,7 @@
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:tmail_ui_user/features/base/model/popup_menu_item_action.dart';
+import 'package:tmail_ui_user/features/base/styles/popup_item_widget_style.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/composer_action_type.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
@@ -33,7 +34,12 @@ class PopupMenuItemComposerTypeAction
   Color get actionIconColor => action.getContextMenuIconColor();
 
   @override
-  Color get actionNameColor => action.getContextMenuTitleColor();
+  Color get actionNameColor {
+    final color = action.getContextMenuTitleColor();
+    return actionSecondaryName == null
+        ? color
+        : color.withValues(alpha: PopupItemWidgetStyle.disabledOpacity);
+  }
 
   @override
   String get selectedIcon => imagePaths.icFilterSelected;

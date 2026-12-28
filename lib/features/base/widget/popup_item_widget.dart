@@ -10,6 +10,7 @@ class PopupItemWidget extends StatelessWidget {
   final String iconAction;
   final String nameAction;
   final String? secondaryName;
+  final bool isNameDimmed;
   final Color? colorIcon;
   final double? iconSize;
   final double? iconSpace;
@@ -24,6 +25,7 @@ class PopupItemWidget extends StatelessWidget {
     required this.iconAction,
     required this.nameAction,
     this.secondaryName,
+    this.isNameDimmed = false,
     this.colorIcon,
     this.iconSize,
     this.styleName,
@@ -36,6 +38,7 @@ class PopupItemWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final nameStyle = styleName ?? PopupItemWidgetStyle.labelTextStyle;
     return PointerInterceptor(
       child: Material(
         type: MaterialType.transparency,
@@ -61,7 +64,14 @@ class PopupItemWidget extends StatelessWidget {
                 SizedBox(width: iconSpace ?? PopupItemWidgetStyle.space),
                 Expanded(
                   child: PopupItemLabel(
-                    name: Text(nameAction, style: styleName ?? PopupItemWidgetStyle.labelTextStyle),
+                    name: Text(
+                      nameAction,
+                      style: isNameDimmed
+                          ? nameStyle.copyWith(
+                              color: nameStyle.color?.withValues(alpha: PopupItemWidgetStyle.disabledOpacity),
+                            )
+                          : nameStyle,
+                    ),
                     secondaryName: secondaryName,
                   ),
                 ),

@@ -6998,10 +6998,10 @@ class AppLocalizations {
     );
   }
 
-  String get restrictedDistributionChipRequired {
+  String get restrictedDistributionRequiredTooltip {
     return Intl.message(
-      'Restricted distribution, required by the original message',
-      name: 'restrictedDistributionChipRequired',
+      'Restricted distribution · required by the original message',
+      name: 'restrictedDistributionRequiredTooltip',
     );
   }
 }

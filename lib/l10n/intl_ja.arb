@@ -6587,8 +6587,8 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionChipRequired": "配布制限、元のメッセージにより必須",
-  "@restrictedDistributionChipRequired": {
+  "restrictedDistributionRequiredTooltip": "配布制限 · 元のメッセージにより必須",
+  "@restrictedDistributionRequiredTooltip": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

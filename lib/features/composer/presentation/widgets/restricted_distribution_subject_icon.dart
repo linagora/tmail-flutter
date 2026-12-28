@@ -30,7 +30,7 @@ class RestrictedDistributionSubjectIcon extends ConsumerWidget {
     }
     final appLocalizations = AppLocalizations.of(context);
     final label = ref.watch(composerRestrictedDistributionRequiredProvider(composerId))
-        ? appLocalizations.restrictedDistributionChipRequired
+        ? appLocalizations.restrictedDistributionRequiredTooltip
         : appLocalizations.restrictedDistribution;
     return Padding(
       key: const ValueKey(UiKeys.composerRestrictedDistributionIcon),

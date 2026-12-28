@@ -161,7 +161,7 @@ void main() {
 
       await pump(tester, RestrictedDistributionSubjectIcon(composerId: _composerId, imagePaths: ImagePaths()));
 
-      expect(find.byTooltip('Restricted distribution, required by the original message'), findsOneWidget);
+      expect(find.byTooltip('Restricted distribution · required by the original message'), findsOneWidget);
       expect(find.byTooltip('Restricted distribution'), findsNothing);
     });
 
@@ -300,6 +300,8 @@ void main() {
       expect(option.nameAction, 'Restricted distribution');
       expect(option.secondaryName, 'Required by the original message');
       expect(find.text('Required by the original message'), findsOneWidget);
+      expect(tester.widget<Text>(find.text('Restricted distribution').last).style?.color, Colors.black.withValues(alpha: 0.38));
+      expect(find.ancestor(of: find.byKey(_optionKey), matching: find.byType(Opacity)), findsNothing);
       expect(find.byKey(const Key(UiKeys.saveTemplatePopupItem)), findsNothing);
     });
 
@@ -427,7 +429,7 @@ void main() {
       useContainer(status: RestrictedDistributionStatus.on, isRestricted: true, isRequired: true);
       await pump(tester, bar());
 
-      expect(find.byTooltip('Restricted distribution, required by the original message'), findsOneWidget);
+      expect(find.byTooltip('Restricted distribution · required by the original message'), findsOneWidget);
     });
   });
 }

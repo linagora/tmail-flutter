@@ -263,6 +263,7 @@ class BottomBarComposerWidget extends StatelessWidget {
                   iconAction: imagePaths.icLock,
                   nameAction: AppLocalizations.of(context).restrictedDistribution,
                   secondaryName: lockReason,
+                  isNameDimmed: lockReason != null,
                   styleName: BottomBarComposerWidgetStyle.popupItemTextStyle,
                   padding: BottomBarComposerWidgetStyle.popupItemPadding,
                   colorIcon: BottomBarComposerWidgetStyle.iconColor,

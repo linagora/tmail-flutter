@@ -3,6 +3,8 @@ import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:flutter/material.dart';
 
 class PopupItemWidgetStyle {
+  // The disabled opacity of a Material menu item.
+  static const double disabledOpacity = 0.38;
   static const double iconSize = 20;
   static const double selectedIconSize = 16;
   static const double space = 16;

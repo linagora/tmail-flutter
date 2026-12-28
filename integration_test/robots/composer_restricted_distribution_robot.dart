@@ -59,7 +59,7 @@ class ComposerRestrictedDistributionRobot extends CoreRobot
     await waitForCondition(
       () => find.descendant(
         of: find.byKey(_icon),
-        matching: find.byTooltip(AppLocalizations().restrictedDistributionChipRequired),
+        matching: find.byTooltip(AppLocalizations().restrictedDistributionRequiredTooltip),
       ).evaluate().isNotEmpty,
       reason: 'the icon telling the restriction is required',
     );

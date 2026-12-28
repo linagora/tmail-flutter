@@ -6955,8 +6955,8 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionChipRequired": "Phân phối hạn chế, bắt buộc theo thư gốc",
-  "@restrictedDistributionChipRequired": {
+  "restrictedDistributionRequiredTooltip": "Phân phối hạn chế · bắt buộc theo thư gốc",
+  "@restrictedDistributionRequiredTooltip": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}

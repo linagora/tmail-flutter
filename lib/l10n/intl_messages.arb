@@ -6587,8 +6587,8 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionChipRequired": "Restricted distribution, required by the original message",
-  "@restrictedDistributionChipRequired": {
+  "restrictedDistributionRequiredTooltip": "Restricted distribution · required by the original message",
+  "@restrictedDistributionRequiredTooltip": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
