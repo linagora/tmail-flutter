@@ -28,6 +28,8 @@ class ReopenDraftReplyToRestrictedEmailScenario extends BaseTestScenario
     await openReplyToRestrictedEmail(_subject);
     await composerRobot.restrictedDistribution.expectRestrictionRequired();
     await composerRobot.addContent(_draftBody);
+    // The editor reports its content asynchronously, and the draft is saved from what it reported.
+    await composerRobot.waitForBodyContaining(_draftBody);
 
     await composerRobot.tapSaveAsDraftButton();
     await _expectStoredDraft();

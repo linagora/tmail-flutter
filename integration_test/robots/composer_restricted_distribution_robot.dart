@@ -64,16 +64,17 @@ class ComposerRestrictedDistributionRobot extends CoreRobot
       reason: 'the icon telling the restriction is required',
     );
     // A reply opens with its recipients collapsed, and the To field is built only once expanded.
+    // The editor can take its focus after the tap and collapse them again, so the tap is repeated.
     final collapsedRecipients = $(RecipientsCollapsedComposerWidget);
-    if (collapsedRecipients.exists) {
-      await collapsedRecipients.tap();
-    }
     await waitForCondition(
-      () => $(RecipientComposerWidget)
-          .which<RecipientComposerWidget>(
-            (field) => field.prefix == PrefixEmailAddress.to && !field.canAddRecipients,
-          )
-          .exists,
+      () async {
+        if (collapsedRecipients.exists) await collapsedRecipients.tap();
+        return $(RecipientComposerWidget)
+            .which<RecipientComposerWidget>(
+              (field) => field.prefix == PrefixEmailAddress.to && !field.canAddRecipients,
+            )
+            .exists;
+      },
       reason: 'a To field that takes no new recipient',
     );
   }

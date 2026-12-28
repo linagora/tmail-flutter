@@ -1,4 +1,8 @@
+import 'package:patrol/patrol.dart';
 import 'package:web/web.dart' as web;
+
+/// The mail body viewer renders in a sandboxed iframe, the composer editor does not.
+final composerEditorIframe = WebSelector(cssOrXpath: 'iframe:not([sandbox])');
 
 /// Shared Summernote iframe helpers for web composer Patrol robots.
 web.Document? findSummernoteDocument() {
