@@ -18,7 +18,7 @@ import 'package:tmail_ui_user/features/thread/domain/usecases/get_email_by_id_in
 
 /// Reads back what a reopened draft answers, to keep or release its restricted distribution lock.
 extension DraftAnsweringComposerExtension on ComposerController {
-  /// Reads the answered email again, the source of truth, so that a reply turned
+  /// Reads the answered or forwarded email again, the source of truth, so that a reply turned
   /// restricted by hand stays free. Without `X-Twake-Answering`, `In-Reply-To` alone locks.
   Future<void> releaseRestrictedDistributionOfDraft({required bool hasInReplyTo}) async {
     if (!isRestrictedDistributionRequired) return;
@@ -26,8 +26,6 @@ extension DraftAnsweringComposerExtension on ComposerController {
     final isRequired = switch (answered) {
       null => hasInReplyTo,
       _ when answered == EmailAnswering.unknown => true,
-      // A forward is never locked, whatever email it carries.
-      _ when answered.keyword == EmailAnswering.forwardedKeyword => false,
       _ => await _isRestrictedEmailOnServer(answered.emailId),
     };
     if (isRequired || isClosed) return;

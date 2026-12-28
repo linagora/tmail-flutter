@@ -112,17 +112,15 @@ extension RestrictedDistributionComposerExtension on ComposerController {
   bool _answersEmailOf(ComposerArguments arguments) => switch (currentEmailActionType) {
         EmailActionType.reply ||
         EmailActionType.replyAll ||
-        EmailActionType.replyToList =>
-          RestrictedDistribution.isRestrictedEmail(
-            arguments.presentationEmail?.keywords,
-            _restrictedDistributionSource.accountStatus,
-          ),
+        EmailActionType.replyToList ||
+        EmailActionType.forward =>
+          // The account status is read live by isRequiredOf: it may turn on after the composer opened.
+          RestrictedDistribution.hasRestrictedKeyword(arguments.presentationEmail?.keywords),
         EmailActionType.editDraft ||
         EmailActionType.reopenComposerBrowser ||
-        EmailActionType.restoreComposerFromPersistentCache =>
+        EmailActionType.restoreComposerFromPersistentCache ||
+        EmailActionType.editSendingEmail =>
           isRestrictedDistribution,
-        EmailActionType.editSendingEmail => isRestrictedDistribution &&
-            arguments.sendingEmail?.emailActionType != EmailActionType.forward,
         _ => false,
       };
 

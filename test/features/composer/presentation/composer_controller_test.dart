@@ -7245,7 +7245,6 @@ void main() {
 
     for (final actionType in [
       EmailActionType.compose,
-      EmailActionType.forward,
       EmailActionType.composeFromContentShared,
     ]) {
       test('should start unrestricted for $actionType whatever the source email holds', () {
@@ -7338,18 +7337,45 @@ void main() {
         expect(isRequired(controller), isFalse);
       });
 
-      test('should remember what a forward forwards and never lock it', () {
-        final controller = setupWith(
-          EmailActionType.forward,
-          ComposerArguments(
-            emailActionType: EmailActionType.forward,
-            presentationEmail: PresentationEmail(id: answeredId, keywords: restrictedKeywords),
-          ),
-        );
+      for (final actionType in [EmailActionType.reply, EmailActionType.forward]) {
+        test('should lock $actionType WHEN the account turns the feature on after it opened', () {
+          final container = containerWithChangingStatus();
+          changeRestrictedDistributionStatus(container, RestrictedDistributionStatus.off);
+          putComposerRestrictedDistributionSource(container);
+          final controller = setupWith(
+            actionType,
+            ComposerArguments(
+              emailActionType: actionType,
+              presentationEmail: PresentationEmail(id: answeredId, keywords: restrictedKeywords),
+            ),
+          );
+          expect(isRequired(controller), isFalse);
+          expect(flagOf(controller), isFalse);
 
-        expect(isRequired(controller), isFalse);
-        expect(controller.answering?.keyword, EmailAnswering.forwardedKeyword);
-      });
+          changeRestrictedDistributionStatus(container, RestrictedDistributionStatus.on);
+
+          expect(isRequired(controller), isTrue);
+          expect(flagOf(controller), isTrue);
+        });
+      }
+
+      for (final (name, keywords, isLocked) in [
+        ('lock a forward of a restricted email', restrictedKeywords, true),
+        ('not lock a forward of an email without the dr keyword', null, false),
+      ]) {
+        test('should $name and remember what it forwards', () {
+          final controller = setupWith(
+            EmailActionType.forward,
+            ComposerArguments(
+              emailActionType: EmailActionType.forward,
+              presentationEmail: PresentationEmail(id: answeredId, keywords: keywords),
+            ),
+          );
+
+          expect(isRequired(controller), isLocked);
+          expect(controller.answering?.keyword, EmailAnswering.forwardedKeyword);
+        });
+      }
 
       ComposerController queued(
         EmailActionType actionType, {
@@ -7387,11 +7413,20 @@ void main() {
         expect(flagOf(controller), isTrue);
       });
 
-      test('should not lock a queued forward', () {
-        final controller = queued(EmailActionType.forward, answeredEmailId: answeredId);
+      for (final forwarded in [
+        (name: 'keep a queued forward locked WHEN the forwarded email is restricted', email: PresentationEmail(keywords: restrictedKeywords), isRequired: true),
+        (name: 'release a queued forward WHEN the forwarded email is not restricted', email: PresentationEmail(), isRequired: false),
+      ]) {
+        test('should ${forwarded.name}', () async {
+          interactor.emit(Right(GetEmailByIdSuccess(forwarded.email)));
+          final controller = queued(EmailActionType.forward, answeredEmailId: answeredId);
+          await pumpEventQueue();
 
-        expect(isRequired(controller), isFalse);
-      });
+          expect(isRequired(controller), forwarded.isRequired);
+          expect(flagOf(controller), isTrue);
+          expect(interactor.requestedIds, [answeredId]);
+        });
+      }
 
       for (final actionType in [
         EmailActionType.editDraft,
@@ -7429,13 +7464,14 @@ void main() {
         });
       }
 
-      test('should release a queued draft WHEN it forwards an email', () async {
+      test('should release a queued draft WHEN it forwards an email that is not restricted', () async {
+        interactor.emit(Right(GetEmailByIdSuccess(PresentationEmail())));
         final forwarding = EmailAnswering(EmailAnswering.forwardedKeyword, answeredId);
         final controller = queued(EmailActionType.editDraft, answering: forwarding);
         await pumpEventQueue();
 
         expect(isRequired(controller), isFalse);
-        expect(interactor.requestedIds, isEmpty);
+        expect(interactor.requestedIds, [answeredId]);
       });
 
       test('should keep a queued draft locked WHEN what it answers is unknown', () async {
@@ -7493,16 +7529,23 @@ void main() {
         expect(interactor.requestedIds, [answeredId]);
       });
 
-      test('should release a draft WHEN it forwards an email, without reading it', () async {
-        final controller = await lockedDraft(
-          answering: EmailAnswering(EmailAnswering.forwardedKeyword, answeredId),
-        );
+      for (final forwarded in [
+        (name: 'keep a forward draft locked WHEN the forwarded email is restricted', state: Right<Failure, Success>(GetEmailByIdSuccess(PresentationEmail(keywords: restrictedKeywords))), isRequired: true),
+        (name: 'keep a forward draft locked WHEN the forwarded email is gone', state: Left<Failure, Success>(GetEmailByIdFailure(Exception('not found'))), isRequired: true),
+        (name: 'release a forward draft WHEN the forwarded email is not restricted', state: Right<Failure, Success>(GetEmailByIdSuccess(PresentationEmail())), isRequired: false),
+      ]) {
+        test('should ${forwarded.name}', () async {
+          interactor.emit(forwarded.state);
+          final controller = await lockedDraft(
+            answering: EmailAnswering(EmailAnswering.forwardedKeyword, answeredId),
+          );
 
-        await controller.releaseRestrictedDistributionOfDraft(hasInReplyTo: true);
+          await controller.releaseRestrictedDistributionOfDraft(hasInReplyTo: true);
 
-        expect(isRequired(controller), isFalse);
-        expect(interactor.requestedIds, isEmpty);
-      });
+          expect(isRequired(controller), forwarded.isRequired);
+          expect(interactor.requestedIds, [answeredId]);
+        });
+      }
 
       test('should keep a draft locked WHEN the answered email is restricted', () async {
         interactor.emit(Right(GetEmailByIdSuccess(PresentationEmail(keywords: restrictedKeywords))));
