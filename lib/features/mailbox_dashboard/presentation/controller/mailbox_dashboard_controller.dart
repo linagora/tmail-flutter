@@ -201,6 +201,7 @@ import 'package:tmail_ui_user/features/push_notification/presentation/services/f
 import 'package:tmail_ui_user/features/push_notification/presentation/utils/fcm_utils.dart';
 import 'package:tmail_ui_user/features/search/email/presentation/notifier/search_email_presentation_notifier.dart';
 import 'package:tmail_ui_user/features/search/email/presentation/mixin/search_label_filter_modal_mixin.dart';
+import 'package:tmail_ui_user/features/search/email/presentation/search_email_controller.dart';
 import 'package:tmail_ui_user/features/search/email/presentation/service/dashboard_search_coordinator.dart';
 import 'package:tmail_ui_user/features/sending_queue/domain/model/sending_email.dart';
 import 'package:tmail_ui_user/features/sending_queue/domain/state/get_all_sending_email_state.dart';
@@ -3252,17 +3253,21 @@ class MailboxDashBoardController extends ReloadableController
             dispatchAction(CancelSelectionSearchEmailAction());
             return true;
           } else {
-            dispatchAction(CloseSearchEmailViewAction());
+            _closeSearchEmailView();
             return true;
           }
         } else {
-          dispatchAction(CloseSearchEmailViewAction());
+          _closeSearchEmailView();
           return true;
         }
       default:
         return false;
     }
   }
+
+  // Direct call: closing disposes the search controller's dashBoardAction worker, which must not happen while that action is being dispatched.
+  void _closeSearchEmailView() =>
+      getBinding<SearchEmailController>()?.closeSearchView();
 
   bool get _isDialogViewOpen => Get.isOverlaysOpen == true || isPopupRouteOpen;
 

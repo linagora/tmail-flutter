@@ -305,10 +305,7 @@ class SearchEmailController extends BaseController
       mailboxDashBoardController.dashBoardAction,
       (action) {
         log('SearchEmailController::_initWorkerListener(): ${action.runtimeType}');
-        if (action is CloseSearchEmailViewAction) {
-          closeSearchView(context: currentContext);
-          mailboxDashBoardController.clearDashBoardAction();
-        } else if (action is CancelSelectionSearchEmailAction) {
+        if (action is CancelSelectionSearchEmailAction) {
           cancelSelectionMode();
           mailboxDashBoardController.clearDashBoardAction();
         } else if (action is SynchronizeEmailSortOrderAction) {
