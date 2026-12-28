@@ -35,7 +35,7 @@ import 'package:tmail_ui_user/features/composer/presentation/widgets/list_recipi
 import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/from_composer_mobile_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/sent_by_composer_widget.dart';
-import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_composer_chip.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_subject_icon.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/attachment_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/attachment_drop_zone_widget.dart';
@@ -250,7 +250,10 @@ class ComposerView extends GetWidget<ComposerController> {
                     ),
                     SubjectComposerWidget(
                       focusNode: controller.subjectEmailInputFocusNode,
-                      trailing: RestrictedDistributionComposerChip(composerId: controller.composerId),
+                      leading: RestrictedDistributionSubjectIcon(
+                        composerId: controller.composerId,
+                        imagePaths: controller.imagePaths,
+                      ),
                       textController: controller.subjectEmailInputController,
                       onTextChange: controller.setSubjectEmail,
                       padding: ComposerStyle.mobileSubjectPadding,
@@ -487,7 +490,10 @@ class ComposerView extends GetWidget<ComposerController> {
                   ),
                   SubjectComposerWidget(
                     focusNode: controller.subjectEmailInputFocusNode,
-                    trailing: RestrictedDistributionComposerChip(composerId: controller.composerId),
+                    leading: RestrictedDistributionSubjectIcon(
+                      composerId: controller.composerId,
+                      imagePaths: controller.imagePaths,
+                    ),
                     textController: controller.subjectEmailInputController,
                     onTextChange: controller.setSubjectEmail,
                     padding: ComposerStyle.desktopSubjectPadding,
@@ -782,7 +788,10 @@ class ComposerView extends GetWidget<ComposerController> {
                   ),
                   SubjectComposerWidget(
                     focusNode: controller.subjectEmailInputFocusNode,
-                    trailing: RestrictedDistributionComposerChip(composerId: controller.composerId),
+                    leading: RestrictedDistributionSubjectIcon(
+                      composerId: controller.composerId,
+                      imagePaths: controller.imagePaths,
+                    ),
                     textController: controller.subjectEmailInputController,
                     onTextChange: controller.setSubjectEmail,
                     padding: ComposerStyle.tabletSubjectPadding,

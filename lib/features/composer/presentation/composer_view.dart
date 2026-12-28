@@ -39,7 +39,7 @@ import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tabl
 import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tablet_bottom_bar_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/sent_by_composer_widget.dart';
-import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_composer_chip.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_subject_icon.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/from_composer_drop_down_widget.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/view_entire_message_with_message_clipped_widget.dart';
@@ -218,7 +218,10 @@ class ComposerView extends GetWidget<ComposerController> {
                               }),
                               SubjectComposerWidget(
                                 focusNode: controller.subjectEmailInputFocusNode,
-                                trailing: RestrictedDistributionComposerChip(composerId: controller.composerId),
+                                leading: RestrictedDistributionSubjectIcon(
+                                  composerId: controller.composerId,
+                                  imagePaths: controller.imagePaths,
+                                ),
                                 textController: controller.subjectEmailInputController,
                                 onTextChange: controller.setSubjectEmail,
                                 padding: ComposerStyle.mobileSubjectPadding,
@@ -412,7 +415,10 @@ class ComposerView extends GetWidget<ComposerController> {
                       )),
                       SubjectComposerWidget(
                         focusNode: controller.subjectEmailInputFocusNode,
-                        trailing: RestrictedDistributionComposerChip(composerId: controller.composerId),
+                        leading: RestrictedDistributionSubjectIcon(
+                          composerId: controller.composerId,
+                          imagePaths: controller.imagePaths,
+                        ),
                         textController: controller.subjectEmailInputController,
                         onTextChange: controller.setSubjectEmail,
                         padding: ComposerStyle.mobileSubjectPadding,

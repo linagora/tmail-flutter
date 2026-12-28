@@ -20,9 +20,9 @@ class SendEmailWithRestrictionTurnedOffScenario extends BaseTestScenario
     await robots.composerRobot().addContent('Everyone is welcome to add items.');
 
     await toggleRestrictedDistribution();
-    await robots.composerRobot().restrictedDistribution.expectChipVisible();
+    await robots.composerRobot().restrictedDistribution.expectIconVisible();
     await toggleRestrictedDistribution();
-    await robots.composerRobot().restrictedDistribution.expectChipHidden();
+    await robots.composerRobot().restrictedDistribution.expectIconHidden();
 
     await send();
     await expectSentCopyRestricted(_subject, isRestricted: false);

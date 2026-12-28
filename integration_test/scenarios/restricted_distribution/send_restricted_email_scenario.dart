@@ -1,7 +1,7 @@
 import '../../base/base_test_scenario.dart';
 import 'restricted_distribution_composer_mixin.dart';
 
-/// The option turned on shows the lock chip and sends the message with the dr keyword and header.
+/// The option turned on shows the lock icon and sends the message with the dr keyword and header.
 class SendRestrictedEmailScenario extends BaseTestScenario with RestrictedDistributionComposerMixin {
   const SendRestrictedEmailScenario(super.$, super.robots);
 
@@ -19,7 +19,7 @@ class SendRestrictedEmailScenario extends BaseTestScenario with RestrictedDistri
     await robots.composerRobot().addContent('Figures for the board only.');
 
     await toggleRestrictedDistribution();
-    await robots.composerRobot().restrictedDistribution.expectChipVisible();
+    await robots.composerRobot().restrictedDistribution.expectIconVisible();
 
     await send();
     await expectSentCopyRestricted(_subject, isRestricted: true);

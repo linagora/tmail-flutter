@@ -14,6 +14,6 @@ class ComposerWithoutDrLabelScenario extends BaseTestScenario {
 
     await composerRobot.restrictedDistribution.openMoreMenu();
     await composerRobot.restrictedDistribution.expectOptionHidden();
-    await composerRobot.restrictedDistribution.expectChipHidden();
+    await composerRobot.restrictedDistribution.expectIconHidden();
   }
 }

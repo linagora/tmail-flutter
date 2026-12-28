@@ -474,3 +474,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, in linagora/tmail-flutter#5263.
 - Why: the controller sets the flag up when the composer opens (`onReady`) and reads it while it builds the email to send or save, both without a `BuildContext`, so `ProviderScope.containerOf` cannot reach it. Keeping the state in Riverpod rather than a GetX `Rx` field keeps the move off GetX on track.
 - Scope: `composer_restricted_distribution_source.dart`, `riverpod_composer_restricted_distribution_source.dart`, `composer_restricted_distribution_bindings.dart`, `main_bindings.dart`, `restricted_distribution_composer_extension.dart`. See ADR-0092.
+
+## 2026-12-28, [UI] A lock icon before the subject shows a restricted composer
+
+- Decision: the composer shows a round lock icon before the subject, with the tooltip "Restricted distribution" on hover or tap. It replaces the lock chip with a text next to the subject of the 2026-12-15 decision on the composer option.
+- Decided by: Dat Vu, from the Restricted distribution design.
+- Why: the text took up to half of the subject row on a narrow screen.
+- Scope: `restricted_distribution_subject_icon.dart`, `subject_composer_widget.dart`, `composer_view.dart`, `composer_view_web.dart`. When it shows is unchanged.

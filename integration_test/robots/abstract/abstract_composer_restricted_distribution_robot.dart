@@ -6,7 +6,7 @@ abstract class AbstractComposerRestrictedDistributionRobot {
 
   Future<void> expectOptionHidden();
 
-  Future<void> expectChipVisible();
+  Future<void> expectIconVisible();
 
-  Future<void> expectChipHidden();
+  Future<void> expectIconHidden();
 }

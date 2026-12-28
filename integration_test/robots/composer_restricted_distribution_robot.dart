@@ -14,7 +14,7 @@ class ComposerRestrictedDistributionRobot extends CoreRobot
   ComposerRestrictedDistributionRobot(super.$);
 
   static const _option = Key(UiKeys.composerRestrictedDistributionItem);
-  static const _chip = Key(UiKeys.composerRestrictedDistributionChip);
+  static const _icon = Key(UiKeys.composerRestrictedDistributionIcon);
 
   @override
   Future<void> openMoreMenu() async {
@@ -42,10 +42,10 @@ class ComposerRestrictedDistributionRobot extends CoreRobot
   }
 
   @override
-  Future<void> expectChipVisible() =>
-      waitForCondition(() => $(_chip).exists, reason: 'the restricted distribution chip');
+  Future<void> expectIconVisible() =>
+      waitForCondition(() => $(_icon).exists, reason: 'the restricted distribution icon');
 
   @override
-  Future<void> expectChipHidden() =>
-      waitForCondition(() => !$(_chip).exists, reason: 'no restricted distribution chip');
+  Future<void> expectIconHidden() =>
+      waitForCondition(() => !$(_icon).exists, reason: 'no restricted distribution icon');
 }

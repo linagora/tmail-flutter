@@ -10,7 +10,7 @@ import 'package:tmail_ui_user/features/base/widget/popup_item_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/composer_attachment_extension_registry_provider.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/composer_restricted_distribution_notifier.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/mobile/tablet_bottom_bar_composer_widget.dart';
-import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_composer_chip.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_subject_icon.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/bottom_bar_composer_widget.dart';
 import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
@@ -66,59 +66,59 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  group('RestrictedDistributionComposerChip', () {
-    testWidgets('should not show the chip while the option is off', (tester) async {
-      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+  group('RestrictedDistributionSubjectIcon', () {
+    testWidgets('should not show the icon while the option is off', (tester) async {
+      await pump(tester, RestrictedDistributionSubjectIcon(composerId: _composerId, imagePaths: ImagePaths()));
 
-      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsNothing);
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionIcon)), findsNothing);
     });
 
-    testWidgets('should show the lock chip while the option is on', (tester) async {
+    testWidgets('should show the lock icon while the option is on', (tester) async {
       useContainer(status: RestrictedDistributionStatus.on, isRestricted: true);
 
-      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+      await pump(tester, RestrictedDistributionSubjectIcon(composerId: _composerId, imagePaths: ImagePaths()));
 
-      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsOneWidget);
-      expect(find.text('Restricted distribution'), findsOneWidget);
-      expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionIcon)), findsOneWidget);
+      expect(find.byTooltip('Restricted distribution'), findsOneWidget);
+      expect(find.text('Restricted distribution'), findsNothing);
     });
 
-    testWidgets('should not show the chip WHEN the account lacks the dr label', (tester) async {
+    testWidgets('should not show the icon WHEN the account lacks the dr label', (tester) async {
       useContainer(status: RestrictedDistributionStatus.off, isRestricted: true);
 
-      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+      await pump(tester, RestrictedDistributionSubjectIcon(composerId: _composerId, imagePaths: ImagePaths()));
 
-      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsNothing);
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionIcon)), findsNothing);
     });
 
-    testWidgets('should show the chip WHILE the status loads or after a failed load, as the email is still sent restricted', (tester) async {
+    testWidgets('should show the icon WHILE the status loads or after a failed load, as the email is still sent restricted', (tester) async {
       useContainer(status: RestrictedDistributionStatus.unknown, isRestricted: true);
 
-      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+      await pump(tester, RestrictedDistributionSubjectIcon(composerId: _composerId, imagePaths: ImagePaths()));
 
-      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsOneWidget);
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionIcon)), findsOneWidget);
     });
 
-    testWidgets('should not show the chip WHILE the status loads and the option is off', (tester) async {
+    testWidgets('should not show the icon WHILE the status loads and the option is off', (tester) async {
       useContainer(status: RestrictedDistributionStatus.unknown);
 
-      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+      await pump(tester, RestrictedDistributionSubjectIcon(composerId: _composerId, imagePaths: ImagePaths()));
 
-      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsNothing);
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionIcon)), findsNothing);
     });
 
     testWidgets('should follow the flag of its own composer only', (tester) async {
       useContainer(status: RestrictedDistributionStatus.on);
       container.read(composerRestrictedDistributionProvider('other').notifier).set(true);
 
-      await pump(tester, const RestrictedDistributionComposerChip(composerId: _composerId));
+      await pump(tester, RestrictedDistributionSubjectIcon(composerId: _composerId, imagePaths: ImagePaths()));
 
-      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionChip)), findsNothing);
+      expect(find.byKey(const Key(UiKeys.composerRestrictedDistributionIcon)), findsNothing);
     });
   });
 
-  group('SubjectComposerWidget with the chip', () {
-    Future<double> subjectFieldWidth(WidgetTester tester, {Widget? trailing}) async {
+  group('SubjectComposerWidget with the icon', () {
+    Future<double> subjectFieldWidth(WidgetTester tester, {Widget? leading}) async {
       final textController = TextEditingController();
       addTearDown(textController.dispose);
       await pump(
@@ -127,46 +127,44 @@ void main() {
           focusNode: null,
           textController: textController,
           onTextChange: null,
-          trailing: trailing,
+          leading: leading,
         ),
       );
       return tester.getSize(find.byType(TextField)).width;
     }
 
     testWidgets('should give the subject the whole row WHEN the option is off', (tester) async {
-      final widthWithoutChip = await subjectFieldWidth(tester);
+      final widthWithoutIcon = await subjectFieldWidth(tester);
 
-      final widthWithHiddenChip = await subjectFieldWidth(
+      final widthWithHiddenIcon = await subjectFieldWidth(
         tester,
-        trailing: const RestrictedDistributionComposerChip(composerId: _composerId),
+        leading: RestrictedDistributionSubjectIcon(composerId: _composerId, imagePaths: ImagePaths()),
       );
 
-      expect(find.byKey(const ValueKey(UiKeys.composerRestrictedDistributionChip)), findsNothing);
-      expect(widthWithHiddenChip, widthWithoutChip);
+      expect(find.byKey(const ValueKey(UiKeys.composerRestrictedDistributionIcon)), findsNothing);
+      expect(widthWithHiddenIcon, widthWithoutIcon);
     });
 
-    testWidgets('should keep room for the subject WHEN the chip label is longer than a narrow field', (tester) async {
+    testWidgets('should place the icon before the subject', (tester) async {
       useContainer(status: RestrictedDistributionStatus.on, isRestricted: true);
-      final textController = TextEditingController();
-      addTearDown(textController.dispose);
 
-      await pump(
+      await subjectFieldWidth(
         tester,
-        Center(
-          child: SizedBox(
-            width: 200,
-            child: SubjectComposerWidget(
-              focusNode: null,
-              textController: textController,
-              onTextChange: null,
-              trailing: const RestrictedDistributionComposerChip(composerId: _composerId),
-            ),
-          ),
-        ),
+        leading: RestrictedDistributionSubjectIcon(composerId: _composerId, imagePaths: ImagePaths()),
       );
 
-      expect(tester.takeException(), isNull);
-      expect(tester.getSize(find.byType(TextField)).width, greaterThanOrEqualTo(100));
+      final icon = find.byKey(const ValueKey(UiKeys.composerRestrictedDistributionIcon));
+      expect(tester.getTopRight(icon).dx, tester.getTopLeft(find.byType(TextField)).dx);
+    });
+
+    testWidgets('should tell the restriction WHEN the icon is tapped', (tester) async {
+      useContainer(status: RestrictedDistributionStatus.on, isRestricted: true);
+      await pump(tester, RestrictedDistributionSubjectIcon(composerId: _composerId, imagePaths: ImagePaths()));
+
+      await tester.tap(find.byTooltip('Restricted distribution'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Restricted distribution'), findsOneWidget);
     });
   });
 
