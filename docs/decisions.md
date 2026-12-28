@@ -446,3 +446,17 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5381.
 - Why: the shared handling shows nothing for a lost network on mobile, and a failed save needs a message. Save to Drive is off on web.
 - Scope: `drive_save_upload.dart`.
+
+## 2026-12-18, [Product] A restricted distribution email can be read and answered but not forwarded, printed or edited as new
+
+- Decision: an account has restricted distribution when its labels hold one whose keyword is `dr`, compared without case. An email with the `dr` keyword is then restricted: Forward, Print and Edit as new email are gone from the reading view, the thread detail, the email menus, the keyboard shortcuts and the PDF preview of its attachments, and a banner tells why once the account is known to have the `dr` label. Reply, Reply all and Download as EML stay. Each email of a thread is judged on its own keywords. It fails closed: while the labels of the account are not loaded or failed to load, an email with `dr` is restricted. A failed load is retried 10 times, then the status stays unknown until the next pushed label change or return to the screen. A reload keeps only a known `dr` label, any other status reads as unknown until it answers. The labels are read per account whatever the label setting says, and read again on each pushed label change and each return of the app to the screen. Without the labels capability nothing of it shows.
+- Decided by: chibenwa, in linagora/tmail-flutter#5263, following the contract of the React client (Crash--/twake-mail-frontend#1252).
+- Why: a restricted message must stay among the people of its conversation. Showing Forward for a moment while the labels load would already break that promise.
+- Scope: `restricted_distribution.dart`, `restricted_distribution_providers.dart`, `single_email_controller.dart`, `email_action_reactor.dart`, `email_more_action_context_menu_mixin.dart`, `email_action_controller.dart`, `label_change_listener.dart`, `email_view.dart` and its app and bottom bars. The composer, the labels and the answers follow in later changes of the same issue. See ADR-0126.
+
+## 2026-12-28, [UI] The restricted distribution banner is neutral and stands above the subject
+
+- Decision: the banner shows a lock and one sentence on a neutral fill, above the subject, or above the sender for the later emails of a thread. It replaces the teal info alert with a title that stood under the sender.
+- Decided by: Dat Vu, from the Restricted distribution design.
+- Why: the reader learns what they may not do before reading the message.
+- Scope: `restricted_distribution_banner.dart`, `email_view.dart`. When the banner shows is unchanged.

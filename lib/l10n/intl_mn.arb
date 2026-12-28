@@ -6645,5 +6645,17 @@
     "placeholders": {
       "path": {}
     }
+  },
+  "restrictedDistribution": "Хязгаарлагдмал түгээлт",
+  "@restrictedDistribution": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionBannerMessage": "Үүнийг дамжуулах болон хэвлэх боломжгүй; хариу нь хязгаарлагдмал түгээлтээр зөвхөн энэ харилцан ярианы оролцогчдод илгээгдэнэ.",
+  "@restrictedDistributionBannerMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

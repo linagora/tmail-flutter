@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:core/utils/app_logger.dart';
+import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/state.dart' as jmap;
 import 'package:tmail_ui_user/features/base/action/ui_action.dart';
 import 'package:tmail_ui_user/features/labels/presentation/extensions/handle_label_websocket_extension.dart';
@@ -16,10 +19,16 @@ class LabelChangeListener extends ChangeListener {
 
   static LabelChangeListener get instance => _instance;
 
+  final _labelChanges = StreamController<AccountId>.broadcast(sync: true);
+
+  /// The account of each label change pushed in the foreground, whether or not the label setting is on.
+  Stream<AccountId> get labelChanges => _labelChanges.stream;
+
   @override
   void dispatchActions(List<Action> actions) {
     for (var action in actions) {
       if (action is SynchronizeLabelOnForegroundAction) {
+        _labelChanges.add(action.accountId);
         _synchronizeLabelOnForegroundAction(action.newState);
       }
     }

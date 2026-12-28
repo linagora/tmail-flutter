@@ -2,6 +2,7 @@ import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
 import 'package:core/presentation/views/button/tmail_button_widget.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:model/email/email_action_type.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:model/extensions/email_extension.dart';
@@ -9,11 +10,12 @@ import 'package:model/extensions/presentation_email_extension.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/email_loaded.dart';
 import 'package:tmail_ui_user/features/email/presentation/styles/email_view_bottom_bar_widget_styles.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_utils.dart';
+import 'package:tmail_ui_user/features/labels/presentation/extensions/restricted_distribution_reader.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 typedef OnEmailActionCallback = void Function(EmailActionType, PresentationEmail);
 
-class EmailViewBottomBarWidget extends StatelessWidget {
+class EmailViewBottomBarWidget extends ConsumerWidget {
 
   final ImagePaths imagePaths;
   final ResponsiveUtils responsiveUtils;
@@ -37,7 +39,7 @@ class EmailViewBottomBarWidget extends StatelessWidget {
   }) : super(key: key);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final countMailAddress =
         presentationEmail.getCountMailAddressWithoutShownAddresses(ownerEmailAddresses);
     final isReplyToListEnabled = EmailUtils.isReplyToListEnabled(
@@ -133,32 +135,36 @@ class EmailViewBottomBarWidget extends StatelessWidget {
                 ),
               ),
             ),
-            Expanded(
-              child: TMailButtonWidget(
-                key: const Key('forward_email_button'),
-                text: AppLocalizations.of(context).forward,
-                icon: imagePaths.icForward,
-                borderRadius: EmailViewBottomBarWidgetStyles.buttonRadius,
-                iconSize: EmailViewBottomBarWidgetStyles.buttonIconSize,
-                iconColor: EmailViewBottomBarWidgetStyles.iconColor,
-                textAlign: TextAlign.center,
-                flexibleText: true,
-                padding: EmailViewBottomBarWidgetStyles.buttonPadding,
-                backgroundColor: EmailViewBottomBarWidgetStyles.buttonBackgroundColor,
-                textStyle: EmailViewBottomBarWidgetStyles.getButtonTextStyle(
-                  context,
-                  responsiveUtils,
-                ),
-                verticalDirection: responsiveUtils.isPortraitMobile(context),
-                onTapActionCallback: () => emailActionCallback.call(
-                  EmailActionType.forward,
-                  presentationEmail,
-                ),
-              ),
-            ),
+            if (!ref.watchIsRestrictedEmail(presentationEmail)) _buildForwardButton(context),
           ]
         ),
       )
+    );
+  }
+
+  Widget _buildForwardButton(BuildContext context) {
+    return Expanded(
+      child: TMailButtonWidget(
+        key: const Key('forward_email_button'),
+        text: AppLocalizations.of(context).forward,
+        icon: imagePaths.icForward,
+        borderRadius: EmailViewBottomBarWidgetStyles.buttonRadius,
+        iconSize: EmailViewBottomBarWidgetStyles.buttonIconSize,
+        iconColor: EmailViewBottomBarWidgetStyles.iconColor,
+        textAlign: TextAlign.center,
+        flexibleText: true,
+        padding: EmailViewBottomBarWidgetStyles.buttonPadding,
+        backgroundColor: EmailViewBottomBarWidgetStyles.buttonBackgroundColor,
+        textStyle: EmailViewBottomBarWidgetStyles.getButtonTextStyle(
+          context,
+          responsiveUtils,
+        ),
+        verticalDirection: responsiveUtils.isPortraitMobile(context),
+        onTapActionCallback: () => emailActionCallback.call(
+          EmailActionType.forward,
+          presentationEmail,
+        ),
+      ),
     );
   }
 }

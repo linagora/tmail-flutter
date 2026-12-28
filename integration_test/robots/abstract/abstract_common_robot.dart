@@ -33,15 +33,15 @@ abstract class AbstractCommonRobot extends CoreRobot {
       folderLocationRole: folderLocationRole,
     );
 
-    // Web e2e browser storage can retain mailbox data from a preceding test.
-    // A normal refresh may return that cache while the server-side provisioning
-    // change is still being reconciled, so force a fresh query on web only.
-    if (refreshEmailView) {
-      await Get.find<ThreadController>().refreshAllEmail(
+    if (refreshEmailView) await refreshEmailList();
+  }
+
+  // Web e2e browser storage can retain mailbox data from a preceding test.
+  // A normal refresh may return that cache while the server-side provisioning
+  // change is still being reconciled, so force a fresh query on web only.
+  Future<void> refreshEmailList() => Get.find<ThreadController>().refreshAllEmail(
         shouldClearCache: PlatformInfo.isWeb,
       );
-    }
-  }
 
   /// Reloads the folders after [folderName] was created on the server behind the app's back.
   Future<void> refreshMailboxesUntilShown(String folderName) async {

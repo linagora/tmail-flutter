@@ -6918,5 +6918,17 @@
     "placeholders": {
       "path": {}
     }
+  },
+  "restrictedDistribution": "Diffusion restreinte",
+  "@restrictedDistribution": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionBannerMessage": "Il ne peut être ni transféré ni imprimé ; les réponses partent en diffusion restreinte, aux seuls participants de cette conversation.",
+  "@restrictedDistributionBannerMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

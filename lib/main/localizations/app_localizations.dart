@@ -6962,4 +6962,18 @@ class AppLocalizations {
       args: [path],
     );
   }
+
+  String get restrictedDistribution {
+    return Intl.message(
+      'Restricted distribution',
+      name: 'restrictedDistribution',
+    );
+  }
+
+  String get restrictedDistributionBannerMessage {
+    return Intl.message(
+      'It can’t be forwarded or printed; answers go in restricted distribution to the people of this conversation only.',
+      name: 'restrictedDistributionBannerMessage',
+    );
+  }
 }

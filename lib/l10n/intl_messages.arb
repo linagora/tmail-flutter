@@ -6556,5 +6556,17 @@
     "placeholders": {
       "path": {}
     }
+  },
+  "restrictedDistribution": "Restricted distribution",
+  "@restrictedDistribution": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionBannerMessage": "It can’t be forwarded or printed; answers go in restricted distribution to the people of this conversation only.",
+  "@restrictedDistributionBannerMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

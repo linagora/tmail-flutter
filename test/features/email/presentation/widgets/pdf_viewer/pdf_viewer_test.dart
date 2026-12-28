@@ -11,6 +11,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
@@ -31,9 +32,23 @@ import 'package:twake_previewer_flutter/core/widgets/top_bar_widget.dart';
 import '../../../../../fixtures/account_fixtures.dart';
 import '../../../../../fixtures/widget_fixtures.dart';
 
-class _FakeDeviceInfoPlugin implements DeviceInfoPlugin {
+class _Printable extends Notifier<bool> {
   @override
-  Future<BaseDeviceInfo> get deviceInfo => Completer<BaseDeviceInfo>().future;
+  bool build() => true;
+
+  void set(bool value) => state = value;
+}
+
+final _printableProvider = NotifierProvider<_Printable, bool>(_Printable.new);
+
+class _FakeDeviceInfoPlugin implements DeviceInfoPlugin {
+  _FakeDeviceInfoPlugin([this.info]);
+
+  final BaseDeviceInfo? info;
+
+  @override
+  Future<BaseDeviceInfo> get deviceInfo =>
+      info == null ? Completer<BaseDeviceInfo>().future : Future.value(info);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -85,9 +100,13 @@ void main() {
 
   const homePageText = 'Home page';
 
-  Future<void> pumpViewer(WidgetTester tester) async {
+  Future<void> pumpViewer(
+    WidgetTester tester, {
+    PrintPDFFileAction? printAction,
+    WatchIsPrintable? watchIsPrintable,
+  }) async {
     await tester.pumpWidget(
-      const GetMaterialApp(
+      const ProviderScope(child: GetMaterialApp(
         localizationsDelegates: [
           AppLocalizationsDelegate(),
           GlobalMaterialLocalizations.delegate,
@@ -97,7 +116,7 @@ void main() {
         supportedLocales: LocalizationService.supportedLocales,
         locale: Locale('en'),
         home: Scaffold(body: Text(homePageText)),
-      ),
+      )),
     );
     await tester.pump();
     Navigator.of(tester.element(find.text(homePageText))).push(
@@ -108,6 +127,8 @@ void main() {
             accountId: AccountId(Id('account-id')),
             downloadUrl: 'https://example.com/download',
             imagePaths: ImagePaths(),
+            printAction: printAction,
+            watchIsPrintable: watchIsPrintable,
           ),
         ),
       ),
@@ -250,6 +271,72 @@ void main() {
         expect(topBar.closeAction, isNotNull);
       },
     );
+
+    group('on a browser that can print', () {
+      setUp(() {
+        Get.replace<DeviceInfoPlugin>(
+          _FakeDeviceInfoPlugin(
+            WebBrowserInfo(
+              appCodeName: null,
+              appName: null,
+              appVersion: null,
+              deviceMemory: null,
+              language: null,
+              languages: null,
+              platform: null,
+              product: null,
+              productSub: null,
+              userAgent: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
+                  '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+              vendor: null,
+              vendorSub: null,
+              maxTouchPoints: null,
+              hardwareConcurrency: null,
+            ),
+          ),
+        );
+      });
+
+      testWidgets('should offer print when the viewer has a print action', (
+        tester,
+      ) async {
+        await pumpViewer(tester, printAction: (_, _) {});
+
+        final topBar = tester.widget<TopBarWidget>(find.byType(TopBarWidget));
+        expect(topBar.printAction, isNotNull);
+      });
+
+      testWidgets('should not offer print when the viewer has no print action', (
+        tester,
+      ) async {
+        await pumpViewer(tester);
+
+        final topBar = tester.widget<TopBarWidget>(find.byType(TopBarWidget));
+        expect(topBar.downloadAction, isNotNull);
+        expect(topBar.printAction, isNull);
+      });
+
+      testWidgets('should follow what it watches while the preview stays open', (
+        tester,
+      ) async {
+        await pumpViewer(
+          tester,
+          printAction: (_, _) {},
+          watchIsPrintable: (ref) => ref.watch(_printableProvider),
+        );
+        TopBarWidget topBar() => tester.widget<TopBarWidget>(find.byType(TopBarWidget));
+        final container = ProviderScope.containerOf(tester.element(find.byType(PDFViewer)));
+        expect(topBar().printAction, isNotNull);
+
+        container.read(_printableProvider.notifier).set(false);
+        await tester.pump();
+        expect(topBar().printAction, isNull);
+
+        container.read(_printableProvider.notifier).set(true);
+        await tester.pump();
+        expect(topBar().printAction, isNotNull);
+      });
+    });
 
     testWidgets(
       'should only offer close when the pdf could not be downloaded',

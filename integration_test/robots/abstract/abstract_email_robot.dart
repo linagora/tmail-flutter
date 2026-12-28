@@ -12,7 +12,11 @@ abstract class AbstractEmailRobot {
   AbstractEmailBodyRobot? get body;
 
   Future<void> tapDownloadAllButton();
+  Future<void> openMoreActionsMenu();
   /// Opens the email more-actions menu and picks Edit as new.
   Future<void> editAsNewEmail();
   Future<void> expectDownloadSaveDialogVisible();
+  /// Expands the first collapsed message of the open conversation.
+  Future<void> expandCollapsedMessage();
+  Future<void> onTapBackButton();
 }

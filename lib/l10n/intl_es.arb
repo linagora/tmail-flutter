@@ -1368,5 +1368,17 @@
       "name": {},
       "email": {}
     }
+  },
+  "restrictedDistribution": "Difusión restringida",
+  "@restrictedDistribution": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionBannerMessage": "No se puede reenviar ni imprimir; las respuestas se envían en difusión restringida solo a los participantes de esta conversación.",
+  "@restrictedDistributionBannerMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

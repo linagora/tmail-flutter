@@ -71,6 +71,7 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
     required OnPreviewOrDownloadAttachmentAction onPreviewOrDownloadAction,
     bool isDialogLoadingVisible = false,
     DownloadSourceView? sourceView,
+    WatchIsPrintable? watchIsPrintable,
   }) {
     final appLocalizations = AppLocalizations.of(context);
 
@@ -78,8 +79,8 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
       _previewPDFFile(
         context: context,
         attachment: attachment,
-        accountId: accountId,
-        session: session,
+        account: (accountId: accountId, session: session),
+        watchIsPrintable: watchIsPrintable,
       );
     } else if (attachment.isEMLFile) {
       _preparePreviewEMLFile(
@@ -130,8 +131,7 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
       _previewPDFFile(
         context: context,
         attachment: attachment,
-        accountId: accountId,
-        session: session,
+        account: (accountId: accountId, session: session),
       );
       return;
     }
@@ -212,9 +212,10 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
   Future<void> _previewPDFFile({
     required BuildContext context,
     required Attachment attachment,
-    required AccountId? accountId,
-    required Session? session,
+    required ({AccountId? accountId, Session? session}) account,
+    WatchIsPrintable? watchIsPrintable,
   }) async {
+    final (:accountId, :session) = account;
     final downloadUrl = session?.getSafetyDownloadUrl(
       jmapUrl: dynamicUrlInterceptors.jmapUrl,
     );
@@ -236,6 +237,7 @@ extension PreviewAttachmentDownloadControllerExtension on DownloadController {
             downloadAction: (bytes, name) =>
                 downloadFileWeb(fileName: name, fileBytes: bytes),
             printAction: printUtils.printPDFFile,
+            watchIsPrintable: watchIsPrintable,
             mailtoAction: (uri) =>
                 pushDownloadUIAction(OpenComposerFromMailtoLinkAction(uri)),
           ),

@@ -16,6 +16,7 @@ import '../utils/test_timeouts.dart';
 import '../utils/wait_for_condition.dart';
 import 'abstract/abstract_thread_assertion_robot.dart';
 import 'abstract/abstract_thread_empty_trash_robot.dart';
+import 'abstract/abstract_thread_hover_menu_robot.dart';
 import 'abstract/abstract_thread_selection_robot.dart';
 import 'abstract/abstract_thread_viewport_robot.dart';
 import 'thread_assertion_robot.dart';
@@ -30,12 +31,14 @@ class ThreadRobot extends CoreRobot {
   final AbstractThreadEmptyTrashRobot emptyTrash;
   final AbstractThreadSelectionRobot selection;
   final AbstractThreadViewportRobot? viewport;
+  final AbstractThreadHoverMenuRobot? hoverMenu;
 
   ThreadRobot(
     PatrolIntegrationTester $, {
     AbstractThreadEmptyTrashRobot? emptyTrashRobot,
     AbstractThreadSelectionRobot? selectionRobot,
     this.viewport,
+    this.hoverMenu,
   })  : assertion = ThreadAssertionRobot($),
         emptyTrash = emptyTrashRobot ?? ThreadEmptyTrashRobot($),
         selection = selectionRobot ?? ThreadSelectionRobot($),

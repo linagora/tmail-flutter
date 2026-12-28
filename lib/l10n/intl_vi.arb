@@ -6924,5 +6924,17 @@
     "placeholders": {
       "path": {}
     }
+  },
+  "restrictedDistribution": "Phân phối hạn chế",
+  "@restrictedDistribution": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionBannerMessage": "Không thể chuyển tiếp hay in thư này; thư trả lời được gửi ở chế độ phân phối hạn chế, chỉ tới những người trong cuộc hội thoại này.",
+  "@restrictedDistributionBannerMessage": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

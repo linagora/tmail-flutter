@@ -7,6 +7,8 @@ abstract class PlatformInfo {
   @visibleForTesting
   static bool isTestingForWeb = false;
   static bool isIntegrationTesting = false;
+  @visibleForTesting
+  static bool isTestingForCanvasKit = false;
 
   static bool get isWeb => kIsWeb || isTestingForWeb;
   static bool get isLinux =>
@@ -23,7 +25,7 @@ abstract class PlatformInfo {
       !isWeb && defaultTargetPlatform == TargetPlatform.android;
   static bool get isMobile => isAndroid || isIOS;
   static bool get isDesktop => isLinux || isWindows || isMacOS;
-  static bool get isCanvasKit => isRendererCanvasKit;
+  static bool get isCanvasKit => isRendererCanvasKit || isTestingForCanvasKit;
 
   static String get platformNameOS {
     var platformName = '';
