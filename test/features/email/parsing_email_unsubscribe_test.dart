@@ -463,6 +463,34 @@ void main() {
       }
     });
 
+    test('parsingUnsubscribe takes a usable bracketed mailto link over a bare http link when both are inside comments', () {
+      for (final header in ['(see https://b.com/help or <mailto:u@h.com>)', '(<mailto:u@h.com>), (see https://b.com/help)']) {
+        final emailUnsubscribe = EmailUtils.parsingUnsubscribe(header)!;
+        expect(emailUnsubscribe.httpLinks, isEmpty, reason: header);
+        expect(emailUnsubscribe.mailtoLinks, ['mailto:u@h.com'], reason: header);
+      }
+    });
+
+    test('parsingUnsubscribe reads the links inside comments with the rules used outside', () {
+      for (final MapEntry(key: header, value: httpLinks) in {
+        // A bracketed http link still comes before a bracketed mailto link.
+        '(<https://a.com/u> or <mailto:u@h.com>)': ['https://a.com/u'],
+        '(<mailto:u@h.com>), (see <https://a.com/u>)': ['https://a.com/u'],
+        // The first mailto link, the one the app opens, is not usable.
+        '(see https://b.com/help or <mailto:>)': ['https://b.com/help'],
+        '(see https://b.com/help or <mailto:%zz>)': ['https://b.com/help'],
+        '(<mailto:not-an-address>), (see https://b.com/help)': ['https://b.com/help'],
+        '(see https://b.com/help or <MAILTO:u@h.com>)': ['https://b.com/help'],
+        '<mailto:> (see https://b.com/help or <mailto:u@h.com>)': ['https://b.com/help'],
+        // A usable mailto link outside hides every link inside comments.
+        '<mailto:u@h.com> (see https://b.com/help or <mailto:v@h.com>)': <String>[],
+        'mailto:u@h.com (see https://b.com/help or <mailto:v@h.com>)': <String>[],
+        '<mailto:u@h.com> (<https://a.com/u> or <mailto:v@h.com>)': <String>[],
+      }.entries) {
+        expect(EmailUtils.parsingUnsubscribe(header)!.httpLinks, httpLinks, reason: header);
+      }
+    });
+
     test('parsingUnsubscribe does not take an http link from inside a comment when a link outside is usable', () {
       for (final MapEntry(key: header, value: httpLinks) in {
         '(see <https://b.com/help>) <https://a.com/u>': ['https://a.com/u'],

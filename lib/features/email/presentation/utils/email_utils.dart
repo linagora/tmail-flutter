@@ -108,15 +108,17 @@ class EmailUtils {
   /// them, and so does a lower-case `<mailto:...>` with a valid address when it
   /// is the first mailto link, the one the app opens. No other entry does.
   /// Http(s) links inside comments count only when there is none outside and the
-  /// app cannot use the first mailto link outside either.
+  /// app cannot use the first mailto link outside either. Among them, the same
+  /// rules apply: a bracketed link comes first, and a usable first mailto link
+  /// in angle brackets inside a comment hides the bare ones.
   static List<String> _extractHttpLinksFromListUnsubscribe(ListUnsubscribeUrls urls) {
     final bracketedLinks = _readBracketedHttpLinks(urls.bracketed);
     if (bracketedLinks.isNotEmpty) return bracketedLinks;
     final bareLinks = urls.bare.where(_isHttpUrl).toList();
-    if (bareLinks.isNotEmpty) return _isUsableBracketedMailto(urls) ? [] : bareLinks;
+    if (bareLinks.isNotEmpty) return _isUsableBracketedMailto(urls, urls.bracketed) ? [] : bareLinks;
     return urls.hasMailtoOutsideComments && _isFirstMailtoUsable(urls)
       ? []
-      : _extractHttpLinksInComments(urls.inComments);
+      : _extractHttpLinksInComments(urls);
   }
 
   /// Joins a long URL that is folded over several lines. Any other space stays:
@@ -126,18 +128,20 @@ class EmailUtils {
     .where(_isHttpUrl)
     .toList();
 
-  static List<String> _extractHttpLinksInComments(CommentUrls urls) {
-    final bracketedLinks = _readBracketedHttpLinks(urls.bracketed);
-    return bracketedLinks.isNotEmpty ? bracketedLinks : urls.bare.where(_isHttpUrl).toList();
+  static List<String> _extractHttpLinksInComments(ListUnsubscribeUrls urls) {
+    final (:bracketed, :bare) = urls.inComments;
+    final bracketedLinks = _readBracketedHttpLinks(bracketed);
+    if (bracketedLinks.isNotEmpty) return bracketedLinks;
+    return _isUsableBracketedMailto(urls, bracketed) ? [] : bare.where(_isHttpUrl).toList();
   }
 
-  /// Whether the first mailto link, which stops at the first comma, is in angle
-  /// brackets and usable.
-  static bool _isUsableBracketedMailto(ListUnsubscribeUrls urls) {
+  /// Whether the first mailto link, which stops at the first comma, is one of
+  /// [bracketedUrls] and usable.
+  static bool _isUsableBracketedMailto(ListUnsubscribeUrls urls, List<String> bracketedUrls) {
     final mailtoLink = urls.mailto.firstOrNull;
     final trimmedMailtoLink = mailtoLink?.trim();
     return mailtoLink != null
-      && urls.bracketed.any((url) => url.split(',').first == trimmedMailtoLink)
+      && bracketedUrls.any((url) => url.split(',').first == trimmedMailtoLink)
       && _isFirstMailtoUsable(urls);
   }
 
