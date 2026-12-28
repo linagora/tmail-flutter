@@ -12,8 +12,12 @@ class ComposerStyle {
   static const double mobileSubjectHeight = 49;
   static const double mobileEditorMinHeight = 100;
   static const double mobileAttachmentsHeight = 190;
-  // The formatting toolbar wraps onto two lines at phone width.
-  static const double mobileToolbarHeight = 104;
+  // The formatting toolbar wraps onto two to four lines on phones.
+  static double getMobileToolbarHeight(double maxWidth) => switch (maxWidth) {
+    >= 386 => 104,
+    >= 327 => 152,
+    _ => 200,
+  };
   static const double radius = 28;
   static const double keyboardToolBarHeight = 200;
   static const double suggestionItemHeight = 60;
@@ -173,6 +177,7 @@ class ComposerStyle {
 
   static double getMaxHeightMobileRecipients(
     double maxHeight, {
+    required double maxWidth,
     required bool hasAttachments,
     required bool isToolbarOpen,
   }) {
@@ -181,7 +186,7 @@ class ComposerStyle {
       - mobileSubjectHeight
       - mobileEditorMinHeight
       - (hasAttachments ? mobileAttachmentsHeight : 0)
-      - (isToolbarOpen ? mobileToolbarHeight : 0);
+      - (isToolbarOpen ? getMobileToolbarHeight(maxWidth) : 0);
 
     return max(maxHeight * 0.4, availableHeight);
   }

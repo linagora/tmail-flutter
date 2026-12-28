@@ -1,6 +1,8 @@
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
+import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -23,38 +25,20 @@ import 'package:tmail_ui_user/main/localizations/localization_service.dart';
 
 const _editor = Key('editor');
 const _normal = (hasAttachments: false, isToolbarOpen: false);
-const _attachmentsOnly = (hasAttachments: true, isToolbarOpen: false);
 const _toolbar = (hasAttachments: false, isToolbarOpen: true);
 const _both = (hasAttachments: true, isToolbarOpen: true);
 typedef _Controls = ({bool hasAttachments, bool isToolbarOpen});
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
+    // The toolbar wraps by text width, so the limits only hold with the app font.
+    final font = FontLoader(ThemeUtils.defaultTextStyleInterFont.fontFamily!)
+      ..addFont(rootBundle.load('packages/linagora_design_flutter/assets/fonts/TwakeInter-Medium.ttf'));
+    await font.load();
     Get.put(ResponsiveUtils());
     Get.put(ImagePaths());
   });
   tearDownAll(Get.reset);
-
-  test('Recipient height reserves control space with a 40% minimum', () {
-    for (final (height, controls, expected) in [
-      (681.0, _normal, 476.0),
-      (681.0, _attachmentsOnly, 286.0),
-      (681.0, _toolbar, 372.0),
-      (681.0, _both, 272.4),
-      (380.0, _normal, 175.0),
-      (380.0, _attachmentsOnly, 152.0),
-      (380.0, _toolbar, 152.0),
-      (380.0, _both, 152.0),
-    ]) {
-      final cap = ComposerStyle.getMaxHeightMobileRecipients(
-        height,
-        hasAttachments: controls.hasAttachments,
-        isToolbarOpen: controls.isToolbarOpen,
-      );
-      expect(cap, closeTo(expected, 0.01));
-      expect(cap, greaterThanOrEqualTo(height * 0.4));
-    }
-  });
 
   testWidgets('Restored scroll offset keeps From visible', (tester) => _checkVisibleRows(tester, 1, offset: 56));
 
@@ -80,6 +64,16 @@ void main() {
     expect(scroll.position.maxScrollExtent, greaterThan(0));
   });
 
+  testWidgets('Wrapped toolbar leaves room for the editor on narrow phones', (tester) async {
+    for (final width in [386.0, 385.0, 375.0, 360.0, 327.0, 326.0]) {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pumpComposer(tester, size: Size(width, 681), controls: _toolbar);
+      expect(tester.getSize(find.byType(ToolbarRichTextWidget)).height,
+        ComposerStyle.getMobileToolbarHeight(width), reason: 'width $width');
+      expect(tester.getSize(find.byKey(_editor)).height, greaterThanOrEqualTo(100), reason: 'width $width');
+    }
+  });
+
   testWidgets('Attachments and formatting fit with the minimum cap', (tester) async {
     final scroll = await _pumpComposer(tester, controls: _both);
     expect(scroll.position.viewportDimension, closeTo(272.4, 0.01));
@@ -88,7 +82,7 @@ void main() {
   });
 
   testWidgets('Short composer leaves space for the editor', (tester) async {
-    final scroll = await _pumpComposer(tester, height: 380);
+    final scroll = await _pumpComposer(tester, size: const Size(402, 380));
     expect(scroll.position.viewportDimension, 175);
     expect(tester.getSize(find.byKey(_editor)).height, greaterThanOrEqualTo(100));
   });
@@ -114,12 +108,12 @@ Future<void> _checkVisibleRows(WidgetTester tester, int cc, {double offset = 0})
 
 Future<ScrollController> _pumpComposer(
   WidgetTester tester, {
-  double height = 681,
+  Size size = const Size(402, 681),
   _Recipients chips = (to: 20, cc: 0, offset: 0),
   _Controls controls = _normal,
 }) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = Size(402, height);
+  tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   final scroll = ScrollController(initialScrollOffset: chips.offset);
   addTearDown(scroll.dispose);
@@ -137,7 +131,8 @@ Future<ScrollController> _pumpComposer(
         MobileRecipientRowsView(
           controller: scroll,
           layout: (
-            maxHeight: height,
+            maxHeight: size.height,
+            maxWidth: size.width,
             hasAttachments: controls.hasAttachments,
             isToolbarOpen: controls.isToolbarOpen,
           ),

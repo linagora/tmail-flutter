@@ -156,6 +156,7 @@ class ComposerView extends GetWidget<ComposerController> {
                         controller: controller.scrollControllerEmailAddress,
                         layout: (
                           maxHeight: constraints.maxHeight,
+                          maxWidth: constraints.maxWidth,
                           hasAttachments: controller.uploadController.listUploadAttachments.isNotEmpty,
                           isToolbarOpen: controller.richTextWebController!.isFormattingOptionsEnabled,
                         ),
