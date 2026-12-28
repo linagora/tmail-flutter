@@ -446,3 +446,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5381.
 - Why: the shared handling shows nothing for a lost network on mobile, and a failed save needs a message. Save to Drive is off on web.
 - Scope: `drive_save_upload.dart`.
+
+## 2026-12-28, [UI] The title of an input dialog wraps instead of being cut
+
+- Decision: the title of `EditTextDialogBuilder` is centred and wraps onto as many lines as it needs, and the dialog grows with it, scrolling when the screen is too short.
+- Decided by: Dang Dat, for linagora/tmail-flutter#5067.
+- Why: on a phone the "Password-protected PDF" title does not fit on one line.
+- Scope: `edit_text_dialog_builder.dart`.
