@@ -1,8 +1,9 @@
+import 'package:core/presentation/resources/image_paths.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
-import 'package:linagora_design_flutter/linagora_design_flutter.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/email/presentation/widgets/restricted_distribution_banner.dart';
@@ -11,74 +12,79 @@ import 'package:tmail_ui_user/features/labels/presentation/providers/restricted_
 
 import '../../../../fixtures/widget_fixtures.dart';
 
-void main() {
-  final banner = find.byKey(const ValueKey(UiKeys.restrictedDistributionBanner));
+final _banner = find.byKey(const ValueKey(UiKeys.restrictedDistributionBanner));
 
-  Future<void> pumpBanner(
-    WidgetTester tester, {
-    required RestrictedDistributionStatus status,
-    required Map<KeyWordIdentifier, bool> keywords,
-    Brightness brightness = Brightness.light,
-  }) async {
-    final container = ProviderContainer.test(overrides: [
-      restrictedDistributionStatusProvider.overrideWithValue(status),
-    ]);
-    await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
-      providerContainer: container,
-      child: Theme(
-        data: ThemeData(brightness: brightness),
-        child: RestrictedDistributionBanner(presentationEmail: PresentationEmail(keywords: keywords)),
+Future<void> _pumpBanner(
+  WidgetTester tester, {
+  RestrictedDistributionStatus status = RestrictedDistributionStatus.on,
+  bool hasDrKeyword = true,
+  Brightness brightness = Brightness.light,
+}) async {
+  final container = ProviderContainer.test(overrides: [
+    restrictedDistributionStatusProvider.overrideWithValue(status),
+  ]);
+  await tester.pumpWidget(WidgetFixtures.makeTestableWidget(
+    providerContainer: container,
+    child: Theme(
+      data: ThemeData(brightness: brightness),
+      child: RestrictedDistributionBanner(
+        presentationEmail: PresentationEmail(keywords: {KeyWordIdentifier('dr'): hasDrKeyword}),
+        imagePaths: ImagePaths(),
+        isMobileResponsive: tester.view.physicalSize.width == 320,
       ),
-    ));
-    await tester.pumpAndSettle();
-  }
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
 
+void main() {
   group('RestrictedDistributionBanner', () {
-    testWidgets('should show its title and message for an email with dr', (tester) async {
-      await pumpBanner(tester, status: RestrictedDistributionStatus.on, keywords: {KeyWordIdentifier('dr'): true});
+    testWidgets('should show the lock and one sentence for an email with dr', (tester) async {
+      await _pumpBanner(tester);
 
-      expect(banner, findsOneWidget);
-      expect(find.text('Restricted distribution'), findsOneWidget);
-      expect(find.text('This message can be neither forwarded nor printed. An answer is sent in restricted distribution as well, to the participants of the conversation only.'), findsOneWidget);
-    });
-
-    testWidgets('should use the info tint of the React client on a light surface', (tester) async {
-      await pumpBanner(tester, status: RestrictedDistributionStatus.on, keywords: {KeyWordIdentifier('dr'): true});
-
-      final alert = tester.widget<LinagoraAlert>(banner);
-      expect(alert.accentColor, const Color(0xFF00BFA5));
-      expect(alert.backgroundColor, const Color(0xFF00BFA5).withValues(alpha: 0.12));
-    });
-
-    testWidgets('should use the info tint of the React client on a dark surface', (tester) async {
-      await pumpBanner(
-        tester,
-        status: RestrictedDistributionStatus.on,
-        keywords: {KeyWordIdentifier('dr'): true},
-        brightness: Brightness.dark,
+      expect(_banner, findsOneWidget);
+      expect(find.descendant(of: _banner, matching: find.byType(SvgPicture)), findsOneWidget);
+      expect(
+        find.text('Restricted distribution. It can’t be forwarded or printed; answers go in restricted distribution to the people of this conversation only.'),
+        findsOneWidget,
       );
+    });
 
-      final alert = tester.widget<LinagoraAlert>(banner);
-      expect(alert.accentColor, const Color(0xFF4EE2E5));
-      expect(alert.backgroundColor, const Color(0xFF4EE2E5).withValues(alpha: 0.24));
+    for (final (brightness, ink) in [(Brightness.light, const Color(0xFF1D212A)), (Brightness.dark, Colors.white)]) {
+      testWidgets('should use a neutral fill on a ${brightness.name} surface', (tester) async {
+        await _pumpBanner(tester, brightness: brightness);
+
+        expect(tester.widget<Container>(_banner).color, ink.withValues(alpha: 0.05));
+      });
+    }
+
+    testWidgets('should wrap its sentence without overflow on a narrow mobile screen', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await _pumpBanner(tester);
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(_banner).width, lessThanOrEqualTo(320));
     });
 
     testWidgets('should not show for an email whose dr keyword is false', (tester) async {
-      await pumpBanner(tester, status: RestrictedDistributionStatus.on, keywords: {KeyWordIdentifier('dr'): false});
+      await _pumpBanner(tester, hasDrKeyword: false);
 
-      expect(banner, findsNothing);
+      expect(_banner, findsNothing);
     });
 
     testWidgets('should not show for an email with dr when the account has no dr label', (tester) async {
-      await pumpBanner(tester, status: RestrictedDistributionStatus.off, keywords: {KeyWordIdentifier('dr'): true});
+      await _pumpBanner(tester, status: RestrictedDistributionStatus.off);
 
-      expect(banner, findsNothing);
+      expect(_banner, findsNothing);
     });
 
     testWidgets('should not show for an email with dr while the dr label is not known', (tester) async {
-      await pumpBanner(tester, status: RestrictedDistributionStatus.unknown, keywords: {KeyWordIdentifier('dr'): true});
+      await _pumpBanner(tester, status: RestrictedDistributionStatus.unknown);
 
-      expect(banner, findsNothing);
+      expect(_banner, findsNothing);
     });
   });
 }

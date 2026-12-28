@@ -453,3 +453,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: chibenwa, in linagora/tmail-flutter#5263, following the contract of the React client (Crash--/twake-mail-frontend#1252).
 - Why: a restricted message must stay among the people of its conversation. Showing Forward for a moment while the labels load would already break that promise.
 - Scope: `restricted_distribution.dart`, `restricted_distribution_providers.dart`, `single_email_controller.dart`, `email_action_reactor.dart`, `email_more_action_context_menu_mixin.dart`, `email_action_controller.dart`, `label_change_listener.dart`, `email_view.dart` and its app and bottom bars. The composer, the labels and the answers follow in later changes of the same issue. See ADR-0126.
+
+## 2026-12-28, [UI] The restricted distribution banner is neutral and stands above the subject
+
+- Decision: the banner shows a lock and one sentence on a neutral fill, above the subject, or above the sender for the later emails of a thread. It replaces the teal info alert with a title that stood under the sender.
+- Decided by: Dat Vu, from the Restricted distribution design.
+- Why: the reader learns what they may not do before reading the message.
+- Scope: `restricted_distribution_banner.dart`, `email_view.dart`. When the banner shows is unchanged.

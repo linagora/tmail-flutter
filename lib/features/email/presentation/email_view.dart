@@ -273,6 +273,11 @@ class EmailView extends GetWidget<SingleEmailController> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        RestrictedDistributionBanner(
+          presentationEmail: presentationEmail,
+          imagePaths: controller.imagePaths,
+          isMobileResponsive: isMobileResponsive,
+        ),
         if (!isInsideThreadDetailView || isFirstEmailInThreadDetail)
           Obx(() {
             final isLabelAvailable = controller
@@ -361,7 +366,6 @@ class EmailView extends GetWidget<SingleEmailController> {
             controller.mailboxDashBoardController.mapMailboxById,
           ),
         )),
-        RestrictedDistributionBanner(presentationEmail: presentationEmail),
         Obx(() => MailUnsubscribedBanner(
           presentationEmail: controller.currentEmail,
           emailUnsubscribe: controller.emailUnsubscribe.value

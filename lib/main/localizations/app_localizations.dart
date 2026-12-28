@@ -6972,7 +6972,7 @@ class AppLocalizations {
 
   String get restrictedDistributionBannerMessage {
     return Intl.message(
-      'This message can be neither forwarded nor printed. An answer is sent in restricted distribution as well, to the participants of the conversation only.',
+      'It can’t be forwarded or printed; answers go in restricted distribution to the people of this conversation only.',
       name: 'restrictedDistributionBannerMessage',
     );
   }

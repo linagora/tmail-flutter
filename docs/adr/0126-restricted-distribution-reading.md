@@ -1,6 +1,7 @@
 # 126. Restricted distribution when reading an email
 
 Date: 2026-12-18
+Updated: 2026-12-28
 
 ## Status
 
@@ -19,7 +20,7 @@ Accepted
 - The provider loads again on each label change pushed for the shown account and each time the app comes back to the screen (`AppLifecycleListener.onShow`), so a `dr` label created during the session takes effect. Pushed label changes reach the client only while the label setting is on, the return to the screen covers the other case. A reload keeps `on` until it answers. Any other previous status reads as `unknown` meanwhile, so a `dr` label added to an account that was `off` cannot leave Forward on an email with `dr` while the labels load. An email without `dr` is never affected, so Forward does not flicker on ordinary emails.
 - `restrictedDistributionStatusProvider` is `on` or `off` once the labels are loaded, and `unknown` while they load or after a failure.
 - The action guards fail closed: an email with `dr` is restricted while the status is `on` or `unknown`. Forward, Print and Edit as new email leave the bottom bar, the app bar, the email menus of the reading view, the mailbox and the search results, and the thread detail, and the controller refuses them when they still arrive, from a keyboard shortcut for instance. Print also leaves the PDF preview of the email's attachments, and the open preview follows a change of the status.
-- The banner is shown only while the status is `on`, so a failed load never tells the reader that a normal email is restricted.
+- A neutral banner with a lock and one sentence stands above the subject, or above the sender for the later emails of a thread. It is shown only while the status is `on`, so a failed load never tells the reader that a normal email is restricted.
 - Each email of a thread is judged on its own keywords. Reply, Reply all and Download as EML stay.
 - Widgets read the status with `ref.watch`. The controllers read it with `ProviderScope.containerOf` on the context they already have, not with the frozen `appProviderContainer` (ADR-0092). Without a context the status is `unknown`, so the guard stays closed.
 

@@ -6931,7 +6931,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionBannerMessage": "Thư này không thể chuyển tiếp hay in. Thư trả lời cũng được gửi ở chế độ phân phối hạn chế, chỉ tới những người tham gia cuộc hội thoại.",
+  "restrictedDistributionBannerMessage": "Không thể chuyển tiếp hay in thư này; thư trả lời được gửi ở chế độ phân phối hạn chế, chỉ tới những người trong cuộc hội thoại này.",
   "@restrictedDistributionBannerMessage": {
     "type": "text",
     "placeholders_order": [],

@@ -35,7 +35,7 @@ class RestrictedEmailHidesForwardingScenario extends BaseTestScenario {
     await $.pumpAndSettle();
 
     await threadRobot.openEmailWithSubject(_subject);
-    await emailRobot.assertion.expectRestrictedDistributionBannerVisible();
+    await emailRobot.assertion.expectRestrictedDistributionBannerAboveSubject();
     await emailRobot.assertion.expectForwardButtonHidden();
 
     await emailRobot.openMoreActionsMenu();

@@ -6563,7 +6563,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionBannerMessage": "This message can be neither forwarded nor printed. An answer is sent in restricted distribution as well, to the participants of the conversation only.",
+  "restrictedDistributionBannerMessage": "It can’t be forwarded or printed; answers go in restricted distribution to the people of this conversation only.",
   "@restrictedDistributionBannerMessage": {
     "type": "text",
     "placeholders_order": [],

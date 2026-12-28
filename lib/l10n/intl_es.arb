@@ -1375,7 +1375,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionBannerMessage": "Este mensaje no se puede reenviar ni imprimir. Una respuesta también se envía en difusión restringida, solo a los participantes de la conversación.",
+  "restrictedDistributionBannerMessage": "No se puede reenviar ni imprimir; las respuestas se envían en difusión restringida solo a los participantes de esta conversación.",
   "@restrictedDistributionBannerMessage": {
     "type": "text",
     "placeholders_order": [],

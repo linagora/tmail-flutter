@@ -6925,7 +6925,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionBannerMessage": "Ce message ne peut être ni transféré ni imprimé. Une réponse est elle aussi envoyée en diffusion restreinte, aux seuls participants de la conversation.",
+  "restrictedDistributionBannerMessage": "Il ne peut être ni transféré ni imprimé ; les réponses partent en diffusion restreinte, aux seuls participants de cette conversation.",
   "@restrictedDistributionBannerMessage": {
     "type": "text",
     "placeholders_order": [],

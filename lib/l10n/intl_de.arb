@@ -5021,7 +5021,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionBannerMessage": "Diese Nachricht kann weder weitergeleitet noch gedruckt werden. Auch eine Antwort wird mit eingeschränkter Verteilung gesendet, nur an die Teilnehmenden der Unterhaltung.",
+  "restrictedDistributionBannerMessage": "Sie kann weder weitergeleitet noch gedruckt werden; Antworten gehen mit eingeschränkter Verteilung nur an die Teilnehmenden dieser Unterhaltung.",
   "@restrictedDistributionBannerMessage": {
     "type": "text",
     "placeholders_order": [],

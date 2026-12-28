@@ -41,6 +41,14 @@ class EmailAssertionRobot extends CoreRobot
   }
 
   @override
+  Future<void> expectRestrictedDistributionBannerAboveSubject() async {
+    final banner = $(const ValueKey(UiKeys.restrictedDistributionBanner));
+    final subject = $(EmailSubjectWidget);
+    await waitForCondition(() => banner.evaluate().isNotEmpty && subject.evaluate().isNotEmpty);
+    expect($.tester.getTopLeft(banner).dy, lessThan($.tester.getTopLeft(subject).dy));
+  }
+
+  @override
   Future<void> expectRestrictedDistributionBannerHidden() async {
     await waitForCondition(() => $(EmailSubjectWidget).evaluate().isNotEmpty);
     expect($(const ValueKey(UiKeys.restrictedDistributionBanner)).evaluate(), isEmpty);

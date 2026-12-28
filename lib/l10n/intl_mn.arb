@@ -6652,7 +6652,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "restrictedDistributionBannerMessage": "Энэ захидлыг дамжуулах болон хэвлэх боломжгүй. Хариу нь мөн хязгаарлагдмал түгээлтээр зөвхөн харилцан ярианы оролцогчдод илгээгдэнэ.",
+  "restrictedDistributionBannerMessage": "Үүнийг дамжуулах болон хэвлэх боломжгүй; хариу нь хязгаарлагдмал түгээлтээр зөвхөн энэ харилцан ярианы оролцогчдод илгээгдэнэ.",
   "@restrictedDistributionBannerMessage": {
     "type": "text",
     "placeholders_order": [],
