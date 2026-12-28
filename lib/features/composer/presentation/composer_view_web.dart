@@ -24,6 +24,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mai
 import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/composer_style.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/desktop_responsive_container_view.dart';
+import 'package:tmail_ui_user/features/composer/presentation/view/web/mobile_recipient_rows_view.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/mobile_responsive_container_view.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/tablet_responsive_container_view.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/web_editor_view.dart';
@@ -150,17 +151,15 @@ class ComposerView extends GetWidget<ComposerController> {
                         : null,
                       composerId: composerId,
                     )),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: ComposerStyle.getMaxHeightEmailAddressWidget(
-                          context,
-                          constraints,
-                          controller.responsiveUtils
-                        )
-                      ),
-                      child: SingleChildScrollView(
+                    Obx(
+                      () => MobileRecipientRowsView(
                         controller: controller.scrollControllerEmailAddress,
-                        child: Obx(() => Column(
+                        layout: (
+                          maxHeight: constraints.maxHeight,
+                          hasAttachments: controller.uploadController.listUploadAttachments.isNotEmpty,
+                          isToolbarOpen: controller.richTextWebController!.isFormattingOptionsEnabled,
+                        ),
+                        child: Column(
                           children: [
                             if (controller.fromRowState == PrefixRecipientState.enabled)
                               Tooltip(
@@ -242,8 +241,8 @@ class ComposerView extends GetWidget<ComposerController> {
                                 isMobile: true,
                               ),
                           ],
-                        )),
-                      )
+                        ),
+                      ),
                     ),
                     SubjectComposerWidget(
                       focusNode: controller.subjectEmailInputFocusNode,

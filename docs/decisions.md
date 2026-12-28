@@ -446,3 +446,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5381.
 - Why: the shared handling shows nothing for a lost network on mobile, and a failed save needs a message. Save to Drive is off on web.
 - Scope: `drive_save_upload.dart`.
+
+## 2026-12-28, [UI] Expanded recipient rows use the available mobile web composer height
+
+- Decision: cap the recipient list at the greater of 40% of composer height and the height left after reserving 56 px for the app bar, 49 px for Subject, 100 px for the editor, 190 px when attachments are present and 104 px when the formatting toolbar is open. Longer lists scroll.
+- Decided by: Dang Dat, for linagora/tmail-flutter#5065.
+- Why: expanded recipient rows need room to stay visible when chips wrap.
+- Scope: mobile web composer only.
