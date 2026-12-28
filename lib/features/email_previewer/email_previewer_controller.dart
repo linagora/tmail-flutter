@@ -258,7 +258,7 @@ class EmailPreviewerController extends ReloadableController {
 
     final url = isEMlPreview
         ? emlPreviewUriOnAccount(uri, RouteUtils.parseAccountId(Get.parameters)).toString()
-        : _standardizeURL(uri);
+        : newWindowUrlOf(uri, RouteUtils.baseOriginUrl);
     log('EmailPreviewerController::_openNewWindowByHyperLink: url = $url');
 
     bool isOpen = HtmlUtils.openNewWindowByUrl(
@@ -275,9 +275,10 @@ class EmailPreviewerController extends ReloadableController {
     }
   }
 
-  String _standardizeURL(Uri uri) {
+  @visibleForTesting
+  static String newWindowUrlOf(Uri uri, String appOrigin) {
     if (uri.scheme == RouteUtils.mailtoPrefix) {
-      return '${RouteUtils.baseOriginUrl}/mailto?uri=${uri.toString()}';
+      return '$appOrigin${RouteUtils.composerRouteOf(uri.toString())}';
     }
     return uri.toString();
   }

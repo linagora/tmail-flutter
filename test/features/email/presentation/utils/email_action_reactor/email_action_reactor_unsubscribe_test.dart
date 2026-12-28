@@ -4,15 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:jmap_dart_client/jmap/core/id.dart';
+import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/get_email_content_interactor.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/mark_as_email_read_interactor.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/mark_as_star_email_interactor.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/print_email_interactor.dart';
+import 'package:tmail_ui_user/features/email/presentation/model/email_unsubscribe.dart';
 import 'package:tmail_ui_user/features/email/presentation/utils/email_action_reactor/email_action_reactor.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/localizations/localization_service.dart';
+import 'package:tmail_ui_user/main/routes/navigation_router.dart';
 
 class _FakeMarkAsEmailReadInteractor extends Fake
     implements MarkAsEmailReadInteractor {}
@@ -130,5 +134,33 @@ void main() {
         'von Emma erhalten möchten?',
       ),
     );
+  });
+
+  testWidgets('should not read the token of an unsubscribe link as a folder name', (tester) async {
+    NavigationRouter? router;
+    await tester.pumpWidget(const GetMaterialApp(
+      localizationsDelegates: [
+        AppLocalizationsDelegate(),
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
+      home: Scaffold(body: SizedBox()),
+    ));
+    await tester.pumpAndSettle();
+
+    _createReactor().unsubscribeEmail(
+      PresentationEmail(id: EmailId(Id('email')), from: {EmailAddress(_senderName, 'emma@example.com')}),
+      emailUnsubscribe: EmailUnsubscribe(
+        httpLinks: const [],
+        mailtoLinks: const ['mailto:leave+a%2Bb%3D@list.com'],
+      ),
+      onUnsubscribeByHttpsLink: (_) {},
+      onUnsubscribeByMailtoLink: (_, navigationRouter) => router = navigationRouter,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Unsubscribe').last);
+    await tester.pumpAndSettle();
+
+    expect(router?.listEmailAddress?.single.email, 'leave+a+b=@list.com');
   });
 }

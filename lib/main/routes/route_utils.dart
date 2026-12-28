@@ -18,6 +18,7 @@ import 'package:tmail_ui_user/features/mailbox/presentation/extensions/presentat
 import 'package:tmail_ui_user/features/manage_account/presentation/model/account_menu_item.dart';
 import 'package:tmail_ui_user/features/thread/domain/model/search_query.dart';
 import 'package:tmail_ui_user/main/routes/app_routes.dart';
+import 'package:tmail_ui_user/main/routes/mailto_address_parser.dart';
 import 'package:tmail_ui_user/main/routes/navigation_router.dart';
 import 'package:universal_html/html.dart' as html;
 
@@ -41,6 +42,17 @@ abstract class RouteUtils {
   static const String uriPrefix = 'uri';
   static const String ADDRESS_SEPARATOR = ',';
   static const String INVALID_VALUE = 'invalid';
+
+  /// An encoded query follows the domain, or `mailto:` when there is no address. Before the domain, `%3F` belongs to a folder name.
+  static final RegExp _encodedMailtoQuery = RegExp(
+    r'(?:^mailto:|(?:@|%40)(?:(?!%40|%3f)[^@+?])*)%3f[a-z-]+(?:=|%3d)',
+    caseSensitive: false,
+  );
+
+  /// The folder names of a sub-address, which hold only escapes and characters that need none.
+  static final RegExp _folderDetails = RegExp(r'\+[\w.~%-]+@');
+
+  static final RegExp _plusBeforeAddress = RegExp(r'(^|,|%2c)\++', caseSensitive: false);
 
   static String get baseOriginUrl => Uri.base.origin;
 
@@ -192,7 +204,10 @@ abstract class RouteUtils {
     }
   }
 
-  static NavigationRouter parsingRouteParametersToNavigationRouter(Map<String, dynamic> parameters) {
+  static NavigationRouter parsingRouteParametersToNavigationRouter(
+    Map<String, dynamic> parameters, {
+    MailtoLinkSource source = MailtoLinkSource.recipient,
+  }) {
     final idParam = parameters[paramID];
     final typeParam = parameters[paramType];
     final contextPram = parameters[paramContext];
@@ -216,9 +231,9 @@ abstract class RouteUtils {
     List<EmailAddress>? listEmailAddress;
     List<EmailAddress>? cc;
     List<EmailAddress>? bcc;
-    listEmailAddress = _emailAddressesFromMailtoAddress(mailtoAddress);
-    cc = _emailAddressesFromMailtoAddress(mailtoCc);
-    bcc = _emailAddressesFromMailtoAddress(mailtoBcc);
+    listEmailAddress = _emailAddressesFromMailtoAddress(mailtoAddress, source);
+    cc = _emailAddressesFromMailtoAddress(mailtoCc, source);
+    bcc = _emailAddressesFromMailtoAddress(mailtoBcc, source);
     log('RouteUtils::parsingRouteParametersToNavigationRouter:listEmailAddress = $listEmailAddress');
     final accountId = parseAccountId(parameters);
     // A malformed account names another mailbox than mine, so its targets are dropped like an unlisted account's.
@@ -255,14 +270,14 @@ abstract class RouteUtils {
     }
   }
 
-  static List<EmailAddress>? _emailAddressesFromMailtoAddress(dynamic mailtoAddress) {
+  static List<EmailAddress>? _emailAddressesFromMailtoAddress(dynamic mailtoAddress, MailtoLinkSource source) {
     if (mailtoAddress is List<String>) {
       return mailtoAddress
-        .map((address) => EmailAddress(null, address))
+        .map((address) => MailtoAddressParser.toEmailAddress(address, source: source))
         .toList();
     } else if (mailtoAddress is String) {
       return [
-        EmailAddress(null, mailtoAddress)
+        MailtoAddressParser.toEmailAddress(mailtoAddress, source: source)
       ];
     }
     return null;
@@ -273,7 +288,10 @@ abstract class RouteUtils {
     html.window.history.replaceState(null, title, url.toString());
   }
 
-  static Map<String, dynamic> parseMapMailtoFromUri(String? mailtoUri) {
+  static Map<String, dynamic> parseMapMailtoFromUri(
+    String? mailtoUri, {
+    MailtoLinkSource source = MailtoLinkSource.recipient,
+  }) {
     log('RouteUtils::parseMapMailtoFromUri:mailtoUri: $mailtoUri');
     final mapMailto = <String, dynamic>{
       RouteUtils.paramRouteName: AppRoutes.mailtoURL,
@@ -282,46 +300,19 @@ abstract class RouteUtils {
     final parsedMailToUri = Uri.tryParse(mailtoUri ?? '');
 
     if (parsedMailToUri?.scheme == mailtoPrefix) {
-      final to = <String>{
-        ...Uri.decodeComponent(parsedMailToUri!.path).split(ADDRESS_SEPARATOR),
-        ...?parsedMailToUri.queryParameters[paramTo]?.split(ADDRESS_SEPARATOR)
-      }.toList();
-      final cc = {
-        ...?parsedMailToUri.queryParameters[paramCc]?.split(ADDRESS_SEPARATOR),
-      }.toList();
-      final bcc = {
-        ...?parsedMailToUri.queryParameters[paramBcc]?.split(ADDRESS_SEPARATOR),
-      }.toList();
-      final subject = parsedMailToUri.queryParameters[paramSubject];
-      final body = parsedMailToUri.queryParameters[paramBody];
-      mapMailto[paramMailtoAddress] = to;
-      mapMailto[paramCc] = cc;
-      mapMailto[paramBcc] = bcc;
-      mapMailto[paramSubject] = subject;
-      mapMailto[paramBody] = body;
+      _readMailtoParameters(mapMailto, parsedMailToUri!, encodedPath: parsedMailToUri.path, source: source);
     } else if (parsedMailToUri?.path == "/$mailtoPrefix" || parsedMailToUri?.path == "/$mailtoPrefix/") {
-      final uriPrefixQueryParam = parsedMailToUri?.queryParameters[uriPrefix] ?? '';
-      final uriFromUriPrefixQueryParam = Uri.tryParse(uriPrefixQueryParam);
-      if (uriFromUriPrefixQueryParam?.queryParameters.isNotEmpty == true) {
-        return parseMapMailtoFromUri(mailtoUri?.split('?uri=').last);
+      final innerLink = _innerMailtoLink(parsedMailToUri!);
+      if (innerLink.contains('?')) {
+        return parseMapMailtoFromUri(innerLink, source: source);
       }
-      final to = {
-        ...?parsedMailToUri?.queryParameters[uriPrefix]?.split('$mailtoPrefix:').last.split(ADDRESS_SEPARATOR),
-        ...?parsedMailToUri?.queryParameters[paramTo]?.split(ADDRESS_SEPARATOR)
-      }.toList();
-      final cc = {
-        ...?parsedMailToUri?.queryParameters[paramCc]?.split(ADDRESS_SEPARATOR),
-      }.toList();
-      final bcc = {
-        ...?parsedMailToUri?.queryParameters[paramBcc]?.split(ADDRESS_SEPARATOR),
-      }.toList();
-      final subject = parsedMailToUri?.queryParameters[paramSubject];
-      final body = parsedMailToUri?.queryParameters[paramBody];
-      mapMailto[paramMailtoAddress] = to;
-      mapMailto[paramCc] = cc;
-      mapMailto[paramBcc] = bcc;
-      mapMailto[paramSubject] = subject;
-      mapMailto[paramBody] = body;
+      final innerPath = Uri.tryParse(innerLink)?.path ?? '';
+      _readMailtoParameters(
+        mapMailto,
+        parsedMailToUri,
+        encodedPath: innerPath.isEmpty ? null : innerPath,
+        source: source,
+      );
     } else {
       mapMailto[paramMailtoAddress] = mailtoUri?.split(ADDRESS_SEPARATOR);
     }
@@ -339,14 +330,78 @@ abstract class RouteUtils {
     return mapMailto;
   }
 
+  static void _readMailtoParameters(
+    Map<String, dynamic> mapMailto,
+    Uri uri, {
+    required String? encodedPath,
+    required MailtoLinkSource source,
+  }) {
+    List<String> addressesOf(String? encoded) =>
+        encoded == null ? [] : MailtoAddressParser.parseAddresses(encoded, source).toList();
+
+    final to = {
+      ...addressesOf(encodedPath),
+      ...addressesOf(_rawAddressParameter(uri, paramTo)),
+    };
+    // `mailto:?to=a@b.com` has no address in its path. Alone, the blank one still opens the composer.
+    if (to.length > 1) to.remove('');
+    mapMailto[paramMailtoAddress] = to.toList();
+    mapMailto[paramCc] = addressesOf(_rawAddressParameter(uri, paramCc)).toSet().toList();
+    mapMailto[paramBcc] = addressesOf(_rawAddressParameter(uri, paramBcc)).toSet().toList();
+    mapMailto[paramSubject] = uri.queryParameters[paramSubject];
+    mapMailto[paramBody] = uri.queryParameters[paramBody];
+  }
+
+  /// The link held by the `uri` parameter: encoded, or as it is once Flutter rewrote the URL of the page.
+  static String _innerMailtoLink(Uri uri) {
+    final rawValue = _rawQueryParameter(uri, uriPrefix) ?? '';
+    final decodedValue = Uri.decodeComponent(rawValue);
+    final isDecoded = _isMailtoLink(rawValue) || (rawValue.contains('@') && !_isMailtoLink(decodedValue));
+    var link = _decodeFullyEncodedMailtoUri(_withMailtoScheme(isDecoded ? rawValue : decodedValue));
+    if (link.contains('?') && isDecoded) {
+      // The parameters that follow belong to the query of the link.
+      final rawLink = uri.query.substring(uri.query.indexOf(rawValue));
+      link = _decodeFullyEncodedMailtoUri(_withMailtoScheme(rawLink));
+    }
+    // An address may hold a `#`, which would start a fragment.
+    return link.replaceAll('#', '%23');
+  }
+
+  static bool _isMailtoLink(String link) => link.toLowerCase().startsWith('$mailtoPrefix:');
+
+  /// The `uri` parameter may hold an address alone, whose `bob+x:` would read as a scheme.
+  static String _withMailtoScheme(String link) => _isMailtoLink(link) ? link : '$mailtoPrefix:$link';
+
+  /// The last value of a parameter, still encoded: [Uri.queryParameters] reads the `+` of an address as a space.
+  static String? _rawQueryParameter(Uri uri, String name) {
+    final prefix = '$name=';
+    return uri.query
+      .split('&')
+      .where((parameter) => parameter.startsWith(prefix))
+      .lastOrNull
+      ?.substring(prefix.length);
+  }
+
+  /// A `+` before an address is the space of `a@b.com, c@d.com`, which would read as a part of `+c@d.com`.
+  static String? _rawAddressParameter(Uri uri, String name) =>
+      _rawQueryParameter(uri, name)?.replaceAllMapped(_plusBeforeAddress, (match) => '${match[1]}%20');
+
   // Only a fully encoded URI (`mailto:a%40b.com%3Fsubject=x`) is decoded here;
   // otherwise queryParameters decodes each value once (RFC 6068).
-  static String _decodeFullyEncodedMailtoUri(String mailtoUri) =>
-      mailtoUri.contains('?') ? mailtoUri : Uri.decodeFull(mailtoUri);
+  // The path of a `mailto:` link without encoded query is decoded once, by its reader.
+  static String _decodeFullyEncodedMailtoUri(String mailtoUri) {
+    // A folder name may itself read as a domain and a query: `Why@team?subject=x`.
+    final hasEncodedQuery = _encodedMailtoQuery.hasMatch(mailtoUri.replaceAll(_folderDetails, '@'));
+    final isPlainMailtoLink = _isMailtoLink(mailtoUri) && !hasEncodedQuery;
+    return mailtoUri.contains('?') || isPlainMailtoLink ? mailtoUri : Uri.decodeFull(mailtoUri);
+  }
 
-  static NavigationRouter generateNavigationRouterFromMailtoLink(String mailtoLink) {
-    final mailtoMap = parseMapMailtoFromUri(mailtoLink);
-    final navigationRouter = parsingRouteParametersToNavigationRouter(mailtoMap);
+  static NavigationRouter generateNavigationRouterFromMailtoLink(
+    String mailtoLink, {
+    MailtoLinkSource source = MailtoLinkSource.recipient,
+  }) {
+    final mailtoMap = parseMapMailtoFromUri(mailtoLink, source: source);
+    final navigationRouter = parsingRouteParametersToNavigationRouter(mailtoMap, source: source);
     log('RouteUtils::generateNavigationRouterFromMailtoLink:navigationRouter: $navigationRouter');
     return navigationRouter;
   }
@@ -363,8 +418,13 @@ abstract class RouteUtils {
       _createEmailEMLPreviewerServicePath('$baseOriginUrl${AppRoutes.emailEMLPreviewer}').path;
 
   static String generateMailtoLink(String mailAddress) {
-    return '$baseOriginUrl/$mailtoPrefix/?uri=$mailtoPrefix:$mailAddress';
+    return '$baseOriginUrl${composerRouteOf('$mailtoPrefix:$mailAddress')}';
   }
+
+  /// The route that opens the composer for a `mailto:` link. The link has to be encoded:
+  /// Flutter rewrites the URL of the page, which turns the `%20` of a raw link into a `+`.
+  static String composerRouteOf(String mailtoLink) =>
+      '/$mailtoPrefix/?$uriPrefix=${Uri.encodeComponent(mailtoLink)}';
 
   static String? getRootDomain({String? hostname}) {
     final host = hostname ?? html.window.location.hostname;

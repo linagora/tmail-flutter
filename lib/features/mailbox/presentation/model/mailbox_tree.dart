@@ -2,6 +2,7 @@
 import 'dart:collection';
 
 import 'package:collection/collection.dart';
+import 'package:core/utils/mail/mail_address.dart';
 import 'package:equatable/equatable.dart';
 import 'package:jmap_dart_client/jmap/core/unsigned_int.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
@@ -151,17 +152,17 @@ class MailboxTree with EquatableMixin {
     return path;
   }
 
-  /// Server names (not translated) from under the team root, joined with `.`.
+  /// Server names (not translated) from under the team root, each percent-encoded, joined with `.`.
   String? getSubaddressDetailUnderTeamRoot(PresentationMailbox mailbox) {
     final chain = _ancestorChainToTop(mailbox);
     if (chain == null || !chain.last.isTeamMailboxRoot) return null;
-    return _joinServerNames(chain.take(chain.length - 1));
+    return _joinEncodedServerNames(chain.take(chain.length - 1));
   }
 
-  /// Server names (not translated) from the top-level folder down, joined with `.`.
+  /// Server names (not translated) from the top-level folder down, each percent-encoded, joined with `.`.
   String? getSubaddressDetail(PresentationMailbox mailbox) {
     final chain = _ancestorChainToTop(mailbox);
-    return chain == null ? null : _joinServerNames(chain);
+    return chain == null ? null : _joinEncodedServerNames(chain);
   }
 
   /// The folder then its ancestors, matched by namespace too since two namespaces may share an id.
@@ -182,10 +183,10 @@ class MailboxTree with EquatableMixin {
     return chain;
   }
 
-  static String? _joinServerNames(Iterable<PresentationMailbox> childToTop) {
+  static String? _joinEncodedServerNames(Iterable<PresentationMailbox> childToTop) {
     final names = childToTop.map((mailbox) => mailbox.name?.name ?? '').toList().reversed;
-    if (names.isEmpty || !names.every(model_mailbox.PresentationMailboxExtension.isSubaddressSafeName)) return null;
-    return names.join('.');
+    if (names.isEmpty || !names.every(model_mailbox.PresentationMailboxExtension.isSubaddressableName)) return null;
+    return names.map(MailAddress.customUriEncode).join('.');
   }
 
   List<MailboxNode>? getAncestorList(MailboxNode mailboxNode) {

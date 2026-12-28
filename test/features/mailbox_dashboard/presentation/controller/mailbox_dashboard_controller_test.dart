@@ -1382,6 +1382,17 @@ void main() {
       },
     );
 
+    test('a mailto intent encodes again the folder name that Android decoded', () {
+      mailboxDashboardController.handleReceivingFileSharing([
+        SharedMediaFile(path: 'bob+My Folder@example.com', type: SharedMediaType.mailto),
+      ]);
+
+      expect(
+        capturedComposerArguments().listEmailAddress,
+        [EmailAddress('bob [My Folder]', 'bob+My%20Folder@example.com')],
+      );
+    });
+
     group('while a delegated mailbox is shown', () {
       late RecordingAccountSwitchNotifier switchNotifier;
       late RecordingAppToast recordingAppToast;
