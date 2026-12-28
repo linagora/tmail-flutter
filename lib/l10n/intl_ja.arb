@@ -6568,5 +6568,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionIsEnabled": "配布制限を有効にしました",
+  "@restrictedDistributionIsEnabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionIsDisabled": "配布制限を無効にしました",
+  "@restrictedDistributionIsDisabled": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

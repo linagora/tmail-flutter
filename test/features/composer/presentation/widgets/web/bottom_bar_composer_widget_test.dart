@@ -67,6 +67,7 @@ void main() {
           toggleSendAnonymouslyAction: toggleSendAnonymouslyAction,
           isSendingOnBehalf: isSendingOnBehalf,
           toggleSendOnBehalfAction: toggleSendOnBehalfAction,
+          toggleRestrictedDistributionAction: () {},
         ),
       ),
       logicalSize: const Size(1280, 800),

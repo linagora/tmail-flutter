@@ -9,6 +9,7 @@ enum ComposerActionType {
   requestReadReceipt,
   sendAnonymously,
   sendOnBehalf,
+  restrictedDistribution,
   saveAsDraft,
   saveAsTemplate,
   delete;
@@ -23,6 +24,8 @@ enum ComposerActionType {
         return appLocalizations.sendAnonymously;
       case ComposerActionType.sendOnBehalf:
         return appLocalizations.sendOnBehalf;
+      case ComposerActionType.restrictedDistribution:
+        return appLocalizations.restrictedDistribution;
       case ComposerActionType.saveAsDraft:
         return appLocalizations.saveAsDraft;
       case ComposerActionType.saveAsTemplate:
@@ -42,6 +45,8 @@ enum ComposerActionType {
         return imagePath.icEyeOff;
       case ComposerActionType.sendOnBehalf:
         return imagePath.icUser;
+      case ComposerActionType.restrictedDistribution:
+        return imagePath.icLock;
       case ComposerActionType.saveAsDraft:
         return imagePath.icSaveToDraft;
       case ComposerActionType.saveAsTemplate:
@@ -79,6 +84,8 @@ enum ComposerActionType {
         return const Key(UiKeys.sendAnonymouslyPopupItem);
       case ComposerActionType.sendOnBehalf:
         return const Key(UiKeys.sendOnBehalfPopupItem);
+      case ComposerActionType.restrictedDistribution:
+        return const Key(UiKeys.composerRestrictedDistributionItem);
       case ComposerActionType.saveAsDraft:
         return const Key(UiKeys.saveDraftPopupItem);
       case ComposerActionType.saveAsTemplate:
@@ -96,6 +103,7 @@ enum ComposerActionType {
       case ComposerActionType.requestReadReceipt:
       case ComposerActionType.sendAnonymously:
       case ComposerActionType.sendOnBehalf:
+      case ComposerActionType.restrictedDistribution:
         return true;
       case ComposerActionType.saveAsDraft:
       case ComposerActionType.saveAsTemplate:

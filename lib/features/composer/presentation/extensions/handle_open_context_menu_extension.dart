@@ -8,6 +8,7 @@ import 'package:tmail_ui_user/features/base/widget/popup_menu/popup_menu_item_ac
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/mark_as_important_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/delegate_sender_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mailbox_sender_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/composer_action_type.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/popup_menu_item_composer_type_action.dart';
@@ -69,7 +70,7 @@ extension HandleOpenContextMenuExtension on ComposerController {
     return selectedActionType;
   }
 
-  Iterable<ComposerActionType> get contextMenuActionTypes => ComposerActionType.values.where((actionType) {
+  Iterable<ComposerActionType> get contextMenuActionTypes => composerMoreActionTypes.where((actionType) {
     switch (actionType) {
       case ComposerActionType.sendAnonymously:
         return canSendAnonymouslyFor(delegatedSendMode);
@@ -94,6 +95,8 @@ extension HandleOpenContextMenuExtension on ComposerController {
         ComposerActionType.sendAnonymously,
       if (isSendOnBehalfChosen)
         ComposerActionType.sendOnBehalf,
+      if (isRestrictedDistribution)
+        ComposerActionType.restrictedDistribution,
     ];
 
     ComposerActionType? selectedActionType;
@@ -152,6 +155,9 @@ extension HandleOpenContextMenuExtension on ComposerController {
         break;
       case ComposerActionType.sendOnBehalf:
         toggleSendOnBehalf(context);
+        break;
+      case ComposerActionType.restrictedDistribution:
+        toggleRestrictedDistribution(context);
         break;
       case ComposerActionType.saveAsDraft:
         handleClickSaveAsDraftsButton(context);

@@ -11,6 +11,7 @@ class SubjectComposerWidget extends StatelessWidget {
   final ValueChanged<String>? onTextChange;
   final EdgeInsetsGeometry? margin;
   final EdgeInsetsGeometry? padding;
+  final Widget? leading;
 
   const SubjectComposerWidget({
     super.key,
@@ -19,6 +20,7 @@ class SubjectComposerWidget extends StatelessWidget {
     required this.onTextChange,
     this.margin,
     this.padding,
+    this.leading,
   });
 
   @override
@@ -34,19 +36,26 @@ class SubjectComposerWidget extends StatelessWidget {
       ),
       margin: margin,
       padding: padding,
-      child: TextFieldBuilder(
-        cursorColor: SubjectComposerWidgetStyle.cursorColor,
-        focusNode: focusNode,
-        onTextChange: onTextChange,
-        maxLines: 1,
-        decoration: InputDecoration(
-          border: InputBorder.none,
-          hintText: AppLocalizations.of(context).subject,
-          hintStyle: SubjectComposerWidgetStyle.hintTextStyle,
-        ),
-        textDirection: DirectionUtils.getDirectionByLanguage(context),
-        textStyle: SubjectComposerWidgetStyle.inputTextStyle,
-        controller: textController,
+      child: Row(
+        children: [
+          ?leading,
+          Expanded(
+            child: TextFieldBuilder(
+              cursorColor: SubjectComposerWidgetStyle.cursorColor,
+              focusNode: focusNode,
+              onTextChange: onTextChange,
+              maxLines: 1,
+              decoration: InputDecoration(
+                border: InputBorder.none,
+                hintText: AppLocalizations.of(context).subject,
+                hintStyle: SubjectComposerWidgetStyle.hintTextStyle,
+              ),
+              textDirection: DirectionUtils.getDirectionByLanguage(context),
+              textStyle: SubjectComposerWidgetStyle.inputTextStyle,
+              controller: textController,
+            ),
+          ),
+        ],
       ),
     );
   }

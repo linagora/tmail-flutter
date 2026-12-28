@@ -8,6 +8,7 @@ import 'package:tmail_ui_user/features/base/widget/highlight_svg_icon_on_hover.d
 import 'package:tmail_ui_user/features/base/widget/popup_item_widget.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_menu_overlay_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/mobile_app_bar_composer_widget_style.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_option_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
 class MoreOptionsMenuComposerWidget extends StatelessWidget {
@@ -32,6 +33,8 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
   final bool isSendingOnBehalf;
   /// Null unless the owner of the delegated mailbox lets me choose.
   final VoidCallback? toggleSendOnBehalfAction;
+  final String? composerId;
+  final VoidCallback toggleRestrictedDistributionAction;
 
   const MoreOptionsMenuComposerWidget({
     super.key,
@@ -53,6 +56,8 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
     this.toggleSendAnonymouslyAction,
     this.isSendingOnBehalf = false,
     this.toggleSendOnBehalfAction,
+    required this.composerId,
+    required this.toggleRestrictedDistributionAction,
   });
 
   @override
@@ -104,6 +109,16 @@ class MoreOptionsMenuComposerWidget extends StatelessWidget {
             isSelected: isSendingOnBehalf,
             onTap: toggleSendOnBehalfAction!,
           ),
+        RestrictedDistributionOptionBuilder(
+          composerId: composerId,
+          builder: (isRestricted) => _item(
+            key: const Key(UiKeys.composerRestrictedDistributionItem),
+            icon: imagePaths.icLock,
+            label: appLocalizations.restrictedDistribution,
+            isSelected: isRestricted,
+            onTap: toggleRestrictedDistributionAction,
+          ),
+        ),
         if (_isPrintEnabled)
           _item(
             icon: imagePaths.icPrinter,
