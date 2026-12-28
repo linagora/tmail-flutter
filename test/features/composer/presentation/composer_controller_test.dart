@@ -141,6 +141,7 @@ import 'package:tmail_ui_user/features/composer/presentation/model/saved_composi
 import 'package:tmail_ui_user/features/composer/presentation/model/screen_display_mode.dart';
 import 'package:tmail_ui_user/features/composer/presentation/providers/composer_auto_save_notifier.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/domain_activation_pending_dialog.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/saving_message_dialog_view.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/get_email_content_interactor.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/print_email_interactor.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/save_template_email_interactor.dart';
@@ -1014,6 +1015,8 @@ void main() {
               mockCreateNewAndSaveEmailToDraftsInteractor.execute(
                 createEmailRequest: anyNamed('createEmailRequest'),
                 cancelToken: anyNamed('cancelToken')));
+            // The dialog hands its result back after the interactor is called.
+            await pumpEventQueue();
             
             // assert
             expect(
@@ -1249,6 +1252,8 @@ void main() {
               mockCreateNewAndSaveEmailToDraftsInteractor.execute(
                 createEmailRequest: anyNamed('createEmailRequest'),
                 cancelToken: anyNamed('cancelToken')));
+            // The dialog hands its result back after the interactor is called.
+            await pumpEventQueue();
             
             // assert
             expect(
@@ -5336,6 +5341,48 @@ void main() {
           expect(interactor.requestedIds.where((id) => id == draftId), hasLength(1));
         });
 
+        testWidgets('SHOULD block the composer with the saving dialog WHILE the answered email is looked up', (tester) async {
+          final context = await openLockedDraft(tester);
+          final lookup = interactor.gate = Completer<void>();
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          await tester.pump();
+
+          expect(find.byType(SavingMessageDialogView), findsOneWidget);
+          verifyNever(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          ));
+
+          lookup.complete();
+          await tester.pumpAndSettle();
+
+          expect(find.byType(SavingMessageDialogView), findsNothing);
+          expect(savedRequests(), hasLength(1));
+        });
+
+        testWidgets('SHOULD save nothing until the next Save WHEN the lookup is canceled', (tester) async {
+          final context = await openLockedDraft(tester);
+          final lookup = interactor.gate = Completer<void>();
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          await tester.pump();
+          await tester.tap(find.text(AppLocalizations().cancel));
+          await tester.pump();
+          lookup.complete();
+          await tester.pumpAndSettle();
+
+          expect(find.byType(SavingMessageDialogView), findsNothing);
+          verifyNever(mockCreateNewAndSaveEmailToDraftsInteractor.execute(
+            createEmailRequest: anyNamed('createEmailRequest'),
+            cancelToken: anyNamed('cancelToken'),
+          ));
+
+          composerController!.handleClickSaveAsDraftsButton(context);
+          await tester.pumpAndSettle();
+          expect(savedRequests(), hasLength(1));
+        });
+
         testWidgets('SHOULD save the text typed during the lookup WHEN the composer is closed with Save', (tester) async {
           final context = await openLockedDraft(tester);
           composerController!.isEmailBodyLoaded = true;
@@ -5344,7 +5391,7 @@ void main() {
           composerController!.handleClickCloseComposer(context);
           await tester.pumpAndSettle();
           await tester.tap(find.text(AppLocalizations().save));
-          await tester.pumpAndSettle();
+          await tester.pump();
           editorContent = 'typed before Save, and after';
           lookup.complete();
           await tester.pumpAndSettle();
@@ -5371,7 +5418,7 @@ void main() {
           composerController!.handleClickCloseComposer(context);
           await tester.pumpAndSettle();
           await tester.tap(find.text(AppLocalizations().save));
-          await tester.pumpAndSettle();
+          await tester.pump();
           composerController!.onDelete.call();
           lookup.complete();
           await tester.pumpAndSettle();

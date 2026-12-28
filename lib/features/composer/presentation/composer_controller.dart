@@ -1719,20 +1719,18 @@ class ComposerController extends BaseController
       return;
     }
 
-    await waitForAnsweringOfDraft();
-    // Closed meanwhile: the editor is gone, and an empty body must not replace the draft.
-    if (isClosed) return;
-
-    final emailContent = await getContentInEditor();
     final uploadUri = _getUploadUriFromSession(session, accountId);
     final cancelToken = CancelToken();
-    final savedAnonymously = isSendingAnonymously.value;
-    final savedRestricted = isRestrictedDistribution;
+    bool? savedAnonymously;
+    bool? savedRestricted;
     final resultState = await _showSavingMessageToDraftsDialog(
       session: session,
       accountId: accountId,
       arguments: arguments,
-      emailContent: emailContent,
+      onContentRead: () {
+        savedAnonymously = isSendingAnonymously.value;
+        savedRestricted = isRestrictedDistribution;
+      },
       uploadUri: uploadUri,
       draftEmailId: emailIdEditing,
       cancelToken: cancelToken
@@ -2637,11 +2635,6 @@ class ComposerController extends BaseController
 
     popBack();
 
-    await waitForAnsweringOfDraft();
-    // Closed meanwhile: the editor is gone, and an empty body must not replace the draft.
-    if (isClosed) return;
-
-    final emailContent = await getContentInEditor();
     final uploadUri = _getUploadUriFromSession(session, accountId);
     final draftEmailId = getDraftEmailId();
     log('ComposerController::_handleSaveMessageToDraft: draftEmailId = $draftEmailId');
@@ -2650,7 +2643,6 @@ class ComposerController extends BaseController
       session: session,
       accountId: accountId,
       arguments: arguments,
-      emailContent: emailContent,
       uploadUri: uploadUri,
       draftEmailId: draftEmailId,
       cancelToken: cancelToken,
@@ -2698,48 +2690,56 @@ class ComposerController extends BaseController
     required Session session,
     required AccountId accountId,
     required ComposerArguments arguments,
-    required String emailContent,
     required Uri? uploadUri,
     EmailId? draftEmailId,
     CancelToken? cancelToken,
     bool isUpdateDraftToClose = false,
+    VoidCallback? onContentRead,
   }) {
     final childWidget = PointerInterceptor(
       child: SavingMessageDialogView(
-        createEmailRequest: CreateEmailRequest(
-          session: session,
-          accountId: accountId,
-          emailActionType: arguments.emailActionType,
-          ownEmailAddress: ownEmailAddress,
-          subject: subjectEmail.value ?? '',
-          emailContent: emailContent,
-          fromSender: arguments.presentationEmail?.from ?? {},
-          sender: draftSender,
-          toRecipients: listToEmailAddress.toSet(),
-          ccRecipients: listCcEmailAddress.toSet(),
-          bccRecipients: listBccEmailAddress.toSet(),
-          replyToRecipients: listReplyToEmailAddress.toSet(),
-          hasRequestReadReceipt: hasRequestReadReceipt.value,
-          isMarkAsImportant: isMarkAsImportant.value,
-          isSendingAnonymously: sendAnonymouslyToCache,
-          isRestrictedDistribution: isRestrictedDistribution,
-          isRestrictedDistributionRequired: isRestrictedDistributionRequired,
-          answering: answering,
-          identity: identitySelected.value,
-          attachments: uploadController.attachmentsUploaded,
-          inlineAttachments: uploadController.mapInlineAttachments,
-          sentMailboxId: getSentMailboxIdForComposer(),
-          draftsMailboxId: getDraftMailboxIdForComposer(),
-          draftsEmailId: draftEmailId,
-          answerForwardEmailId: arguments.presentationEmail?.id,
-          unsubscribeEmailId: arguments.previousEmailId,
-          messageId: arguments.messageId,
-          references: arguments.references,
-          emailSendingQueue: arguments.sendingEmail,
-          displayMode: screenDisplayMode.value,
-          uploadUri: uploadUri,
-          isUpdateDraftToClose: isUpdateDraftToClose,
-        ),
+        prepareEmailRequest: () async {
+          await waitForAnsweringOfDraft();
+          // Closed meanwhile: the editor is gone, and an empty body must not replace the draft.
+          if (isClosed) return null;
+
+          final emailContent = await getContentInEditor();
+          onContentRead?.call();
+          return CreateEmailRequest(
+            session: session,
+            accountId: accountId,
+            emailActionType: arguments.emailActionType,
+            ownEmailAddress: ownEmailAddress,
+            subject: subjectEmail.value ?? '',
+            emailContent: emailContent,
+            fromSender: arguments.presentationEmail?.from ?? {},
+            sender: draftSender,
+            toRecipients: listToEmailAddress.toSet(),
+            ccRecipients: listCcEmailAddress.toSet(),
+            bccRecipients: listBccEmailAddress.toSet(),
+            replyToRecipients: listReplyToEmailAddress.toSet(),
+            hasRequestReadReceipt: hasRequestReadReceipt.value,
+            isMarkAsImportant: isMarkAsImportant.value,
+            isSendingAnonymously: sendAnonymouslyToCache,
+            isRestrictedDistribution: isRestrictedDistribution,
+            isRestrictedDistributionRequired: isRestrictedDistributionRequired,
+            answering: answering,
+            identity: identitySelected.value,
+            attachments: uploadController.attachmentsUploaded,
+            inlineAttachments: uploadController.mapInlineAttachments,
+            sentMailboxId: getSentMailboxIdForComposer(),
+            draftsMailboxId: getDraftMailboxIdForComposer(),
+            draftsEmailId: draftEmailId,
+            answerForwardEmailId: arguments.presentationEmail?.id,
+            unsubscribeEmailId: arguments.previousEmailId,
+            messageId: arguments.messageId,
+            references: arguments.references,
+            emailSendingQueue: arguments.sendingEmail,
+            displayMode: screenDisplayMode.value,
+            uploadUri: uploadUri,
+            isUpdateDraftToClose: isUpdateDraftToClose,
+          );
+        },
         createNewAndSaveEmailToDraftsInteractor: _createNewAndSaveEmailToDraftsInteractor,
         onCancelSavingEmailToDraftsAction: _handleCancelSavingMessageToDrafts,
         cancelToken: cancelToken,
