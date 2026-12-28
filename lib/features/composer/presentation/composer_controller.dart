@@ -183,6 +183,7 @@ class ComposerController extends BaseController
   final composerArguments = Rxn<ComposerArguments>();
   final isEnableEmailSendButton = false.obs;
   final isInitialRecipient = false.obs;
+  final isAttachmentCollapsed = false.obs;
   final subjectEmail = Rxn<String>();
   final screenDisplayMode = ScreenDisplayMode.normal.obs;
   final emailContentsViewState = Rxn<Either<Failure, Success>>();
@@ -307,7 +308,6 @@ class ComposerController extends BaseController
   final ComposerWebBodyCache _webBodyCache = ComposerWebBodyCache();
   double? maxWithEditor;
   EmailId? emailIdEditing;
-  bool isAttachmentCollapsed = false;
   ButtonState _closeComposerButtonState = ButtonState.enabled;
   ButtonState _saveToDraftButtonState = ButtonState.enabled;
   ButtonState _sendButtonState = ButtonState.enabled;

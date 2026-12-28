@@ -24,6 +24,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/team_mai
 import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/composer_style.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/desktop_responsive_container_view.dart';
+import 'package:tmail_ui_user/features/composer/presentation/view/web/mobile_recipient_rows_view.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/mobile_responsive_container_view.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/tablet_responsive_container_view.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/web_editor_view.dart';
@@ -83,12 +84,12 @@ class ComposerView extends GetWidget<ComposerController> {
       if (controller.uploadController.listUploadAttachments.isNotEmpty) {
         return AttachmentComposerWidget(
           listFileUploaded: controller.uploadController.listUploadAttachments,
-          isCollapsed: controller.isAttachmentCollapsed,
+          isCollapsed: controller.isAttachmentCollapsed.value,
           onDeleteAttachmentAction: controller.deleteAttachmentUploaded,
           onPreviewAttachmentAction: (id) =>
               controller.previewUploadFile(context, id),
           onToggleExpandAttachmentAction: (isCollapsed) =>
-              controller.isAttachmentCollapsed = isCollapsed,
+              controller.isAttachmentCollapsed.value = isCollapsed,
         );
       } else {
         return const SizedBox.shrink();
@@ -150,17 +151,19 @@ class ComposerView extends GetWidget<ComposerController> {
                         : null,
                       composerId: composerId,
                     )),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: ComposerStyle.getMaxHeightEmailAddressWidget(
-                          context,
-                          constraints,
-                          controller.responsiveUtils
-                        )
-                      ),
-                      child: SingleChildScrollView(
+                    Obx(
+                      () => MobileRecipientRowsView(
                         controller: controller.scrollControllerEmailAddress,
-                        child: Obx(() => Column(
+                        layout: (
+                          maxHeight: constraints.maxHeight,
+                          maxWidth: constraints.maxWidth,
+                          attachmentsHeight: ComposerStyle.getMobileAttachmentsHeight(
+                            hasAttachments: controller.uploadController.listUploadAttachments.isNotEmpty,
+                            isCollapsed: controller.isAttachmentCollapsed.value,
+                          ),
+                          isToolbarOpen: controller.richTextWebController!.isFormattingOptionsEnabled,
+                        ),
+                        child: Column(
                           children: [
                             if (controller.fromRowState == PrefixRecipientState.enabled)
                               Tooltip(
@@ -242,8 +245,8 @@ class ComposerView extends GetWidget<ComposerController> {
                                 isMobile: true,
                               ),
                           ],
-                        )),
-                      )
+                        ),
+                      ),
                     ),
                     SubjectComposerWidget(
                       focusNode: controller.subjectEmailInputFocusNode,

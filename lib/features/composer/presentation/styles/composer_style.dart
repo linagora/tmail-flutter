@@ -1,11 +1,25 @@
+import 'dart:math';
 
 import 'package:core/presentation/extensions/color_extension.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
 import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:core/utils/platform_info.dart';
 import 'package:flutter/material.dart';
+import 'package:tmail_ui_user/features/composer/presentation/styles/mobile_app_bar_composer_widget_style.dart';
 
 class ComposerStyle {
+  static const double mobileAppBarHeight = MobileAppBarComposerWidgetStyle.height;
+  static const double mobileSubjectHeight = 49;
+  static const double mobileEditorMinHeight = 100;
+  static const double mobileAttachmentsHeight = 190;
+  // Header only, with the size warning icon.
+  static const double mobileCollapsedAttachmentsHeight = 42;
+  // The formatting toolbar wraps onto two to four lines on phones.
+  static double getMobileToolbarHeight(double maxWidth) => switch (maxWidth) {
+    >= 386 => 104,
+    >= 327 => 152,
+    _ => 200,
+  };
   static const double radius = 28;
   static const double keyboardToolBarHeight = 200;
   static const double suggestionItemHeight = 60;
@@ -161,6 +175,30 @@ class ComposerStyle {
 
   static double getMaxWidthItemListAttachment(BuildContext context, BoxConstraints constraints) {
     return constraints.maxWidth / getMaxItemRowListAttachment(context, constraints);
+  }
+
+  static double getMobileAttachmentsHeight({
+    required bool hasAttachments,
+    required bool isCollapsed,
+  }) {
+    if (!hasAttachments) return 0;
+    return isCollapsed ? mobileCollapsedAttachmentsHeight : mobileAttachmentsHeight;
+  }
+
+  static double getMaxHeightMobileRecipients(
+    double maxHeight, {
+    required double maxWidth,
+    required double attachmentsHeight,
+    required bool isToolbarOpen,
+  }) {
+    final availableHeight = maxHeight
+      - mobileAppBarHeight
+      - mobileSubjectHeight
+      - mobileEditorMinHeight
+      - attachmentsHeight
+      - (isToolbarOpen ? getMobileToolbarHeight(maxWidth) : 0);
+
+    return max(maxHeight * 0.4, availableHeight);
   }
 
   static double getMaxHeightEmailAddressWidget(BuildContext context, BoxConstraints constraints, ResponsiveUtils responsiveUtils) {
