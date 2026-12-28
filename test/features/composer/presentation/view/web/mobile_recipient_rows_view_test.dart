@@ -6,10 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
-import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
-import 'package:model/email/prefix_email_address.dart';
 import 'package:tmail_ui_user/features/composer/presentation/controller/rich_text_web_controller.dart';
-import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/composer_style.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/mobile_app_bar_composer_widget_style.dart';
 import 'package:tmail_ui_user/features/composer/presentation/view/web/mobile_recipient_rows_view.dart';
@@ -18,16 +15,19 @@ import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_c
 import 'package:tmail_ui_user/features/composer/presentation/widgets/subject_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/attachment_composer_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/web/toolbar_rich_text_widget.dart';
-import 'package:tmail_ui_user/features/upload/domain/model/upload_task_id.dart';
-import 'package:tmail_ui_user/features/upload/presentation/model/upload_file_state.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/localizations/localization_service.dart';
 
+import 'mobile_recipient_rows_fixtures.dart';
+
 const _editor = Key('editor');
-const _normal = (hasAttachments: false, isToolbarOpen: false);
-const _toolbar = (hasAttachments: false, isToolbarOpen: true);
-const _both = (hasAttachments: true, isToolbarOpen: true);
-typedef _Controls = ({bool hasAttachments, bool isToolbarOpen});
+const _normal = (attachments: _Attachments.none, isToolbarOpen: false);
+const _collapsed = (attachments: _Attachments.collapsed, isToolbarOpen: false);
+const _toolbar = (attachments: _Attachments.none, isToolbarOpen: true);
+const _both = (attachments: _Attachments.expanded, isToolbarOpen: true);
+enum _Attachments { none, expanded, collapsed }
+typedef _Controls = ({_Attachments attachments, bool isToolbarOpen});
+typedef _Recipients = ({int to, int cc, double offset});
 
 void main() {
   setUpAll(() async {
@@ -46,6 +46,15 @@ void main() {
     testWidgets('All rows fully visible with one To chip and $cc Cc chips',
       (tester) => _checkVisibleRows(tester, cc));
   }
+
+  testWidgets('Collapsed attachments leave all rows visible',
+    (tester) => _checkVisibleRows(tester, 1, controls: _collapsed));
+
+  testWidgets('Collapsed attachments with a size warning fit their reserve', (tester) async {
+    await _pumpComposer(tester, controls: _collapsed);
+    expect(tester.getSize(find.byType(AttachmentComposerWidget)).height,
+      lessThanOrEqualTo(ComposerStyle.mobileCollapsedAttachmentsHeight));
+  });
 
   testWidgets('Long lists scroll and leave room for the editor', (tester) async {
     final scroll = await _pumpComposer(tester);
@@ -90,8 +99,8 @@ void main() {
 
 double _subjectTop(WidgetTester tester) => tester.getTopLeft(find.byType(SubjectComposerWidget)).dy;
 
-Future<void> _checkVisibleRows(WidgetTester tester, int cc, {double offset = 0}) async {
-  final scroll = await _pumpComposer(tester, chips: (to: 1, cc: cc, offset: offset));
+Future<void> _checkVisibleRows(WidgetTester tester, int cc, {double offset = 0, _Controls controls = _normal}) async {
+  final scroll = await _pumpComposer(tester, chips: (to: 1, cc: cc, offset: offset), controls: controls);
   final rows = find.byType(RecipientComposerWidget);
   expect(rows, findsNWidgets(4));
   var bottom = MobileAppBarComposerWidgetStyle.height;
@@ -133,17 +142,21 @@ Future<ScrollController> _pumpComposer(
           layout: (
             maxHeight: size.height,
             maxWidth: size.width,
-            hasAttachments: controls.hasAttachments,
+            attachmentsHeight: ComposerStyle.getMobileAttachmentsHeight(
+              hasAttachments: controls.attachments != _Attachments.none,
+              isCollapsed: controls.attachments == _Attachments.collapsed,
+            ),
             isToolbarOpen: controls.isToolbarOpen,
           ),
-          child: _rows(chips),
+          child: recipientRows(to: chips.to, cc: chips.cc),
         ),
         SubjectComposerWidget(
           focusNode: null, textController: subject, onTextChange: null,
           padding: ComposerStyle.mobileSubjectPadding, margin: ComposerStyle.mobileSubjectMargin,
         ),
         const Expanded(child: SizedBox.expand(key: _editor)),
-        if (controls.hasAttachments) _attachments(),
+        if (controls.attachments != _Attachments.none)
+          attachmentList(isCollapsed: controls.attachments == _Attachments.collapsed),
         if (controls.isToolbarOpen)
           ToolbarRichTextWidget(
             richTextController: RichTextWebController(),
@@ -157,36 +170,3 @@ Future<ScrollController> _pumpComposer(
   await tester.pump();
   return scroll;
 }
-
-typedef _Recipients = ({int to, int cc, double offset});
-Widget _rows(_Recipients chips) => Column(children: [
-  FromComposerMobileWidget(
-    imagePaths: Get.find(), responsiveUtils: Get.find(),
-    margin: ComposerStyle.mobileRecipientMargin, padding: ComposerStyle.mobileRecipientPadding,
-  ),
-  _recipient(PrefixEmailAddress.to, chips.to),
-  _recipient(PrefixEmailAddress.cc, chips.cc),
-  _recipient(PrefixEmailAddress.bcc, 0),
-  _recipient(PrefixEmailAddress.replyTo, 0),
-]);
-
-Widget _recipient(PrefixEmailAddress prefix, int count) => RecipientComposerWidget(
-  prefix: prefix,
-  isTestingForWeb: true,
-  fromState: PrefixRecipientState.enabled,
-  toState: PrefixRecipientState.enabled,
-  ccState: PrefixRecipientState.enabled,
-  bccState: PrefixRecipientState.enabled,
-  replyToState: PrefixRecipientState.enabled,
-  listEmailAddress: List.generate(count, (i) => EmailAddress(null, 'recipient$i@example.com')),
-  imagePaths: Get.find(),
-  maxWidth: 402,
-  margin: ComposerStyle.mobileRecipientMargin,
-  padding: ComposerStyle.mobileRecipientPadding,
-);
-
-Widget _attachments() => AttachmentComposerWidget(
-  listFileUploaded: List.generate(10, (i) => UploadFileState(UploadTaskId('$i'))),
-  isCollapsed: false, onDeleteAttachmentAction: (_) {}, onToggleExpandAttachmentAction: (_) {},
-  onPreviewAttachmentAction: (_) {},
-);

@@ -84,12 +84,12 @@ class ComposerView extends GetWidget<ComposerController> {
       if (controller.uploadController.listUploadAttachments.isNotEmpty) {
         return AttachmentComposerWidget(
           listFileUploaded: controller.uploadController.listUploadAttachments,
-          isCollapsed: controller.isAttachmentCollapsed,
+          isCollapsed: controller.isAttachmentCollapsed.value,
           onDeleteAttachmentAction: controller.deleteAttachmentUploaded,
           onPreviewAttachmentAction: (id) =>
               controller.previewUploadFile(context, id),
           onToggleExpandAttachmentAction: (isCollapsed) =>
-              controller.isAttachmentCollapsed = isCollapsed,
+              controller.isAttachmentCollapsed.value = isCollapsed,
         );
       } else {
         return const SizedBox.shrink();
@@ -157,7 +157,10 @@ class ComposerView extends GetWidget<ComposerController> {
                         layout: (
                           maxHeight: constraints.maxHeight,
                           maxWidth: constraints.maxWidth,
-                          hasAttachments: controller.uploadController.listUploadAttachments.isNotEmpty,
+                          attachmentsHeight: ComposerStyle.getMobileAttachmentsHeight(
+                            hasAttachments: controller.uploadController.listUploadAttachments.isNotEmpty,
+                            isCollapsed: controller.isAttachmentCollapsed.value,
+                          ),
                           isToolbarOpen: controller.richTextWebController!.isFormattingOptionsEnabled,
                         ),
                         child: Column(

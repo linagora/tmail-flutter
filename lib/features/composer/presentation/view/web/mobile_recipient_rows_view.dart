@@ -3,7 +3,7 @@ import 'package:tmail_ui_user/features/composer/presentation/styles/composer_sty
 
 class MobileRecipientRowsView extends StatelessWidget {
   final ScrollController controller;
-  final ({double maxHeight, double maxWidth, bool hasAttachments, bool isToolbarOpen}) layout;
+  final ({double maxHeight, double maxWidth, double attachmentsHeight, bool isToolbarOpen}) layout;
   final Widget child;
 
   const MobileRecipientRowsView({
@@ -20,7 +20,7 @@ class MobileRecipientRowsView extends StatelessWidget {
         maxHeight: ComposerStyle.getMaxHeightMobileRecipients(
           layout.maxHeight,
           maxWidth: layout.maxWidth,
-          hasAttachments: layout.hasAttachments,
+          attachmentsHeight: layout.attachmentsHeight,
           isToolbarOpen: layout.isToolbarOpen,
         ),
       ),

@@ -12,6 +12,8 @@ class ComposerStyle {
   static const double mobileSubjectHeight = 49;
   static const double mobileEditorMinHeight = 100;
   static const double mobileAttachmentsHeight = 190;
+  // Header only, with the size warning icon.
+  static const double mobileCollapsedAttachmentsHeight = 42;
   // The formatting toolbar wraps onto two to four lines on phones.
   static double getMobileToolbarHeight(double maxWidth) => switch (maxWidth) {
     >= 386 => 104,
@@ -175,17 +177,25 @@ class ComposerStyle {
     return constraints.maxWidth / getMaxItemRowListAttachment(context, constraints);
   }
 
+  static double getMobileAttachmentsHeight({
+    required bool hasAttachments,
+    required bool isCollapsed,
+  }) {
+    if (!hasAttachments) return 0;
+    return isCollapsed ? mobileCollapsedAttachmentsHeight : mobileAttachmentsHeight;
+  }
+
   static double getMaxHeightMobileRecipients(
     double maxHeight, {
     required double maxWidth,
-    required bool hasAttachments,
+    required double attachmentsHeight,
     required bool isToolbarOpen,
   }) {
     final availableHeight = maxHeight
       - mobileAppBarHeight
       - mobileSubjectHeight
       - mobileEditorMinHeight
-      - (hasAttachments ? mobileAttachmentsHeight : 0)
+      - attachmentsHeight
       - (isToolbarOpen ? getMobileToolbarHeight(maxWidth) : 0);
 
     return max(maxHeight * 0.4, availableHeight);
