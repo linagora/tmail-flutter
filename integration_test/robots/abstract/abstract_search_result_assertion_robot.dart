@@ -19,4 +19,7 @@ abstract class AbstractSearchResultAssertionRobot {
 
   /// Asserts the advanced-search attachment checkbox is checked.
   Future<void> expectAdvancedSearchHasAttachmentChecked();
+
+  /// Asserts the full-screen mobile Search view is gone.
+  Future<void> expectSearchViewClosed();
 }

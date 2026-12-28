@@ -132,8 +132,6 @@ class QuickSearchEmailByFromAction extends DashBoardAction {
   List<Object?> get props => [emailAddress];
 }
 
-class CloseSearchEmailViewAction extends DashBoardAction {}
-
 class RestoreMailboxEmailListAfterSearchAction extends DashBoardAction {
   final bool force;
 

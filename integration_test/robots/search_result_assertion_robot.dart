@@ -5,6 +5,7 @@ import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/search/quick_search_filter.dart';
 import 'package:model/extensions/presentation_mailbox_extension.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/widgets/search_filters/search_filter_button.dart';
+import 'package:tmail_ui_user/features/search/email/presentation/search_email_view.dart';
 import 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_builder.dart'
     if (dart.library.html) 'package:tmail_ui_user/features/thread/presentation/widgets/email_tile_web_builder.dart';
 
@@ -123,4 +124,13 @@ class SearchResultAssertionRobot extends CoreRobot
             .which<CustomIconLabeledCheckbox>((widget) => widget.value);
     expect(checkbox.exists, isTrue);
   }
+
+  @override
+  Future<void> expectSearchViewClosed() => waitForCondition(
+        () async {
+          await $.pump();
+          return $(SearchEmailView).evaluate().isEmpty;
+        },
+        reason: 'The Search view is closed',
+      );
 }
