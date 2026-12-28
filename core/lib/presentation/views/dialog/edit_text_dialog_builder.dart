@@ -99,103 +99,106 @@ class _EditTextDialogBuilderState extends State<EditTextDialogBuilder> {
           ),
           child: Stack(
             children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    height: 48,
-                    alignment: Alignment.center,
-                    margin: const EdgeInsets.only(top: 12),
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 24,
-                      end: 28,
-                    ),
-                    child: Text(
-                      widget.title,
-                      style: ThemeUtils.textStyleM3HeadlineSmall,
-                      overflow: TextOverflow.ellipsis,
-                      maxLines: 1,
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 24,
-                      end: 28,
-                      top: 8,
-                      bottom: 8,
-                    ),
-                    child: TextFieldBuilder(
-                      controller: _textController,
-                      focusNode: _focusNode,
-                      autoFocus: true,
-                      maxLines: 1,
-                      obscureText: widget.obscureText,
-                      textStyle: ThemeUtils.textStyleBodyBody3(
-                        color: AppColor.m3SurfaceBackground,
+              SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      alignment: Alignment.center,
+                      margin: const EdgeInsets.only(top: 12),
+                      padding: const EdgeInsetsDirectional.only(
+                        start: 24,
+                        end: 28,
+                        top: 8,
+                        bottom: 8,
                       ),
-                      onTextChange: _onTextChanged,
-                      textInputAction: TextInputAction.done,
-                      onTextSubmitted: (_) => _onPositiveAction(),
-                      decoration: InputDecoration(
-                        contentPadding: const EdgeInsetsDirectional.only(
-                          start: 12,
-                          end: 8,
-                          top: 8,
-                          bottom: 8,
-                        ),
-                        enabledBorder: _buildBorder(AppColor.m3Neutral90),
-                        border: _buildBorder(AppColor.m3Neutral90),
-                        focusedBorder: _buildBorder(AppColor.primaryMain),
-                        errorBorder: _buildBorder(AppColor.colorErrorState),
-                        focusedErrorBorder: _buildBorder(
-                          AppColor.colorErrorState,
-                        ),
-                        errorStyle: ThemeUtils.textStyleBodyBody3(
-                          color: AppColor.colorErrorState,
-                        ),
-                        errorText: _error ?? _initialError,
-                        errorMaxLines: 3,
+                      child: Text(
+                        widget.title,
+                        style: ThemeUtils.textStyleM3HeadlineSmall,
+                        textAlign: TextAlign.center,
                       ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: 24,
-                      end: 28,
-                      top: 25,
-                      bottom: 25,
+                    const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: 24,
+                        end: 28,
+                        top: 8,
+                        bottom: 8,
+                      ),
+                      child: TextFieldBuilder(
+                        controller: _textController,
+                        focusNode: _focusNode,
+                        autoFocus: true,
+                        maxLines: 1,
+                        obscureText: widget.obscureText,
+                        textStyle: ThemeUtils.textStyleBodyBody3(
+                          color: AppColor.m3SurfaceBackground,
+                        ),
+                        onTextChange: _onTextChanged,
+                        textInputAction: TextInputAction.done,
+                        onTextSubmitted: (_) => _onPositiveAction(),
+                        decoration: InputDecoration(
+                          contentPadding: const EdgeInsetsDirectional.only(
+                            start: 12,
+                            end: 8,
+                            top: 8,
+                            bottom: 8,
+                          ),
+                          enabledBorder: _buildBorder(AppColor.m3Neutral90),
+                          border: _buildBorder(AppColor.m3Neutral90),
+                          focusedBorder: _buildBorder(AppColor.primaryMain),
+                          errorBorder: _buildBorder(AppColor.colorErrorState),
+                          focusedErrorBorder: _buildBorder(
+                            AppColor.colorErrorState,
+                          ),
+                          errorStyle: ThemeUtils.textStyleBodyBody3(
+                            color: AppColor.colorErrorState,
+                          ),
+                          errorText: _error ?? _initialError,
+                          errorMaxLines: 3,
+                        ),
+                      ),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Flexible(
-                          child: Container(
-                            constraints: const BoxConstraints(minWidth: 67),
-                            height: 48,
-                            child: ConfirmDialogButton(
-                              label: widget.negativeText,
-                              onTapAction: _onNegativeAction,
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: 24,
+                        end: 28,
+                        top: 25,
+                        bottom: 25,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Flexible(
+                            child: Container(
+                              constraints: const BoxConstraints(minWidth: 67),
+                              height: 48,
+                              child: ConfirmDialogButton(
+                                label: widget.negativeText,
+                                onTapAction: _onNegativeAction,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Container(
-                            constraints: const BoxConstraints(minWidth: 119),
-                            height: 48,
-                            child: ConfirmDialogButton(
-                              label: widget.positiveText,
-                              backgroundColor: AppColor.primaryMain,
-                              textColor: Colors.white,
-                              onTapAction: _onPositiveAction,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Container(
+                              constraints: const BoxConstraints(minWidth: 119),
+                              height: 48,
+                              child: ConfirmDialogButton(
+                                label: widget.positiveText,
+                                backgroundColor: AppColor.primaryMain,
+                                textColor: Colors.white,
+                                onTapAction: _onPositiveAction,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               if (_showCloseButton()) _buildCloseButton(),
             ],

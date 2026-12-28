@@ -1,5 +1,6 @@
 import 'package:core/presentation/views/dialog/edit_text_dialog_builder.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -13,6 +14,7 @@ void main() {
     WidgetTester tester, {
     bool obscureText = false,
     String? error,
+    String title = 'Rename folder',
   }) async {
     final submittedValues = <String>[];
 
@@ -20,7 +22,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: EditTextDialogBuilder(
-            title: 'Rename folder',
+            title: title,
             value: 'Inbox',
             positiveText: 'Rename',
             negativeText: 'Cancel',
@@ -36,7 +38,48 @@ void main() {
     return submittedValues;
   }
 
+  void setSurfaceSize(WidgetTester tester, Size size) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+  }
+
   group('EditTextDialogBuilder', () {
+    testWidgets('should wrap a long title on a phone instead of cutting it', (tester) async {
+      const title = 'Password-protected PDF';
+      setSurfaceSize(tester, const Size(402, 681));
+
+      await pumpDialog(tester, title: title);
+
+      final paragraph = tester.renderObject<RenderParagraph>(find.text(title));
+      final lineHeight = paragraph.getFullHeightForCaret(const TextPosition(offset: 0));
+      expect(paragraph.didExceedMaxLines, isFalse);
+      expect(paragraph.size.height, greaterThan(lineHeight * 1.5));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('should not overflow when the keyboard is open', (tester) async {
+      setSurfaceSize(tester, const Size(320, 568));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 253);
+
+      await pumpDialog(tester, title: 'Password-protected PDF', error: initialError);
+
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('should keep a short title in a 48 high box', (tester) async {
+      setSurfaceSize(tester, const Size(1200, 800));
+
+      await pumpDialog(tester, title: 'Rename');
+
+      final titleBox = find.ancestor(
+        of: find.text('Rename').first,
+        matching: find.byType(Container),
+      ).first;
+      // 48 of content plus the 12 top margin.
+      expect(tester.getSize(titleBox).height, 60);
+    });
+
     testWidgets(
       'should validate on confirm when it is tapped before the debounced validation runs',
       (tester) async {
