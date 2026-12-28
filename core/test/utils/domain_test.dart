@@ -1,6 +1,17 @@
 
+import 'package:core/utils/logging/app_logger_registry.dart';
+import 'package:core/utils/logging/log_handler.dart';
+import 'package:core/utils/logging/log_record.dart';
+import 'package:core/utils/mail/address_logging.dart';
 import 'package:core/utils/mail/domain.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _CapturingLogHandler extends LogHandler {
+  final List<LogRecord> records = [];
+
+  @override
+  void handle(LogRecord record) => records.add(record);
+}
 
 void main() {
   test('Domain.of(args) should not be case sensitive', () {
@@ -88,5 +99,17 @@ void main() {
 
   test('Domain.of(args) should throw ArgumentError when 254 long with valid parts', () {
     expect(() => Domain.of('${'aaaaaaaaa.' * 25}aaaa'), throwsArgumentError);
+  });
+
+  test('Domain.of(args) should log an invalid IP address unless logging is disabled', () {
+    final logs = _CapturingLogHandler();
+    AppLoggerRegistry.instance.registerHandler(logs);
+    addTearDown(AppLoggerRegistry.instance.resetForTesting);
+
+    expect(() => Domain.of('example.1x', logging: AddressLogging.disabled), throwsA(anything));
+    expect(logs.records, isEmpty);
+
+    expect(() => Domain.of('example.1x'), throwsA(anything));
+    expect(logs.records.single.rawMessage, contains('example.1x'));
   });
 }

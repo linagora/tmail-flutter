@@ -1,4 +1,4 @@
-import 'package:core/utils/app_logger.dart';
+import 'package:core/utils/mail/address_logging.dart';
 import 'package:equatable/equatable.dart';
 
 class Domain with EquatableMixin {
@@ -29,7 +29,8 @@ class Domain with EquatableMixin {
   /// builds reject the same domains as debug builds.
   ///
   /// Throws [ArgumentError] when [domain] is not a valid domain.
-  static Domain of(String? domain) {
+  /// [logging] is disabled where [domain] must not reach the logs.
+  static Domain of(String? domain, {AddressLogging logging = AddressLogging.enabled}) {
     _check(domain != null, 'Domain can not be null');
     _check(domain!.isNotEmpty, 'Domain can not be empty');
     _check(domain.length <= maximumDomainLength, 'Domain name length should not exceed $maximumDomainLength characters');
@@ -49,7 +50,7 @@ class Domain with EquatableMixin {
       nextDot = domainWithoutBrackets.indexOf('.', pos);
     }
     _checkValidPart(domainWithoutBrackets, pos, domainWithoutBrackets.length);
-    _checkValidLastPart(domainWithoutBrackets, pos);
+    _checkValidLastPart(domainWithoutBrackets, pos, logging);
 
     return Domain._(domainWithoutBrackets);
   }
@@ -67,20 +68,20 @@ class Domain with EquatableMixin {
     _check(end - begin <= 63, "Domain part should not exceed 63 characters");
   }
 
-  static void _checkValidLastPart(String domainPart, int pos) {
+  static void _checkValidLastPart(String domainPart, int pos, AddressLogging logging) {
     bool onlyDigits = _digitMatcher.hasMatch(domainPart[pos]);
-    bool invalid = onlyDigits && !_validIPAddress(domainPart);
+    bool invalid = onlyDigits && !_validIPAddress(domainPart, logging);
     _check(!invalid, "The last domain part must not start with 0-9");
   }
 
   /// Uses [Uri.parseIPv4Address] because `InternetAddress` from `dart:io`
   /// is not supported on web.
-  static bool _validIPAddress(String value) {
+  static bool _validIPAddress(String value, AddressLogging logging) {
     try {
       Uri.parseIPv4Address(value);
       return true;
     } on FormatException catch (e) {
-      logWarning('Domain::validIPAddress: Exception = $e');
+      logging.warning('Domain::validIPAddress: Exception = $e');
       return false;
     }
   }
