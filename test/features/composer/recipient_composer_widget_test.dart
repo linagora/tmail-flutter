@@ -11,8 +11,11 @@ import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:model/email/prefix_email_address.dart';
 import 'package:super_tag_editor/tag_editor.dart';
+import 'package:tmail_ui_user/features/composer/presentation/model/draggable_email_address.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/prefix_recipient_state.dart';
+import 'package:tmail_ui_user/features/composer/presentation/model/suggestion_email_address.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_composer_widget.dart';
+import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_suggestion_item_widget.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/recipient_tag_item_widget.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations_delegate.dart';
 import 'package:tmail_ui_user/main/localizations/language_code_constants.dart';
@@ -668,6 +671,111 @@ void main() {
       expect(recipientExpandButtonFinder, findsOneWidget);
       expect(recipientCcButtonFinder, findsNothing);
       expect(recipientBccButtonFinder, findsNothing);
+    });
+
+    group('WHEN recipients cannot be added', () {
+      Widget lockedRecipients({
+        required List<EmailAddress> listEmailAddress,
+        bool isTestingForWeb = false,
+        OnUpdateListEmailAddressAction? onUpdateListEmailAddressAction,
+      }) {
+        return makeTestableWidget(
+          child: RecipientComposerWidget(
+            prefix: prefix,
+            prefixRootState: prefix,
+            listEmailAddress: listEmailAddress,
+            imagePaths: imagePaths,
+            maxWidth: 360,
+            keyTagEditor: keyEmailTagEditor,
+            isTestingForWeb: isTestingForWeb,
+            toState: PrefixRecipientState.enabled,
+            canAddRecipients: false,
+            onUpdateListEmailAddressAction: onUpdateListEmailAddressAction,
+          ),
+        );
+      }
+
+      testWidgets('should offer no button to add a field or a recipient', (tester) async {
+        await tester.pumpWidget(lockedRecipients(
+          listEmailAddress: [EmailAddress('test1', 'test1@example.com')],
+          isTestingForWeb: true,
+        ));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(Key('prefix_${prefix.name}_recipient_cc_button')), findsNothing);
+        expect(find.byKey(Key('prefix_${prefix.name}_recipient_bcc_button')), findsNothing);
+        expect(find.byKey(Key('prefix_${prefix.name}_recipient_reply_to_button')), findsNothing);
+        expect(find.byType(DragTarget<DraggableEmailAddress>), findsNothing);
+        expect(tester.widget<TagEditor>(find.byWidgetPredicate((widget) => widget is TagEditor)).enabled, isFalse);
+      });
+
+      testWidgets('should still offer the From field on a wide web window', (tester) async {
+        tester.view.physicalSize = const Size(1600, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(lockedRecipients(
+          listEmailAddress: [EmailAddress('test1', 'test1@example.com')],
+          isTestingForWeb: true,
+        ));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(Key('prefix_${prefix.name}_recipient_from_button')), findsOneWidget);
+        expect(find.byKey(Key('prefix_${prefix.name}_recipient_cc_button')), findsNothing);
+      });
+
+      testWidgets('should still offer the expand button that reaches the From field', (tester) async {
+        await tester.pumpWidget(lockedRecipients(
+          listEmailAddress: [EmailAddress('test1', 'test1@example.com')],
+        ));
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(Key('prefix_${prefix.name}_recipient_expand_button')), findsOneWidget);
+      });
+
+      testWidgets('should add no recipient through any add path', (tester) async {
+        final listEmailAddress = [EmailAddress('test1', 'test1@example.com')];
+        final updatedLists = <List<EmailAddress>>[];
+        await tester.pumpWidget(lockedRecipients(
+          listEmailAddress: listEmailAddress,
+          onUpdateListEmailAddressAction: (_, newList) => updatedLists.add(List.of(newList)),
+        ));
+        await tester.pumpAndSettle();
+        final tagEditorFinder = find.byWidgetPredicate((widget) => widget is TagEditor<SuggestionEmailAddress>);
+        final tagEditor = tester.widget<TagEditor<SuggestionEmailAddress>>(tagEditorFinder);
+        final suggestion = SuggestionEmailAddress(EmailAddress(null, 'added@example.com'), state: SuggestionEmailState.valid);
+
+        tagEditor.onSubmitted!('added@example.com');
+        tagEditor.onTagChanged('added@example.com,');
+        tagEditor.onSelectOptionAction!(suggestion);
+        final suggestionItem = tagEditor.suggestionBuilder(
+          tester.element(tagEditorFinder),
+          tester.state<TagsEditorState<SuggestionEmailAddress>>(tagEditorFinder),
+          suggestion, 0, 1, false, null,
+        ) as RecipientSuggestionItemWidget;
+        suggestionItem.onSelectedAction!(suggestion.emailAddress);
+        // Lets the one-second suggestion timer that onTagChanged starts run out on the fake clock.
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(listEmailAddress, [EmailAddress('test1', 'test1@example.com')]);
+        expect(updatedLists, everyElement([EmailAddress('test1', 'test1@example.com')]));
+      });
+
+      testWidgets('should still remove a recipient', (tester) async {
+        List<EmailAddress>? updatedList;
+        await tester.pumpWidget(lockedRecipients(
+          listEmailAddress: [
+            EmailAddress('test1', 'test1@example.com'),
+            EmailAddress('test2', 'test2@example.com'),
+          ],
+          onUpdateListEmailAddressAction: (_, newList) => updatedList = List.of(newList),
+        ));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(Key('delete_icon_recipient_tag_item_${prefix.name}_0')));
+        await tester.pumpAndSettle();
+
+        expect(updatedList, [EmailAddress('test2', 'test2@example.com')]);
+      });
     });
   });
 }

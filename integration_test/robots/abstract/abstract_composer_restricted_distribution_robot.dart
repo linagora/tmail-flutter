@@ -9,4 +9,10 @@ abstract class AbstractComposerRestrictedDistributionRobot {
   Future<void> expectIconVisible();
 
   Future<void> expectIconHidden();
+
+  /// The icon gives the reason and the To field takes no new recipient.
+  Future<void> expectRestrictionRequired();
+
+  /// Taps the option in the open More menu and checks it stays on, without Save as template.
+  Future<void> expectOptionLocked();
 }

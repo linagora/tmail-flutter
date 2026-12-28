@@ -33,6 +33,7 @@ import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:rich_text_composer/rich_text_composer.dart';
 import 'package:scribe/scribe.dart';
 import 'package:super_tag_editor/tag_editor.dart';
+import 'package:tmail_ui_user/features/composer/domain/model/email_answering.dart';
 import 'package:tmail_ui_user/features/base/base_controller.dart';
 import 'package:tmail_ui_user/features/base/before_reconnect_handler.dart';
 import 'package:tmail_ui_user/features/base/before_reconnect_manager.dart';
@@ -79,6 +80,7 @@ import 'package:tmail_ui_user/features/composer/presentation/extensions/invalid_
 import 'package:tmail_ui_user/features/composer/presentation/extensions/sanitize_signature_in_email_content_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_attachments_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_content_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/draft_answering_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_important_flag_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/setup_email_other_components_extension.dart';
@@ -308,6 +310,7 @@ class ComposerController extends BaseController
   final ComposerWebBodyCache _webBodyCache = ComposerWebBodyCache();
   double? maxWithEditor;
   EmailId? emailIdEditing;
+  EmailAnswering? answering;
   bool isAttachmentCollapsed = false;
   ButtonState _closeComposerButtonState = ButtonState.enabled;
   ButtonState _saveToDraftButtonState = ButtonState.enabled;
@@ -646,6 +649,8 @@ class ComposerController extends BaseController
       isMarkAsImportant: isMarkAsImportant.value,
       isSendingAnonymously: sendAnonymouslyToCache,
       isRestrictedDistribution: isRestrictedDistribution,
+      isRestrictedDistributionRequired: isRestrictedDistributionRequired,
+      answering: answering,
       identity: identitySelected.value,
       attachments: uploadController.attachmentsUploaded,
       inlineAttachments: uploadController.mapInlineAttachments,
@@ -826,6 +831,9 @@ class ComposerController extends BaseController
     PrefixEmailAddress prefixEmailAddress,
     List<EmailAddress> newListEmailAddress
   ) {
+    if (isRestrictedDistributionRequired) {
+      newListEmailAddress = _withoutNewRecipients(prefixEmailAddress, newListEmailAddress);
+    }
     switch(prefixEmailAddress) {
       case PrefixEmailAddress.to:
         listToEmailAddress = List.from(newListEmailAddress);
@@ -843,6 +851,20 @@ class ComposerController extends BaseController
         break;
     }
     updateStatusEmailSendButton();
+  }
+
+  List<EmailAddress> _withoutNewRecipients(
+    PrefixEmailAddress prefixEmailAddress,
+    List<EmailAddress> newListEmailAddress,
+  ) {
+    final currentListEmailAddress = switch (prefixEmailAddress) {
+      PrefixEmailAddress.to => listToEmailAddress,
+      PrefixEmailAddress.cc => listCcEmailAddress,
+      PrefixEmailAddress.bcc => listBccEmailAddress,
+      PrefixEmailAddress.replyTo => listReplyToEmailAddress,
+      _ => <EmailAddress>[],
+    };
+    return newListEmailAddress.where(currentListEmailAddress.contains).toList();
   }
 
   void updateStatusEmailSendButton() {
@@ -1341,6 +1363,8 @@ class ComposerController extends BaseController
           isMarkAsImportant: isMarkAsImportant.value,
           isSendingAnonymously: sendAnonymouslyToCache,
           isRestrictedDistribution: isRestrictedDistribution,
+          isRestrictedDistributionRequired: isRestrictedDistributionRequired,
+          answering: answering,
           identity: identity,
           attachments: attachments,
           inlineAttachments: inlineAttachments,
@@ -1695,16 +1719,18 @@ class ComposerController extends BaseController
       return;
     }
 
-    final emailContent = await getContentInEditor();
     final uploadUri = _getUploadUriFromSession(session, accountId);
     final cancelToken = CancelToken();
-    final savedAnonymously = isSendingAnonymously.value;
-    final savedRestricted = isRestrictedDistribution;
+    bool? savedAnonymously;
+    bool? savedRestricted;
     final resultState = await _showSavingMessageToDraftsDialog(
       session: session,
       accountId: accountId,
       arguments: arguments,
-      emailContent: emailContent,
+      onContentRead: () {
+        savedAnonymously = isSendingAnonymously.value;
+        savedRestricted = isRestrictedDistribution;
+      },
       uploadUri: uploadUri,
       draftEmailId: emailIdEditing,
       cancelToken: cancelToken
@@ -2017,14 +2043,16 @@ class ComposerController extends BaseController
     Identity? formerIdentity,
     Identity newIdentity
   ) async {
+    // An answer of a restricted email takes no Bcc from any identity, so the Bcc it has are its own.
+    final appliesIdentityBcc = !isRestrictedDistributionRequired;
     if (formerIdentity != null) {
-      if (formerIdentity.bcc?.isNotEmpty == true) {
+      if (appliesIdentityBcc && formerIdentity.bcc?.isNotEmpty == true) {
         _removeBccEmailAddressFromFormerIdentity(formerIdentity.bcc!);
       }
       await _removeSignature();
     }
 
-    if (newIdentity.bcc?.isNotEmpty == true) {
+    if (appliesIdentityBcc && newIdentity.bcc?.isNotEmpty == true) {
       _applyBccEmailAddressFromIdentity(newIdentity.bcc!);
     }
 
@@ -2607,7 +2635,6 @@ class ComposerController extends BaseController
 
     popBack();
 
-    final emailContent = await getContentInEditor();
     final uploadUri = _getUploadUriFromSession(session, accountId);
     final draftEmailId = getDraftEmailId();
     log('ComposerController::_handleSaveMessageToDraft: draftEmailId = $draftEmailId');
@@ -2616,7 +2643,6 @@ class ComposerController extends BaseController
       session: session,
       accountId: accountId,
       arguments: arguments,
-      emailContent: emailContent,
       uploadUri: uploadUri,
       draftEmailId: draftEmailId,
       cancelToken: cancelToken,
@@ -2664,46 +2690,56 @@ class ComposerController extends BaseController
     required Session session,
     required AccountId accountId,
     required ComposerArguments arguments,
-    required String emailContent,
     required Uri? uploadUri,
     EmailId? draftEmailId,
     CancelToken? cancelToken,
     bool isUpdateDraftToClose = false,
+    VoidCallback? onContentRead,
   }) {
     final childWidget = PointerInterceptor(
       child: SavingMessageDialogView(
-        createEmailRequest: CreateEmailRequest(
-          session: session,
-          accountId: accountId,
-          emailActionType: arguments.emailActionType,
-          ownEmailAddress: ownEmailAddress,
-          subject: subjectEmail.value ?? '',
-          emailContent: emailContent,
-          fromSender: arguments.presentationEmail?.from ?? {},
-          sender: draftSender,
-          toRecipients: listToEmailAddress.toSet(),
-          ccRecipients: listCcEmailAddress.toSet(),
-          bccRecipients: listBccEmailAddress.toSet(),
-          replyToRecipients: listReplyToEmailAddress.toSet(),
-          hasRequestReadReceipt: hasRequestReadReceipt.value,
-          isMarkAsImportant: isMarkAsImportant.value,
-          isSendingAnonymously: sendAnonymouslyToCache,
-          isRestrictedDistribution: isRestrictedDistribution,
-          identity: identitySelected.value,
-          attachments: uploadController.attachmentsUploaded,
-          inlineAttachments: uploadController.mapInlineAttachments,
-          sentMailboxId: getSentMailboxIdForComposer(),
-          draftsMailboxId: getDraftMailboxIdForComposer(),
-          draftsEmailId: draftEmailId,
-          answerForwardEmailId: arguments.presentationEmail?.id,
-          unsubscribeEmailId: arguments.previousEmailId,
-          messageId: arguments.messageId,
-          references: arguments.references,
-          emailSendingQueue: arguments.sendingEmail,
-          displayMode: screenDisplayMode.value,
-          uploadUri: uploadUri,
-          isUpdateDraftToClose: isUpdateDraftToClose,
-        ),
+        prepareEmailRequest: () async {
+          await waitForAnsweringOfDraft();
+          // Closed meanwhile: the editor is gone, and an empty body must not replace the draft.
+          if (isClosed) return null;
+
+          final emailContent = await getContentInEditor();
+          onContentRead?.call();
+          return CreateEmailRequest(
+            session: session,
+            accountId: accountId,
+            emailActionType: arguments.emailActionType,
+            ownEmailAddress: ownEmailAddress,
+            subject: subjectEmail.value ?? '',
+            emailContent: emailContent,
+            fromSender: arguments.presentationEmail?.from ?? {},
+            sender: draftSender,
+            toRecipients: listToEmailAddress.toSet(),
+            ccRecipients: listCcEmailAddress.toSet(),
+            bccRecipients: listBccEmailAddress.toSet(),
+            replyToRecipients: listReplyToEmailAddress.toSet(),
+            hasRequestReadReceipt: hasRequestReadReceipt.value,
+            isMarkAsImportant: isMarkAsImportant.value,
+            isSendingAnonymously: sendAnonymouslyToCache,
+            isRestrictedDistribution: isRestrictedDistribution,
+            isRestrictedDistributionRequired: isRestrictedDistributionRequired,
+            answering: answering,
+            identity: identitySelected.value,
+            attachments: uploadController.attachmentsUploaded,
+            inlineAttachments: uploadController.mapInlineAttachments,
+            sentMailboxId: getSentMailboxIdForComposer(),
+            draftsMailboxId: getDraftMailboxIdForComposer(),
+            draftsEmailId: draftEmailId,
+            answerForwardEmailId: arguments.presentationEmail?.id,
+            unsubscribeEmailId: arguments.previousEmailId,
+            messageId: arguments.messageId,
+            references: arguments.references,
+            emailSendingQueue: arguments.sendingEmail,
+            displayMode: screenDisplayMode.value,
+            uploadUri: uploadUri,
+            isUpdateDraftToClose: isUpdateDraftToClose,
+          );
+        },
         createNewAndSaveEmailToDraftsInteractor: _createNewAndSaveEmailToDraftsInteractor,
         onCancelSavingEmailToDraftsAction: _handleCancelSavingMessageToDrafts,
         cancelToken: cancelToken,
@@ -2742,6 +2778,8 @@ class ComposerController extends BaseController
           hasRequestReadReceipt: hasRequestReadReceipt.value,
           isMarkAsImportant: isMarkAsImportant.value,
           isRestrictedDistribution: isRestrictedDistribution,
+          isRestrictedDistributionRequired: isRestrictedDistributionRequired,
+          answering: answering,
           identity: identitySelected.value,
           attachments: uploadController.attachmentsUploaded,
           inlineAttachments: uploadController.mapInlineAttachments,

@@ -6,6 +6,7 @@ import 'package:jmap_dart_client/jmap/mail/email/get/get_email_method.dart';
 import 'package:jmap_dart_client/jmap/mail/email/get/get_email_response.dart';
 import 'package:jmap_dart_client/jmap/mail/email/query/query_email_method.dart';
 import 'package:jmap_dart_client/jmap/mail/email/query/query_email_response.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
 
 import '../wait_for_condition.dart';
@@ -15,9 +16,11 @@ import 'jmap_test_client.dart';
 class JmapSentEmailReader {
   const JmapSentEmailReader();
 
-  Future<Email> read(String subject) async {
+  Future<Email> read(String subject) => readFrom(PresentationMailbox.roleSent, subject);
+
+  Future<Email> readFrom(Role role, String subject) async {
     final client = await JmapTestClient.current();
-    final sentId = await client.mailboxIdByRole(PresentationMailbox.roleSent);
+    final sentId = await client.mailboxIdByRole(role);
     Email? sent;
     await waitForCondition(
       () async {
@@ -37,7 +40,7 @@ class JmapSentEmailReader {
         sent = get.list.single;
         return true;
       },
-      reason: 'the Sent copy of the message',
+      reason: 'the message stored in ${role.value}',
     );
     return sent!;
   }

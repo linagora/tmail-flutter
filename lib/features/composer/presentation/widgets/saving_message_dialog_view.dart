@@ -22,17 +22,19 @@ import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 
 typedef OnCancelSavingEmailToDraftsAction = Function({CancelToken? cancelToken});
+/// Null when there is nothing left to save.
+typedef PrepareEmailRequest = Future<CreateEmailRequest?> Function();
 
 class SavingMessageDialogView extends StatefulWidget {
 
-  final CreateEmailRequest createEmailRequest;
+  final PrepareEmailRequest prepareEmailRequest;
   final CreateNewAndSaveEmailToDraftsInteractor createNewAndSaveEmailToDraftsInteractor;
   final OnCancelSavingEmailToDraftsAction? onCancelSavingEmailToDraftsAction;
   final CancelToken? cancelToken;
 
   const SavingMessageDialogView({
     super.key,
-    required this.createEmailRequest,
+    required this.prepareEmailRequest,
     required this.createNewAndSaveEmailToDraftsInteractor,
     this.onCancelSavingEmailToDraftsAction,
     this.cancelToken,
@@ -50,9 +52,29 @@ class _SavingMessageDialogViewState extends State<SavingMessageDialogView> {
   @override
   void initState() {
     super.initState();
+    unawaited(_save());
+  }
+
+  Future<void> _save() async {
+    final CreateEmailRequest? createEmailRequest;
+    try {
+      createEmailRequest = await Future.any([
+        widget.prepareEmailRequest(),
+        if (widget.cancelToken case final cancelToken?)
+          cancelToken.whenCancel.then((_) => null),
+      ]);
+    } catch (e, st) {
+      if (mounted) _handleErrorStream(e, st);
+      return;
+    }
+    if (!mounted) return;
+    if (createEmailRequest == null) {
+      popBack(result: SaveEmailAsDraftsFailure(SavingEmailToDraftsCanceledException()));
+      return;
+    }
     _streamSubscription = widget.createNewAndSaveEmailToDraftsInteractor
       .execute(
-        createEmailRequest: widget.createEmailRequest,
+        createEmailRequest: createEmailRequest,
         cancelToken: widget.cancelToken
       )
       .listen(

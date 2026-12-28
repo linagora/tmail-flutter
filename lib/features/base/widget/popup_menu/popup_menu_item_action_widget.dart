@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:model/email/email_action_type.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:tmail_ui_user/features/base/model/popup_menu_item_action.dart';
+import 'package:tmail_ui_user/features/base/widget/popup_item_label.dart';
 import 'package:tmail_ui_user/features/base/widget/popup_menu/hover_submenu_controller.dart';
 import 'package:tmail_ui_user/features/email/presentation/model/popup_menu_item_email_action.dart';
 
@@ -218,7 +219,8 @@ class _PopupMenuItemActionWidgetState extends State<PopupMenuItemActionWidget> {
           },
           child: Container(
             key: _itemKey,
-            height: 48,
+            height: widget.menuAction.actionSecondaryName == null ? 48 : null,
+            constraints: const BoxConstraints(minHeight: 48),
             width: double.infinity,
             padding: widget.menuAction.itemPadding,
             child: Row(
@@ -230,13 +232,16 @@ class _PopupMenuItemActionWidgetState extends State<PopupMenuItemActionWidget> {
                     child: selectedIconWidget,
                   ),
                 Expanded(
-                  child: Text(
-                    widget.menuAction.actionName,
-                    style: ThemeUtils.textStyleBodyBody3(
-                      color: widget.menuAction.actionNameColor,
+                  child: PopupItemLabel(
+                    name: Text(
+                      widget.menuAction.actionName,
+                      style: ThemeUtils.textStyleBodyBody3(
+                        color: widget.menuAction.actionNameColor,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    secondaryName: widget.menuAction.actionSecondaryName,
                   ),
                 ),
                 if (isArrangeRTL && isSelected && selectedIconWidget != null)

@@ -7,23 +7,24 @@ import 'package:super_tag_editor/tag_editor.dart';
 import 'package:tmail_ui_user/features/composer/presentation/composer_controller.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/list_address_extension.dart';
 import 'package:tmail_ui_user/features/composer/presentation/extensions/list_named_address_extension.dart';
+import 'package:tmail_ui_user/features/composer/presentation/extensions/restricted_distribution_composer_extension.dart';
 
 extension AutoCreateTagForRecipientsExtension on ComposerController {
 
   void autoCreateEmailTag() {
-    final emailInputs = {
-      PrefixEmailAddress.to: toEmailAddressController.text,
-      PrefixEmailAddress.cc: ccEmailAddressController.text,
-      PrefixEmailAddress.bcc: bccEmailAddressController.text,
-      PrefixEmailAddress.replyTo: replyToEmailAddressController.text,
-    };
-
-    emailInputs.forEach((prefix, input) {
-      if (input.trim().isNotEmpty) {
-        autoCreateEmailTagForType(prefix, input);
+    _emailInputs.forEach((prefix, inputController) {
+      if (inputController.text.trim().isNotEmpty) {
+        autoCreateEmailTagForType(prefix, inputController.text);
       }
     });
   }
+
+  Map<PrefixEmailAddress, TextEditingController> get _emailInputs => {
+    PrefixEmailAddress.to: toEmailAddressController,
+    PrefixEmailAddress.cc: ccEmailAddressController,
+    PrefixEmailAddress.bcc: bccEmailAddressController,
+    PrefixEmailAddress.replyTo: replyToEmailAddressController,
+  };
 
   Map<PrefixEmailAddress, List<EmailAddress>> get _emailLists => {
     PrefixEmailAddress.to: listToEmailAddress,
@@ -40,6 +41,12 @@ extension AutoCreateTagForRecipientsExtension on ComposerController {
   };
 
   void autoCreateEmailTagForType(PrefixEmailAddress type, String input) {
+    // An answer of a restricted email takes no new recipient, and a typed one must not be committed later.
+    if (isRestrictedDistributionRequired) {
+      _emailInputs[type]?.clear();
+      return;
+    }
+
     final namedAddresses = StringConvert.extractNamedAddresses(input);
     List<EmailAddress> newListEmailAddress = [];
     final existingEmailList = _emailLists[type]!;

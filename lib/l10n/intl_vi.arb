@@ -6948,5 +6948,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionRequired": "Bắt buộc theo thư gốc",
+  "@restrictedDistributionRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionRequiredTooltip": "Phân phối hạn chế · bắt buộc theo thư gốc",
+  "@restrictedDistributionRequiredTooltip": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

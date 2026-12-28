@@ -45,16 +45,31 @@ void main() {
     expect(source.isRestrictedOf('composer-1'), isFalse);
   });
 
-  test('should not send restricted WHEN the account is known to lack the dr label', () {
-    final withoutLabel = ProviderContainer(overrides: [
-      restrictedDistributionStatusProvider.overrideWithValue(RestrictedDistributionStatus.off),
-    ]);
-    addTearDown(withoutLabel.dispose);
-    final sourceWithoutLabel = RiverpodComposerRestrictedDistributionSource(withoutLabel);
+  group('WHEN the account is known to lack the dr label', () {
+    late ProviderContainer withoutLabel;
+    late RiverpodComposerRestrictedDistributionSource sourceWithoutLabel;
 
-    sourceWithoutLabel.setRestricted('composer-1', true);
+    setUp(() {
+      withoutLabel = ProviderContainer(overrides: [
+        restrictedDistributionStatusProvider.overrideWithValue(RestrictedDistributionStatus.off),
+      ]);
+      sourceWithoutLabel = RiverpodComposerRestrictedDistributionSource(withoutLabel);
+    });
 
-    expect(sourceWithoutLabel.isRestrictedOf('composer-1'), isFalse);
+    tearDown(() => withoutLabel.dispose());
+
+    test('should not send restricted', () {
+      sourceWithoutLabel.setRestricted('composer-1', true);
+
+      expect(sourceWithoutLabel.isRestrictedOf('composer-1'), isFalse);
+    });
+
+    test('should not lock the restriction', () {
+      sourceWithoutLabel.setRequired('composer-1', true);
+
+      expect(sourceWithoutLabel.isRequiredOf('composer-1'), isFalse);
+      expect(withoutLabel.read(composerRestrictedDistributionLockedProvider('composer-1')), isFalse);
+    });
   });
 
   test('should drop the flag of a closed composer and keep the others', () {
@@ -153,6 +168,46 @@ void main() {
       await pumpEventQueue();
 
       expect(dropCount, 0);
+    });
+  });
+
+  group('required restriction', () {
+    test('should not require the restriction of a new composer', () {
+      expect(source.isRequiredOf('composer-1'), isFalse);
+    });
+
+    test('should turn the restriction on WHEN it becomes required', () {
+      source.setRequired('composer-1', true);
+
+      expect(source.isRequiredOf('composer-1'), isTrue);
+      expect(source.isRestrictedOf('composer-1'), isTrue);
+      expect(source.isRequiredOf('composer-2'), isFalse);
+    });
+
+    test('should keep the restriction on WHEN it is no longer required', () {
+      source
+        ..setRequired('composer-1', true)
+        ..setRequired('composer-1', false);
+
+      expect(source.isRequiredOf('composer-1'), isFalse);
+      expect(source.isRestrictedOf('composer-1'), isTrue);
+    });
+
+    test('should not toggle the restriction off WHILE it is required', () {
+      source
+        ..setRequired('composer-1', true)
+        ..toggle('composer-1');
+
+      expect(source.isRestrictedOf('composer-1'), isTrue);
+    });
+
+    test('should drop the requirement of a closed composer', () {
+      source
+        ..setRequired('composer-1', true)
+        ..clear('composer-1');
+
+      expect(source.isRequiredOf('composer-1'), isFalse);
+      expect(source.isRestrictedOf('composer-1'), isFalse);
     });
   });
 }

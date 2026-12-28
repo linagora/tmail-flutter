@@ -2844,5 +2844,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionRequired": "Richiesta dal messaggio originale",
+  "@restrictedDistributionRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionRequiredTooltip": "Diffusione limitata · richiesta dal messaggio originale",
+  "@restrictedDistributionRequiredTooltip": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

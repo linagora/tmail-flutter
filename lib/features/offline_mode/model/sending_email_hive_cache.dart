@@ -41,6 +41,9 @@ class SendingEmailHiveCache extends HiveObject with EquatableMixin {
   @HiveField(10)
   final String? previousEmailId;
 
+  @HiveField(11)
+  final String? answering;
+
   SendingEmailHiveCache(
     this.sendingId,
     this.email,
@@ -53,6 +56,7 @@ class SendingEmailHiveCache extends HiveObject with EquatableMixin {
     this.mailboxNameRequest,
     this.sendingState,
     this.previousEmailId,
+    [this.answering]
   );
 
   @override
@@ -68,5 +72,6 @@ class SendingEmailHiveCache extends HiveObject with EquatableMixin {
     mailboxNameRequest,
     sendingState,
     previousEmailId,
+    answering,
   ];
 }

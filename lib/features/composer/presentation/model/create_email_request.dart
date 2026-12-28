@@ -9,6 +9,7 @@ import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:model/email/attachment.dart';
 import 'package:model/email/email_action_type.dart';
+import 'package:tmail_ui_user/features/composer/domain/model/email_answering.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/screen_display_mode.dart';
 import 'package:tmail_ui_user/features/sending_queue/domain/model/sending_email.dart';
 
@@ -25,6 +26,9 @@ class CreateEmailRequest with EquatableMixin {
   /// Null while neither the user nor the settings decided it, so a restore applies the default again.
   final bool? isSendingAnonymously;
   final bool isRestrictedDistribution;
+  /// Set when answering a restricted email: the reply then takes no Reply-To of the identity.
+  final bool isRestrictedDistributionRequired;
+  final EmailAnswering? answering;
   final Set<EmailAddress>? fromSender;
   final Set<EmailAddress>? sender;
   final Set<EmailAddress>? toRecipients;
@@ -72,6 +76,8 @@ class CreateEmailRequest with EquatableMixin {
     this.isMarkAsImportant = false,
     this.isSendingAnonymously,
     this.isRestrictedDistribution = false,
+    this.isRestrictedDistributionRequired = false,
+    this.answering,
     this.identity,
     this.attachments,
     this.inlineAttachments,
@@ -116,6 +122,8 @@ class CreateEmailRequest with EquatableMixin {
     isMarkAsImportant,
     isSendingAnonymously,
     isRestrictedDistribution,
+    isRestrictedDistributionRequired,
+    answering,
     attachments,
     inlineAttachments,
     outboxMailboxId,

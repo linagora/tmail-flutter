@@ -13,6 +13,7 @@ import '../../utils/wait_for_condition.dart';
 import '../abstract/abstract_composer_code_view_robot.dart';
 import 'web_composer_code_view_diagnostics.dart';
 import 'web_composer_controller_finder.dart';
+import 'web_composer_editor_dom.dart';
 
 class WebComposerCodeViewRobot extends CoreRobot
     implements AbstractComposerCodeViewRobot {
@@ -115,7 +116,7 @@ class WebComposerCodeViewRobot extends CoreRobot
       await $.platformAutomator.web
           .enterText(
             WebSelector(cssOrXpath: 'textarea.note-codable'),
-            iframeSelector: WebSelector(cssOrXpath: 'iframe'),
+            iframeSelector: composerEditorIframe,
             text: payload,
           )
           .timeout(TestTimeouts.medium);

@@ -16,7 +16,7 @@ class MobileEditRecipientsView extends StatelessWidget {
   final ImagePaths imagePaths;
   final double width;
   final VoidCallback onCopyAction;
-  final VoidCallback onEditAction;
+  final VoidCallback? onEditAction;
   /// Null hides the create-rule entry.
   final VoidCallback? onCreateRuleAction;
 
@@ -26,7 +26,7 @@ class MobileEditRecipientsView extends StatelessWidget {
     required this.imagePaths,
     required this.width,
     required this.onCopyAction,
-    required this.onEditAction,
+    this.onEditAction,
     this.onCreateRuleAction,
   });
 
@@ -121,6 +121,7 @@ class MobileEditRecipientsView extends StatelessWidget {
   List<Widget> _buildActions(AppLocalizations appLocalizations) {
     return EmailAddressActionType.values
         .where((type) => type != EmailAddressActionType.createRule || onCreateRuleAction != null)
+        .where((type) => type != EmailAddressActionType.edit || onEditAction != null)
         .map((type) {
       return Container(
         decoration: BoxDecoration(
@@ -146,7 +147,7 @@ class MobileEditRecipientsView extends StatelessWidget {
         onCopyAction();
         break;
       case EmailAddressActionType.edit:
-        onEditAction();
+        onEditAction?.call();
         break;
       case EmailAddressActionType.createRule:
         onCreateRuleAction?.call();

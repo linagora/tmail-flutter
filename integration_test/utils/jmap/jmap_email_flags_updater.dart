@@ -11,8 +11,10 @@ import 'package:jmap_dart_client/jmap/mail/email/query/query_email_method.dart';
 import 'package:jmap_dart_client/jmap/mail/email/query/query_email_response.dart';
 import 'package:jmap_dart_client/jmap/mail/email/set/set_email_method.dart';
 import 'package:jmap_dart_client/jmap/mail/email/set/set_email_response.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:model/model.dart';
 
+import '../wait_for_condition.dart';
 import 'jmap_test_client.dart';
 
 /// Changes read/star flags or adds a keyword to emails found by subject, as another client would.
@@ -56,25 +58,41 @@ class JmapEmailFlagsUpdater {
     final inboxId = await client.mailboxIdByRole(PresentationMailbox.roleInbox);
     final emailIds = <EmailId>[];
     for (final subject in subjects.toSet()) {
-      final query = await client.execute(
-        QueryEmailMethod(client.accountId)
-          ..addFilters(EmailFilterCondition(inMailbox: inboxId, subject: subject))
-          ..addLimit(UnsignedInt(50)),
-        QueryEmailResponse.deserialize,
+      // Submitting a mail returns before the server delivers it to the Inbox.
+      await waitForCondition(
+        () async {
+          final matched = await _emailIdsWithSubject(client, inboxId, subject);
+          emailIds.addAll(matched);
+          return matched.isNotEmpty;
+        },
+        reason: 'flags: "$subject" in the Inbox',
       );
-      final get = await client.execute(
-        GetEmailMethod(client.accountId)
-          ..addIds(query.ids)
-          ..addProperties(Properties({'id', 'subject'})),
-        GetEmailResponse.deserialize,
-      );
-      // The filter matches substrings, so keep exact subjects only.
-      final matched = get.list.where((email) => email.subject == subject);
-      if (matched.isEmpty) {
-        throw StateError('flags: subject not found: "$subject"');
-      }
-      emailIds.addAll(matched.map((email) => email.id!));
     }
     return emailIds;
+  }
+
+  Future<List<EmailId>> _emailIdsWithSubject(
+    JmapTestClient client,
+    MailboxId inboxId,
+    String subject,
+  ) async {
+    final query = await client.execute(
+      QueryEmailMethod(client.accountId)
+        ..addFilters(EmailFilterCondition(inMailbox: inboxId, subject: subject))
+        ..addLimit(UnsignedInt(50)),
+      QueryEmailResponse.deserialize,
+    );
+    if (query.ids.isEmpty) return const [];
+    final get = await client.execute(
+      GetEmailMethod(client.accountId)
+        ..addIds(query.ids)
+        ..addProperties(Properties({'id', 'subject'})),
+      GetEmailResponse.deserialize,
+    );
+    // The filter matches substrings, so keep exact subjects only.
+    return get.list
+        .where((email) => email.subject == subject)
+        .map((email) => email.id!)
+        .toList();
   }
 }

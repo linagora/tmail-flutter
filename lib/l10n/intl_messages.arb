@@ -6580,5 +6580,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionRequired": "Required by the original message",
+  "@restrictedDistributionRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionRequiredTooltip": "Restricted distribution · required by the original message",
+  "@restrictedDistributionRequiredTooltip": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

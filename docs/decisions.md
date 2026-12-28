@@ -481,3 +481,25 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dat Vu, from the Restricted distribution design.
 - Why: the text took up to half of the subject row on a narrow screen.
 - Scope: `restricted_distribution_subject_icon.dart`, `subject_composer_widget.dart`, `composer_view.dart`, `composer_view_web.dart`. When it shows is unchanged.
+
+## 2026-12-16, [Product] An answer to a restricted distribution email is forced restricted
+
+- Decision: a reply to an email with the `dr` keyword starts restricted and cannot be made ordinary. Recipients can be removed but not added, the identity adds no Bcc or Reply-To, and Print and Save as template are hidden. A draft of a reply names the answered email in the header `X-Twake-Answering: $answered <emailId>`, and once reopened it stays locked unless that email is read and is not restricted, or the draft answers nothing. An email queued offline keeps what it answers in its queue entry for the same check.
+- Decided by: chibenwa, in linagora/tmail-flutter#5263, following the contract of the React client (Crash--/twake-mail-frontend#1252). The header over another way to remember the answered email: Dat Vu.
+- Why: an answer quotes the restricted message, so an ordinary reply or a new recipient would take it out of its conversation. The React header keeps drafts compatible between the two clients.
+- Scope: `email_answering.dart`, `restricted_distribution_composer_extension.dart`, `draft_answering_composer_extension.dart`, `composer_controller.dart`, `create_email_request_extension.dart`, `setup_email_content_extension.dart`, `sending_email.dart`, `sending_email_hive_cache.dart`, the recipient fields and the composer More menus. See ADR-0126.
+
+## 2026-12-28, [Product] A reopened forward draft is locked like a reply when it forwards a restricted email
+
+- Decision: a restricted draft or queued email whose `X-Twake-Answering` is `$forwarded <emailId>` has the forwarded email read again once reopened. It is released only when that email is read and is not restricted. This replaces the rule that a forward is never locked.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5263, to match the React client.
+- Why: the app never offers Forward for a restricted email, but another client can leave such a draft behind. Releasing it without a check let the restricted message reach new recipients.
+- Scope: `restricted_distribution_composer_extension.dart`, `draft_answering_composer_extension.dart`. See ADR-0126.
+
+## 2026-12-28, [Product] An answer follows the live restricted distribution status of the account
+
+- Context: a composer opened before the account had the `dr` label ignored the `dr` keyword of the email it answers, so the answer could go out unrestricted once the label appeared.
+- Decision: a reply or forward keeps the requirement from the keyword of the answered email, and the live status of the account decides whether it applies.
+- Decided by: Dat Vu, in linagora/tmail-flutter#5263, to match the React client.
+- Why: reading the status once when the composer opens loses the requirement, and nothing restores it before the email is sent.
+- Scope: `restricted_distribution_composer_extension.dart`. See ADR-0126.

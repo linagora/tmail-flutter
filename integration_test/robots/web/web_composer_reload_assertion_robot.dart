@@ -11,6 +11,7 @@ import '../../base/core_robot.dart';
 import '../../models/composer_reload_test_context.dart';
 import '../../utils/wait_for_condition.dart';
 import '../abstract/abstract_composer_reload_assertion_robot.dart';
+import 'web_composer_editor_dom.dart';
 
 class WebComposerReloadAssertionRobot extends CoreRobot
     implements AbstractComposerReloadAssertionRobot {
@@ -93,7 +94,7 @@ class WebComposerReloadAssertionRobot extends CoreRobot
     );
     await $.platformAutomator.web.scrollTo(
       WebSelector(cssOrXpath: 'div.note-editable:has-text("$body")'),
-      iframeSelector: WebSelector(cssOrXpath: 'iframe'),
+      iframeSelector: composerEditorIframe,
     );
   }
 

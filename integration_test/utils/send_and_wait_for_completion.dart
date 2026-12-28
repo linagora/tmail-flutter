@@ -30,6 +30,11 @@ Future<void> sendAndWaitForCompletion(
   });
 
   try {
+    // The composer refuses to send until its body, such as the quoted email of a reply, is loaded.
+    await waitForCondition(
+      () => composerRobot.findComposerController()?.isEmailBodyNotReady == false,
+      reason: 'the composer body to load',
+    );
     await composerRobot.send();
     await waitForCondition(
       () => sendSucceeded || $(#confirm_dialog_action).visible,

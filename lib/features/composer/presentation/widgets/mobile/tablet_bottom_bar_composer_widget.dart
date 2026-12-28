@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import 'package:scribe/scribe/ai/presentation/widgets/button/ai_assistant_button.dart';
 import 'package:tmail_ui_user/features/base/model/ui_keys.dart';
+import 'package:tmail_ui_user/features/base/styles/popup_item_widget_style.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/mobile/tablet_bottom_bar_composer_widget_style.dart';
 import 'package:tmail_ui_user/features/composer/presentation/widgets/restricted_distribution_option_builder.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
@@ -135,7 +136,7 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
             ],
             RestrictedDistributionOptionBuilder(
               composerId: composerId,
-              builder: (isRestricted) => Padding(
+              builder: (isRestricted, lockReason) => Padding(
                 padding: const EdgeInsetsDirectional.only(start: TabletBottomBarComposerWidgetStyle.space),
                 child: TMailButtonWidget.fromIcon(
                   key: const Key(UiKeys.composerRestrictedDistributionItem),
@@ -143,10 +144,15 @@ class TabletBottomBarComposerWidget extends StatelessWidget {
                   borderRadius: TabletBottomBarComposerWidgetStyle.iconRadius,
                   padding: TabletBottomBarComposerWidgetStyle.iconPadding,
                   iconSize: TabletBottomBarComposerWidgetStyle.iconSize,
-                  iconColor: isRestricted
+                  iconColor: lockReason != null
                     ? TabletBottomBarComposerWidgetStyle.selectedIconColor
-                    : TabletBottomBarComposerWidgetStyle.iconColor,
-                  tooltipMessage: AppLocalizations.of(context).restrictedDistribution,
+                        .withValues(alpha: PopupItemWidgetStyle.disabledOpacity)
+                    : isRestricted
+                      ? TabletBottomBarComposerWidgetStyle.selectedIconColor
+                      : TabletBottomBarComposerWidgetStyle.iconColor,
+                  tooltipMessage: lockReason == null
+                    ? AppLocalizations.of(context).restrictedDistribution
+                    : AppLocalizations.of(context).restrictedDistributionRequiredTooltip,
                   onTapActionCallback: toggleRestrictedDistributionAction,
                 ),
               ),

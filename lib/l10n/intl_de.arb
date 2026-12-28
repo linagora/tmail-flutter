@@ -5038,5 +5038,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionRequired": "Von der ursprünglichen Nachricht vorgeschrieben",
+  "@restrictedDistributionRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionRequiredTooltip": "Eingeschränkte Verteilung · von der ursprünglichen Nachricht vorgeschrieben",
+  "@restrictedDistributionRequiredTooltip": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

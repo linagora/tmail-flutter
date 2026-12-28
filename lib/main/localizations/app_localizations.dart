@@ -6990,4 +6990,18 @@ class AppLocalizations {
       name: 'restrictedDistributionIsDisabled',
     );
   }
+
+  String get restrictedDistributionRequired {
+    return Intl.message(
+      'Required by the original message',
+      name: 'restrictedDistributionRequired',
+    );
+  }
+
+  String get restrictedDistributionRequiredTooltip {
+    return Intl.message(
+      'Restricted distribution · required by the original message',
+      name: 'restrictedDistributionRequiredTooltip',
+    );
+  }
 }

@@ -1392,5 +1392,17 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "restrictedDistributionRequired": "Exigida por el mensaje original",
+  "@restrictedDistributionRequired": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
+  },
+  "restrictedDistributionRequiredTooltip": "Difusión restringida · exigida por el mensaje original",
+  "@restrictedDistributionRequiredTooltip": {
+    "type": "text",
+    "placeholders_order": [],
+    "placeholders": {}
   }
 }

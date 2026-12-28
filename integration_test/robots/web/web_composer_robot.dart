@@ -63,7 +63,7 @@ class WebComposerRobot extends MobileComposerRobot {
     await $(WebEditorWidget).tap();
     await $.platformAutomator.web.enterText(
       WebSelector(cssOrXpath: 'div.note-editable'),
-      iframeSelector: WebSelector(cssOrXpath: 'iframe'),
+      iframeSelector: composerEditorIframe,
       text: content,
     );
   }
@@ -106,7 +106,7 @@ class WebComposerRobot extends MobileComposerRobot {
     // than the outer Flutter shell.
     await $.platformAutomator.web.enterText(
       WebSelector(cssOrXpath: 'div.note-editable'),
-      iframeSelector: WebSelector(cssOrXpath: 'iframe'),
+      iframeSelector: composerEditorIframe,
       text: ' ',
     );
     final isMac = defaultTargetPlatform == TargetPlatform.macOS;

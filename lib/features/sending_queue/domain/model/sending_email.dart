@@ -15,6 +15,7 @@ import 'package:model/email/email_action_type.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:model/extensions/email_extension.dart';
 import 'package:model/mailbox/select_mode.dart';
+import 'package:tmail_ui_user/features/composer/domain/model/email_answering.dart';
 import 'package:tmail_ui_user/features/offline_mode/model/sending_state.dart';
 
 class SendingEmail with EquatableMixin {
@@ -30,6 +31,7 @@ class SendingEmail with EquatableMixin {
   final SelectMode selectMode;
   final SendingState sendingState;
   final EmailId? previousEmailId;
+  final EmailAnswering? answering;
 
   SendingEmail({
     required this.sendingId,
@@ -44,6 +46,7 @@ class SendingEmail with EquatableMixin {
     this.selectMode = SelectMode.INACTIVE,
     this.sendingState = SendingState.waiting,
     this.previousEmailId,
+    this.answering,
   });
 
   Map<String, dynamic> toJson() {
@@ -65,6 +68,7 @@ class SendingEmail with EquatableMixin {
     writeNotNull('identityId', const IdentityIdNullableConverter().toJson(identityId));
     writeNotNull('mailboxNameRequest', mailboxNameRequest?.name);
     writeNotNull('previousEmailId', const EmailIdNullableConverter().toJson(previousEmailId));
+    writeNotNull('answering', answering?.headerValue);
 
     return val;
   }
@@ -87,6 +91,7 @@ class SendingEmail with EquatableMixin {
       identityId: const IdentityIdNullableConverter().fromJson(json['identityId'] as String?),
       mailboxNameRequest: const MailboxNameConverter().fromJson(json['mailboxNameRequest'] as String?),
       previousEmailId: const EmailIdNullableConverter().fromJson(json['previousEmailId'] as String?),
+      answering: EmailAnswering.parse(json['answering'] as String?),
     );
   }
 
@@ -131,5 +136,6 @@ class SendingEmail with EquatableMixin {
     selectMode,
     sendingState,
     previousEmailId,
+    answering,
   ];
 }
