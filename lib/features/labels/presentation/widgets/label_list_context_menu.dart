@@ -4,6 +4,7 @@ import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:core/presentation/views/button/tmail_button_widget.dart';
 import 'package:flutter/material.dart';
 import 'package:labels/model/label.dart';
+import 'package:tmail_ui_user/features/labels/domain/model/restricted_distribution.dart';
 import 'package:tmail_ui_user/features/labels/presentation/widgets/label_item_context_menu.dart';
 import 'package:tmail_ui_user/main/localizations/app_localizations.dart';
 
@@ -27,6 +28,7 @@ class LabelListContextMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final labels = RestrictedDistribution.assignableLabels(labelList);
     final createLabelButton = TMailButtonWidget.fromText(
       text: AppLocalizations.of(context).createANewLabel,
       backgroundColor: Colors.transparent,
@@ -36,13 +38,13 @@ class LabelListContextMenu extends StatelessWidget {
       borderRadius: 0,
       height: 48,
       padding: const EdgeInsetsDirectional.symmetric(horizontal: 12),
-      margin: labelList.isNotEmpty
+      margin: labels.isNotEmpty
           ? const EdgeInsetsDirectional.only(bottom: 8)
           : null,
       onTapActionCallback: onCreateANewLabelAction,
     );
 
-    if (labelList.isNotEmpty) {
+    if (labels.isNotEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -50,9 +52,9 @@ class LabelListContextMenu extends StatelessWidget {
           Flexible(
             child: ListView.builder(
               shrinkWrap: true,
-              itemCount: labelList.length,
+              itemCount: labels.length,
               itemBuilder: (_, index) {
-                final label = labelList[index];
+                final label = labels[index];
                 final isSelected = emailLabels.contains(label);
                 return LabelItemContextMenu(
                   label: label,

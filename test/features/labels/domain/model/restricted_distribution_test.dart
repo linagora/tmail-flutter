@@ -160,4 +160,21 @@ void main() {
       }
     });
   });
+
+  group('RestrictedDistribution.assignableLabels', () {
+    test('drops the restricted label whatever its keyword case', () {
+      final upperCaseDrLabel = Label(id: Id('DR'), keyword: KeyWordIdentifier('DR'));
+      final noKeywordLabel = Label(id: Id('none'));
+
+      expect(
+        RestrictedDistribution.assignableLabels([drLabel, workLabel, upperCaseDrLabel, noKeywordLabel]),
+        [workLabel, noKeywordLabel],
+      );
+    });
+
+    test('keeps every label when none is restricted', () {
+      expect(RestrictedDistribution.assignableLabels([workLabel]), [workLabel]);
+      expect(RestrictedDistribution.assignableLabels([]), isEmpty);
+    });
+  });
 }
