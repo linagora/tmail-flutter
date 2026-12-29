@@ -1159,10 +1159,13 @@ class AppLocalizations {
   }
 
   String delete_multiple_messages_dialog(int count, String mailboxName) {
-    return Intl.message(
-        'You are about to permanently delete $count items in $mailboxName. Do you want to continue?',
-        name: 'delete_multiple_messages_dialog',
-        args: [count, mailboxName]);
+    return Intl.plural(
+      count,
+      one: 'You are about to permanently delete 1 item in $mailboxName. Do you want to continue?',
+      other: 'You are about to permanently delete $count items in $mailboxName. Do you want to continue?',
+      name: 'delete_multiple_messages_dialog',
+      args: [count, mailboxName],
+    );
   }
 
   String get delete_single_message_dialog {
