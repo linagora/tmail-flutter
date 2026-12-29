@@ -5264,13 +5264,13 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "youDoNotHaveAnyFavoritesEmails": "You don’t have any favorites emails.",
+  "youDoNotHaveAnyFavoritesEmails": "You don’t have any starred emails.",
   "@youDoNotHaveAnyFavoritesEmails": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
   },
-  "startToAddFavoritesEmails": "Start to add favorites emails",
+  "startToAddFavoritesEmails": "Star emails to find them here.",
   "@startToAddFavoritesEmails": {
     "type": "text",
     "placeholders_order": [],

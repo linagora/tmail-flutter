@@ -5579,14 +5579,14 @@ class AppLocalizations {
 
   String get youDoNotHaveAnyFavoritesEmails {
     return Intl.message(
-      'You don’t have any favorites emails.',
+      'You don’t have any starred emails.',
       name: 'youDoNotHaveAnyFavoritesEmails',
     );
   }
 
   String get startToAddFavoritesEmails {
     return Intl.message(
-      'Start to add favorites emails',
+      'Star emails to find them here.',
       name: 'startToAddFavoritesEmails',
     );
   }

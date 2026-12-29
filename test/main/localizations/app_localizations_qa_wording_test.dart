@@ -170,6 +170,18 @@ final _cases = <WordingCase>[
     message: (l) => l.numberOfRecipients(2),
     expected: '2 destinatario',
   ),
+  (
+    description: 'empty Starred title',
+    locale: 'en',
+    message: (l) => l.youDoNotHaveAnyFavoritesEmails,
+    expected: 'You don’t have any starred emails.',
+  ),
+  (
+    description: 'empty Starred hint',
+    locale: 'en',
+    message: (l) => l.startToAddFavoritesEmails,
+    expected: 'Star emails to find them here.',
+  ),
 ];
 
 void main() {
