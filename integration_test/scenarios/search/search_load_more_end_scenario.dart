@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/presentation/model/search/email_sort_order_type.dart';
@@ -118,6 +119,7 @@ class SearchLoadMoreEndScenario extends BaseTestScenario
         expect(gate.requests, 1);
         expect(listedThreads, hasLength(20));
         final first = listedThreads;
+        await _showLoadMoreButton();
         await $(_loadMore).tap();
         await waitForStep('retry listed all matches', () => listedThreads.length == 25);
         expect(listedThreads.take(20), first);
@@ -130,6 +132,18 @@ class SearchLoadMoreEndScenario extends BaseTestScenario
       default:
         return;
     }
+  }
+
+  /// The failed load-more leaves the button on or below the bottom edge. Align
+  /// its bottom with the viewport: scrolling to the list end would load by itself.
+  Future<void> _showLoadMoreButton() async {
+    await Scrollable.ensureVisible(
+      $.tester.element(
+        find.widgetWithText(OutlinedButton, _loadMore, skipOffstage: false),
+      ),
+      alignment: 1,
+    );
+    await $.pumpAndSettle();
   }
 
   Future<void> _scrollToEnd() async {
