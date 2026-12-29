@@ -945,13 +945,6 @@ class AppLocalizations {
     );
   }
 
-  String get not_starred {
-    return Intl.message(
-        'Not starred',
-        name: 'not_starred'
-    );
-  }
-
   String get select {
     return Intl.message(
       'Select',
@@ -1159,10 +1152,13 @@ class AppLocalizations {
   }
 
   String delete_multiple_messages_dialog(int count, String mailboxName) {
-    return Intl.message(
-        'You are about to permanently delete $count items in $mailboxName. Do you want to continue?',
-        name: 'delete_multiple_messages_dialog',
-        args: [count, mailboxName]);
+    return Intl.plural(
+      count,
+      one: 'You are about to permanently delete 1 item in $mailboxName. Do you want to continue?',
+      other: 'You are about to permanently delete $count items in $mailboxName. Do you want to continue?',
+      name: 'delete_multiple_messages_dialog',
+      args: [count, mailboxName],
+    );
   }
 
   String get delete_single_message_dialog {
@@ -1498,7 +1494,7 @@ class AppLocalizations {
 
   String get lastYears {
     return Intl.message(
-        'Last years',
+        'Last year',
         name: 'lastYears');
   }
 
@@ -1985,7 +1981,7 @@ class AppLocalizations {
 
   String get headerNameOfRules {
     return Intl.message(
-      'Name of Rules',
+      'Number of rules:',
       name: 'headerNameOfRules',
     );
   }
@@ -2032,6 +2028,16 @@ class AppLocalizations {
     return Intl.message(
         'Recipient',
         name: 'recipient');
+  }
+
+  String numberOfRecipients(int count) {
+    return Intl.plural(
+      count,
+      one: '$count recipient',
+      other: '$count recipients',
+      name: 'numberOfRecipients',
+      args: [count],
+    );
   }
 
   String get contains {
@@ -2099,13 +2105,13 @@ class AppLocalizations {
 
   String get newFilterWasCreated {
     return Intl.message(
-        'New filter was created',
+        'New rule was created',
         name: 'newFilterWasCreated');
   }
 
   String get yourFilterHasBeenUpdated {
     return Intl.message(
-        'Your filter has been updated',
+        'Your rule has been updated',
         name: 'yourFilterHasBeenUpdated');
   }
 
@@ -2278,7 +2284,7 @@ class AppLocalizations {
 
   String get toastMessageAddRecipientsSuccessfully {
     return Intl.message(
-        'The emails has been added from the recipient list.',
+        'Added to the recipient list.',
         name: 'toastMessageAddRecipientsSuccessfully');
   }
 
@@ -2696,7 +2702,7 @@ class AppLocalizations {
 
   String get forwardingSettingExplanation {
     return Intl.message(
-      'Emails addresses listed below will receive your emails.',
+      'Email addresses listed below will receive your emails.',
       name: 'forwardingSettingExplanation');
   }
 
@@ -5573,14 +5579,14 @@ class AppLocalizations {
 
   String get youDoNotHaveAnyFavoritesEmails {
     return Intl.message(
-      'You don’t have any favorites emails.',
+      'You don’t have any starred emails.',
       name: 'youDoNotHaveAnyFavoritesEmails',
     );
   }
 
   String get startToAddFavoritesEmails {
     return Intl.message(
-      'Start to add favorites emails',
+      'Star emails to find them here.',
       name: 'startToAddFavoritesEmails',
     );
   }

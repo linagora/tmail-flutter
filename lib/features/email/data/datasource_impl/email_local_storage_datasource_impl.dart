@@ -12,7 +12,7 @@ import 'package:core/utils/preview_eml_file_utils.dart';
 import 'package:dio/dio.dart';
 import 'package:email_recovery/email_recovery/email_recovery_action.dart';
 import 'package:email_recovery/email_recovery/email_recovery_action_id.dart';
-import 'package:filesize/filesize.dart';
+import 'package:tmail_ui_user/main/utils/localized_file_size_formatter.dart';
 import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/account_id.dart';
 import 'package:jmap_dart_client/jmap/core/error/set_error.dart';
@@ -289,7 +289,7 @@ class EmailLocalStorageDataSourceImpl extends EmailDataSource {
           final previewAttachment = PreviewAttachment(
             iconBase64Data: iconBase64Data,
             name: (attachment.name ?? '').sanitizedBidiForDisplay,
-            size: filesize(attachment.size?.value),
+            size: LocalizedFileSizeFormatter.format(attachment.size?.value ?? 0),
             link: attachment.hyperLink,
           );
 

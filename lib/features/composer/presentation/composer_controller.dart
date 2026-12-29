@@ -9,7 +9,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:dio/dio.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:filesize/filesize.dart';
+import 'package:tmail_ui_user/main/utils/localized_file_size_formatter.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -981,7 +981,7 @@ class ComposerController extends BaseController
       MessageDialogActionManager().showConfirmDialogAction(
         context,
         appLocalizations.message_dialog_send_email_exceeds_maximum_size(
-          filesize(mailboxDashBoardController.maxSizeAttachmentsPerEmail?.value ?? 0, 0),
+          LocalizedFileSizeFormatter.format(mailboxDashBoardController.maxSizeAttachmentsPerEmail?.value ?? 0, fractionDigits: 0),
         ),
         appLocalizations.got_it,
         title: appLocalizations.sending_failed,

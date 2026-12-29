@@ -6,7 +6,7 @@ import 'package:core/utils/app_logger.dart';
 import 'package:core/utils/file_utils.dart';
 import 'package:core/utils/html/host_script_nonce.dart';
 import 'package:core/utils/print_utils.dart';
-import 'package:filesize/filesize.dart';
+import 'package:tmail_ui_user/main/utils/localized_file_size_formatter.dart';
 import 'package:model/email/attachment.dart';
 import 'package:tmail_ui_user/features/composer/presentation/model/draft_email_print.dart';
 import 'package:tmail_ui_user/features/email/data/datasource/print_file_datasource.dart';
@@ -44,7 +44,7 @@ class PrintFileDataSourceImpl extends PrintFileDataSource {
           final printAttachment = PrintAttachment(
             iconBase64Data: iconBase64Data,
             name: (attachment.name ?? '').sanitizedBidiForDisplay,
-            size: filesize(attachment.size?.value)
+            size: LocalizedFileSizeFormatter.format(attachment.size?.value ?? 0)
           );
           listPrintAttachment.add(printAttachment);
         });

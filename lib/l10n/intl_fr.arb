@@ -936,12 +936,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Ne plus marquer comme favori",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "toast_message_delete_multiple_email_permanently_success": "{count} messages ont été supprimés définitivement",
   "@toast_message_delete_multiple_email_permanently_success": {
     "type": "text",
@@ -970,7 +964,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "delete_multiple_messages_dialog": "Vous allez supprimer définitivement {count} éléments dans {mailboxName}. Voulez-vous continuer ?",
+  "delete_multiple_messages_dialog": "{count,plural, =1{Vous allez supprimer définitivement {count} élément dans {mailboxName}. Voulez-vous continuer ?}other{Vous allez supprimer définitivement {count} éléments dans {mailboxName}. Voulez-vous continuer ?}}",
   "@delete_multiple_messages_dialog": {
     "type": "text",
     "placeholders_order": [
@@ -1674,7 +1668,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "headerNameOfRules": "Nom des règles",
+  "headerNameOfRules": "Nombre de règles :",
   "@headerNameOfRules": {
     "type": "text",
     "placeholders_order": [],
@@ -1746,13 +1740,13 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "newFilterWasCreated": "Un nouveau filtre a été créé",
+  "newFilterWasCreated": "Une nouvelle règle a été créée",
   "@newFilterWasCreated": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
   },
-  "yourFilterHasBeenUpdated": "Votre filtre a été mis à jour",
+  "yourFilterHasBeenUpdated": "Votre règle a été mise à jour",
   "@yourFilterHasBeenUpdated": {
     "type": "text",
     "placeholders_order": [],
@@ -2518,7 +2512,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "toastMessageAddRecipientsSuccessfully": "Les adresses e-mails ont été ajoutées à partir de la liste des destinataires.",
+  "toastMessageAddRecipientsSuccessfully": "Les adresses e-mails ont été ajoutées à la liste des destinataires.",
   "@toastMessageAddRecipientsSuccessfully": {
     "type": "text",
     "placeholders_order": [],
@@ -3304,7 +3298,7 @@
       "destinationMailboxPath": {}
     }
   },
-  "teamMailBoxes": "Team-mailboxes",
+  "teamMailBoxes": "Boîtes d'équipe",
   "@teamMailBoxes": {
     "type": "text",
     "placeholders_order": [],
@@ -6917,6 +6911,16 @@
     ],
     "placeholders": {
       "path": {}
+    }
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} destinataire}other{{count} destinataires}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
     }
   }
 }

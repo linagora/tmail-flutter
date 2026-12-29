@@ -934,12 +934,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "スターなし",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "選択",
   "@select": {
     "type": "text",
@@ -1136,7 +1130,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "delete_multiple_messages_dialog": "{mailboxName} 内の {count} 件のアイテムを完全に削除します。続行しますか？",
+  "delete_multiple_messages_dialog": "{count,plural, =1{{mailboxName} 内の 1 件のアイテムを完全に削除します。続行しますか？}other{{mailboxName} 内の {count} 件のアイテムを完全に削除します。続行しますか？}}",
   "@delete_multiple_messages_dialog": {
     "type": "text",
     "placeholders_order": [
@@ -6556,5 +6550,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} 受信者}other{{count} 受信者}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

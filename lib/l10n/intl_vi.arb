@@ -1154,12 +1154,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Không quan trọng",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "expand": "Mở rộng",
   "@expand": {
     "type": "text",
@@ -6923,6 +6917,16 @@
     ],
     "placeholders": {
       "path": {}
+    }
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} nguời nhận}other{{count} nguời nhận}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
     }
   }
 }

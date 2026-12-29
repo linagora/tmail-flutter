@@ -1,6 +1,6 @@
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
-import 'package:filesize/filesize.dart';
+import 'package:tmail_ui_user/main/utils/localized_file_size_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -42,7 +42,7 @@ void main() {
       expect(
         find.text(appLocalizations
             .message_dialog_upload_attachments_exceeds_maximum_size(
-                filesize(1000000, 0))),
+                LocalizedFileSizeFormatter.format(1000000, fractionDigits: 0))),
         findsOneWidget);
     });
   });

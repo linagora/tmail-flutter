@@ -237,9 +237,9 @@ extension EmailActionTypeExtension on EmailActionType {
       case EmailActionType.moveToMailbox:
         return appLocalizations.moveMessage;
       case EmailActionType.markAsStarred:
-        return appLocalizations.starred;
+        return appLocalizations.mark_as_starred;
       case EmailActionType.unMarkAsStarred:
-        return appLocalizations.not_starred;
+        return appLocalizations.un_star;
       case EmailActionType.moveToTrash:
         return appLocalizations.move_to_trash;
       case EmailActionType.deletePermanently:

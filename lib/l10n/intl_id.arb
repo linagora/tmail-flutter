@@ -901,12 +901,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Tidak berbintang",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Pilih",
   "@select": {
     "type": "text",
@@ -5588,5 +5582,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} penerima}other{{count} penerima}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

@@ -3409,12 +3409,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Nicht markiert",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "star": "Stern",
   "@star": {
     "type": "text",
@@ -3583,7 +3577,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "mark_as_starred": "",
+  "mark_as_starred": "Mit Stern markieren",
   "@mark_as_starred": {
     "type": "text",
     "placeholders_order": [],
@@ -5014,5 +5008,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} empfänger}other{{count} empfänger}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

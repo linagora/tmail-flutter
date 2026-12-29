@@ -446,3 +446,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5381.
 - Why: the shared handling shows nothing for a lost network on mobile, and a failed save needs a message. Save to Drive is off on web.
 - Scope: `drive_save_upload.dart`.
+
+## 2026-12-29, [Tech] Displayed file sizes use the units of the app language
+
+- Decision: every file size shown to the user goes through `LocalizedFileSizeFormatter`, which writes the units and the decimal separator of the app language (French: `o`, `Ko`, `Mo`).
+- Decided by: Dang Dat, in linagora/tmail-flutter#4997.
+- Why: a French UI showed attachment sizes in bytes (`B`) while the storage quota showed them in octets.
+- Scope: attachments in the reading view, the composer, EML preview, print and the upload dialogs; `localized_file_size_formatter.dart`.

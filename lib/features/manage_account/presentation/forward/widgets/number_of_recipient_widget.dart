@@ -37,7 +37,7 @@ class NumberOfRecipientWidget extends StatelessWidget {
             margin: const EdgeInsetsDirectional.only(start: 16),
             padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
             child: Text(
-              '$numberOfRecipient ${appLocalizations.recipient.toLowerCase()}',
+              appLocalizations.numberOfRecipients(numberOfRecipient),
               style: ThemeUtils.textStyleBodyBody3(color: Colors.black),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

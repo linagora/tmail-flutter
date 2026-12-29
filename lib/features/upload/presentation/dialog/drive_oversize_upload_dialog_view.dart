@@ -1,5 +1,5 @@
 import 'package:core/presentation/resources/image_paths.dart';
-import 'package:filesize/filesize.dart';
+import 'package:tmail_ui_user/main/utils/localized_file_size_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -84,9 +84,9 @@ class _DriveOversizeUploadDialogViewState
   /// "Your file is larger than 25 MB. It will be uploaded to Twake Drive and
   /// attached as **a link**." — the trailing run is emphasised, as in Figma.
   InlineSpan _buildDescription(AppLocalizations appLocalizations) {
-    final maxSize = filesize(
+    final maxSize = LocalizedFileSizeFormatter.format(
       Get.find<MailboxDashBoardController>().maxSizeAttachmentsPerEmail?.value ?? 0,
-      0,
+      fractionDigits: 0,
     );
     return TextSpan(
       children: [
@@ -146,7 +146,7 @@ class _DriveOversizeUploadRowSlot extends ConsumerWidget {
   ) =>
       switch (item.status) {
         DriveOversizeTransferStatus.waiting ||
-        DriveOversizeTransferStatus.uploading => filesize(item.fileSize, 0),
+        DriveOversizeTransferStatus.uploading => LocalizedFileSizeFormatter.format(item.fileSize, fractionDigits: 0),
         DriveOversizeTransferStatus.linked => appLocalizations.driveUploadRowDone,
         DriveOversizeTransferStatus.failed => appLocalizations.driveUploadRowFailed,
         DriveOversizeTransferStatus.cancelled =>

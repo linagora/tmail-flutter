@@ -258,7 +258,7 @@ class _EmailTileBuilderState extends State<EmailTileBuilder>  with BaseEmailItem
                   padding: EdgeInsets.zero,
                   backgroundColor: Colors.transparent,
                   tooltipMessage: isEmailStarred
-                      ? AppLocalizations.of(context).not_starred
+                      ? AppLocalizations.of(context).un_star
                       : AppLocalizations.of(context).mark_as_starred,
                   onTapActionCallback: () {
                     widget.emailActionClick?.call(

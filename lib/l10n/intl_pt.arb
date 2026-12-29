@@ -871,12 +871,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Não favoritas",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Selecionar",
   "@select": {
     "type": "text",

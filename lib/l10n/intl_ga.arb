@@ -2925,12 +2925,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Gan réalta",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "restoreDeletedMessageSuccess": "D'éirigh le teachtaireachtaí scriosta a ghnóthú",
   "@restoreDeletedMessageSuccess": {
     "type": "text",
@@ -5728,5 +5722,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} faighteoir}other{{count} faighteoir}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

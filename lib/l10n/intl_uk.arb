@@ -985,12 +985,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Без зірочок",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Виберіть",
   "@select": {
     "type": "text",
@@ -5134,5 +5128,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} одержувач}other{{count} одержувач}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

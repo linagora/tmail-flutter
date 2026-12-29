@@ -885,12 +885,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Одгүй",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Сонгох",
   "@select": {
     "type": "text",
@@ -6644,6 +6638,16 @@
     ],
     "placeholders": {
       "path": {}
+    }
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} хүлээн авагч}other{{count} хүлээн авагч}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
     }
   }
 }

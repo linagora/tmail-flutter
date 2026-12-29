@@ -3867,12 +3867,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Pa finn met zetwal",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "sending_failed": "Pa finn kapav anvwaye",
   "@sending_failed": {
     "type": "text",

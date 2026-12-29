@@ -725,12 +725,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Non preferiti",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Selezionare",
   "@select": {
     "type": "text",
@@ -2820,5 +2814,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} destinatario}other{{count} destinatario}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

@@ -1609,12 +1609,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "غير المفضلة",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "تحديد",
   "@select": {
     "type": "text",
@@ -3090,5 +3084,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} المتلقي}other{{count} المتلقي}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

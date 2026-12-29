@@ -734,12 +734,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Не в избранном",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Выбрать",
   "@select": {
     "type": "text",
@@ -6935,6 +6929,16 @@
     ],
     "placeholders": {
       "path": {}
+    }
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} получатель}other{{count} получатель}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
     }
   }
 }

@@ -187,7 +187,7 @@ class EmailViewAppBarWidget extends StatelessWidget {
       : EmailViewAppBarWidgetStyles.iconColor,
     backgroundColor: Colors.transparent,
     tooltipMessage: presentationEmail.hasStarred
-      ? applocalizations.not_starred
+      ? applocalizations.un_star
       : applocalizations.mark_as_starred,
     onTapActionCallback: () => onEmailActionClick?.call(
       presentationEmail,

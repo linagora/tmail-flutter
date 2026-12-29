@@ -934,12 +934,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Not starred",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Select",
   "@select": {
     "type": "text",
@@ -1136,7 +1130,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "delete_multiple_messages_dialog": "You are about to permanently delete {count} items in {mailboxName}. Do you want to continue?",
+  "delete_multiple_messages_dialog": "{count,plural, =1{You are about to permanently delete 1 item in {mailboxName}. Do you want to continue?}other{You are about to permanently delete {count} items in {mailboxName}. Do you want to continue?}}",
   "@delete_multiple_messages_dialog": {
     "type": "text",
     "placeholders_order": [
@@ -1480,7 +1474,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "lastYears": "Last years",
+  "lastYears": "Last year",
   "@lastYears": {
     "type": "text",
     "placeholders_order": [],
@@ -1952,7 +1946,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "headerNameOfRules": "Name of Rules",
+  "headerNameOfRules": "Number of rules:",
   "@headerNameOfRules": {
     "type": "text",
     "placeholders_order": [],
@@ -1999,6 +1993,16 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} recipient}other{{count} recipients}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   },
   "contains": "Contains",
   "@contains": {
@@ -2060,13 +2064,13 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "newFilterWasCreated": "New filter was created",
+  "newFilterWasCreated": "New rule was created",
   "@newFilterWasCreated": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
   },
-  "yourFilterHasBeenUpdated": "Your filter has been updated",
+  "yourFilterHasBeenUpdated": "Your rule has been updated",
   "@yourFilterHasBeenUpdated": {
     "type": "text",
     "placeholders_order": [],
@@ -2228,7 +2232,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "toastMessageAddRecipientsSuccessfully": "The emails has been added from the recipient list.",
+  "toastMessageAddRecipientsSuccessfully": "Added to the recipient list.",
   "@toastMessageAddRecipientsSuccessfully": {
     "type": "text",
     "placeholders_order": [],
@@ -2636,7 +2640,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "forwardingSettingExplanation": "Emails addresses listed below will receive your emails.",
+  "forwardingSettingExplanation": "Email addresses listed below will receive your emails.",
   "@forwardingSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -5260,13 +5264,13 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "youDoNotHaveAnyFavoritesEmails": "You don’t have any favorites emails.",
+  "youDoNotHaveAnyFavoritesEmails": "You don’t have any starred emails.",
   "@youDoNotHaveAnyFavoritesEmails": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
   },
-  "startToAddFavoritesEmails": "Start to add favorites emails",
+  "startToAddFavoritesEmails": "Star emails to find them here.",
   "@startToAddFavoritesEmails": {
     "type": "text",
     "placeholders_order": [],
