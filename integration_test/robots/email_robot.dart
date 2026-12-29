@@ -63,7 +63,7 @@ class EmailRobot extends CoreRobot {
   }
 
   Future<void> tapEmailDetailedStarButton() async {
-    await $(AppLocalizations().starred).tap();
+    await $(AppLocalizations().mark_as_starred).tap();
   }
 
   Future<void> tapEmailDetailedLabelAsOptionInContextMenu() async {
@@ -71,7 +71,7 @@ class EmailRobot extends CoreRobot {
   }
 
   Future<void> tapEmailDetailedUnstarButton() async {
-    await $(AppLocalizations().not_starred).tap();
+    await $(AppLocalizations().un_star).tap();
   }
 
   Future<void> tapEmailDetailedMoveEmailButton() async {

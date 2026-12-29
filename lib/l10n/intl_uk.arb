@@ -985,12 +985,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Без зірочок",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Виберіть",
   "@select": {
     "type": "text",

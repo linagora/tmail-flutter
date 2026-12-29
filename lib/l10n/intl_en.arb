@@ -865,12 +865,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Not starred",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Select",
   "@select": {
     "type": "text",

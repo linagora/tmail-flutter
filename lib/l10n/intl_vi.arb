@@ -1154,12 +1154,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Không quan trọng",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "expand": "Mở rộng",
   "@expand": {
     "type": "text",

@@ -734,12 +734,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Не в избранном",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Выбрать",
   "@select": {
     "type": "text",

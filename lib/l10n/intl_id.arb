@@ -901,12 +901,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Tidak berbintang",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Pilih",
   "@select": {
     "type": "text",

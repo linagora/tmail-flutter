@@ -725,12 +725,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Non preferiti",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Selezionare",
   "@select": {
     "type": "text",

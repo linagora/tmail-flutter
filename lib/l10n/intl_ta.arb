@@ -2445,12 +2445,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "நடிக்கவில்லை",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "saveAsDraft": "வரைவாக சேமிக்கவும்",
   "@saveAsDraft": {
     "type": "text",

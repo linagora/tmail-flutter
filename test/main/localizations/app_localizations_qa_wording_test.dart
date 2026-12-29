@@ -98,6 +98,12 @@ final _cases = <WordingCase>[
     message: (l) => l.yourFilterHasBeenUpdated,
     expected: 'Votre règle a été mise à jour',
   ),
+  (
+    description: 'German star action label',
+    locale: 'de',
+    message: (l) => l.mark_as_starred,
+    expected: 'Mit Stern markieren',
+  ),
 ];
 
 void main() {

@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../base/base_test_scenario.dart';
 import '../../models/provisioning_email.dart';
 import '../../robots/email_robot.dart';
-import '../../robots/thread_robot.dart';
 
 class MarkAsStarEmailScenario extends BaseTestScenario {
 
@@ -13,7 +12,7 @@ class MarkAsStarEmailScenario extends BaseTestScenario {
   Future<void> runTestLogic() async {
     const subject = 'Mark as star/unStar email';
     const emailUser = String.fromEnvironment('BASIC_AUTH_EMAIL');
-    final threadRobot = ThreadRobot($);
+    final threadRobot = robots.threadRobot();
     final emailRobot = EmailRobot($);
 
     await provisionEmail(

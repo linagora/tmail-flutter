@@ -2925,12 +2925,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Gan réalta",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "restoreDeletedMessageSuccess": "D'éirigh le teachtaireachtaí scriosta a ghnóthú",
   "@restoreDeletedMessageSuccess": {
     "type": "text",

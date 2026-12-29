@@ -934,12 +934,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "スターなし",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "選択",
   "@select": {
     "type": "text",

@@ -885,12 +885,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Одгүй",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "select": "Сонгох",
   "@select": {
     "type": "text",

@@ -945,13 +945,6 @@ class AppLocalizations {
     );
   }
 
-  String get not_starred {
-    return Intl.message(
-        'Not starred',
-        name: 'not_starred'
-    );
-  }
-
   String get select {
     return Intl.message(
       'Select',

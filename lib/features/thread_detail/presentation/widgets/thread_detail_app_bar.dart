@@ -53,7 +53,7 @@ class ThreadDetailAppBar extends StatelessWidget {
             ? imagePaths.icStar
             : imagePaths.icUnStar,
         tooltipMessage: threadDetailIsStarred
-            ? AppLocalizations.of(context).not_starred
+            ? AppLocalizations.of(context).un_star
             : AppLocalizations.of(context).mark_as_starred,
         responsiveUtils: responsiveUtils,
         iconColor: null,

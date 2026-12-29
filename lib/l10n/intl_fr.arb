@@ -936,12 +936,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "Ne plus marquer comme favori",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "toast_message_delete_multiple_email_permanently_success": "{count} messages ont été supprimés définitivement",
   "@toast_message_delete_multiple_email_permanently_success": {
     "type": "text",

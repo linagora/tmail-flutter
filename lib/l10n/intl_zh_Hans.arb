@@ -815,12 +815,6 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "not_starred": "非星标邮件",
-  "@not_starred": {
-    "type": "text",
-    "placeholders_order": [],
-    "placeholders": {}
-  },
   "collapse": "折叠",
   "@collapse": {
     "type": "text",
