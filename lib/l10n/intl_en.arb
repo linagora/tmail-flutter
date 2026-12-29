@@ -1375,7 +1375,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "lastYears": "Last years",
+  "lastYears": "Last year",
   "@lastYears": {
     "type": "text",
     "placeholders_order": [],

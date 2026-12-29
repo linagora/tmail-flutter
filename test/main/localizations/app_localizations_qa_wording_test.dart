@@ -182,6 +182,12 @@ final _cases = <WordingCase>[
     message: (l) => l.startToAddFavoritesEmails,
     expected: 'Star emails to find them here.',
   ),
+  (
+    description: 'one year search filter',
+    locale: 'en',
+    message: (l) => l.lastYears,
+    expected: 'Last year',
+  ),
 ];
 
 void main() {

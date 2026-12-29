@@ -1494,7 +1494,7 @@ class AppLocalizations {
 
   String get lastYears {
     return Intl.message(
-        'Last years',
+        'Last year',
         name: 'lastYears');
   }
 
