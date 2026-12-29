@@ -5722,5 +5722,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} faighteoir}other{{count} faighteoir}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

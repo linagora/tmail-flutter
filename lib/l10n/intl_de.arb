@@ -5008,5 +5008,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} empfänger}other{{count} empfänger}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

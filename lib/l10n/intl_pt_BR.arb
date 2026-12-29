@@ -3762,5 +3762,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} destinatário}other{{count} destinatário}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

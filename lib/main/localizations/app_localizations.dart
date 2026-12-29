@@ -2030,6 +2030,16 @@ class AppLocalizations {
         name: 'recipient');
   }
 
+  String numberOfRecipients(int count) {
+    return Intl.plural(
+      count,
+      one: '$count recipient',
+      other: '$count recipients',
+      name: 'numberOfRecipients',
+      args: [count],
+    );
+  }
+
   String get contains {
     return Intl.message(
         'Contains',
@@ -2274,7 +2284,7 @@ class AppLocalizations {
 
   String get toastMessageAddRecipientsSuccessfully {
     return Intl.message(
-        'The emails has been added from the recipient list.',
+        'Added to the recipient list.',
         name: 'toastMessageAddRecipientsSuccessfully');
   }
 
@@ -2692,7 +2702,7 @@ class AppLocalizations {
 
   String get forwardingSettingExplanation {
     return Intl.message(
-      'Emails addresses listed below will receive your emails.',
+      'Email addresses listed below will receive your emails.',
       name: 'forwardingSettingExplanation');
   }
 

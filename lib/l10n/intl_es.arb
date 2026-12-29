@@ -1368,5 +1368,15 @@
       "name": {},
       "email": {}
     }
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} destinatario}other{{count} destinatario}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

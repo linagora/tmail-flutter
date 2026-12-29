@@ -4068,5 +4068,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} பெறுநர்}other{{count} பெறுநர்}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

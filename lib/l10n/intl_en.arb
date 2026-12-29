@@ -2111,7 +2111,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "toastMessageAddRecipientsSuccessfully": "The emails has been added from the recipient list.",
+  "toastMessageAddRecipientsSuccessfully": "Added to the recipient list.",
   "@toastMessageAddRecipientsSuccessfully": {
     "type": "text",
     "placeholders_order": [],
@@ -2477,7 +2477,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "forwardingSettingExplanation": "Emails addresses listed below will receive your emails.",
+  "forwardingSettingExplanation": "Email addresses listed below will receive your emails.",
   "@forwardingSettingExplanation": {
     "type": "text",
     "placeholders_order": [],
@@ -3496,5 +3496,15 @@
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} recipient}other{{count} recipients}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

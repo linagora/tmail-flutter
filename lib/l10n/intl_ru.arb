@@ -6930,5 +6930,15 @@
     "placeholders": {
       "path": {}
     }
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} получатель}other{{count} получатель}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

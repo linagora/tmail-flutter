@@ -6918,5 +6918,15 @@
     "placeholders": {
       "path": {}
     }
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} nguời nhận}other{{count} nguời nhận}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

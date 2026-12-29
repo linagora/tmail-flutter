@@ -6639,5 +6639,15 @@
     "placeholders": {
       "path": {}
     }
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} хүлээн авагч}other{{count} хүлээн авагч}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
+    }
   }
 }

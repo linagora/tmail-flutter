@@ -104,6 +104,72 @@ final _cases = <WordingCase>[
     message: (l) => l.mark_as_starred,
     expected: 'Mit Stern markieren',
   ),
+  (
+    description: 'forwarding explanation',
+    locale: 'en',
+    message: (l) => l.forwardingSettingExplanation,
+    expected: 'Email addresses listed below will receive your emails.',
+  ),
+  (
+    description: 'recipients added toast',
+    locale: 'en',
+    message: (l) => l.toastMessageAddRecipientsSuccessfully,
+    expected: 'Added to the recipient list.',
+  ),
+  (
+    description: 'recipients added toast',
+    locale: 'fr',
+    message: (l) => l.toastMessageAddRecipientsSuccessfully,
+    expected: 'Les adresses e-mails ont été ajoutées à la liste des destinataires.',
+  ),
+  (
+    description: 'count of 0 recipients',
+    locale: 'en',
+    message: (l) => l.numberOfRecipients(0),
+    expected: '0 recipients',
+  ),
+  (
+    description: 'count of 1 recipient',
+    locale: 'en',
+    message: (l) => l.numberOfRecipients(1),
+    expected: '1 recipient',
+  ),
+  (
+    description: 'count of 2 recipients',
+    locale: 'en',
+    message: (l) => l.numberOfRecipients(2),
+    expected: '2 recipients',
+  ),
+  (
+    description: 'count of 0 recipients',
+    locale: 'fr',
+    message: (l) => l.numberOfRecipients(0),
+    expected: '0 destinataire',
+  ),
+  (
+    description: 'count of 1 recipient',
+    locale: 'fr',
+    message: (l) => l.numberOfRecipients(1),
+    expected: '1 destinataire',
+  ),
+  (
+    description: 'count of 2 recipients',
+    locale: 'fr',
+    message: (l) => l.numberOfRecipients(2),
+    expected: '2 destinataires',
+  ),
+  (
+    description: 'count of 2 recipients',
+    locale: 'ru',
+    message: (l) => l.numberOfRecipients(2),
+    expected: '2 получатель',
+  ),
+  (
+    description: 'count of 2 recipients',
+    locale: 'it',
+    message: (l) => l.numberOfRecipients(2),
+    expected: '2 destinatario',
+  ),
 ];
 
 void main() {

@@ -2512,7 +2512,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "toastMessageAddRecipientsSuccessfully": "Les adresses e-mails ont été ajoutées à partir de la liste des destinataires.",
+  "toastMessageAddRecipientsSuccessfully": "Les adresses e-mails ont été ajoutées à la liste des destinataires.",
   "@toastMessageAddRecipientsSuccessfully": {
     "type": "text",
     "placeholders_order": [],
@@ -6911,6 +6911,16 @@
     ],
     "placeholders": {
       "path": {}
+    }
+  },
+  "numberOfRecipients": "{count,plural, =1{{count} destinataire}other{{count} destinataires}}",
+  "@numberOfRecipients": {
+    "type": "text",
+    "placeholders_order": [
+      "count"
+    ],
+    "placeholders": {
+      "count": {}
     }
   }
 }
