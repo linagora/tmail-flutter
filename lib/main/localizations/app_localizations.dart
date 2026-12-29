@@ -1988,7 +1988,7 @@ class AppLocalizations {
 
   String get headerNameOfRules {
     return Intl.message(
-      'Name of Rules',
+      'Number of rules:',
       name: 'headerNameOfRules',
     );
   }
@@ -2102,13 +2102,13 @@ class AppLocalizations {
 
   String get newFilterWasCreated {
     return Intl.message(
-        'New filter was created',
+        'New rule was created',
         name: 'newFilterWasCreated');
   }
 
   String get yourFilterHasBeenUpdated {
     return Intl.message(
-        'Your filter has been updated',
+        'Your rule has been updated',
         name: 'yourFilterHasBeenUpdated');
   }
 

@@ -1674,7 +1674,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "headerNameOfRules": "Nom des règles",
+  "headerNameOfRules": "Nombre de règles :",
   "@headerNameOfRules": {
     "type": "text",
     "placeholders_order": [],
@@ -1746,13 +1746,13 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "newFilterWasCreated": "Un nouveau filtre a été créé",
+  "newFilterWasCreated": "Une nouvelle règle a été créée",
   "@newFilterWasCreated": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
   },
-  "yourFilterHasBeenUpdated": "Votre filtre a été mis à jour",
+  "yourFilterHasBeenUpdated": "Votre règle a été mise à jour",
   "@yourFilterHasBeenUpdated": {
     "type": "text",
     "placeholders_order": [],

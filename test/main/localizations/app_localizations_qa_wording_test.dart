@@ -62,6 +62,42 @@ final _cases = <WordingCase>[
     message: (l) => l.teamMailBoxes,
     expected: 'Boîtes d\'équipe',
   ),
+  (
+    description: 'rule count header',
+    locale: 'en',
+    message: (l) => l.headerNameOfRules,
+    expected: 'Number of rules:',
+  ),
+  (
+    description: 'rule count header',
+    locale: 'fr',
+    message: (l) => l.headerNameOfRules,
+    expected: 'Nombre de règles :',
+  ),
+  (
+    description: 'rule created toast',
+    locale: 'en',
+    message: (l) => l.newFilterWasCreated,
+    expected: 'New rule was created',
+  ),
+  (
+    description: 'rule created toast',
+    locale: 'fr',
+    message: (l) => l.newFilterWasCreated,
+    expected: 'Une nouvelle règle a été créée',
+  ),
+  (
+    description: 'rule updated toast',
+    locale: 'en',
+    message: (l) => l.yourFilterHasBeenUpdated,
+    expected: 'Your rule has been updated',
+  ),
+  (
+    description: 'rule updated toast',
+    locale: 'fr',
+    message: (l) => l.yourFilterHasBeenUpdated,
+    expected: 'Votre règle a été mise à jour',
+  ),
 ];
 
 void main() {

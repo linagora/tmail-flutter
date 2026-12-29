@@ -1823,7 +1823,7 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "headerNameOfRules": "Name of Rules",
+  "headerNameOfRules": "Number of rules:",
   "@headerNameOfRules": {
     "type": "text",
     "placeholders_order": [],
@@ -1931,13 +1931,13 @@
     "placeholders_order": [],
     "placeholders": {}
   },
-  "newFilterWasCreated": "New filter was created",
+  "newFilterWasCreated": "New rule was created",
   "@newFilterWasCreated": {
     "type": "text",
     "placeholders_order": [],
     "placeholders": {}
   },
-  "yourFilterHasBeenUpdated": "Your filter has been updated",
+  "yourFilterHasBeenUpdated": "Your rule has been updated",
   "@yourFilterHasBeenUpdated": {
     "type": "text",
     "placeholders_order": [],
