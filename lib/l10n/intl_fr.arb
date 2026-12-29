@@ -3304,7 +3304,7 @@
       "destinationMailboxPath": {}
     }
   },
-  "teamMailBoxes": "Team-mailboxes",
+  "teamMailBoxes": "Boîtes d'équipe",
   "@teamMailBoxes": {
     "type": "text",
     "placeholders_order": [],

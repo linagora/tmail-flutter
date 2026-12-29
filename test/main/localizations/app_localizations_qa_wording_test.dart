@@ -56,6 +56,12 @@ final _cases = <WordingCase>[
     message: (l) => _deleteDialog(l, 1),
     expected: 'Trash 内の 1 件のアイテムを完全に削除します。続行しますか？',
   ),
+  (
+    description: 'team mailbox section header',
+    locale: 'fr',
+    message: (l) => l.teamMailBoxes,
+    expected: 'Boîtes d\'équipe',
+  ),
 ];
 
 void main() {

@@ -1,6 +1,6 @@
 
 import 'package:core/presentation/resources/image_paths.dart';
-import 'package:filesize/filesize.dart';
+import 'package:tmail_ui_user/main/utils/localized_file_size_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:tmail_ui_user/features/composer/presentation/styles/web/attachment_composer_widget_style.dart';
@@ -81,7 +81,7 @@ class _AttachmentComposerWidgetState extends State<AttachmentComposerWidget> {
                       imagePaths: _imagePaths,
                       fileIcon: file.getIcon(_imagePaths),
                       fileName: file.fileName,
-                      fileSize: filesize(file.fileSize),
+                      fileSize: LocalizedFileSizeFormatter.format(file.fileSize),
                       uploadStatus: file.uploadStatus,
                       percentUploading: file.percentUploading,
                       uploadTaskId: file.uploadTaskId,

@@ -153,8 +153,6 @@ dependencies:
 
   collection: 1.19.1
 
-  filesize: 2.0.1
-
   uuid: 3.0.7
 
   external_path: 2.2.0

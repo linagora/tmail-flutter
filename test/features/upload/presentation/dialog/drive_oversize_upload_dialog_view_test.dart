@@ -1,6 +1,6 @@
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:dio/dio.dart';
-import 'package:filesize/filesize.dart';
+import 'package:tmail_ui_user/main/utils/localized_file_size_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -208,8 +208,8 @@ void main() {
       DriveOversizeTransferStatus status,
       String Function(AppLocalizations appLocalizations) expectedLabel,
     })>[
-      (status: DriveOversizeTransferStatus.waiting, expectedLabel: (_) => filesize(1000, 0)),
-      (status: DriveOversizeTransferStatus.uploading, expectedLabel: (_) => filesize(1000, 0)),
+      (status: DriveOversizeTransferStatus.waiting, expectedLabel: (_) => LocalizedFileSizeFormatter.format(1000, fractionDigits: 0)),
+      (status: DriveOversizeTransferStatus.uploading, expectedLabel: (_) => LocalizedFileSizeFormatter.format(1000, fractionDigits: 0)),
       (status: DriveOversizeTransferStatus.linked, expectedLabel: (l10n) => l10n.driveUploadRowDone),
       (status: DriveOversizeTransferStatus.failed, expectedLabel: (l10n) => l10n.driveUploadRowFailed),
       (status: DriveOversizeTransferStatus.cancelled, expectedLabel: (l10n) => l10n.driveUploadRowCancelled),
@@ -238,7 +238,7 @@ void main() {
           .toList();
       expect(
         rows.map((row) => row.statusLabel),
-        equals([localizationsOf(tester).driveUploadRowCancelled, filesize(1000, 0)]),
+        equals([localizationsOf(tester).driveUploadRowCancelled, LocalizedFileSizeFormatter.format(1000, fractionDigits: 0)]),
       );
       expect(rows.map((row) => row.onCancel != null), equals([false, true]));
     });
@@ -257,7 +257,7 @@ void main() {
 
       final appLocalizations = localizationsOf(tester);
       final expectedDescription =
-          '${appLocalizations.driveOversizeDialogMessage(filesize(26214400, 0))}'
+          '${appLocalizations.driveOversizeDialogMessage(LocalizedFileSizeFormatter.format(26214400, fractionDigits: 0))}'
           '${appLocalizations.driveOversizeDialogMessageEmphasis}.';
       expect(find.text(expectedDescription, findRichText: true), findsOneWidget);
     });

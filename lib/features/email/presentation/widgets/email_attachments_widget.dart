@@ -6,7 +6,7 @@ import 'package:core/presentation/utils/theme_utils.dart';
 import 'package:core/presentation/views/dialog/confirm_dialog_button.dart';
 import 'package:core/utils/app_logger.dart';
 import 'package:core/utils/platform_info.dart';
-import 'package:filesize/filesize.dart';
+import 'package:tmail_ui_user/main/utils/localized_file_size_formatter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:model/email/attachment.dart';
@@ -64,7 +64,7 @@ class EmailAttachmentsWidget extends StatelessWidget {
     final attachmentHeader = AttachmentsInfo(
       imagePaths: imagePaths,
       numberOfAttachments: attachments.length,
-      totalSizeInfo: filesize(attachments.totalSize, 1),
+      totalSizeInfo: LocalizedFileSizeFormatter.format(attachments.totalSize, fractionDigits: 1),
       responsiveUtils: responsiveUtils,
       saveAllButton: email != null
           ? SaveAllToDriveButton(
