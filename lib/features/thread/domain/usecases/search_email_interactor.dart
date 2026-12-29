@@ -38,7 +38,7 @@ class SearchEmailInteractor {
         yield Right(SearchingState());
       }
 
-      final emailList = await threadRepository.searchEmails(
+      final response = await threadRepository.searchEmails(
         session,
         accountId,
         limit: limit,
@@ -48,14 +48,17 @@ class SearchEmailInteractor {
         collapseThreads: collapseThreads,
         properties: properties);
 
-      final presentationEmailList = emailList
+      final presentationEmailList = (response.toSearchEmails ?? [])
         .map((email) => email.toPresentationEmail(
           searchSnippetSubject: email.searchSnippetSubject,
           searchSnippetPreview: email.searchSnippetPreview,
         ))
         .toList();
 
-      yield Right(SearchEmailSuccess(presentationEmailList));
+      yield Right(SearchEmailSuccess(
+        presentationEmailList,
+        serverEmailCount: response.serverEmailCount,
+      ));
     } catch (e) {
       yield Left(SearchEmailFailure(
         e,

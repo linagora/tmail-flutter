@@ -167,7 +167,7 @@ void main() {
     Get.put<RefreshChangesSearchEmailInteractor>(refreshInteractor);
     Get.put<UrgentExceptionHandler>(urgentHandler);
     when(urgentHandler.validateUrgentException(any)).thenReturn(false);
-    stubSearch((_) => Stream.value(Right(SearchEmailSuccess([email]))));
+    stubSearch((_) => Stream.value(Right(SearchEmailSuccess([email], serverEmailCount: 20))));
   });
 
   tearDown(Get.reset);

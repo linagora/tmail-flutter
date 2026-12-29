@@ -6,6 +6,7 @@ class SearchEmailsResponse extends EmailsResponse {
   const SearchEmailsResponse({
     super.emailList,
     super.state,
+    super.serverEmailCount,
     required this.searchSnippets,
   });
 

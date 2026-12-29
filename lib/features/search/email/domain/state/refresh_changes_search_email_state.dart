@@ -7,11 +7,13 @@ class RefreshingChangeSearchEmailState extends UIState {}
 
 class RefreshChangesSearchEmailSuccess extends UIState {
   final List<PresentationEmail> emailList;
+  final int serverEmailCount;
 
-  RefreshChangesSearchEmailSuccess(this.emailList);
+  RefreshChangesSearchEmailSuccess(this.emailList, {int? serverEmailCount})
+    : serverEmailCount = serverEmailCount ?? emailList.length;
 
   @override
-  List<Object> get props => [emailList];
+  List<Object> get props => [emailList, serverEmailCount];
 }
 
 class RefreshChangesSearchEmailFailure extends FeatureFailure {

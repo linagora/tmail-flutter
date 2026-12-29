@@ -32,7 +32,7 @@ class SearchListsNewMatchAfterRefreshScenario extends BaseTestScenario
     await searchRobot.searchByLabel(_searchLabel);
     await searchRobot.expectEmailWithSubjectVisible(emails.first.subject);
 
-    // No manual refresh. On web, auto load-more can also bring it, so only mobile guards the limit.
+    // A short search has ended. The automatic refresh must pick up the new match.
     await commonRobot.provisionEmail(
       [emails.last],
       refreshEmailView: false,

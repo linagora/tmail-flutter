@@ -9,10 +9,12 @@ import 'package:model/extensions/email_extension.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/domain/state/quick_search_email_state.dart';
 import 'package:tmail_ui_user/features/mailbox_dashboard/domain/usecases/quick_search_email_interactor.dart';
 import 'package:tmail_ui_user/features/thread/domain/model/search_email.dart';
+import 'package:tmail_ui_user/features/thread/domain/model/search_emails_response.dart';
 import 'package:tmail_ui_user/features/thread/domain/repository/thread_repository.dart';
 
 import '../../../../fixtures/account_fixtures.dart';
 import '../../../../fixtures/session_fixtures.dart';
+import '../../../thread/domain/usecases/search_email_interactor_test.dart' show searchResponseFor;
 import 'quick_search_email_interactor_test.mocks.dart';
 
 @GenerateNiceMocks([MockSpec<ThreadRepository>()])
@@ -31,17 +33,9 @@ void main() {
         searchSnippetSubject: 'searchSnippetSubject',
         searchSnippetPreview: 'searchSnippetPreview',
       );
-      when(
-        threadRepository.searchEmails(
-          any,
-          any,
-          limit: anyNamed('limit'),
-          sort: anyNamed('sort'),
-          filter: anyNamed('filter'),
-          collapseThreads: anyNamed('collapseThreads'),
-          properties: anyNamed('properties'),
-        ),
-      ).thenAnswer((_) async => [searchEmail]);
+      _stubSearch(threadRepository).thenAnswer(
+        (_) async => searchResponseFor(searchEmail),
+      );
       
       // act
       final result = await quickSearchEmailInteractor.execute(
@@ -66,17 +60,7 @@ void main() {
     () async {
       // arrange
       final exception = Exception();
-      when(
-        threadRepository.searchEmails(
-          any,
-          any,
-          limit: anyNamed('limit'),
-          sort: anyNamed('sort'),
-          filter: anyNamed('filter'),
-          collapseThreads: anyNamed('collapseThreads'),
-          properties: anyNamed('properties'),
-        ),
-      ).thenThrow(exception);
+      _stubSearch(threadRepository).thenThrow(exception);
       
       // act
       final result = await quickSearchEmailInteractor.execute(
@@ -93,3 +77,15 @@ void main() {
     });
   });
 }
+
+PostExpectation<Future<SearchEmailsResponse>> _stubSearch(
+  MockThreadRepository repo,
+) => when(repo.searchEmails(
+  any,
+  any,
+  limit: anyNamed('limit'),
+  sort: anyNamed('sort'),
+  filter: anyNamed('filter'),
+  collapseThreads: anyNamed('collapseThreads'),
+  properties: anyNamed('properties'),
+));

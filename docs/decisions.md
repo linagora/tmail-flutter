@@ -446,3 +446,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5381.
 - Why: the shared handling shows nothing for a lost network on mobile, and a failed save needs a message. Save to Drive is off on web.
 - Scope: `drive_save_upload.dart`.
+
+## 2026-12-28, [Tech] Stop loading after a short search page
+
+- Decision: search permits another page when the server returns at least 20 query IDs and at least one email is usable.
+- Decided by: Dang Dat, in linagora/tmail-flutter#4926.
+- Why: removing the anchor and skipping missing emails can shorten the displayed list. The server can cap a refresh below its requested limit.
+- Scope: search response, thread repository, search interactors, success states and search notifier.
