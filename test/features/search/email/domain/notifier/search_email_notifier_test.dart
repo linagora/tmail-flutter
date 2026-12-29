@@ -222,6 +222,50 @@ void main() {
 
   tearDown(Get.reset);
 
+  List<PresentationEmail> pageOfSize(int count) =>
+      List.generate(count, (index) => emailWith('email-$index'));
+
+  for (final (ids, usable, hasMore) in [
+    (0, 0, false),
+    (19, 19, false),
+    (20, 20, true),
+    (20, 19, true),
+    (20, 0, false),
+  ]) {
+    test('search, load-more and refresh with $ids query ids and $usable emails', () async {
+      final container = containerForSort(EmailSortOrderType.relevance);
+      final emails = pageOfSize(usable);
+      answerSearch((_) => Stream.value(Right(
+        SearchEmailSuccess(emails, serverEmailCount: ids),
+      )));
+      answerSearchMore((_) => Stream.value(Right(
+        SearchMoreEmailSuccess(emails, serverEmailCount: ids),
+      )));
+      answerRefresh((_) => Stream.value(Right(
+        RefreshChangesSearchEmailSuccess(emails, serverEmailCount: ids),
+      )));
+
+      await runExecute(container, const NewSearchIntent());
+      expect(container.read(searchEmailProvider).value!.canLoadMore, hasMore);
+
+      stubSearch(List.generate(20, (i) => emailWith('first-$i')));
+      await runExecute(container, const NewSearchIntent());
+      await runLoadMore(container);
+      expect(container.read(searchEmailProvider).value!.canLoadMore, hasMore);
+
+      await runExecute(container, const RefreshChangesIntent(currentCount: 20));
+      expect(container.read(searchEmailProvider).value!.canLoadMore, hasMore);
+    });
+  }
+
+  test('refresh remains pageable when the server caps 300 at 256', () async {
+    final container = containerForSort(EmailSortOrderType.relevance);
+    stubRefresh(pageOfSize(256));
+    await runExecute(container, const RefreshChangesIntent(currentCount: 300));
+    expect(capturedRefresh().limit?.value, 300);
+    expect(container.read(searchEmailProvider).value!.canLoadMore, isTrue);
+  });
+
   group('NewSearchIntent', () {
     test('clears load-more cursors regardless of prior SSOT values', () async {
       final committed = SearchEmailFilter(
@@ -386,7 +430,10 @@ void main() {
       final container = containerForSort(EmailSortOrderType.relevance);
       final notifier = container.read(searchEmailProvider.notifier);
 
-      stubSearch([emailWith('e1'), emailWith('e2')]);
+      answerSearch((_) => Stream.value(Right(SearchEmailSuccess(
+        [emailWith('e1'), emailWith('e2')],
+        serverEmailCount: 20,
+      ))));
       await runExecute(container, const NewSearchIntent());
       expect(
         container.read(searchEmailProvider).value!.emails.map((e) => e.id),

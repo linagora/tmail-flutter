@@ -13,6 +13,7 @@ import 'package:tmail_ui_user/features/thread/domain/usecases/search_more_email_
 
 import '../../../../fixtures/account_fixtures.dart';
 import '../../../../fixtures/session_fixtures.dart';
+import 'search_email_interactor_test.dart' show searchResponseFor;
 import 'search_more_email_interactor_test.mocks.dart';
 
 @GenerateNiceMocks([MockSpec<ThreadRepository>()])
@@ -26,7 +27,7 @@ void main() {
 
 void _stubSearchEmails(
   MockThreadRepository repo, {
-  List<SearchEmail>? returns,
+  SearchEmail? returns,
   Object? throws,
 }) {
   final stub = when(repo.searchEmails(
@@ -41,7 +42,10 @@ void _stubSearchEmails(
   if (throws != null) {
     stub.thenThrow(throws);
   } else {
-    stub.thenAnswer((_) async => returns ?? []);
+    stub.thenAnswer((_) async => searchResponseFor(
+      returns!,
+      anchor: Email(id: EmailId(Id('anchor'))),
+    ));
   }
 }
 
@@ -58,12 +62,13 @@ void _searchMoreEmailTests(
         searchSnippetSubject: 'searchSnippetSubject',
         searchSnippetPreview: 'searchSnippetPreview',
       );
-      _stubSearchEmails(threadRepository, returns: [searchEmail]);
+      _stubSearchEmails(threadRepository, returns: searchEmail);
 
       final result = searchMoreEmailInteractor.execute(
         SessionFixtures.aliceSession,
         AccountFixtures.aliceAccountId,
         filter: EmailFilterCondition(text: 'test'),
+        lastEmailId: EmailId(Id('anchor')),
       );
 
       expect(
@@ -74,7 +79,8 @@ void _searchMoreEmailTests(
             [searchEmail.toPresentationEmail(
               searchSnippetSubject: searchEmail.searchSnippetSubject,
               searchSnippetPreview: searchEmail.searchSnippetPreview,
-            )]
+            )],
+            serverEmailCount: 2,
           )),
         ]),
       );

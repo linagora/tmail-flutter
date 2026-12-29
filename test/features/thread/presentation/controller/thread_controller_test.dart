@@ -528,7 +528,7 @@ void main() {
           collapseThreads: anyNamed('collapseThreads'),
           properties: anyNamed('properties'),
           needRefreshSearchState: anyNamed('needRefreshSearchState'),
-        )).thenAnswer((_) => Stream.value(Right(SearchEmailSuccess(emailList))));
+        )).thenAnswer((_) => Stream.value(Right(SearchEmailSuccess(emailList, serverEmailCount: 20))));
 
         // Act
         threadController.onInit();

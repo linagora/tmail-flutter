@@ -28,7 +28,7 @@ import 'package:tmail_ui_user/features/thread/domain/model/email_filter.dart';
 import 'package:tmail_ui_user/features/thread/domain/model/email_response.dart';
 import 'package:tmail_ui_user/features/thread/domain/model/filter_message_option.dart';
 import 'package:tmail_ui_user/features/thread/domain/model/get_email_request.dart';
-import 'package:tmail_ui_user/features/thread/domain/model/search_email.dart';
+import 'package:tmail_ui_user/features/thread/domain/model/search_emails_response.dart';
 import 'package:tmail_ui_user/features/thread/domain/repository/thread_repository.dart';
 
 class ThreadRepositoryImpl extends ThreadRepository {
@@ -492,7 +492,7 @@ class ThreadRepositoryImpl extends ThreadRepository {
   }
 
   @override
-  Future<List<SearchEmail>> searchEmails(
+  Future<SearchEmailsResponse> searchEmails(
     Session session,
     AccountId accountId,
     {
@@ -503,8 +503,8 @@ class ThreadRepositoryImpl extends ThreadRepository {
       bool? collapseThreads,
       Properties? properties
     }
-  ) async {
-    final searchEmailsResponse = await mapDataSource[DataSourceType.network]!.searchEmails(
+  ) {
+    return mapDataSource[DataSourceType.network]!.searchEmails(
       session,
       accountId,
       limit: limit,
@@ -513,8 +513,6 @@ class ThreadRepositoryImpl extends ThreadRepository {
       filter: filter,
       collapseThreads: collapseThreads,
       properties: properties);
-
-    return searchEmailsResponse.toSearchEmails ?? [];
   }
 
   @override

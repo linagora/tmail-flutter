@@ -191,7 +191,7 @@ void main() {
 
       test(
         'should return SearchEmailResponse including search snippets '
-        'when search snippet method return values',
+        'and count query ids missing from Email/get',
       () async {
         // arrange
         final searchEmail = SearchEmail(
@@ -205,7 +205,7 @@ void main() {
             200,
             generateResponse(
               foundSearchEmails: [searchEmail],
-              notFoundEmailIds: [],
+              notFoundEmailIds: [EmailId(Id('missing'))],
             ),
           ),
           data: generateRequest(filter: filter),
@@ -223,6 +223,7 @@ void main() {
           result,
           equals(
             SearchEmailsResponse(
+              serverEmailCount: 2,
               searchSnippets: [
                 SearchSnippet(
                   emailId: searchEmail.id!,
@@ -272,6 +273,7 @@ void main() {
           result,
           equals(
             SearchEmailsResponse(
+              serverEmailCount: 1,
               searchSnippets: null,
               emailList: [Email(id: searchEmail.id)],
               state: state
@@ -315,6 +317,7 @@ void main() {
           result,
           equals(
             SearchEmailsResponse(
+              serverEmailCount: 1,
               searchSnippets: null,
               emailList: [Email(id: searchEmail.id)],
               state: state
@@ -394,6 +397,7 @@ void main() {
           result,
           equals(
             SearchEmailsResponse(
+              serverEmailCount: 1,
               searchSnippets: null,
               emailList: [Email(id: searchEmail.id)],
               state: state

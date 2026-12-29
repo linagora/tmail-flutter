@@ -141,6 +141,7 @@ class ThreadAPI with HandleSetErrorMixin, SessionMixin, MailAPIMixin {
       getSearchSnippetMethodCallId: getSearchSnippetInvocation.methodCallId,
     );
     return SearchEmailsResponse(
+        serverEmailCount: responseOfQueryEmailMethod?.ids.length,
         emailList: sortedEmailList,
         state: responseOfGetEmailMethod?.state,
         searchSnippets: searchSnippets);

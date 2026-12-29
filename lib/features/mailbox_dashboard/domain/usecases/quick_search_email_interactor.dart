@@ -29,7 +29,7 @@ class QuickSearchEmailInteractor {
     }
   ) async {
     try {
-      final emailList = await threadRepository.searchEmails(
+      final response = await threadRepository.searchEmails(
         session,
         accountId,
         limit: limit,
@@ -38,7 +38,7 @@ class QuickSearchEmailInteractor {
         collapseThreads: collapseThreads,
         properties: properties);
 
-      final presentationEmailList = emailList
+      final presentationEmailList = (response.toSearchEmails ?? [])
         .map((email) => email.toPresentationEmail(
           searchSnippetSubject: email.searchSnippetSubject,
           searchSnippetPreview: email.searchSnippetPreview,

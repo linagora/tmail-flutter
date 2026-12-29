@@ -6,11 +6,13 @@ class SearchingMoreState extends LoadingState {}
 
 class SearchMoreEmailSuccess extends UIState {
   final List<PresentationEmail> emailList;
+  final int serverEmailCount;
 
-  SearchMoreEmailSuccess(this.emailList);
+  SearchMoreEmailSuccess(this.emailList, {int? serverEmailCount})
+    : serverEmailCount = serverEmailCount ?? emailList.length;
 
   @override
-  List<Object> get props => [emailList];
+  List<Object> get props => [emailList, serverEmailCount];
 }
 
 class SearchMoreEmailFailure extends FeatureFailure {

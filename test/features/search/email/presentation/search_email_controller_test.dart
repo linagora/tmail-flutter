@@ -556,7 +556,7 @@ void main() {
           collapseThreads: anyNamed('collapseThreads'),
           needRefreshSearchState: anyNamed('needRefreshSearchState'),
         ),
-      ).thenAnswer((_) => Stream.value(Right(SearchEmailSuccess(firstPage))));
+      ).thenAnswer((_) => Stream.value(Right(SearchEmailSuccess(firstPage, serverEmailCount: 20))));
       when(
         searchMoreEmailInteractor.execute(
           any,
@@ -609,10 +609,22 @@ void main() {
     },
   );
 
+  test('a single result stops load-more requests', () async {
+    stubNewSearchResult(Right(SearchEmailSuccess([email('email-1')])));
+    controller.searchEmailAction();
+    await pumpEventQueue();
+
+    controller.searchMoreEmailsAction();
+    await pumpEventQueue();
+
+    expect(resultIds(), ['email-1']);
+    verifyNoLoadMoreExecuted();
+  });
+
   test(
     'an empty load-more page stops further load-more requests',
     () async {
-      stubNewSearchResult(Right(SearchEmailSuccess([email('email-1')])));
+      stubNewSearchResult(Right(SearchEmailSuccess([email('email-1')], serverEmailCount: 20)));
       stubLoadMoreResult(Right(SearchMoreEmailSuccess(const [])));
 
       controller.searchEmailAction();
@@ -633,7 +645,7 @@ void main() {
   test(
     'load-more is a no-op once the session is gone',
     () async {
-      stubNewSearchResult(Right(SearchEmailSuccess([email('email-1')])));
+      stubNewSearchResult(Right(SearchEmailSuccess([email('email-1')], serverEmailCount: 20)));
       controller.searchEmailAction();
       await pumpEventQueue();
 
@@ -669,7 +681,7 @@ void main() {
   test(
     'load-more failure keeps the current page and completes searchMoreState',
     () async {
-      stubNewSearchResult(Right(SearchEmailSuccess([email('email-1')])));
+      stubNewSearchResult(Right(SearchEmailSuccess([email('email-1')], serverEmailCount: 20)));
       stubLoadMoreResult(
         Left<Failure, Success>(SearchMoreEmailFailure(Exception('boom'))),
       );
@@ -743,7 +755,7 @@ void main() {
       final handler = _RecordingUrgentExceptionHandler((_) => true);
       Get.put<UrgentExceptionHandler>(handler);
 
-      stubNewSearchResult(Right(SearchEmailSuccess([email('email-1')])));
+      stubNewSearchResult(Right(SearchEmailSuccess([email('email-1')], serverEmailCount: 20)));
       final urgentException = Exception('expired-token');
       stubLoadMoreResult(
         Left<Failure, Success>(SearchMoreEmailFailure(urgentException)),

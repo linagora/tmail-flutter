@@ -27,8 +27,13 @@ import 'package:tmail_ui_user/features/thread/domain/usecases/search_more_email_
 
 part 'search_email_notifier.g.dart';
 
+typedef SearchPage = ({
+  List<PresentationEmail> emails,
+  int serverCount,
+});
+
 /// Applies a freshly loaded page of emails to [state].
-typedef SearchPageHandler = void Function(List<PresentationEmail> page);
+typedef SearchPageHandler = void Function(SearchPage page);
 
 /// Central search executor: resolves pagination from the committed SSOT and folds
 /// each intent's result into an [AsyncValue] of [SearchEmailResult]. See ADR-0093.
@@ -103,7 +108,7 @@ class SearchEmailNotifier extends _$SearchEmailNotifier with InteractorConsumer 
             .last;
       },
       onPageLoaded: (page) => state = AsyncData(
-        SearchEmailResult(emails: page, canLoadMore: page.isNotEmpty),
+        SearchEmailResult(emails: page.emails, canLoadMore: _hasMoreAfter(page)),
       ),
       onFailure: (error, stackTrace) => state = AsyncError(error, stackTrace),
     );
@@ -139,8 +144,8 @@ class SearchEmailNotifier extends _$SearchEmailNotifier with InteractorConsumer 
             .last;
       },
       onPageLoaded: (page) => state = AsyncData(_currentResult.copyWith(
-        emails: [..._currentResult.emails, ..._dropAlreadyLoaded(page)],
-        canLoadMore: page.isNotEmpty,
+        emails: [..._currentResult.emails, ..._dropAlreadyLoaded(page.emails)],
+        canLoadMore: _hasMoreAfter(page),
         loadMore: LoadMoreState.idle,
       )),
       // Preserve the loaded page and flag the failure for the retry UI. Urgent
@@ -178,7 +183,7 @@ class SearchEmailNotifier extends _$SearchEmailNotifier with InteractorConsumer 
             .last;
       },
       onPageLoaded: (page) => state = AsyncData(
-        SearchEmailResult(emails: page, canLoadMore: page.isNotEmpty),
+        SearchEmailResult(emails: page.emails, canLoadMore: _hasMoreAfter(page)),
       ),
       // Nothing visible changes on failure — keep the list. The consume seam
       // routes urgent ones at the failure point (ADR-0103), so repeats all route.
@@ -199,7 +204,7 @@ class SearchEmailNotifier extends _$SearchEmailNotifier with InteractorConsumer 
         run: runInteractor,
         isStale: () => !ref.mounted || requestId != _latestRequestId,
         onSuccess: (success) {
-          final page = _emailsOf(success);
+          final page = _pageOf(success);
           if (page != null) onPageLoaded(page); // else intermediate — keep current
         },
         onFailure: onFailure,
@@ -254,12 +259,19 @@ class SearchEmailNotifier extends _$SearchEmailNotifier with InteractorConsumer 
     return page.where((email) => !existingIds.contains(email.id)).toList();
   }
 
-  /// Emails of a terminal success, else null (keep current on intermediate).
-  List<PresentationEmail>? _emailsOf(Success success) {
+  /// A page shorter than the default limit is the last one. Count query ids
+  /// because anchor removal and missing emails can shorten the displayed list.
+  bool _hasMoreAfter(SearchPage page) =>
+      page.emails.isNotEmpty &&
+      page.serverCount >= ThreadConstants.maxCountEmails;
+
+  /// Page of a terminal success, else null (keep current on intermediate).
+  SearchPage? _pageOf(Success success) {
     return switch (success) {
-      SearchEmailSuccess(:final emailList) => emailList,
-      SearchMoreEmailSuccess(:final emailList) => emailList,
-      RefreshChangesSearchEmailSuccess(:final emailList) => emailList,
+      SearchEmailSuccess(:final emailList, :final serverEmailCount) ||
+      SearchMoreEmailSuccess(:final emailList, :final serverEmailCount) ||
+      RefreshChangesSearchEmailSuccess(:final emailList, :final serverEmailCount) =>
+        (emails: emailList, serverCount: serverEmailCount),
       _ => null,
     };
   }

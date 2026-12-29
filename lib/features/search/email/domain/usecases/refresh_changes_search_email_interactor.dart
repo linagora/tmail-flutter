@@ -33,7 +33,7 @@ class RefreshChangesSearchEmailInteractor {
     try {
       yield Right(RefreshingChangeSearchEmailState());
 
-      final emailList = await threadRepository.searchEmails(
+      final response = await threadRepository.searchEmails(
         session,
         accountId,
         limit: limit,
@@ -43,14 +43,17 @@ class RefreshChangesSearchEmailInteractor {
         collapseThreads: collapseThreads,
         properties: properties);
 
-      final presentationEmailList = emailList
+      final presentationEmailList = (response.toSearchEmails ?? [])
           .map((email) => email.toPresentationEmail(
             searchSnippetSubject: email.searchSnippetSubject,
             searchSnippetPreview: email.searchSnippetPreview,
           ))
           .toList();
 
-      yield Right(RefreshChangesSearchEmailSuccess(presentationEmailList));
+      yield Right(RefreshChangesSearchEmailSuccess(
+        presentationEmailList,
+        serverEmailCount: response.serverEmailCount,
+      ));
     } catch (e) {
       yield Left(RefreshChangesSearchEmailFailure(e));
     }
