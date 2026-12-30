@@ -450,6 +450,6 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 ## 2026-12-30, [Architecture] push listeners look up the shown session's controllers on every push
 
 - Decision: email and mailbox listeners look up the current dashboard on each foreground update. The label listener looks up the current label controller. Each listener skips the update when its controller is absent.
-- Decided by: the project owner for linagora/tmail-flutter#4944.
+- Decided by: Dang Dat, for linagora/tmail-flutter#4944.
 - Why: the singleton listeners survive sign-out, and each sign-in registers new controllers.
 - Scope: `email_change_listener.dart`, `mailbox_change_listener.dart`, `label_change_listener.dart`.
