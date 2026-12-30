@@ -132,6 +132,8 @@ extension PresentationMailboxExtension on PresentationMailbox {
 
   bool get isArchive => role == PresentationMailbox.roleArchive;
 
+  bool get canArchiveMessage => !isArchive && !isChildOfTeamMailboxes;
+
   bool get isRecovered => role == PresentationMailbox.roleRecovered;
 
   bool get isSubscribedMailbox => isSubscribed != null && isSubscribed?.value == true;

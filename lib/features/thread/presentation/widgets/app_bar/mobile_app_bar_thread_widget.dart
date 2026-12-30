@@ -1,6 +1,7 @@
 import 'package:core/presentation/resources/image_paths.dart';
 import 'package:core/presentation/utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:model/extensions/list_presentation_email_extension.dart';
 import 'package:model/extensions/presentation_mailbox_extension.dart';
@@ -29,6 +30,7 @@ class MobileAppBarThreadWidget extends StatelessWidget {
   final ResponsiveUtils responsiveUtils;
   final ImagePaths imagePaths;
   final PresentationMailbox? mailboxSelected;
+  final Map<MailboxId, PresentationMailbox> mapMailboxById;
   final List<PresentationEmail> listEmailSelected;
   final SelectMode selectMode;
   final FilterMessageOption filterOption;
@@ -44,6 +46,7 @@ class MobileAppBarThreadWidget extends StatelessWidget {
     required this.imagePaths,
     required this.listEmailSelected,
     required this.mailboxSelected,
+    required this.mapMailboxById,
     required this.selectMode,
     required this.filterOption,
     required this.openMailboxAction,
@@ -58,7 +61,7 @@ class MobileAppBarThreadWidget extends StatelessWidget {
     if (selectMode == SelectMode.ACTIVE) {
       final actionTypes = <EmailSelectionActionType>[
         EmailSelectionActionType.selectAll,
-        if (mailboxSelected?.isArchive != true)
+        if (listEmailSelected.isArchiveMessageEnabled(mapMailboxById))
           EmailSelectionActionType.archiveMessage,
         if (mailboxSelected?.isDeletePermanentlyEnabled == true)
           EmailSelectionActionType.deletePermanently

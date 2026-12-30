@@ -446,3 +446,10 @@ Categories: UX, UI, Product, Architecture, Infra, Tech.
 - Decided by: Dang Dat, in linagora/tmail-flutter#5381.
 - Why: the shared handling shows nothing for a lost network on mobile, and a failed save needs a message. Save to Drive is off on web.
 - Scope: `drive_save_upload.dart`.
+
+## 2026-12-30, [Product] Archive actions skip team mailbox mails
+
+- Decision: Archive is hidden for team mailbox messages and messages already in Archive. In mixed selections, Archive skips both and moves only eligible messages. Messages with an unknown mailbox remain eligible in selections. Members can explicitly choose Archive through Move message.
+- Decided by: the project owner, in linagora/tmail-flutter#4937.
+- Why: archiving a team message moves it into one member's personal Archive and removes it from the team mailbox.
+- Scope: email menu, mobile selection bar, thread and search archive actions.

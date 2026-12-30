@@ -3283,7 +3283,7 @@ class MailboxDashBoardController extends ReloadableController
 
   void archiveMessage(PresentationEmail email) {
     final mailboxContain = email.findMailboxContain(mapMailboxById);
-    if (mailboxContain != null) {
+    if (mailboxContain != null && mailboxContain.canArchiveMessage) {
       final archiveMailboxId = getMailboxIdByRole(PresentationMailbox.roleArchive);
       if (archiveMailboxId != null) {
         final moveToArchiveMailboxRequest = MoveToMailboxRequest(
