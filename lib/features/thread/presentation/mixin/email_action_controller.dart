@@ -14,6 +14,7 @@ import 'package:model/email/email_action_type.dart';
 import 'package:model/email/mark_star_action.dart';
 import 'package:model/email/presentation_email.dart';
 import 'package:model/email/read_actions.dart';
+import 'package:model/extensions/list_presentation_email_extension.dart';
 import 'package:model/extensions/presentation_mailbox_extension.dart';
 import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:tmail_ui_user/features/base/mixin/message_dialog_action_manager.dart';
@@ -357,8 +358,11 @@ mixin EmailActionController {
   }
 
   void moveEmailsToArchive(List<PresentationEmail> listEmails) {
+    final archivable = listEmails.archivableEmails(mailboxDashBoardController.mapMailboxById);
+    if (archivable.isEmpty) return;
+
     mailboxDashBoardController.moveEmailsToFolder(
-      listEmails,
+      archivable,
       EmailActionType.archiveMessage,
     );
   }

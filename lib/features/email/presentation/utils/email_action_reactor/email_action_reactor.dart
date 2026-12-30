@@ -560,7 +560,7 @@ class EmailActionReactor with LabelSubMenuMixin, ActiveAccountReader {
         EmailActionType.createRule,
       if (!presentationEmail.isSubscribed && presentationEmail.listUnsubscribe != null)
         EmailActionType.unsubscribe,
-      if (mailboxContain?.isArchive == false)
+      if (mailboxContain?.canArchiveMessage == true)
         EmailActionType.archiveMessage,
       if (PlatformInfo.isWeb && PlatformInfo.isCanvasKit)
         EmailActionType.downloadMessageAsEML,

@@ -1494,6 +1494,20 @@ void main() {
           sourceView: anyNamed('sourceView'),
         )).called(1);
 
+    test('archiveMessage skips team mailbox mail', () {
+      mailboxDashboardController.mapMailboxById = {
+        testMailboxId: PresentationMailbox(
+          testMailboxId,
+          parentId: MailboxId(Id('team-root')),
+          namespace: Namespace('TeamMailbox[bob-guests@example.com]'),
+        ),
+      };
+
+      mailboxDashboardController.archiveMessage(email);
+
+      verifyNever(moveToMailboxInteractor.execute(any, any, any, any));
+    });
+
     final interactorReaders = <({
       String name,
       Future<void> Function(WidgetTester tester) act,
@@ -1543,7 +1557,7 @@ void main() {
           expectShownAccount: () => verify(moveToMailboxInteractor.execute(any, bob, any, any)).called(1),
         ),
       (
-        name: 'archiveMessage',
+        name: 'archiveMessage moves personal mail once',
         act: (_) async => mailboxDashboardController.archiveMessage(email),
         expectShownAccount: () => verify(moveToMailboxInteractor.execute(any, bob, any, any)).called(1),
       ),

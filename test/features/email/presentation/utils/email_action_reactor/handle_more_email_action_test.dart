@@ -9,10 +9,13 @@ import 'package:get/get.dart';
 import 'package:jmap_dart_client/jmap/core/id.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:labels/model/label.dart';
 import 'package:mockito/annotations.dart';
 import 'package:model/email/email_action_type.dart';
 import 'package:model/email/presentation_email.dart';
+import 'package:model/mailbox/presentation_mailbox.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/get_email_content_interactor.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/mark_as_email_read_interactor.dart';
 import 'package:tmail_ui_user/features/email/domain/usecases/mark_as_star_email_interactor.dart';
@@ -87,6 +90,51 @@ void main() {
       variant: desktop,
     );
   });
+
+  group('EmailActionReactor.handleMoreEmailAction « Archive message »', () {
+    testWidgets(
+      'should not list « Archive message » for a team mailbox mail',
+      (tester) => verifyArchiveEntry(tester, teamInbox, findsNothing),
+      variant: desktop,
+    );
+    testWidgets(
+      'should list « Archive message » for a personal mail',
+      (tester) => verifyArchiveEntry(tester, personalInbox, findsWidgets),
+      variant: desktop,
+    );
+    testWidgets(
+      'should not list « Archive message » for an already archived mail',
+      (tester) => verifyArchiveEntry(tester, personalArchive, findsNothing),
+      variant: desktop,
+    );
+  });
+}
+
+final teamInbox = PresentationMailbox(
+  MailboxId(Id('team-inbox')),
+  parentId: MailboxId(Id('team-root')),
+  namespace: Namespace('TeamMailbox[bob-guests@example.com]'),
+);
+final personalInbox = PresentationMailbox(
+  MailboxId(Id('inbox')),
+  role: PresentationMailbox.roleInbox,
+  namespace: Namespace('Personal'),
+);
+final personalArchive = PresentationMailbox(
+  MailboxId(Id('archive')),
+  role: PresentationMailbox.roleArchive,
+  namespace: Namespace('Personal'),
+);
+
+Future<void> verifyArchiveEntry(
+  WidgetTester tester,
+  PresentationMailbox mailbox,
+  Matcher matcher,
+) async {
+  await openMoreMenu(tester, handled: [], mailboxContain: mailbox);
+
+  expect(menuItemKey(EmailActionType.markAsUnread), findsWidgets);
+  expect(menuItemKey(EmailActionType.archiveMessage), matcher);
 }
 
 /// `flutter_test` defaults to Android, where the old guard let `labelAs` through
@@ -104,6 +152,7 @@ Future<void> openMoreMenu(
   WidgetTester tester, {
   required List<HandledAction> handled,
   OnSelectLabelAction? onSelectLabelAction,
+  PresentationMailbox? mailboxContain,
 }) async {
   await tester.pumpWidget(GetMaterialApp(
     localizationsDelegates: const [
@@ -129,7 +178,7 @@ Future<void> openMoreMenu(
     MockGetEmailContentInteractor(),
   ).handleMoreEmailAction(
     presentationEmail: email,
-    mailboxContain: null,
+    mailboxContain: mailboxContain,
     // A position means the desktop popup menu, not the mobile bottom sheet
     position: const RelativeRect.fromLTRB(100, 100, 100, 100),
     responsiveUtils: ResponsiveUtils(),

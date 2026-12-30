@@ -89,35 +89,7 @@ class ThreadView extends GetWidget<ThreadController>
                   children: [
                     if (!controller.responsiveUtils.isWebDesktop(context))
                       ... [
-                        Obx(() {
-                          final isLabelAvailable =
-                              controller.mailboxDashBoardController.isLabelAvailable;
-
-                          return MobileAppBarThreadWidget(
-                            responsiveUtils: controller.responsiveUtils,
-                            imagePaths: controller.imagePaths,
-                            mailboxSelected: controller.selectedMailbox,
-                            listEmailSelected: controller.mailboxDashBoardController.emailsInCurrentMailbox.listEmailSelected,
-                            selectMode: controller.mailboxDashBoardController.currentSelectMode.value,
-                            filterOption: controller.mailboxDashBoardController.filterMessageOption.value,
-                            openMailboxAction: controller.openMailboxLeftMenu,
-                            onCancelSelectionAction: controller.cancelSelectEmail,
-                            onContextMenuFilterEmailAction: controller.responsiveUtils.isScreenWithShortestSide(context)
-                              ? (filterOption) => controller.handleSelectMessageFilter(context, filterOption)
-                              : null,
-                            onPopupMenuFilterEmailAction: !controller.responsiveUtils.isScreenWithShortestSide(context)
-                              ? (filterOption, position) => controller.handleOpenContextMenuFilterEmailAction(context, position, filterOption)
-                              : null,
-                            onPressEmailSelectionActionClick: (type, emails) =>
-                                controller.handlePressEmailSelectionAction(
-                                  context,
-                                  type,
-                                  emails,
-                                  controller.selectedMailbox,
-                                  isLabelAvailable,
-                                ),
-                            );
-                        }),
+                        Obx(() => _buildMobileAppBar(context)),
                         if (PlatformInfo.isMobile)
                           Obx(() {
                             if (!controller.networkConnectionController.isNetworkConnectionAvailable()) {
@@ -305,6 +277,37 @@ class ThreadView extends GetWidget<ThreadController>
     } else {
       return bodyWidget;
     }
+  }
+
+  Widget _buildMobileAppBar(BuildContext context) {
+    final dashboard = controller.mailboxDashBoardController;
+    final isLabelAvailable = dashboard.isLabelAvailable;
+
+    return MobileAppBarThreadWidget(
+      responsiveUtils: controller.responsiveUtils,
+      imagePaths: controller.imagePaths,
+      mailboxSelected: controller.selectedMailbox,
+      mapMailboxById: dashboard.mapMailboxById,
+      listEmailSelected: dashboard.emailsInCurrentMailbox.listEmailSelected,
+      selectMode: dashboard.currentSelectMode.value,
+      filterOption: dashboard.filterMessageOption.value,
+      openMailboxAction: controller.openMailboxLeftMenu,
+      onCancelSelectionAction: controller.cancelSelectEmail,
+      onContextMenuFilterEmailAction: controller.responsiveUtils.isScreenWithShortestSide(context)
+        ? (filterOption) => controller.handleSelectMessageFilter(context, filterOption)
+        : null,
+      onPopupMenuFilterEmailAction: !controller.responsiveUtils.isScreenWithShortestSide(context)
+        ? (filterOption, position) => controller.handleOpenContextMenuFilterEmailAction(context, position, filterOption)
+        : null,
+      onPressEmailSelectionActionClick: (type, emails) =>
+          controller.handlePressEmailSelectionAction(
+            context,
+            type,
+            emails,
+            controller.selectedMailbox,
+            isLabelAvailable,
+          ),
+    );
   }
 
   bool _supportVerticalDivider(BuildContext context) {

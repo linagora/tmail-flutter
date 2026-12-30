@@ -51,14 +51,16 @@ extension ListPresentationEmailExtension on List<PresentationEmail> {
     });
   }
 
+  List<PresentationEmail> archivableEmails(
+    Map<MailboxId, PresentationMailbox> mapMailbox,
+  ) {
+    return where((email) => email.findMailboxContain(mapMailbox)?.canArchiveMessage != false).toList();
+  }
+
   bool isArchiveMessageEnabled(
     Map<MailboxId, PresentationMailbox> mapMailbox,
   ) {
-    return any((email) {
-      final mailboxContain = email.findMailboxContain(mapMailbox);
-      return mailboxContain?.isArchive != true &&
-          mailboxContain?.isChildOfTeamMailboxes != true;
-    });
+    return archivableEmails(mapMailbox).isNotEmpty;
   }
 
   bool isMarkAsSpamEnabled(

@@ -21,6 +21,7 @@ import 'package:jmap_dart_client/jmap/mail/email/email.dart';
 import 'package:jmap_dart_client/jmap/mail/email/email_address.dart';
 import 'package:jmap_dart_client/jmap/mail/email/keyword_identifier.dart';
 import 'package:jmap_dart_client/jmap/mail/mailbox/mailbox.dart';
+import 'package:jmap_dart_client/jmap/mail/mailbox/namespace.dart';
 import 'package:labels/model/label.dart';
 import 'package:mockito/mockito.dart';
 import 'package:model/email/email_action_type.dart';
@@ -488,6 +489,49 @@ void main() {
 
     expect(controller.selectionMode, SelectMode.INACTIVE);
     verifyArchiveMove(archiveAction.archiveMailboxId);
+  });
+
+  final teamInbox = PresentationMailbox(
+    MailboxId(Id('team-inbox')),
+    parentId: MailboxId(Id('team-root')),
+    namespace: Namespace('TeamMailbox[bob-guests@example.com]'),
+  );
+
+  void archiveTeamSelection({PresentationEmail? personal}) {
+    final personalId = personal?.mailboxIds?.keys.single;
+    when(mailboxDashBoardController.mapMailboxById).thenReturn({
+      teamInbox.id: teamInbox,
+      if (personalId != null) personalId: PresentationMailbox(personalId),
+    });
+    controller.handleSelectionEmailAction(EmailActionType.archiveMessage, [
+      email('team-email', mailboxId: teamInbox.id),
+      if (personal != null) personal,
+    ]);
+  }
+
+  test('archives only personal mail in a mixed search selection', () {
+    final action = arrangeArchiveAction();
+    final personal = action.selectedEmail;
+
+    archiveTeamSelection(personal: personal);
+
+    final request = verify(mailboxDashBoardController.moveSelectedEmailMultipleToMailboxAction(
+      any, any, captureAny, any,
+    )).captured.single as MoveToMailboxRequest;
+    expect(request.destinationMailboxId, action.archiveMailboxId);
+    expect(request.currentMailboxes, {
+      personal.mailboxIds!.keys.single: [personal.id!],
+    });
+  });
+
+  test('skips a team-only search selection when archiving', () {
+    arrangeArchiveAction();
+
+    archiveTeamSelection();
+
+    verifyNever(mailboxDashBoardController.moveSelectedEmailMultipleToMailboxAction(
+      any, any, any, any,
+    ));
   });
 
   test('archives an individual search email through the archive folder action', () {
