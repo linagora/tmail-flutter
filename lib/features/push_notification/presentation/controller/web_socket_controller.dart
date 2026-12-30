@@ -46,12 +46,10 @@ class WebSocketController extends PushBaseController {
 
   @visibleForTesting
   WebSocketController.forTesting({
-    required EmailChangeListener emailChangeListener,
-    required MailboxChangeListener mailboxChangeListener,
-    required LabelChangeListener labelChangeListener,
-  })  : _emailChangeListener = emailChangeListener,
-        _mailboxChangeListener = mailboxChangeListener,
-        _labelChangeListener = labelChangeListener;
+    required this._emailChangeListener,
+    required this._mailboxChangeListener,
+    required this._labelChangeListener,
+  });
 
   static final WebSocketController _instance = WebSocketController._internal();
 
@@ -85,6 +83,10 @@ class WebSocketController extends PushBaseController {
 
   /// Whether the push types of the socket include labels.
   bool get isLabelAvailable => _isLabelAvailable;
+
+  /// Whether pushes can arrive, for tests that wait before changing data.
+  @visibleForTesting
+  bool get isSocketOpen => _webSocketChannel != null;
 
   /// Starts the 2 s debouncer if needed, then merges [stateChange] like the socket listen path.
   @visibleForTesting

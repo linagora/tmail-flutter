@@ -8,8 +8,6 @@ import 'package:tmail_ui_user/features/push_notification/presentation/listener/c
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 
 class LabelChangeListener extends ChangeListener {
-  LabelController? _labelController;
-
   LabelChangeListener._internal();
 
   static final LabelChangeListener _instance = LabelChangeListener._internal();
@@ -26,13 +24,13 @@ class LabelChangeListener extends ChangeListener {
   }
 
   void _synchronizeLabelOnForegroundAction(jmap.State newState) {
-    _labelController ??= getBinding<LabelController>();
-    if (_labelController == null) {
+    final labelController = getBinding<LabelController>();
+    if (labelController == null) {
       logWarning(
         'LabelChangeListener::_synchronizeLabelOnForegroundAction(): LabelController IS NOT REGISTERED',
       );
       return;
     }
-    _labelController!.refreshLabelChanges(newState: newState);
+    labelController.refreshLabelChanges(newState: newState);
   }
 }

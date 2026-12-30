@@ -10,16 +10,10 @@ import 'package:tmail_ui_user/features/push_notification/presentation/listener/c
 import 'package:tmail_ui_user/main/routes/route_navigation.dart';
 
 class MailboxChangeListener extends ChangeListener {
-  MailboxDashBoardController? _dashBoardController;
+  MailboxDashBoardController? get _dashBoardController =>
+      getBinding<MailboxDashBoardController>();
 
-  MailboxChangeListener._internal() {
-    try {
-      _dashBoardController = getBinding<MailboxDashBoardController>();
-    } catch (e) {
-      logWarning(
-          'MailboxChangeListener::_internal(): IS NOT REGISTERED: ${e.toString()}');
-    }
-  }
+  MailboxChangeListener._internal();
 
   static final MailboxChangeListener _instance =
       MailboxChangeListener._internal();

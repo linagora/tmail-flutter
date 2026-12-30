@@ -56,7 +56,8 @@ typedef PresentLocalPushEmails = Future<void> Function({
 
 class EmailChangeListener extends ChangeListener {
 
-  MailboxDashBoardController? _dashBoardController;
+  MailboxDashBoardController? get _dashBoardController =>
+      getBinding<MailboxDashBoardController>();
   GetStoredEmailDeliveryStateInteractor? _getStoredEmailDeliveryStateInteractor;
   StoreEmailDeliveryStateInteractor? _storeEmailDeliveryStateInteractor;
   GetEmailChangesToPushNotificationInteractor? _getEmailChangesToPushNotificationInteractor;
@@ -80,7 +81,6 @@ class EmailChangeListener extends ChangeListener {
   EmailChangeListener._internal()
       : _presentLocalPush = EmailChangeListener._presentWithSystemNotifications {
     try {
-      _dashBoardController = getBinding<MailboxDashBoardController>();
       _getStoredEmailStateInteractor = getBinding<GetStoredEmailStateInteractor>();
       _getStoredEmailDeliveryStateInteractor = getBinding<GetStoredEmailDeliveryStateInteractor>();
       _storeEmailDeliveryStateInteractor = getBinding<StoreEmailDeliveryStateInteractor>();
@@ -98,26 +98,13 @@ class EmailChangeListener extends ChangeListener {
 
   @visibleForTesting
   EmailChangeListener.forTesting({
-    required GetStoredEmailDeliveryStateInteractor
-        getStoredEmailDeliveryStateInteractor,
-    required StoreEmailDeliveryStateInteractor storeEmailDeliveryStateInteractor,
-    required GetEmailChangesToPushNotificationInteractor
-        getEmailChangesToPushNotificationInteractor,
-    required GetMailboxesNotPutNotificationsInteractor
-        getMailboxesNotPutNotificationsInteractor,
-    required PresentLocalPushEmails presentLocalPush,
-    MailboxDashBoardController? dashBoardController,
-    GetStoredEmailStateInteractor? getStoredEmailStateInteractor,
-  })  : _presentLocalPush = presentLocalPush,
-        _dashBoardController = dashBoardController,
-        _getStoredEmailStateInteractor = getStoredEmailStateInteractor,
-        _getStoredEmailDeliveryStateInteractor =
-            getStoredEmailDeliveryStateInteractor,
-        _storeEmailDeliveryStateInteractor = storeEmailDeliveryStateInteractor,
-        _getEmailChangesToPushNotificationInteractor =
-            getEmailChangesToPushNotificationInteractor,
-        _getMailboxesNotPutNotificationsInteractor =
-            getMailboxesNotPutNotificationsInteractor;
+    required this._getStoredEmailDeliveryStateInteractor,
+    required this._storeEmailDeliveryStateInteractor,
+    required this._getEmailChangesToPushNotificationInteractor,
+    required this._getMailboxesNotPutNotificationsInteractor,
+    required this._presentLocalPush,
+    this._getStoredEmailStateInteractor,
+  });
 
   static final EmailChangeListener _instance = EmailChangeListener._internal();
 

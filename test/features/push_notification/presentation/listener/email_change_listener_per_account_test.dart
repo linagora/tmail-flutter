@@ -183,7 +183,6 @@ void main() {
       storeEmailDeliveryStateInteractor: store,
       getEmailChangesToPushNotificationInteractor: getChanges,
       getMailboxesNotPutNotificationsInteractor: getMailboxes,
-      dashBoardController: viewRefreshes,
       presentLocalPush: ({
         required UserName userName,
         required List<PresentationEmail> emailList,
