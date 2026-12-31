@@ -1810,7 +1810,7 @@
       "startDate": {}
     }
   },
-  "setDate": "Ngày",
+  "setDate": "Áp dụng",
   "@setDate": {
     "type": "text",
     "placeholders_order": [],
